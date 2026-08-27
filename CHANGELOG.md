@@ -58,7 +58,6 @@ if it is stale.
     listing's UPTIME is only filled by its hosts. A version, an MTU, an uplink and a count
     of portgroups are facts about a switch, so those columns are blank on a portgroup
     rather than showing `—`, which would say *unknown*, or `0`, which would say *none*.
-
 - **The `template` namespace shows the whole loop, not three reads.** Cataloguing is only
   half of what that group does: it now shows `list --all-envs` (a synced column per
   vCenter, which is the fleet answer to *where is this*), `cache` before a sync so an OVA
@@ -75,6 +74,15 @@ if it is stale.
   that bite: a password typed on the command line is a password in your shell history
   (`--script` and `--macro` keep it out of both), and every run asks first unless `-y`,
   since a keystroke sent to the wrong VM cannot be taken back.
+
+### Fixed
+
+- **`env version --all-envs` lines up across environments.** Each block was sized to its
+  own rows, so five vCenters produced five alignments and a reader comparing a version down
+  the page had to find the column again in each one. Measured across every row now: the
+  block that happens to hold the longest hostname sets the column for all of them, which is
+  what makes them one table with gaps between the groups rather than five tables that
+  happen to be stacked. The same fix the cluster tree had, in the other place it was wrong.
 - The examples written inside a command's own docstring are now checked against the command
   tree, like the ones in the namespace tables and the documentation. Not *run*: one of them
   writes a screenshot to a path, and a sweep that leaves a file on somebody's machine is

@@ -464,12 +464,11 @@
       <summary>Everything in Current main branch</summary>
       <div class="relbody"><h3>Added</h3>
 <ul>
-<li>
-<p><strong><code>network vds list --tree</code> and <code>network vss list --tree</code> show the portgroups on each
+<li><strong><code>network vds list --tree</code> and <code>network vss list --tree</code> show the portgroups on each
 switch.</strong> A switch listing is looked at to find out what a switch carries, and that was
 the one thing it could not say. <code>network list --tree</code> is the same tree read from the
 other end — every portgroup, grouped under its switch — and both exist because both
-questions get asked: <em>what is on this switch</em> and <em>where does this portgroup live</em>.</p>
+questions get asked: <em>what is on this switch</em> and <em>where does this portgroup live</em>.
 <ul>
 <li>Matched through the function both switch pages already use, not by inventory path: a
 portgroup lives under <code>/dc/network/</code> wherever its switch is, and what ties them
@@ -482,31 +481,34 @@ of portgroups are facts about a switch, so those columns are blank on a portgrou
 rather than showing <code>—</code>, which would say <em>unknown</em>, or <code>0</code>, which would say <em>none</em>.</li>
 </ul>
 </li>
-<li>
-<p><strong>The <code>template</code> namespace shows the whole loop, not three reads.</strong> Cataloguing is only
+<li><strong>The <code>template</code> namespace shows the whole loop, not three reads.</strong> Cataloguing is only
 half of what that group does: it now shows <code>list --all-envs</code> (a synced column per
 vCenter, which is the fleet answer to <em>where is this</em>), <code>cache</code> before a sync so an OVA
 is downloaded once rather than once per vCenter, <code>sync</code> both bare and with a cluster,
 datastore and network named, <code>refresh</code> for what changed upstream, and the three ways to
 take something away — <code>unsync</code> deletes from the vCenter and keeps the catalog entry, <code>rm</code>
 is the other way round, and <code>cache --purge</code> only frees disk. Plus <code>template inspect &lt;url&gt;</code>, which reads any OVA's descriptor and OVF properties without cataloguing it: a
-ranged read of the archive rather than a download.</p>
-</li>
-<li>
-<p><strong><code>vm keys</code> shows what typing at a console actually looks like.</strong> It had one example
+ranged read of the archive rather than a download.</li>
+<li><strong><code>vm keys</code> shows what typing at a console actually looks like.</strong> It had one example
 and no context; it now shows logging in, running a command with the wait that lets the
 prompt come back, mounting an ISO and listing it, and the <code>vm screenshot</code> that reads the
 answer back — because the console does not print to your terminal. With the two things
 that bite: a password typed on the command line is a password in your shell history
 (<code>--script</code> and <code>--macro</code> keep it out of both), and every run asks first unless <code>-y</code>,
-since a keystroke sent to the wrong VM cannot be taken back.</p>
-</li>
-<li>
-<p>The examples written inside a command's own docstring are now checked against the command
+since a keystroke sent to the wrong VM cannot be taken back.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong><code>env version --all-envs</code> lines up across environments.</strong> Each block was sized to its
+own rows, so five vCenters produced five alignments and a reader comparing a version down
+the page had to find the column again in each one. Measured across every row now: the
+block that happens to hold the longest hostname sets the column for all of them, which is
+what makes them one table with gaps between the groups rather than five tables that
+happen to be stacked. The same fix the cluster tree had, in the other place it was wrong.</li>
+<li>The examples written inside a command's own docstring are now checked against the command
 tree, like the ones in the namespace tables and the documentation. Not <em>run</em>: one of them
 writes a screenshot to a path, and a sweep that leaves a file on somebody's machine is
-worse than one that checks a shape.</p>
-</li>
+worse than one that checks a shape.</li>
 </ul>
 </div>
     </details></div></main>

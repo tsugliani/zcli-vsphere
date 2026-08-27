@@ -484,3 +484,54 @@ def test_update_of_reads_the_third_component(version, level):
     """Both products spell the update train there — an ESXi host reports `8.0.3` and a
     vCenter reports `8.0.3.00900` — which is the one piece of luck in this file."""
     assert lifecycle.update_of(version) == level
+
+
+def test_the_version_tree_lines_up_across_environments(monkeypatch):
+    """Asked for: `env version --all-envs` sized each environment's block to its own rows,
+    so five vCenters produced five alignments and a reader comparing a version down the
+    page had to find the column again in each block.
+
+    Measured across every row now. The block that happens to hold the longest name sets the
+    column for all of them, which is what makes them one table with gaps between the groups
+    rather than five tables that happen to be stacked.
+    """
+    import io
+
+    from rich.console import Console
+
+    from zcli_vsphere import render, theme
+    from zcli_vsphere.cli.lifecycle_cmds import _print_tree
+
+    def row(env, name, kind, running, available=""):
+        return {"_env": env, "name": name, "kind": kind, "running": running,
+                "available": available, "behind": 2 if available else 0,
+                "build": "1", "available_build": "2" if available else "",
+                "version": running, "notes_url": "", "notes_are_specific": False,
+                "image_profile": ""}
+
+    rows = [
+        row("short", "vcsa.a", "vCenter", "9.1.0"),
+        row("short", "esxi1.a", "ESXi", "9.1.0", "9.1.0.0200"),
+        row("longer-environment", "vcsa.a-very-long-hostname.example.com", "vCenter", "8.0"),
+        row("longer-environment", "esxi11.a-very-long-hostname.example.com", "ESXi", "8.0",
+            "8.0 Update 3k"),
+    ]
+
+    buffer = io.StringIO()
+    console = Console(file=buffer, width=200, no_color=True, highlight=False,
+                      theme=theme.RICH_THEME)
+    monkeypatch.setattr(render, "console", lambda **_kw: console)
+    _print_tree(console, rows, notes={})
+    text = buffer.getvalue()
+
+    # The kind column starts at the same cell in both blocks, which is the whole ask.
+    starts = {line.index("vCenter") for line in text.splitlines() if "vCenter" in line}
+    assert len(starts) == 1, f"the vCenter rows begin at {starts}"
+    esxi = {line.index("ESXi") for line in text.splitlines() if "ESXi" in line}
+    assert len(esxi) == 1, f"the host rows begin at {esxi}"
+    # The kind column is shared by both levels — that is what "lines up" means. What the
+    # tree shows is in the *name* column: a vCenter starts three cells left of its hosts.
+    lines = text.splitlines()
+    root = next(line for line in lines if "vcsa.a " in line or line.rstrip().endswith("vcsa.a"))
+    child = next(line for line in lines if "esxi1.a" in line)
+    assert root.index("vcsa.a") < child.index("esxi1.a")

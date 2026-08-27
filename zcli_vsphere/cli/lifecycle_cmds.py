@@ -170,17 +170,26 @@ def _print_tree(out, rows: list[dict], *, notes: bool = False) -> None:
     string literals — `"  └─ "`, `"     ├─ "` — which is a two-level tree by construction.
     """
     groups = _by_environment(rows)
+    # Measured across *every* environment, not per block. Each was sized to its own rows,
+    # so five vCenters produced five alignments and a reader comparing a version down the
+    # page had to find the column again in each one — the same fault the cluster tree had.
+    # A block that happens to hold the longest name sets the column for all of them, which
+    # is what makes them one table with gaps rather than five tables.
+    widths = _widths(rows)
+    column = max(
+        (render.tree_column(
+            render.tree_prefixes(
+                [0] * sum(1 for row in group if row["kind"] == "vCenter")
+                + [1] * sum(1 for row in group if row["kind"] != "vCenter"), indent="  "),
+            [row["name"] for row in group]) for _env, group in groups),
+        default=0) + 2
+
     for position, (env, group) in enumerate(groups):
         vcenters = [row for row in group if row["kind"] == "vCenter"]
         hosts = [row for row in group if row["kind"] != "vCenter"]
         ordered = vcenters + hosts
-        widths = _widths(group)
         # vCenter at the root, hosts hanging off it.
         stems = render.tree_prefixes([0] * len(vcenters) + [1] * len(hosts), indent="  ")
-        # The stem and the name share one column, so its width is measured across both
-        # and each row gets back whatever its own stem did not use. Two cells of gap after
-        # the widest one.
-        column = render.tree_column(stems, [row["name"] for row in ordered]) + 2
 
         if env:
             head = Text("  ")
