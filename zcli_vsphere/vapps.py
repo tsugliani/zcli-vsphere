@@ -357,10 +357,12 @@ def export(
                 )
                 written.append((filename, size, digest))
 
+            disks = [d for d in info.deviceUrl if d.disk]
+            capacities = _disk_capacities(entity, disks)
             ovf_files = [
-                vim.OvfManager.OvfFile(deviceId=d.key, path=f, size=s, capacity=0)
-                for (f, s, _), d in zip(written, [d for d in info.deviceUrl if d.disk],
-                                        strict=False)
+                vim.OvfManager.OvfFile(deviceId=d.key, path=f, size=s,
+                                       capacity=capacity, populatedSize=s)
+                for (f, s, _), d, capacity in zip(written, disks, capacities, strict=False)
             ]
             descriptor = session.content.ovfManager.CreateDescriptor(
                 obj=entity,
@@ -448,6 +450,54 @@ def _write(filename: str, payload: bytes, destination: Path, tar) -> None:
     info = tarfile.TarInfo(filename)
     info.size = len(payload)
     tar.addfile(info, io.BytesIO(payload))
+
+
+def _disk_capacities(entity, device_urls) -> list[int]:
+    """The declared capacity of each disk the lease is about to export, in bytes.
+
+    This is the whole of a bug worth writing down. `CreateDescriptor` takes the file list
+    *from us* and writes what we hand it straight into the descriptor — so
+    `OvfFile(capacity=0)`, which is what this passed, produced
+    `<Disk ovf:capacity="0" …>`. vCenter then rejects its own output on the way back in:
+
+        CreateImportSpec rejected this OVA
+        Line 9: Invalid value '0' for attribute 'capacity' on element 'Disk'
+
+    Every OVA this tool exported was unimportable, by anything, and nothing said so until
+    somebody tried to sync one back. Exporting worked, the file was complete, the manifest
+    checksummed — and the one number that makes it a *template* was zero.
+
+    Matched by the moref in the lease's own key — `/vm-320/ParaVirtualSCSIController0:0` —
+    rather than by position across the whole list, because a vApp export leases the disks
+    of several VMs at once and position alone would give one member's capacity to another's
+    disk. Within one VM the order is the device order, which is the order the lease lists
+    them in.
+    """
+    from pyVmomi import vim as _vim
+
+    members = list(getattr(entity, "vm", None) or [entity])
+    by_moref: dict[str, list] = {}
+    for member in members:
+        hardware = getattr(getattr(member, "config", None), "hardware", None)
+        by_moref[member._moId] = [
+            device for device in (getattr(hardware, "device", None) or [])
+            if isinstance(device, _vim.vm.device.VirtualDisk)
+        ]
+
+    seen: dict[str, int] = {}
+    out: list[int] = []
+    for url in device_urls:
+        moref = str(url.key).lstrip("/").split("/", 1)[0]
+        index = seen.get(moref, 0)
+        seen[moref] = index + 1
+        disks = by_moref.get(moref) or next(iter(by_moref.values()), [])
+        disk = disks[index] if index < len(disks) else None
+        # `capacityInBytes` is the modern field and `capacityInKB` the one every build has;
+        # zero from both is what this function exists to stop shipping.
+        capacity = (getattr(disk, "capacityInBytes", None)
+                    or (getattr(disk, "capacityInKB", 0) or 0) * 1024)
+        out.append(int(capacity))
+    return out
 
 
 def _await_lease(lease, *, timeout: int = 300) -> None:

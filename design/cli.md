@@ -376,6 +376,14 @@ others follow from, and every one of them has been broken at least once:
   builds its `sections` from collected values. A type missing from it falls back to the
   drawn rows, which is how three pages shipped with pictures in their payloads.
 
+**A command whose whole answer is the payload still reads its audience.** `config show`
+printed three hundred lines of JSON at whoever ran it, on the reasoning that the
+configuration is what it was asked for. It is — to `jq`. To a person the questions are
+*which vCenters are registered*, *which is the default* and *has anything been changed*,
+and they are four lines. So: **a summary in `zcli_section` on a terminal, the payload
+unchanged when stdout is not one or when `--json` asks.** The pipe is the test, not a flag
+somebody has to remember, and `config show | jq` reads exactly what it always read.
+
 **Impact** — This is the API. Three fields changed in 0.3.0 and each needed a migration
 note. A payload with a bar in it is a payload somebody parses with a regular expression.
 

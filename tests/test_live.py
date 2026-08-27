@@ -1144,3 +1144,58 @@ def test_a_virtual_machine_too_old_for_data_sets_says_which(live_session, target
         datasets.names(live_session, vm._moId)
     assert "cannot hold data sets" in str(caught.value)
     assert str(datasets.MIN_HARDWARE) in (caught.value.detail or "")
+
+
+@pytest.mark.mutating
+def test_an_export_descriptor_is_one_vcenter_will_take_back(live_session, live_config):
+    """The round trip, on a real vCenter, without moving a byte.
+
+    An export lease is opened, the descriptor is built exactly as `vapps.export` builds it,
+    `CreateImportSpec` is asked whether it would accept it — which is the call that failed
+    on a synced template — and the lease is aborted. No disk is transferred, and nothing on
+    the estate changes.
+
+    Marked mutating because it takes a lease on a VM, which is a lock other work can notice,
+    not because it writes anything.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.vapps import _await_lease, _disk_capacities
+
+    candidates = [row for row in inventory.rows_for(live_session, "vm")
+                  if row.get("runtime.powerState") == "poweredOff"]
+    if not candidates:
+        pytest.skip("no powered-off VM to export from")
+    vm = candidates[0]["obj"]
+
+    lease = vm.ExportVm()
+    try:
+        _await_lease(lease)
+        urls = [device for device in lease.info.deviceUrl if device.disk]
+        if not urls:
+            pytest.skip("that VM has no disks to export")
+        capacities = _disk_capacities(vm, urls)
+        assert all(capacity > 0 for capacity in capacities), capacities
+
+        files = [vim.OvfManager.OvfFile(deviceId=device.key, path=f"probe-{index}.vmdk",
+                                        size=1 << 20, capacity=capacity,
+                                        populatedSize=1 << 20)
+                 for index, (device, capacity) in enumerate(zip(urls, capacities,
+                                                                strict=True))]
+        made = live_session.content.ovfManager.CreateDescriptor(
+            obj=vm, cdp=vim.OvfManager.CreateDescriptorParams(ovfFiles=files, name="probe"))
+        assert not made.error, made.error
+        assert 'ovf:capacity="0"' not in made.ovfDescriptor, (
+            "the descriptor says the disk has no size, which is what made every exported "
+            "OVA unimportable")
+
+        target = inventory.resolve_one(
+            live_session, live_config["target"]["datastore"], "ds")["obj"]
+        pool = inventory.rows_for(live_session, "rp")[0]["obj"]
+        spec = live_session.content.ovfManager.CreateImportSpec(
+            ovfDescriptor=made.ovfDescriptor, resourcePool=pool, datastore=target,
+            cisp=vim.OvfManager.CreateImportSpecParams(entityName="zcli-import-probe"))
+        assert not spec.error, [getattr(e, "msg", str(e)) for e in spec.error]
+    finally:
+        lease.HttpNfcLeaseAbort()

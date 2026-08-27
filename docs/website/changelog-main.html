@@ -464,11 +464,12 @@
       <summary>Everything in Current main branch</summary>
       <div class="relbody"><h3>Added</h3>
 <ul>
-<li><strong><code>network vds list --tree</code> and <code>network vss list --tree</code> show the portgroups on each
+<li>
+<p><strong><code>network vds list --tree</code> and <code>network vss list --tree</code> show the portgroups on each
 switch.</strong> A switch listing is looked at to find out what a switch carries, and that was
 the one thing it could not say. <code>network list --tree</code> is the same tree read from the
 other end — every portgroup, grouped under its switch — and both exist because both
-questions get asked: <em>what is on this switch</em> and <em>where does this portgroup live</em>.
+questions get asked: <em>what is on this switch</em> and <em>where does this portgroup live</em>.</p>
 <ul>
 <li>Matched through the function both switch pages already use, not by inventory path: a
 portgroup lives under <code>/dc/network/</code> wherever its switch is, and what ties them
@@ -481,34 +482,82 @@ of portgroups are facts about a switch, so those columns are blank on a portgrou
 rather than showing <code>—</code>, which would say <em>unknown</em>, or <code>0</code>, which would say <em>none</em>.</li>
 </ul>
 </li>
-<li><strong>The <code>template</code> namespace shows the whole loop, not three reads.</strong> Cataloguing is only
+<li>
+<p><strong>The <code>template</code> namespace shows the whole loop, not three reads.</strong> Cataloguing is only
 half of what that group does: it now shows <code>list --all-envs</code> (a synced column per
 vCenter, which is the fleet answer to <em>where is this</em>), <code>cache</code> before a sync so an OVA
 is downloaded once rather than once per vCenter, <code>sync</code> both bare and with a cluster,
 datastore and network named, <code>refresh</code> for what changed upstream, and the three ways to
 take something away — <code>unsync</code> deletes from the vCenter and keeps the catalog entry, <code>rm</code>
 is the other way round, and <code>cache --purge</code> only frees disk. Plus <code>template inspect &lt;url&gt;</code>, which reads any OVA's descriptor and OVF properties without cataloguing it: a
-ranged read of the archive rather than a download.</li>
-<li><strong><code>vm keys</code> shows what typing at a console actually looks like.</strong> It had one example
+ranged read of the archive rather than a download.</p>
+</li>
+<li>
+<p><strong>The <code>config</code> namespace answers rather than dumps.</strong> Four commands that printed what
+they held and left the reading to you:</p>
+<ul>
+<li><code>config settings</code> is a table — name, value, default, what it will take, what it is —
+grouped under the same headings F10 uses, with the ones you have changed marked and a
+count under the table. <code>config settings &lt;name&gt;</code> prints one of them in full: the
+paragraph explaining why anybody would change it, the range or the choices, and the
+line to run with a value that is not the one already set.</li>
+<li><code>config set</code> takes all four kinds of setting. <code>theme</code> and <code>log-level</code> are words and it
+asked for a number; the two lists had no spelling at all — so F10 could change three
+settings the command line could only print. Lists take a comma list or <code>none</code>, a value
+outside the range is refused <em>with</em> the range rather than silently clamped, and the
+line it prints back is <code>before → after</code>.</li>
+<li><code>config path</code> marks which of the paths are actually there and how big each has got —
+the OVA cache is usually the answer to <em>what is using my disk</em> — and lists the <strong>log
+file</strong>, the one path a bug report needs and the one this command did not print. Each
+line says what lives there.</li>
+<li><code>config show</code> prints a summary on a terminal: the vCenters registered and which is the
+default, the catalog and what is cached, which settings are off their defaults, and
+where the file is. Piped or under <code>--json</code> it is the same redacted JSON it always was,
+so <code>config show | jq</code> is unchanged.</li>
+</ul>
+</li>
+<li>
+<p><strong><code>vm keys</code> shows what typing at a console actually looks like.</strong> It had one example
 and no context; it now shows logging in, running a command with the wait that lets the
 prompt come back, mounting an ISO and listing it, and the <code>vm screenshot</code> that reads the
 answer back — because the console does not print to your terminal. With the two things
 that bite: a password typed on the command line is a password in your shell history
 (<code>--script</code> and <code>--macro</code> keep it out of both), and every run asks first unless <code>-y</code>,
-since a keystroke sent to the wrong VM cannot be taken back.</li>
+since a keystroke sent to the wrong VM cannot be taken back.</p>
+</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
-<li><strong><code>env version --all-envs</code> lines up across environments.</strong> Each block was sized to its
+<li>
+<p><strong>An OVA exported by <code>vm export</code> could not be imported anywhere.</strong> <code>template sync</code> on
+one refused with <em>Line 9: Invalid value '0' for attribute 'capacity' on element 'Disk'</em>,
+and so would vCenter's own deploy wizard: the export passed <code>capacity=0</code> in every
+<code>OvfFile</code>, and <code>CreateDescriptor</code> writes what the caller hands it straight into
+<code>&lt;Disk ovf:capacity=&quot;…&quot;&gt;</code>. Every OVA this tool has ever written has that zero in it. The
+capacity is now read from the VM's own <code>VirtualDisk</code> devices — matched to the lease's
+disks by the moref in each device URL, so a vApp export gives each member its own — and
+<code>populatedSize</code> is the bytes actually written. Proven against a real lease rather than
+reasoned about: the same export, descriptor generated both ways, <code>CreateImportSpec</code> run
+on each — the old one carries that error, the new one none.</p>
+<ul>
+<li>An OVA exported by an earlier version is fixable without re-exporting: the <code>capacity</code>
+attribute is in the <code>.ovf</code> inside the archive, and it is the disk's size in bytes.</li>
+</ul>
+</li>
+<li>
+<p><strong><code>env version --all-envs</code> lines up across environments.</strong> Each block was sized to its
 own rows, so five vCenters produced five alignments and a reader comparing a version down
 the page had to find the column again in each one. Measured across every row now: the
 block that happens to hold the longest hostname sets the column for all of them, which is
 what makes them one table with gaps between the groups rather than five tables that
-happen to be stacked. The same fix the cluster tree had, in the other place it was wrong.</li>
-<li>The examples written inside a command's own docstring are now checked against the command
+happen to be stacked. The same fix the cluster tree had, in the other place it was wrong.</p>
+</li>
+<li>
+<p>The examples written inside a command's own docstring are now checked against the command
 tree, like the ones in the namespace tables and the documentation. Not <em>run</em>: one of them
 writes a screenshot to a path, and a sweep that leaves a file on somebody's machine is
-worse than one that checks a shape.</li>
+worse than one that checks a shape.</p>
+</li>
 </ul>
 </div>
     </details></div></main>

@@ -229,3 +229,75 @@ def test_zbox_property_contract():
     assert [p.key for p in desc.properties] == keys
     assert len(desc.configurable) == 8
     assert desc.with_defaults == [], "zbox ships no defaults; the catalog supplies them all"
+
+
+def test_an_exported_disk_carries_the_capacity_it_actually_has():
+    """The bug this function exists for: every OVA this tool exported was unimportable.
+
+    `CreateDescriptor` writes the file list it is handed straight into the descriptor, so
+    `OvfFile(capacity=0)` — which is what the exporter passed — produced
+    `<Disk ovf:capacity="0" …>`. vCenter then rejects its own output on the way back in:
+    *Line 9: Invalid value '0' for attribute 'capacity' on element 'Disk'*. Exporting
+    worked, the file was complete and the manifest checksummed; the one number that makes
+    it a template was zero, and nothing said so until somebody synced one back.
+    """
+    from types import SimpleNamespace
+
+    from pyVmomi import vim
+
+    from zcli_vsphere.vapps import _disk_capacities
+
+    def disk(bytes_=None, kb=None):
+        made = vim.vm.device.VirtualDisk()
+        if bytes_ is not None:
+            made.capacityInBytes = bytes_
+        if kb is not None:
+            made.capacityInKB = kb
+        return made
+
+    vm = SimpleNamespace(
+        _moId="vm-320",
+        config=SimpleNamespace(hardware=SimpleNamespace(
+            # A NIC in the middle, because a device list is not a list of disks and the
+            # lease's order is the order of the *disks* in it.
+            device=[disk(53687091200), vim.vm.device.VirtualEthernetCard(),
+                    disk(kb=1024)])))
+    urls = [SimpleNamespace(key="/vm-320/ParaVirtualSCSIController0:0", disk=True),
+            SimpleNamespace(key="/vm-320/ParaVirtualSCSIController0:1", disk=True)]
+
+    assert _disk_capacities(vm, urls) == [53687091200, 1024 * 1024], (
+        "capacityInBytes where a build has it, capacityInKB where it does not"
+    )
+
+
+def test_a_vapp_export_gives_each_member_its_own_disk_capacities():
+    """Matched by the moref in the lease's own key rather than by position across the whole
+    list: a vApp leases the disks of several VMs at once, and position alone hands one
+    member's capacity to another member's disk."""
+    from types import SimpleNamespace
+
+    from pyVmomi import vim
+
+    from zcli_vsphere.vapps import _disk_capacities
+
+    def member(moref, *sizes):
+        devices = []
+        for size in sizes:
+            made = vim.vm.device.VirtualDisk()
+            made.capacityInBytes = size
+            devices.append(made)
+        return SimpleNamespace(
+            _moId=moref,
+            config=SimpleNamespace(hardware=SimpleNamespace(device=devices)))
+
+    vapp = SimpleNamespace(vm=[member("vm-1", 10, 20), member("vm-2", 30)])
+    # As a lease lists them: both of the first member's, then the second member's.
+    urls = [SimpleNamespace(key="/vm-1/SCSIController0:0", disk=True),
+            SimpleNamespace(key="/vm-1/SCSIController0:1", disk=True),
+            SimpleNamespace(key="/vm-2/SCSIController0:0", disk=True)]
+
+    assert _disk_capacities(vapp, urls) == [10, 20, 30]
+
+    # And interleaved, which is what a lease may actually hand back.
+    shuffled = [urls[0], urls[2], urls[1]]
+    assert _disk_capacities(vapp, shuffled) == [10, 30, 20]

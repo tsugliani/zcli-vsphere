@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from pathlib import Path
 
 import typer
 from rich.padding import Padding
@@ -337,41 +338,79 @@ def env_info(ctx: typer.Context, name: str = typer.Argument(None)) -> None:
 
 @config_app.command("path")
 def config_path_cmd() -> None:
-    """Print where configuration lives."""
+    """Print where configuration lives, and whether each one is there yet."""
     from .. import log as log_mod
 
-    out = render.console()
-    out.print()
-    for label, path in (
-        ("config", config.config_path()),
+    places = (
+        ("config", config.config_path(), "environments, templates and settings, encrypted"),
         # The generation before the last save. A backup nobody can find is not a backup,
         # and the day it is wanted is a day nobody is reading source: `cp` it over the
         # line above and the environments are back.
-        ("previous", config.previous_path()),
-        ("key", config.key_path()),
-        ("cache", config.cache_dir()),
-        ("index", index.directory()),
+        ("previous", config.previous_path(), "the generation before the last save"),
+        ("key", config.key_path(), "what decrypts the two above — back this up"),
+        ("cache", config.cache_dir(), "staged OVAs, from `template cache`"),
+        ("index", index.directory(), "the cross-environment search index"),
         # The one path a bug report actually needs, and the one this command used to omit.
         # It is also the only one whose location differs per platform, which is exactly why
         # nobody can be expected to know it.
-        ("log", log_mod.log_path()),
-    ):
-        # Nine, not eight: `previous` is eight characters and ran into its own path.
-        out.print(Padding(Text(f"{label:<9}", style="muted") + Text(str(path)), (0, 0, 0, 2)))
+        ("log", log_mod.log_path(), "always on, always DEBUG, rotated at 10 MB"),
+    )
+
+    out = render.console()
     out.print()
+    width = max(len(label) for label, _p, _w in places) + 2
+    # The sizes line up under each other rather than each one starting wherever its path
+    # ended — measured over the paths, the way every other hand-drawn column here is.
+    path_width = render.pad_column([path for _label, path, _what in places], gutter=3)
+    for label, path, what in places:
+        line = Text(f"{label:<{width}}", style="muted")
+        # A path that is not there yet is not a fault — a fresh install has none of them —
+        # but which of them exist is the first thing anybody asks of this list.
+        exists = Path(str(path)).exists()
+        line.append(f"{theme.OK} " if exists else "  ", style="ok")
+        line.append(str(path), style="ink" if exists else "muted")
+        size = _size_of(path) if exists else ""
+        if size:
+            line.pad_right(max(1, path_width - len(str(path))))
+            line.append(size, style=theme.AGE)
+        out.print(Padding(line, (0, 0, 0, 2)))
+        out.print(Padding(Text(f"{'':<{width}}  {what}", style="muted"), (0, 0, 0, 2)))
+    out.print()
+
+
+def _size_of(path) -> str:
+    """How much is there, for the two that grow: the OVA cache and the log."""
+    # `file_size`, not `human_bytes`: a config store is fourteen kilobytes and a log is a
+    # few hundred, and a listing that calls both of them `0 MB` has answered a question
+    # nobody asked.
+    from ..objects import file_size
+
+    where = Path(str(path))
+    try:
+        if where.is_dir():
+            total = sum(item.stat().st_size for item in where.rglob("*") if item.is_file())
+            return file_size(total) if total else ""
+        return file_size(where.stat().st_size)
+    except OSError:
+        return ""
 
 
 @config_app.command("set")
 def config_set(
     key: str = typer.Argument(..., help="setting name, e.g. auto-bars"),
-    value: str = typer.Argument(..., help="on/off, or a number"),
+    value: str = typer.Argument(..., help="on/off, a number, a word, or a comma list"),
 ) -> None:
     """Change a display setting.
 
     The CLI half of F10. Both surfaces read the same stored settings, so a bar width
     pinned here is the width the TUI draws, and vice versa.
+
+    All four kinds of setting are settable from here. Three of them were not: `theme` and
+    `log-level` are words and this asked for a number, and the two lists had no spelling
+    at all — so the pane could change them and the CLI could only watch.
     """
     from ..config import Settings
+    from ..tui.settings import OPTIONS
 
     attr = key.replace("-", "_")
     fields = Settings.model_fields
@@ -381,50 +420,328 @@ def config_set(
             hint="one of: " + ", ".join(f.replace("_", "-") for f in fields),
         )
 
-    if fields[attr].annotation is bool:
+    option = next((entry for entry in OPTIONS if entry.attr == attr), None)
+    allowed = _allowed(attr, fields[attr], option)
+    annotation = fields[attr].annotation
+    if annotation is bool:
         if value.lower() not in _TRUTHY | _FALSY:
             raise UsageError(f"{key} is on or off, not {value!r}")
         parsed: object = value.lower() in _TRUTHY
-    else:
+    elif annotation is int:
         if not value.lstrip("-").isdigit():
             raise UsageError(f"{key} takes a number, not {value!r}")
         parsed = int(value)
+        if option is not None and option.hi and not option.lo <= parsed <= option.hi:
+            # Clamped by the validators anyway, and saying so beats saving 900 and
+            # printing 40 back as though that was what was asked for.
+            raise UsageError(f"{key} is {option.lo}–{option.hi}, not {value}")
+    elif annotation is str:
+        choices = [choice.strip() for choice in allowed.split("|")]
+        if value not in choices:
+            raise UsageError(f"{key} is one of {allowed}, not {value!r}",
+                             hint=f"zcli-vsphere config settings {key}")
+        parsed = value
+    else:
+        # A list: `cl,dc,f` or `none` to empty it. Validated here rather than left to the
+        # field validator, which drops what it does not know without saying so — a typo
+        # would have looked like the setting refusing to take.
+        known = [name.strip() for name in allowed.split(",")]
+        wanted = [] if value.lower() in {"none", ""} else [
+            name.strip() for name in value.split(",") if name.strip()]
+        unknown = [name for name in wanted if name not in known]
+        if unknown:
+            raise UsageError(f"{key} does not know {', '.join(unknown)}",
+                             hint=f"one of: {allowed}   ·   `none` empties it")
+        parsed = wanted
 
     cfg = config.load()
+    before = _shown(getattr(cfg.settings, attr))
     setattr(cfg.settings, attr, parsed)
     # Re-validate rather than trusting the assignment: the field validators are what keep
     # a hand-typed 900 from becoming a 900-cell bar.
     cfg.settings = Settings.model_validate(cfg.settings.model_dump())
     config.save(cfg)
 
+    after = _shown(getattr(cfg.settings, attr))
     out = render.console()
     out.print()
-    out.print(Padding(Text(f"{theme.OK} ", style="ok")
-                      + Text(f"{key} = ", style="muted")
-                      + Text(str(getattr(cfg.settings, attr))), (0, 0, 0, 2)))
+    line = Text(f"{theme.OK} ", style="ok") + Text(f"{key}  ", style="muted")
+    if before == after:
+        line.append(after, style="muted").append("  (unchanged)", style="muted")
+    else:
+        line.append(before, style="muted").append("  →  ", style="muted")
+        line.append(after, style="val")
+    out.print(Padding(line, (0, 0, 0, 2)))
     out.print()
+
+
+# What a setting is called in the pane, for the two whose `Option` is one entry per list
+# member: the TUI draws nine checkboxes headed "expand these by default", and nine rows
+# saying `tree-expanded` here would have been that pane transcribed rather than answered.
+_LISTS = {
+    "tree_expanded": ("Explorer: expand these by default",
+                      "which container types open without a keystroke — everything else "
+                      "opens when you ask it to"),
+    "task_columns": ("Tasks: columns to draw",
+                     "which columns the Tasks view shows, in the view's own order"),
+}
+
+
+def _allowed(attr: str, field, option) -> str:
+    """What `config set` will take for this one. The reason the column is here: the range
+    is checked on the way in, and being told afterwards is being told too late."""
+    from ..objects import EXPANDABLE
+    from ..tui.panes import TaskScreen
+
+    if option is not None and option.choices:
+        return " | ".join(option.choices)
+    if option is not None and option.hi:
+        return f"{option.lo}–{option.hi}"
+    if field.annotation is bool:
+        return "on | off"
+    if field.annotation is int:
+        return "number"
+    if attr == "tree_expanded":
+        return ", ".join(sorted(EXPANDABLE))
+    if attr == "task_columns":
+        return ", ".join(key for key, _header, _get in TaskScreen.COLUMNS)
+    return "text"
+
+
+def _shown(value: object) -> str:
+    """One cell for a value of any of the four kinds a setting can be.
+
+    Lists are joined with a comma *and a space* so the column can wrap between names
+    rather than folding through the middle of one.
+    """
+    if isinstance(value, bool):
+        return f"{theme.ON} on" if value else f"{theme.OFF} off"
+    if isinstance(value, list):
+        return ", ".join(str(item) for item in value) or theme.DASH
+    return str(value)
 
 
 @config_app.command("settings")
-def config_settings() -> None:
-    """Show the display settings and what each one does."""
+def config_settings(
+    name: str = typer.Argument("", help="one setting, or part of its name — in full"),
+) -> None:
+    """List the display settings, or read one of them in full.
+
+    The CLI half of F10, and the same stored settings: what is listed here is what the TUI
+    draws with. The table is one line per setting so the list stays a list; naming one
+    prints what it is for, which is the paragraph the pane shows beside its control.
+    """
+    from ..config import Settings
     from ..tui.settings import OPTIONS
 
     settings = config.load().settings
-    out = render.console()
-    out.print()
+    defaults = Settings()
+    fields = Settings.model_fields
+
+    # One row per *setting*. `OPTIONS` is one entry per control, and the explorer's nine
+    # checkboxes are nine controls over one list — printed straight through, this command
+    # drew `tree-expanded` nine times with the same value beside it.
+    first: dict[str, object] = {}
     for option in OPTIONS:
-        value = getattr(settings, option.attr)
-        shown = ("on" if value else "off") if isinstance(value, bool) else str(value)
-        out.print(Padding(
-            Text(f"{option.attr.replace('_', '-'):<16}", style="muted")
-            + Text(f"{shown:<6}") + Text(option.why, style="muted"), (0, 0, 0, 2)))
+        first.setdefault(option.attr, option)
+
+    wanted = name.replace("-", "_").lower()
+    if wanted and not any(wanted in attr for attr in first):
+        raise UsageError(
+            f"no setting matches {name!r}",
+            hint="one of: " + ", ".join(f.replace("_", "-") for f in fields),
+        )
+
+    def described(attr: str) -> tuple[str, str, str, str, str, str, str]:
+        option = first[attr]
+        label, why = _LISTS.get(attr, (option.label, option.why))
+        value = getattr(settings, attr)
+        default = getattr(defaults, attr)
+        # `auto` is a decision, not an answer: what the terminal was asked and what it
+        # replied are different facts, and the reply is the one somebody reading a colour
+        # they dislike is after.
+        shown = (f"auto ({theme.active()})"
+                 if attr == "theme" and value == "auto" else _shown(value))
+        return (attr.replace("_", "-"), shown, _shown(default) if value != default else "",
+                _allowed(attr, fields[attr], option), label, why, _shown(default))
+
+    out = render.console()
+    if wanted:
+        _one_setting(out, [described(attr) for attr in first if wanted in attr], first)
+        return
+
+    groups: dict[str, list[str]] = {}
+    for attr, option in first.items():
+        groups.setdefault(option.section.split(" · ")[0], []).append(attr)
+
+    rows: list[tuple[str, str, str, str, str, str, str]] = []
+    changed = 0
+    for heading, attrs in groups.items():
+        # The heading is a row of the same table rather than a `print` between tables.
+        # Five separate tables measured their own columns and no two lined up, which is
+        # the one thing a list of settings has to do.
+        rows.append((heading, "", "", "", "", "", ""))
+        for attr in attrs:
+            row = described(attr)
+            rows.append(row)
+            changed += bool(row[2])
+
+    # Three of the five columns have a natural width — a name, a value, a range — and two
+    # of those hold a list of type names that would otherwise take half the terminal. They
+    # are capped and wrap inside the cap; the label takes what is left. `max_width`
+    # throughout, never `width`, which `render.grid` treats as a floor.
+    caps = {1: 22, 2: 22, 3: 26}
+    widths = {column: min(caps.get(column, 999),
+                          max([len(row[column]) for row in rows] + [len(header)]))
+              for column, header in enumerate(("NAME", "VALUE", "DEFAULT", "ALLOWED"))}
+    spare = out.width - 6 - 5 * 2 - sum(widths.values())
+
+    table = render.grid(padding=(0, 2))
+    for column, header in enumerate(("NAME", "VALUE", "DEFAULT", "ALLOWED", "WHAT IT IS")):
+        table.add_column(Text(header, style="muted"), no_wrap=column == 0,
+                         max_width=max(24, spare) if column == 4 else widths[column])
+    for row_name, shown, default, allowed, label, _why, _plain in rows:
+        if not shown and not label:
+            table.add_row(Text(row_name, style="sect"), "", "", "", "")
+            continue
+        table.add_row(
+            Text(row_name, style="ink"),
+            # `val` is the style a changed setting wears in `host settings list` too: the
+            # same question — is this still the shipped answer — asked of this tool rather
+            # than of an ESXi host.
+            Text(shown, style="val" if default else "ink"),
+            Text(default or "", style="muted"),
+            Text(allowed, style="muted"),
+            Text(label, style="muted"),
+        )
+
     out.print()
+    out.print(Padding(table, (0, 0, 0, 2)))
+    out.print()
+    tail = Text("  ", style="muted")
+    tail.append(f"{changed} changed from the default" if changed
+                else "everything is at its default", style="val" if changed else "muted")
+    tail.append("   ·   ", style="muted")
+    tail.append("config settings <name>", style="ink")
+    tail.append(" reads one in full   ·   ", style="muted")
+    tail.append("config set <name> <value>", style="ink")
+    tail.append(" changes one", style="muted")
+    out.print(tail)
+    out.print()
+
+
+def _one_setting(out, matched, first) -> None:
+    """One setting, or the few a partial name matched, the way `info` prints anything.
+
+    The paragraph is why this form exists: the reason a setting is worth changing does not
+    fit a table cell, and the pane on F10 has always shown it beside the control.
+    """
+    blocks = []
+    for name, shown, default, allowed, label, why, plain in matched:
+        attr = name.replace("-", "_")
+        entries = [
+            (Text(name, style="ink"), Text(label, style="muted")),
+            ("now", Text(shown, style="val" if default else "ink")),
+            ("default", Text(plain, style="muted")),
+            ("allowed", Text(allowed, style="muted")),
+        ]
+        if why:
+            entries += [(None, Text(why, style="muted"))]
+        entries += [("change it", Text(f"zcli-vsphere config set {name} ", style="muted")
+                     + Text(_suggested(allowed, plain, shown), style="ink"))]
+        blocks.append((first[attr].section.split(" · ")[0], entries))
+    render.sections(blocks)
+
+
+def _suggested(allowed: str, plain: str, shown: str) -> str:
+    """The value to put in the example line: the other choice, when there are two.
+
+    `config set icons on` when icons are already on is an example of the syntax and
+    nothing else. What somebody reading this row wants is the line that changes it.
+    """
+    choices = [choice.strip() for choice in allowed.split("|")] if "|" in allowed else []
+    if choices:
+        # The stored value, not the rendered one: `theme` renders as `auto (dark)` and
+        # `icons` as `● on`, and neither of those is a word `config set` would take.
+        now = shown.split(" ")[0] if shown.startswith(("●", "○")) is False else shown[2:]
+        now = plain if now not in choices and plain in choices else now
+        return next((choice for choice in choices if choice != now), choices[0])
+    return "<value>"
 
 
 @config_app.command("show")
 def config_show(ctx: typer.Context) -> None:
-    """Print the configuration with secrets redacted."""
+    """What this tool has stored: environments, templates, macros and settings.
+
+    Redacted — passwords and any OVF property whose key says password read `***`.
+
+    On a terminal this is a summary, because the whole file is a few hundred lines of JSON
+    and the questions asked of it are *which vCenters are registered*, *what is the
+    default* and *has anything been changed*. Piped or under `--json` it is that JSON,
+    unchanged and complete: `config show | jq` reads what it always read.
+    """
     from . import state_of
 
-    print(config.export_json(state_of(ctx).cfg, redacted=True))
+    state = state_of(ctx)
+    out = render.console()
+    if state.as_json or not out.is_terminal:
+        print(config.export_json(state.cfg, redacted=True))
+        return
+
+    cfg = state.cfg
+    defaults = config.Settings()
+    changed = [name for name in config.Settings.model_fields
+               if getattr(cfg.settings, name) != getattr(defaults, name)]
+    cached = {path.name for path in config.cache_dir().glob("*")}
+
+    envs = []
+    # The account lines up under the account, not under whichever host happened to be
+    # longest on the line above — measured over the hosts rather than picked.
+    host_width = render.pad_column(
+        [f"{env.host}:{env.port}" if env.port != 443 else env.host
+         for env in cfg.environments.values()], gutter=3)
+    for name, env in cfg.environments.items():
+        host = f"{env.host}:{env.port}" if env.port != 443 else env.host
+        line = Text(host, style="ink")
+        line.pad_right(max(0, host_width - len(host)))
+        # The account, after the host it is an account on. `user@host` reads as an ssh
+        # target and is not one — every user here already has an @ in it.
+        line.append(env.user, style="muted")
+        if name == cfg.default_env:
+            line.append(f"   {theme.OK} default", style="ok")
+        # TLS is deliberately not here: `env list` has a column for it, and a second
+        # place saying it is a second place to keep right.
+        envs.append((Text(name, style=theme.ENV), line))
+
+    templates = []
+    url_width = render.pad_column([tpl.url for tpl in cfg.templates.values()], gutter=3)
+    for name, tpl in cfg.templates.items():
+        # Whole, and wrapped by the section if it has to be. A catalogue URL is the one
+        # thing somebody reads this listing to copy.
+        line = Text(str(tpl.url), style="muted")
+        line.pad_right(max(0, url_width - len(str(tpl.url))))
+        if any(entry.startswith(name) for entry in cached):
+            line.append(f"{theme.OK} cached", style="ok")
+        templates.append((Text(name, style="ink"), line))
+
+    blocks = [
+        ("ENVIRONMENTS", envs or [(None, Text("none registered — `env add`", style="muted"))]),
+        ("TEMPLATES", templates or [(None, Text("none — `template add <url>`", style="muted"))]),
+    ]
+    if cfg.macros:
+        blocks.append(("MACROS", [
+            (Text(name, style="ink"),
+             Text(macro.description or f"{len(macro.items)} keystrokes", style="muted"))
+            for name, macro in cfg.macros.items()]))
+    blocks.append(("SETTINGS", [
+        (Text("changed", style="muted"),
+         Text(", ".join(name.replace("_", "-") for name in changed), style="val")
+         if changed else Text("none — all at their defaults", style="muted")),
+        (Text("read them", style="muted"), Text("zcli-vsphere config settings", style="ink")),
+    ]))
+    blocks.append(("STORED IN", [
+        (Text("file", style="muted"), Text(str(config.config_path()), style="ink")),
+        (Text("whole thing", style="muted"),
+         Text("zcli-vsphere config show --json", style="ink")),
+    ]))
+    render.sections(blocks, width=18)

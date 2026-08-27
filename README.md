@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1754%20unit%20%C2%B7%20103%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1765%20unit%20%C2%B7%20103%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -628,11 +628,18 @@ Locations follow the platform's own conventions, so rather than guess, ask:
 ```console
 $ zcli-vsphere config path
 
-  config    /Users/you/.config/zcli-vsphere/config.enc
-  key       /Users/you/.config/zcli-vsphere/key
-  cache     /Users/you/Library/Caches/zcli-vsphere/ova
-  index     /Users/you/.config/zcli-vsphere/index
-  log       /Users/you/Library/Application Support/zcli-vsphere/zcli-vsphere.log
+  config    ✓ /Users/you/.config/zcli-vsphere/config.enc        8 KB
+              environments, templates and settings, encrypted
+  previous  ✓ /Users/you/.config/zcli-vsphere/config.enc.prev   8 KB
+              the generation before the last save
+  key       ✓ /Users/you/.config/zcli-vsphere/key               44 B
+              what decrypts the two above — back this up
+  cache     ✓ /Users/you/Library/Caches/zcli-vsphere/ova        1003 MB
+              staged OVAs, from `template cache`
+  index     ✓ /Users/you/.config/zcli-vsphere/index             102 KB
+              the cross-environment search index
+  log       ✓ /Users/you/Library/Application Support/zcli-vsphere/zcli-vsphere.log   1 MB
+              always on, always DEBUG, rotated at 10 MB
 ```
 
 | Path | Contents |

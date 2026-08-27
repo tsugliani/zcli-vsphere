@@ -187,3 +187,120 @@ def test_a_boolean_ovf_property_is_written_the_way_vcenter_spells_it():
     text = OvfProperty(key="guestinfo.hostname", label="Hostname", type="string")
     assert text.as_vsphere("true") == "true", "a string is not a boolean"
     assert text.as_vsphere(None) == "" and text.as_vsphere("zbox-01") == "zbox-01"
+
+
+# ── The `config` namespace on the command line ───────────────────────────────
+#
+# Four commands nobody had asserted the *output* of, and the one bug that hid in that:
+# `config settings` walked `OPTIONS`, which is one entry per control, so the explorer's
+# nine checkboxes printed nine `tree-expanded` rows with the same value beside each.
+
+
+def test_every_setting_is_listed_once_however_many_controls_it_has(monkeypatch):
+    """One row per setting, not one per control.
+
+    `tree_expanded` and `task_columns` are lists, and F10 draws a checkbox per member —
+    nine and eight of them. Printed straight through, this command drew the same row nine
+    times, each saying the whole list.
+    """
+    from tests.clirun import invoke
+    from zcli_vsphere.config import Settings
+
+    result, out = invoke(monkeypatch, ["config", "settings"])
+    assert result.exit_code == 0, out
+    for name in Settings.model_fields:
+        shown = name.replace("_", "-")
+        assert out.count(f"\n  {shown} ") + out.count(f"\n  {shown}\n") <= 1, (
+            f"{shown} is listed more than once:\n{out}")
+        assert shown in out, f"{shown} is not listed at all"
+
+
+def test_a_named_setting_prints_what_it_is_for_and_what_it_will_take(monkeypatch):
+    """The list is a list; naming one is where the paragraph and the range live."""
+    from tests.clirun import invoke
+
+    result, out = invoke(monkeypatch, ["config", "settings", "theme"])
+    assert result.exit_code == 0, out
+    assert "auto | dark | light" in out, "what it will take"
+    assert "asks the terminal what colour it is painted" in out.replace("\n", " "), (
+        "and why anyone would change it")
+    # The line to run, with a value that is not the one already set — an example that
+    # changes nothing is an example of the syntax and of nothing else.
+    assert "zcli-vsphere config set theme dark" in out
+
+
+def test_a_name_that_matches_no_setting_says_so(monkeypatch):
+    from tests.clirun import USAGE, invoke
+
+    result, out = invoke(monkeypatch, ["config", "settings", "nonesuch"])
+    assert result.exit_code == USAGE, out
+
+
+def test_config_set_takes_all_four_kinds_of_setting(monkeypatch):
+    """Words and lists were unsettable from the CLI: `theme` and `log-level` are strings
+    and this asked for a number, and neither list had a spelling at all — so F10 could
+    change three settings the command line could only print."""
+    from tests.clirun import OK, USAGE, invoke
+
+    for argv, expected in (
+        (["config", "set", "icons", "off"], False),
+        (["config", "set", "bar-width", "12"], 12),
+        (["config", "set", "theme", "light"], "light"),
+        (["config", "set", "log-level", "DEBUG"], "DEBUG"),
+        (["config", "set", "tree-expanded", "cl,dc"], ["cl", "dc"]),
+    ):
+        result, out = invoke(monkeypatch, argv)
+        assert result.exit_code == OK, out
+        attr = argv[2].replace("-", "_")
+        assert getattr(config.load().settings, attr) == expected, out
+
+    # `none` empties a list, which is the only way to say "expand nothing".
+    invoke(monkeypatch, ["config", "set", "tree-expanded", "none"])
+    assert config.load().settings.tree_expanded == []
+
+    # And a value outside what the setting takes is refused *here*, with the range in the
+    # message. The field validators would clamp it and print back a number nobody asked
+    # for, which reads as the command having silently ignored you.
+    for argv in (["config", "set", "theme", "purple"],
+                 ["config", "set", "bar-width", "900"],
+                 ["config", "set", "tree-expanded", "cl,nope"],
+                 ["config", "set", "log-level", "LOUD"]):
+        result, out = invoke(monkeypatch, argv)
+        assert result.exit_code == USAGE, f"{argv} was accepted:\n{out}"
+
+
+def test_config_show_is_json_when_it_is_read_by_something_else(monkeypatch):
+    """A summary is for a terminal. Piped — which is how `config show | jq` reads it — and
+    under `--json`, it is the whole redacted file, unchanged."""
+    import json
+
+    from tests.clirun import invoke
+
+    config.save(_cfg_with_env())
+    result, out = invoke(monkeypatch, ["config", "show"])
+    assert result.exit_code == 0, out
+    payload = json.loads(out)
+    assert payload["environments"]["zcli-qa"]["password"] == "***", "still redacted"
+    assert payload["settings"], "and still the whole file"
+
+    result, flagged = invoke(monkeypatch, ["--json", "config", "show"])
+    assert json.loads(flagged) == payload
+
+
+def test_config_path_says_which_of_the_paths_are_there(monkeypatch):
+    """It listed where things would live. Which of them exist is the first question asked
+    of that list, and the log — the one path a bug report needs — was not on it."""
+    import re
+
+    from tests.clirun import invoke
+    from zcli_vsphere import log as log_mod
+
+    config.save(_cfg_with_env())
+    result, out = invoke(monkeypatch, ["config", "path"])
+    assert result.exit_code == 0, out
+    # Whitespace squeezed out: a temporary directory under `pytest-of-…` is longer than
+    # the test console is wide, and a path folded across two lines is still the path.
+    flat = re.sub(r"\s+", "", out)
+    for path in (config.config_path(), config.key_path(), log_mod.log_path()):
+        assert re.sub(r"\s+", "", str(path)) in flat, f"{path} is not in:\n{out}"
+    assert "✓" in out, "and the store just saved is marked as being there"

@@ -3783,7 +3783,6 @@ BOUNDED_COLUMNS = {
     "device.macAddress or theme.DASH": "a MAC is seventeen characters",
     "address or theme.DASH": "an IPv4 address is fifteen",
     "step.text": "the probe's own sentences, written in `doctor` and no longer than this",
-    "option.attr.replace('_', '-')": "the settings model's field names, which are in the code",
 }
 
 

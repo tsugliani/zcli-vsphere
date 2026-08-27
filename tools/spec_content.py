@@ -1730,11 +1730,12 @@ $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free -j | jq .
              threshold and <kbd>y</kbd> copying the file's path.""",
              ["log_viewer"],
              """<pre class="term">$ zcli-vsphere config path
-  <span class="m">config  </span> ~/.config/zcli-vsphere/config.enc
-  <span class="m">key     </span> ~/.config/zcli-vsphere/key
-  <span class="m">cache   </span> ~/Library/Caches/zcli-vsphere/ova
-  <span class="m">index   </span> ~/.config/zcli-vsphere/index
-  <span class="m">log     </span> ~/Library/Application Support/zcli-vsphere/zcli-vsphere.log</pre>
+  <span class="m">config  </span> <span class="g">✓</span> ~/.config/zcli-vsphere/config.enc        <span class="m">8 KB</span>
+  <span class="m">previous</span> <span class="g">✓</span> ~/.config/zcli-vsphere/config.enc.prev   <span class="m">8 KB</span>
+  <span class="m">key     </span> <span class="g">✓</span> ~/.config/zcli-vsphere/key               <span class="m">44 B</span>
+  <span class="m">cache   </span> <span class="g">✓</span> ~/Library/Caches/zcli-vsphere/ova        <span class="m">1003 MB</span>
+  <span class="m">index   </span> <span class="g">✓</span> ~/.config/zcli-vsphere/index             <span class="m">102 KB</span>
+  <span class="m">log     </span> <span class="g">✓</span> ~/Library/Application Support/zcli-vsphere/zcli-vsphere.log   <span class="m">1 MB</span></pre>
              <p class="aside">The log sits in the platform's <strong>state</strong> directory —
              <code>~/.local/state</code> on Linux, <code>Application Support</code> on macOS,
              <code>%LOCALAPPDATA%</code> on Windows — deliberately not beside the config, which

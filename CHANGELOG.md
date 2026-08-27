@@ -67,6 +67,27 @@ if it is stale.
   is the other way round, and `cache --purge` only frees disk. Plus `template inspect
   <url>`, which reads any OVA's descriptor and OVF properties without cataloguing it: a
   ranged read of the archive rather than a download.
+- **The `config` namespace answers rather than dumps.** Four commands that printed what
+  they held and left the reading to you:
+  - `config settings` is a table — name, value, default, what it will take, what it is —
+    grouped under the same headings F10 uses, with the ones you have changed marked and a
+    count under the table. `config settings <name>` prints one of them in full: the
+    paragraph explaining why anybody would change it, the range or the choices, and the
+    line to run with a value that is not the one already set.
+  - `config set` takes all four kinds of setting. `theme` and `log-level` are words and it
+    asked for a number; the two lists had no spelling at all — so F10 could change three
+    settings the command line could only print. Lists take a comma list or `none`, a value
+    outside the range is refused *with* the range rather than silently clamped, and the
+    line it prints back is `before → after`.
+  - `config path` marks which of the paths are actually there and how big each has got —
+    the OVA cache is usually the answer to *what is using my disk* — and lists the **log
+    file**, the one path a bug report needs and the one this command did not print. Each
+    line says what lives there.
+  - `config show` prints a summary on a terminal: the vCenters registered and which is the
+    default, the catalog and what is cached, which settings are off their defaults, and
+    where the file is. Piped or under `--json` it is the same redacted JSON it always was,
+    so `config show | jq` is unchanged.
+
 - **`vm keys` shows what typing at a console actually looks like.** It had one example
   and no context; it now shows logging in, running a command with the wait that lets the
   prompt come back, mounting an ISO and listing it, and the `vm screenshot` that reads the
@@ -76,6 +97,19 @@ if it is stale.
   since a keystroke sent to the wrong VM cannot be taken back.
 
 ### Fixed
+
+- **An OVA exported by `vm export` could not be imported anywhere.** `template sync` on
+  one refused with *Line 9: Invalid value '0' for attribute 'capacity' on element 'Disk'*,
+  and so would vCenter's own deploy wizard: the export passed `capacity=0` in every
+  `OvfFile`, and `CreateDescriptor` writes what the caller hands it straight into
+  `<Disk ovf:capacity="…">`. Every OVA this tool has ever written has that zero in it. The
+  capacity is now read from the VM's own `VirtualDisk` devices — matched to the lease's
+  disks by the moref in each device URL, so a vApp export gives each member its own — and
+  `populatedSize` is the bytes actually written. Proven against a real lease rather than
+  reasoned about: the same export, descriptor generated both ways, `CreateImportSpec` run
+  on each — the old one carries that error, the new one none.
+  - An OVA exported by an earlier version is fixable without re-exporting: the `capacity`
+    attribute is in the `.ovf` inside the archive, and it is the disk's size in bytes.
 
 - **`env version --all-envs` lines up across environments.** Each block was sized to its
   own rows, so five vCenters produced five alignments and a reader comparing a version down
