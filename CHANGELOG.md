@@ -126,8 +126,9 @@ if it is stale.
   exception into one bucket; it classifies by the **exit-code family** now, which is the
   contract this tool already keeps: 3 is connection, auth and TLS, 4 is an object that is
   not there. An environment that answered and matched nothing reads
-  `· zcli-qa answered, nothing matched · no object named "Cluster"`, muted and without the
-  fault mark, and the environment is no longer named twice on its own line. When *no*
+  `· zcli-qa answered, nothing matched · no object named "Cluster"` — the environment keeps
+  its colour, because it is the identifier being scanned for, and what separates the two
+  kinds is the mark and the words rather than the absence of one — and the environment is no longer named twice on its own line. When *no*
   environment holds it, the run exits **4** rather than 3 — "no environment answered" was
   the wrong sentence as well as the wrong code. `find`'s fallback to a cached index now
   applies only to the environments that could not answer: searching a two-day-old index

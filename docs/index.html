@@ -29537,8 +29537,9 @@ which sends an operator to check four vCenters that are fine. The fan-out sorted
 exception into one bucket; it classifies by the <strong>exit-code family</strong> now, which is the
 contract this tool already keeps: 3 is connection, auth and TLS, 4 is an object that is
 not there. An environment that answered and matched nothing reads
-<code>· zcli-qa answered, nothing matched · no object named &quot;Cluster&quot;</code>, muted and without the
-fault mark, and the environment is no longer named twice on its own line. When <em>no</em>
+<code>· zcli-qa answered, nothing matched · no object named &quot;Cluster&quot;</code> — the environment keeps
+its colour, because it is the identifier being scanned for, and what separates the two
+kinds is the mark and the words rather than the absence of one — and the environment is no longer named twice on its own line. When <em>no</em>
 environment holds it, the run exits <strong>4</strong> rather than 3 — &quot;no environment answered&quot; was
 the wrong sentence as well as the wrong code. <code>find</code>'s fallback to a cached index now
 applies only to the environments that could not answer: searching a two-day-old index
