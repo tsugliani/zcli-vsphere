@@ -40,7 +40,22 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
-## [Unreleased]
+## [0.3.5] — 2026-08-27
+
+### Breaking
+
+- **`uptime` in `--json` is a number of seconds again, not a `"151:06:24"` string.**
+  `host list` and `host info` are affected; a script reading it as text needs to read it as
+  a number. It is the field's own history rather than a new idea — seconds is what it was
+  before 0.3.1 and what vCenter reports — and the reason it went back is in `design/cli.md`
+  now: a duration is a number of seconds and a size is a number of bytes, because the unit
+  belongs to the field's name rather than to its value. A host reporting no uptime is
+  `null` rather than `0`; never booted and no answer are different facts.
+  `tests/test_json_contract.py` gained a way to declare a break like this — named, with the
+  release and the reason — because the guard that catches an accidental one has to keep
+  catching them, and a deliberate one is a decision somebody made rather than something
+  that happened. It lands in a **patch** release, not a minor: see *Cutting a release*
+  above, which is where that was decided rather than left to be argued at the tag.
 
 ### Added
 
@@ -68,7 +83,6 @@ if it is stale.
   - The host page and `host info -s advanced-settings` show the same answer as
     `--changed`, each setting beside what it was. Both surfaces read one list: it is inside
     the `host.config` the page already fetches, so it costs no round trip.
-
 - **`cluster list --tree` — the hosts under each cluster, and which one HA elected.**
   Asked for as "the cluster, and the host tree, with the primary and secondary": a question
   about a cluster that nothing here answered in one line, since `cluster info` counts hosts
@@ -140,19 +154,6 @@ if it is stale.
   wrong one on a lab, and that both are worth applying at **both layers** — the physical
   hosts, whose near-identical guests are the nested ESXi VMs, and the nested hosts
   themselves.
-
-### Changed
-
-- **CI no longer runs on every push** — this account is over its Actions minutes. The four
-  automatic triggers in `.github/workflows/ci.yml` are commented out rather than deleted,
-  so turning it back on is uncommenting them; `workflow_dispatch` stays, so the suite can
-  still be run from the Actions tab. `release.yml` is left armed: it is thirty-four seconds
-  on a tag against five to six minutes per job on every push, and a tag has to keep
-  publishing its notes from this file. The suite runs locally in forty seconds either way,
-  which is where it was being run anyway.
-
-### Added
-
 - **The design guide as one page, with a number on every rule.** `design/` is three files
   and fourteen hundred lines: the right shape to read beside the code, the wrong one to
   *point at*. `tools/design_guide.py` builds `docs/design.html` from those three files,
@@ -176,6 +177,13 @@ if it is stale.
 
 ### Changed
 
+- **CI no longer runs on every push** — this account is over its Actions minutes. The four
+  automatic triggers in `.github/workflows/ci.yml` are commented out rather than deleted,
+  so turning it back on is uncommenting them; `workflow_dispatch` stays, so the suite can
+  still be run from the Actions tab. `release.yml` is left armed: it is thirty-four seconds
+  on a tag against five to six minutes per job on every push, and a tag has to keep
+  publishing its notes from this file. The suite runs locally in forty seconds either way,
+  which is where it was being run anyway.
 - **One name per kind of thing, and both surfaces read it.** An audit of every `style=` in
   the tool found the same value drawn two ways in fifteen places — a warning **orange in
   the CLI and amber in the TUI**, a moref muted in one and cyan in the other, an available
@@ -211,21 +219,6 @@ if it is stale.
   task stays blue, a portgroup's kind stays one hue, a device keeps the blue-grey, a
   warning is orange and an unrecognised severity is blue.
 
-### Breaking
-
-- **`uptime` in `--json` is a number of seconds again, not a `"151:06:24"` string.**
-  `host list` and `host info` are affected; a script reading it as text needs to read it as
-  a number. It is the field's own history rather than a new idea — seconds is what it was
-  before 0.3.1 and what vCenter reports — and the reason it went back is in `design/cli.md`
-  now: a duration is a number of seconds and a size is a number of bytes, because the unit
-  belongs to the field's name rather than to its value. A host reporting no uptime is
-  `null` rather than `0`; never booted and no answer are different facts.
-  `tests/test_json_contract.py` gained a way to declare a break like this — named, with the
-  release and the reason — because the guard that catches an accidental one has to keep
-  catching them, and a deliberate one is a decision somebody made rather than something
-  that happened. It lands in a **patch** release, not a minor: see *Cutting a release*
-  above, which is where that was decided rather than left to be argued at the tag.
-
 ### Fixed
 
 - **`zcli-vsphere --version` printed a log line under the version.** loguru installs a
@@ -241,6 +234,11 @@ if it is stale.
   tree with 0.3.4 written in it. `__version__` is the answer now, with the distribution as
   the fallback; a wheel has the two in step and an editable install is exactly where they
   drift.
+- **`doctor`'s environment block did not line up.** Six environments, each one string with
+  `·` between parts of different lengths, so nothing lined up down the block and the two
+  longest wrapped. The fields are columns now, measured across the environments there are —
+  what every table in this tool does — and the TLS verdict says `skip` / `verify`, the words
+  `env list` already uses for it, rather than a longer sentence saying the same thing.
 - **`doctor` was one colour.** Six kinds of fact drawn in the same ink, which reads as one
   kind of thing: it now names each of them — a version in the version violet, an
   environment in the amber an environment has everywhere, a TLS mode in the same orange and
@@ -273,8 +271,6 @@ if it is stale.
   the rule is applied once instead, on the classes Typer builds every command from: **an
   indented block is written as it was typed**, and prose is still wrapped. A test walks
   every command that documents an example and asserts each line survives whole.
-
-
 - **Nine colours that were bugs rather than choices.** An IP address and a MAC address were
   drawn with no role at all in two listings; a VLAN was muted in three places against the
   rule that says violet; an environment was ordinary text on four surfaces including the
@@ -290,7 +286,6 @@ if it is stale.
   and a pipe through `cat` lost the fact entirely; its TYPE column says `gone` now. And an
   environment's last-seen age was coloured as a verdict, where every other age in the app
   is muted and the TLS column two cells away is what carries a colour.
-
 - **A tree across environments drew one lab's hosts under another lab's cluster.**
   `cluster list --tree --all-envs` read the children from the *default* session and matched
   them to parents by inventory path — and a path is not unique across vCenters:
@@ -298,7 +293,6 @@ if it is stale.
   timetest's cluster as well as their own, and the two `mgmt-domain-cl01` clusters showed
   none at all. Each environment's children now come from that environment's own session,
   and each child carries the `env` its parent came from in `--json`.
-
 - **An environment was two colours.** The ENV column of a listing drew it in blue and
   `env list` drew it in amber, which is two answers to *what colour is a vCenter* — noticed
   by a reader rather than by a test. Amber everywhere now: the column, `env list`, the
@@ -320,7 +314,6 @@ if it is stale.
   the wrong sentence as well as the wrong code. `find`'s fallback to a cached index now
   applies only to the environments that could not answer: searching a two-day-old index
   behind a live vCenter that has just said it has nothing produces rows it does not have.
-
 - **The test count differed between a laptop and CI, and the README badge went red on a
   number.** The sweep that runs every command line printed in the documentation drops a
   line whose file argument the reader supplies — `datastore files upload ./debian.iso …` —

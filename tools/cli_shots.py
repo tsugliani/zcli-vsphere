@@ -141,6 +141,9 @@ SHOTS: list[tuple] = [
     # The cluster form: every host in one argument, and the line saying whether they agree.
     ("host-settings-cluster", ["host", "settings", "list", "mgmt-domain-cl01",
                                "--filter", "Mem.ShareForceSalting"]),
+    # The cluster with its hosts under it, and which one HA elected — the question this
+    # listing was grown for, and one nothing else in the tool answers in a line.
+    ("cluster-tree", ["cluster", "list", "--tree"]),
     ("host-network", ["host", "info", "esxi11.zcli-qa.zpod.io",
                       "-s", "network-topology, vmkernel-ports"]),
     ("ds-info", ["datastore", "info", "NFS-01"]),

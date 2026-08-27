@@ -75,6 +75,73 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.5",
+        date="2026-08-27",
+        headline="A host's advanced settings can be read and written, a cluster draws the "
+                 "hosts in it with the HA primary marked, and every colour in the app is "
+                 "named after the thing it draws rather than the hue it happens to be.",
+        highlights=(
+            Case(
+                slug="rel-035-settings",
+                title="A host's advanced settings, against the defaults they came from",
+                prose="""<code>esxcli system settings advanced list</code> without an ssh
+                session. The default column is the whole point: a thousand current values
+                answer nothing on their own, and beside the defaults they answer what
+                somebody changed. <code>--changed</code> is then the fifteen that are not
+                stock, and naming a <strong>cluster</strong> answers the other half of the
+                question — whether the hosts in it agree.<br><br>Writing one types the value
+                from the key&#x27;s declared type before it is sent, refuses a number
+                outside the declared range with the range, and says <em>already</em> rather
+                than writing a value a host holds. There is no <code>add</code> and no
+                <code>rm</code>: the catalogue is fixed by the ESXi build.""",
+                cli="host-settings-mem",
+                tui="detail_screen_host_maintenance",
+                command="zcli-vsphere host settings list esxi11.zcli-qa.zpod.io --filter Mem.Share",
+                note="Amber marks the value that is not the default — the palette's own "
+                     "word for amber is *a value you set*.",
+            ),
+            Case(
+                slug="rel-035-cluster-tree",
+                title="A cluster, its hosts, and the one HA elected",
+                prose="""<code>cluster info</code> counts hosts without naming the master,
+                <code>host list</code> does not say which cluster a host is in, and neither
+                says who won the election. <code>cluster list --tree</code> is all three in
+                one line each: <code>*</code> amber for the primary, <code>-</code> violet
+                for the secondaries, <code>!</code> orange for a host HA cannot account for
+                — the marks the cluster page has always drawn, now read by both surfaces
+                from one table.<br><br>Across several vCenters it is one table with the
+                environment as its first column, and a blank line before each cluster,
+                because two clusters of the same name in one vCenter is a real
+                arrangement.""",
+                cli="cluster-tree",
+                tui="detail_screen_cluster",
+                command="zcli-vsphere cluster list --tree",
+                note="VMS is summed from the hosts — vCenter&#x27;s cluster summary counts "
+                     "hosts and nothing about what is running.",
+            ),
+            Case(
+                slug="rel-035-colour",
+                title="Every colour named after the thing it draws",
+                prose="""An audit of every <code>style=</code> in the tool found the same
+                value drawn two ways in fifteen places: a warning orange in the CLI and
+                amber in the TUI, a moref muted in one surface and cyan in the other, an
+                available update green in three files and orange in two, three alarm
+                severity tables that disagreed about two of their four
+                values.<br><br>Each was a call site picking a hue instead of naming a thing.
+                <code>theme.py</code> now holds <em>semantic</em> roles beside the palette
+                ones — <code>theme.ENV</code>, <code>theme.MOREF</code>,
+                <code>theme.PROTOCOL</code>, <code>theme.FREE_SPACE</code> — derived from
+                the palette, so both surfaces follow and re-tuning the whole app is one
+                block in one file.""",
+                cli="ds-list",
+                tui="datastore_list",
+                command="zcli-vsphere datastore list",
+                note="Free space is a ramp now: green at the top, amber at half, orange "
+                     "from a quarter down, red at the last twentieth.",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.4",
         date="2026-08-26",
         headline="A file can be deleted from a datastore, a vApp takes its VMs with it, and "

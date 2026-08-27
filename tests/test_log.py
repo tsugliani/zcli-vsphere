@@ -369,10 +369,15 @@ def _doctor(monkeypatch, tmp_path, capsys, **kw) -> str:
 def test_doctor_never_prints_a_credential(monkeypatch, tmp_path, capsys):
     """The whole value of one paste-able block is that it can be pasted without reading
     it first. Anything that has to be checked before sharing is not that."""
+    from zcli_vsphere import theme
+
     printed = _doctor(monkeypatch, tmp_path, capsys)
 
     assert "hunter2-the-password" not in printed
-    assert "credential stored" in printed, "whether one exists is still worth reporting"
+    # Whether one exists is still worth reporting — as a mark and the word, since a block
+    # of six environments is read down a column rather than along a sentence.
+    assert "credential" in printed, "whether one exists is still worth reporting"
+    assert f"{theme.OK} credential" in printed or f"{theme.FAIL} no credential" in printed
 
 
 def test_doctor_reports_what_a_bug_report_needs(monkeypatch, tmp_path, capsys):

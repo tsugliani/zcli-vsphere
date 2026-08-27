@@ -43,24 +43,28 @@ def _versioned(value: str) -> Text:
     return Text(value, style="crit" if value == "MISSING" else theme.VERSION)
 
 
-def _env_line(env) -> Text:
-    """One environment, with each fact in the colour that kind of fact has.
+def _env_line(env, widths: tuple[int, int]) -> Text:
+    """One environment, in columns, with each fact in the colour that kind of fact has.
 
-    It was one muted-to-ink string. The parts are not one kind of thing: a hostname is a
-    value, a TLS mode is a verdict — the same one `env list` draws in orange and green — an
-    API version is a version, and a stored credential is the one fact on the line somebody
-    is checking for. Reading it meant reading all of it.
+    It was one muted-to-ink string with `·` between the parts, and the parts are different
+    lengths — so six environments made six ragged lines with nothing lining up down the
+    block, and the two longest wrapped. The fields are columns now, measured across the
+    environments there are, which is what every table in this tool does.
+
+    They are not one kind of thing either: a hostname is a value, a TLS mode is a verdict —
+    `skip` and `verify`, the words `env list` already uses for it — an API version is a
+    version, and a credential is the one fact on the line somebody is checking for.
     """
-    line = Text(f"{env.host}:{env.port}", style="ink")
-    line.append(" · ", style="muted")
-    line.append(env.user, style="muted")
-    line.append(" · tls ", style="muted")
-    line.append("skipped" if env.insecure else "verified",
+    host_w, user_w = widths
+    line = Text(f"{env.host}:{env.port}".ljust(host_w), style="ink")
+    line.append("  ")
+    line.append(env.user.ljust(user_w), style="muted")
+    line.append("  ")
+    line.append(f"{'skip' if env.insecure else 'verify':<7}",
                 style="warn" if env.insecure else "ok")
-    line.append(" · api ", style="muted")
-    line.append(env.api_version or "?", style=theme.VERSION)
-    line.append(" · credential ", style="muted")
-    line.append("stored" if env.password else "MISSING",
+    line.append(f"{env.api_version or '?':<9}", style=theme.VERSION)
+    line.append(f"{theme.OK} credential" if env.password
+                else f"{theme.FAIL} no credential",
                 style="ok" if env.password else "crit")
     return line
 
@@ -175,7 +179,12 @@ def _config_rows(cfg) -> list[tuple[str, str, Text | None]]:
         ("templates", str(len(cfg.templates)), None),
         ("macros", str(len(cfg.macros)), None),
     ]
-    for env in cfg.environments.values():
+    # Measured over the environments there are, not a number picked here: a lab called
+    # `vcenter-01.prod-site.example` is a real hostname and so is `vcsa.lab`.
+    envs = list(cfg.environments.values())
+    widths = (max((len(f"{e.host}:{e.port}") for e in envs), default=0),
+              max((len(e.user or "") for e in envs), default=0))
+    for env in envs:
         # Host and user, never the password — and "stored" rather than any part of it,
         # because a report should not need to be read before it is pasted.
         rows.append((
@@ -185,7 +194,7 @@ def _config_rows(cfg) -> list[tuple[str, str, Text | None]]:
             f"{env.host}:{env.port} · {env.user} · tls "
             f"{'skipped' if env.insecure else 'verified'} · api {env.api_version or '?'}"
             f" · credential {'stored' if env.password else 'MISSING'}",
-            _env_line(env),
+            _env_line(env, widths),
         ))
     return rows
 

@@ -6608,9 +6608,12 @@ def test_the_doctor_draws_each_kind_of_fact_in_its_own_colour(monkeypatch):
                 theme=theme.RICH_THEME, force_terminal=True).print(text)
         return buffer.getvalue()
 
-    lab, prod = styles(_env_line(insecure)), styles(_env_line(verified))
+    lab, prod = styles(_env_line(insecure, (20, 8))), styles(_env_line(verified, (20, 8)))
     assert theme.ORANGE.lstrip("#") in _rgb(lab), "tls skipped is the warning colour"
     assert theme.GREEN.lstrip("#") in _rgb(prod), "tls verified is the ok colour"
+    # And in columns, measured across the environments: it was one ragged string per row
+    # with `·` between the parts, and nothing lined up down a block of six.
+    assert "  " in lab.strip(), "the fields are padded into columns"
     assert theme.VERSION.lstrip("#") in _rgb(lab), "the api version is a version"
     assert theme.RED.lstrip("#") in _rgb(prod), "a credential that is not stored is loud"
 
