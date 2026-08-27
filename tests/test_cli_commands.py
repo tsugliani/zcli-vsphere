@@ -6252,3 +6252,102 @@ def test_only_the_listings_with_a_tree_offer_the_flag():
     assert "--tree" in options_of("network", "list")
     assert "--tree" not in options_of("host", "list")
     assert "--tree" not in options_of("datastore", "list")
+
+
+def _tree_state(as_json=False, captured=None):
+    """A `state` with one session per environment name, for driving `_print_children`."""
+    class State:
+        long = False
+        moref = False
+
+        def __init__(self):
+            self.as_json = as_json
+
+        def session(self, name=None):
+            return name or "a"
+
+    return State()
+
+
+def _two_environments(monkeypatch):
+    """Two vCenters whose clusters live at the *same inventory path*, which is the case
+    that broke: `/Datacenter/host/Cluster` exists in more than one of them."""
+    from zcli_vsphere import inventory
+
+    hosts = {
+        "a": [{"name": "a-esxi1", "moref": "host-1", "tag": "h",
+               "path": "/dc/host/Cluster/a-esxi1", "vm": [1, 2],
+               "runtime.dasHostState.state": "master"},
+              {"name": "a-esxi2", "moref": "host-2", "tag": "h",
+               "path": "/dc/host/Cluster/a-esxi2", "vm": [3],
+               "runtime.dasHostState.state": "connectedToMaster"}],
+        "b": [{"name": "b-esxi1", "moref": "host-1", "tag": "h",
+               "path": "/dc/host/Cluster/b-esxi1", "vm": [],
+               "runtime.dasHostState.state": "master"}],
+    }
+    monkeypatch.setattr(inventory, "rows_for", lambda session, tag: hosts.get(session, []))
+    return [
+        {"name": "Cluster", "moref": "domain-c1", "tag": "cl",
+         "path": "/dc/host/Cluster", "_env": "a"},
+        {"name": "Cluster", "moref": "domain-c1", "tag": "cl",
+         "path": "/dc/host/Cluster", "_env": "b"},
+    ]
+
+
+def test_a_tree_reads_each_environments_children_from_that_environment(monkeypatch):
+    """Reported against `cluster list --tree --all-envs`: one lab's hosts were drawn under
+    another lab's cluster, three times over, and the cluster whose hosts were real showed
+    none of them.
+
+    The children were read from the *default* session and matched to parents by inventory
+    path — and a path is not unique across vCenters. `/Datacenter/host/Cluster/` exists in
+    two of these labs.
+    """
+    from zcli_vsphere import render
+    from zcli_vsphere.cli.inv_cmds import _print_children
+    from zcli_vsphere.objects import TYPES
+
+    clusters = _two_environments(monkeypatch)
+    payload = []
+    monkeypatch.setattr(render, "print_json", lambda data: payload.extend(data))
+
+    _print_children(_tree_state(as_json=True), TYPES["cl"], clusters, "h", summary="2 clusters")
+
+    hosts = [row for row in payload if row["depth"] == 1]
+    assert [row["name"] for row in hosts] == ["a-esxi1", "a-esxi2", "b-esxi1"]
+    # Every child says which vCenter it came from, the way every other row does.
+    assert [row["env"] for row in hosts] == ["a", "a", "b"]
+    assert [row["ha_role"] for row in hosts] == [
+        "master", "connectedToMaster", "master"]
+
+
+def test_a_tree_across_environments_is_one_table_each(monkeypatch):
+    """Six clusters from four vCenters in one table, with a tree under some of them, is a
+    shape nobody can read — and the count line is the only thing that said which was
+    which."""
+    import io
+
+    from rich.console import Console
+
+    from zcli_vsphere import render
+    from zcli_vsphere.cli.inv_cmds import _print_children
+    from zcli_vsphere.objects import TYPES
+
+    clusters = _two_environments(monkeypatch)
+    buffer = io.StringIO()
+    monkeypatch.setattr(render, "console",
+                        lambda **_kw: Console(file=buffer, width=120, no_color=True,
+                                              highlight=False))
+
+    _print_children(_tree_state(), TYPES["cl"], clusters, "h", summary="2 clusters")
+    out = buffer.getvalue()
+
+    # Rich pads a line to the console width, so a heading is its name and then spaces.
+    headings = [line.strip() for line in out.splitlines() if line.strip() in ("a", "b")]
+
+    assert out.count("NAME") == 2, "one table per environment"
+    assert headings == ["a", "b"], "each table says which vCenter it is from"
+    assert out.index("a-esxi1") < out.index("b-esxi1")
+    # And the hosts of one are nowhere near the other's heading.
+    first, second = out.split("\n  b ", 1) if "\n  b " in out else out.split("\n  b\n", 1)
+    assert "b-esxi1" not in first and "a-esxi1" not in second

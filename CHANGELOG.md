@@ -77,6 +77,10 @@ if it is stale.
   - The listing gains **VMS** and **UPTIME**. A cluster's VM total is summed from its hosts
     because vCenter's cluster summary does not carry one; a host's is its own count, and
     uptime is a host fact that is blank on the cluster row.
+  - **One table per environment** when a run spans several, each under the name of the
+    vCenter it came from. Six clusters from four vCenters in one table with a tree under
+    some of them is a shape nobody can read, and the count line was the only thing saying
+    which was which.
   - `--tree --json` answers with each row through its *own* type — a host under a cluster
     is a host — plus `depth`, and `ha_role` carrying the state vSphere reports (`master`,
     `connectedToMaster`) rather than the mark drawn beside it.
@@ -136,6 +140,14 @@ if it is stale.
   which is where it was being run anyway.
 
 ### Fixed
+
+- **A tree across environments drew one lab's hosts under another lab's cluster.**
+  `cluster list --tree --all-envs` read the children from the *default* session and matched
+  them to parents by inventory path — and a path is not unique across vCenters:
+  `/Datacenter/host/Cluster/` exists in more than one. So cloud's three hosts appeared under
+  timetest's cluster as well as their own, and the two `mgmt-domain-cl01` clusters showed
+  none at all. Each environment's children now come from that environment's own session,
+  and each child carries the `env` its parent came from in `--json`.
 
 - **A vCenter that answered was being called unreachable.** `host list --cluster Cluster
   --all-envs` ended with `! zcli-qa unreachable · no object named "Cluster" on zcli-qa` for

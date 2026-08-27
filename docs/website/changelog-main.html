@@ -1149,6 +1149,10 @@ the cluster's or inventing a zero.</li>
 <li>The listing gains <strong>VMS</strong> and <strong>UPTIME</strong>. A cluster's VM total is summed from its hosts
 because vCenter's cluster summary does not carry one; a host's is its own count, and
 uptime is a host fact that is blank on the cluster row.</li>
+<li><strong>One table per environment</strong> when a run spans several, each under the name of the
+vCenter it came from. Six clusters from four vCenters in one table with a tree under
+some of them is a shape nobody can read, and the count line was the only thing saying
+which was which.</li>
 <li><code>--tree --json</code> answers with each row through its <em>own</em> type — a host under a cluster
 is a host — plus <code>depth</code>, and <code>ha_role</code> carrying the state vSphere reports (<code>master</code>,
 <code>connectedToMaster</code>) rather than the mark drawn beside it.</li>
@@ -1220,6 +1224,15 @@ which is where it was being run anyway.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
+<li>
+<p><strong>A tree across environments drew one lab's hosts under another lab's cluster.</strong>
+<code>cluster list --tree --all-envs</code> read the children from the <em>default</em> session and matched
+them to parents by inventory path — and a path is not unique across vCenters:
+<code>/Datacenter/host/Cluster/</code> exists in more than one. So cloud's three hosts appeared under
+timetest's cluster as well as their own, and the two <code>mgmt-domain-cl01</code> clusters showed
+none at all. Each environment's children now come from that environment's own session,
+and each child carries the <code>env</code> its parent came from in <code>--json</code>.</p>
+</li>
 <li>
 <p><strong>A vCenter that answered was being called unreachable.</strong> <code>host list --cluster Cluster --all-envs</code> ended with <code>! zcli-qa unreachable · no object named &quot;Cluster&quot; on zcli-qa</code> for
 four environments that were up, had answered, and simply have no cluster by that name —

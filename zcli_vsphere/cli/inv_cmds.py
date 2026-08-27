@@ -350,17 +350,37 @@ def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: s
     hosts is the case it was written for — `cluster list --tree` — and the arrangement is
     the same one every tree in this tool uses: the stem and the name share a column, so
     everything after them lines up.
-    """
-    session = state.session()
-    children = inventory.rows_for(session, child_tag)
 
-    ordered: list[tuple[int, dict]] = []
+    **One environment at a time, always.** Reported against `--all-envs`: the children were
+    read from the *default* session and matched to parents by inventory path, and a path is
+    not unique across vCenters — `/Datacenter/host/Cluster/` exists in two of them. So one
+    lab's hosts were drawn under another lab's cluster, three times over, and the cluster
+    whose hosts were real showed none. Each environment's children now come from that
+    environment's own session, and when a run spans several the tables are separated by a
+    heading naming which vCenter each is from: one table with six clusters from four
+    vCenters and a tree under some of them is a shape nobody can read.
+    """
+    groups: dict[str, list[dict]] = {}
     for row in rows:
-        ordered.append((0, row))
-        under = f"{str(row.get('path', '')).rstrip('/')}/"
-        ordered.extend(
-            (1, child) for child in children
-            if under != "/" and str(child.get("path", "")).startswith(under))
+        groups.setdefault(row.get("_env", ""), []).append(row)
+    several = len(groups) > 1
+
+    ordered_by_env: list[tuple[str, list[tuple[int, dict]]]] = []
+    for env, parents in groups.items():
+        session = state.session(env) if env else state.session()
+        children = inventory.rows_for(session, child_tag)
+        ordered: list[tuple[int, dict]] = []
+        for row in parents:
+            ordered.append((0, row))
+            under = f"{str(row.get('path', '')).rstrip('/')}/"
+            if under == "/":
+                continue
+            for child in children:
+                if str(child.get("path", "")).startswith(under):
+                    # The child belongs to the environment its parent came from, and the
+                    # payload says so for the same reason every other row does.
+                    ordered.append((1, dict(child, _env=env) if env else child))
+        ordered_by_env.append((env, ordered))
 
     if state.as_json:
         # Each row through its *own* type, the way `ls --tree --json` answers: a host under
@@ -368,34 +388,40 @@ def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: s
         # `ha_role` is added because it is the thing the tree was drawn for and no host
         # column carries it — a value, never the mark drawn beside it.
         payload = []
-        for level, row in ordered:
-            item = {**render.json_row(TYPES[row["tag"]], row), "depth": level}
-            if row.get("tag") == "h":
-                item["ha_role"] = objects._g(row, "runtime.dasHostState.state", None) or None
-            payload.append(item)
+        for _env, ordered in ordered_by_env:
+            for level, row in ordered:
+                item = {**render.json_row(TYPES[row["tag"]], row), "depth": level}
+                if row.get("tag") == "h":
+                    item["ha_role"] = objects._g(row, "runtime.dasHostState.state", None) or None
+                payload.append(item)
         render.print_json(payload)
         return
 
     out = render.console()
     out.print()
-    if not ordered:
+    if not any(ordered for _env, ordered in ordered_by_env):
         out.print(Padding(Text("nothing to show", style="muted"), (0, 0, 1, 2)))
         return
 
-    stems = render.tree_prefixes([level for level, _row in ordered], indent="")
-    drawn = []
-    for (level, row), stem in zip(ordered, stems, strict=True):
-        copy = dict(row)
-        copy["name"] = f"{stem}{row.get('name', '?')}" if level else row.get("name", "?")
-        if level:
-            copy.update(_as_a_cluster_row(row))
-        drawn.append(copy)
+    for env, ordered in ordered_by_env:
+        if not ordered:
+            continue
+        if several:
+            out.print(Padding(Text(env or "?", style="info"), (0, 0, 0, 2)))
+        stems = render.tree_prefixes([level for level, _row in ordered], indent="")
+        drawn = []
+        for (level, row), stem in zip(ordered, stems, strict=True):
+            copy = dict(row)
+            copy["name"] = f"{stem}{row.get('name', '?')}" if level else row.get("name", "?")
+            if level:
+                copy.update(_as_a_cluster_row(row))
+            drawn.append(copy)
+        out.print(Padding(render.table(spec, drawn, long=state.long, moref=state.moref),
+                          (0, 0, 1 if several else 0, 2)))
 
-    out.print(Padding(render.table(spec, drawn, long=state.long, moref=state.moref),
-                      (0, 0, 0, 2)))
     line = objects.marker(spec.tag)
     line.append(summary, style="muted")
-    out.print(Padding(line, (1, 0, 1, 2)))
+    out.print(Padding(line, (0 if several else 1, 0, 1, 2)))
 
 
 def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
