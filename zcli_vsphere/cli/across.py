@@ -16,6 +16,32 @@ from ..log import mod
 log = mod("cli")
 
 
+# What went wrong for one environment, in the two kinds that read completely differently
+# to an operator. Reported: `host list --cluster Cluster --all-envs` said
+# `! zcli-qa unreachable · no object named "Cluster" on zcli-qa` — and zcli-qa was up, had
+# answered, and simply has no cluster by that name. A listing that calls a healthy vCenter
+# unreachable is telling somebody to go and check a vCenter that is fine.
+#
+# The classifier is the exit-code family, which is the contract this tool already keeps:
+# 3 is connection, auth and TLS — the family worth retrying — and 4 is an object that is
+# not there. Anything else, and anything that is not one of ours, is reported as the
+# failure it is rather than sorted into a bucket it might not belong in.
+UNREACHABLE = "unreachable"
+ABSENT = "absent"
+REFUSED = "refused"
+
+
+def _kind_of(exc) -> str:
+    from ..errors import ZcliError
+
+    code = getattr(exc, "exit_code", None) if isinstance(exc, ZcliError) else None
+    if code == 4:
+        return ABSENT
+    if code == 3 or code is None:
+        return UNREACHABLE
+    return REFUSED
+
+
 def across(state, names: list[str], gather):
     """Run one environment's listing against each of several, and say which refused.
 
@@ -24,6 +50,10 @@ def across(state, names: list[str], gather):
     under an empty table would be worse than the error. Across several it is a warning,
     because three environments answering is a useful listing and the fourth being down is
     a fact to state beside it rather than instead of it.
+
+    Returns `(rows, total, problems)`, where a problem is `(name, why, kind)` — see
+    `_kind_of`. An environment that answered and had nothing matching is not a failure of
+    that environment, and saying so was the bug this shape exists to fix.
     """
     if len(names) < 2:
         # No names is the ordinary run: one environment, resolved as it always was.
@@ -32,15 +62,20 @@ def across(state, names: list[str], gather):
 
     collected: list[dict] = []
     total = 0
-    unreachable: list[tuple[str, str]] = []
+    problems: list[tuple[str, str, str]] = []
     for name in names:
         try:
             rows, seen = gather(state.session(name))
         except Exception as exc:  # noqa: BLE001 - one environment must not end the run
             from ..errors import ZcliError
 
-            log.warning(f"{name} unreachable: {exc}")
-            unreachable.append((name, exc.message if isinstance(exc, ZcliError) else str(exc)))
+            kind = _kind_of(exc)
+            why = exc.message if isinstance(exc, ZcliError) else str(exc)
+            # The environment is already the subject of the line this ends up on, so a
+            # message that names it again reads as though two of them were involved.
+            why = why.removesuffix(f" on {name}")
+            log.warning(f"{name} {kind}: {exc}")
+            problems.append((name, why, kind))
             continue
         for row in rows:
             # Under a name that no column can collide with, the same way tags travel.
@@ -53,30 +88,59 @@ def across(state, names: list[str], gather):
         collected += rows
         total += seen
 
-    if unreachable and not collected:
+    if problems and not collected:
+        detail = " · ".join(f"{name}: {why}" for name, why, _kind in problems)
+        if all(kind == ABSENT for _name, _why, kind in problems):
+            # Every vCenter answered and none of them holds it. That is exit 4, the same
+            # code the one-environment run gives — not 3, which means *go and look at your
+            # connection* and would send somebody to check four vCenters that are up.
+            from ..errors import NotFound
+
+            raise NotFound(
+                f"nothing matching on any of {len(problems)} environments",
+                detail=detail,
+                hint="zcli-vsphere --all-envs cluster list",
+            )
         from ..errors import ConnectionFailed
 
         raise ConnectionFailed(
             "no environment answered",
-            detail=" · ".join(f"{name}: {why}" for name, why in unreachable),
+            detail=detail,
             hint="zcli-vsphere env list",
         )
-    return collected, total, unreachable
+    return collected, total, problems
 
 
-def report_unreachable(unreachable: list[tuple[str, str]]) -> None:
+def report_unreachable(problems) -> None:
     """Named beside the table, not swallowed: a listing missing an environment looks
     complete, and the operator has to be told which one is absent from it.
+
+    Two shapes on the line, because two things happened. A vCenter that could not be
+    reached gets `!` and the word — it is a fault, and something has to be done about it.
+    A vCenter that answered and had nothing matching gets a muted `·` and says so: it is
+    the same answer as an empty table, reported per environment because the table is
+    shared. Marking that as a fault is what sent an operator to check a vCenter that was
+    fine.
+
+    Accepts `(name, why)` as well as `(name, why, kind)`: `find` builds its own list of
+    environments it fell back to an index for, and those are all the first kind.
 
     On stderr, because under `--json` stdout is a payload someone is piping into jq and a
     warning printed into it turns a partial answer into an unparseable one.
     """
-    if not unreachable:
+    if not problems:
         return
     out = render.err_console()
-    for name, why in unreachable:
-        line = Text("  ! ", style="warn")
-        line.append(f"{name} ", style="bold")
-        line.append(f"unreachable · {why}", style="muted")
+    for problem in problems:
+        name, why = problem[0], problem[1]
+        kind = problem[2] if len(problem) > 2 else UNREACHABLE
+        if kind == ABSENT:
+            line = Text("  · ", style="muted")
+            line.append(f"{name} ", style="bold")
+            line.append(f"answered, nothing matched · {why}", style="muted")
+        else:
+            line = Text("  ! ", style="warn")
+            line.append(f"{name} ", style="bold")
+            line.append(f"{kind} · {why}", style="muted")
         out.print(line)
     out.print()

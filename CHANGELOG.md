@@ -119,6 +119,20 @@ if it is stale.
 
 ### Fixed
 
+- **A vCenter that answered was being called unreachable.** `host list --cluster Cluster
+  --all-envs` ended with `! zcli-qa unreachable · no object named "Cluster" on zcli-qa` for
+  four environments that were up, had answered, and simply have no cluster by that name —
+  which sends an operator to check four vCenters that are fine. The fan-out sorted every
+  exception into one bucket; it classifies by the **exit-code family** now, which is the
+  contract this tool already keeps: 3 is connection, auth and TLS, 4 is an object that is
+  not there. An environment that answered and matched nothing reads
+  `· zcli-qa answered, nothing matched · no object named "Cluster"`, muted and without the
+  fault mark, and the environment is no longer named twice on its own line. When *no*
+  environment holds it, the run exits **4** rather than 3 — "no environment answered" was
+  the wrong sentence as well as the wrong code. `find`'s fallback to a cached index now
+  applies only to the environments that could not answer: searching a two-day-old index
+  behind a live vCenter that has just said it has nothing produces rows it does not have.
+
 - **The test count differed between a laptop and CI, and the README badge went red on a
   number.** The sweep that runs every command line printed in the documentation drops a
   line whose file argument the reader supplies — `datastore files upload ./debian.iso …` —

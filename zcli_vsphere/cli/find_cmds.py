@@ -257,10 +257,18 @@ def find_cmd(
         flat = [row for rows in found.values() for row in rows]
         return flat, len(flat)
 
-    rows, _total, unreachable = _across(state, names, gather)
+    rows, _total, problems = _across(state, names, gather)
     # An environment that would not answer still has its index on disk, and a photograph
     # of it is worth more than a silence: the age travels with every row so nobody reads
     # a two-day-old answer as a live one.
+    #
+    # Only the ones that could not answer. An environment that answered and had nothing
+    # matching has told you the truth about itself, and searching a two-day-old index
+    # behind that answer would produce rows the live vCenter has just said it does not
+    # have.
+    from .across import ABSENT
+
+    unreachable = [(name, why) for name, why, kind in problems if kind != ABSENT]
     rows += _from_indexes([name for name, _why in unreachable], pattern, type_)
     grouped: dict[str, list[dict]] = {}
     for row in rows:
@@ -283,8 +291,9 @@ def find_cmd(
             # the fixed group order.
             grouped = {tag: found[:limit] for tag, found in grouped.items()}
         _find_grouped(state, grouped, envs=len(names) > 1)
-        _report_unreachable([(name, f"{why} — searched its index instead")
-                             for name, why in unreachable])
+        _report_unreachable(
+            [(name, f"{why} — searched its index instead") for name, why in unreachable]
+            + [(name, why, kind) for name, why, kind in problems if kind == ABSENT])
         return
 
     keys = field_table.parse_keys(fields_, type_ or "", rows) if fields_ \

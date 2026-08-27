@@ -6021,3 +6021,102 @@ def test_only_the_listings_a_cluster_holds_offer_the_option():
     for path in (("datastore", "list"), ("network", "list"), ("cluster", "list")):
         assert "--cluster" not in options_of(*path), path
     assert set(CLUSTERABLE) == {"h", "vm", "tpl", "rp", "va"}
+
+
+# ── what a fan-out says about an environment that did not contribute ─────────
+
+
+def _fanned(problems):
+    """`report_unreachable`'s output for a list of problems, as text."""
+    import io
+
+    from rich.console import Console
+
+    from zcli_vsphere import render
+    from zcli_vsphere.cli.across import report_unreachable
+
+    buffer = io.StringIO()
+    console = Console(file=buffer, width=100, no_color=True, highlight=False)
+    original = render.err_console
+    render.err_console = lambda: console
+    try:
+        report_unreachable(problems)
+    finally:
+        render.err_console = original
+    return buffer.getvalue()
+
+
+def test_an_environment_that_answered_is_not_called_unreachable():
+    """Reported: `host list --cluster Cluster --all-envs` said
+    `! zcli-qa unreachable · no object named "Cluster" on zcli-qa` — and zcli-qa was up,
+    had answered, and simply has no cluster by that name. Telling somebody a healthy
+    vCenter is unreachable sends them to check four vCenters that are fine.
+    """
+    from zcli_vsphere.cli.across import ABSENT, UNREACHABLE
+
+    absent = _fanned([("zcli-qa", 'no object named "Cluster"', ABSENT)])
+    assert "unreachable" not in absent
+    assert "answered" in absent and "nothing matched" in absent
+    assert absent.strip().startswith("·"), "a fault mark on a healthy vCenter is the bug"
+
+    down = _fanned([("prod-env-b", "connection refused", UNREACHABLE)])
+    assert "unreachable" in down
+    assert down.strip().startswith("!"), "a vCenter that is down still gets the mark"
+
+
+def test_the_kind_is_the_exit_code_family_rather_than_the_message():
+    """The classifier is the contract this tool already keeps: 3 is connection, auth and
+    TLS — the family worth retrying — and 4 is an object that is not there."""
+    from zcli_vsphere.cli.across import ABSENT, REFUSED, UNREACHABLE, _kind_of
+    from zcli_vsphere.errors import ConnectionFailed, NotFound, TaskFailed, UsageError
+
+    assert _kind_of(NotFound("no object named x")) == ABSENT
+    assert _kind_of(ConnectionFailed("vcsa:443")) == UNREACHABLE
+    assert _kind_of(UsageError("bad flag")) == REFUSED
+    assert _kind_of(TaskFailed("power on")) == REFUSED
+    # Anything that is not one of ours could be anything, and a socket error is the most
+    # likely: unreachable is the honest default rather than a guess at the family.
+    assert _kind_of(RuntimeError("boom")) == UNREACHABLE
+
+
+def test_no_environment_holding_it_is_not_a_connection_failure(monkeypatch):
+    """Exit 4, the same code the one-environment run gives. Exit 3 means *go and look at
+    your connection*, and every one of them was up."""
+    from zcli_vsphere.cli.across import across
+    from zcli_vsphere.errors import NotFound, ZcliError
+
+    class State:
+        def session(self, name=None):
+            return name
+
+    def gather(_session):
+        raise NotFound('no object named "NoSuchCluster"')
+
+    with pytest.raises(ZcliError) as raised:
+        across(State(), ["zcli-qa", "cloud"], gather)
+
+    assert raised.value.exit_code == 4, "an object nobody has is not a connection failure"
+    assert "environments" in str(raised.value)
+
+
+def test_an_environment_naming_itself_twice_is_trimmed():
+    """`no object named "Cluster" on zcli-qa`, on a line that already begins with
+    `zcli-qa`, reads as though two environments were involved."""
+    from zcli_vsphere.cli.across import across
+    from zcli_vsphere.errors import NotFound
+
+    class State:
+        def session(self, name=None):
+            return name
+
+    seen = []
+
+    def gather(session):
+        if session == "zcli-qa":
+            raise NotFound(f'no object named "Cluster" on {session}')
+        seen.append(session)
+        return [{"name": "esxi11"}], 1
+
+    _rows, _total, problems = across(State(), ["zcli-qa", "cloud"], gather)
+
+    assert problems == [("zcli-qa", 'no object named "Cluster"', "absent")]
