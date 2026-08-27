@@ -220,6 +220,19 @@ if it is stale.
 
 ### Fixed
 
+- **`zcli-vsphere --version` printed a log line under the version.** loguru installs a
+  stderr sink at DEBUG when it is imported and `log.setup` removes it as its first act —
+  which covers every run that reaches `setup` and no others. `--version` answers from the
+  callback and exits before it, so the entry point's closing timing line arrived on the
+  terminal in loguru's own format, with no `-v` anywhere on the command. The entry point
+  silences loguru before anything can log now: nothing reaches a console this app did not
+  put there.
+- **`--version` reported the version that was installed, not the one in the tree.** It
+  asked the installed distribution first, and in a checkout the dist-info is whatever the
+  venv was last built at — so it said 0.3.3 for the whole of 0.3.4's development, from a
+  tree with 0.3.4 written in it. `__version__` is the answer now, with the distribution as
+  the fallback; a wheel has the two in step and an editable install is exactly where they
+  drift.
 - **`doctor` was one colour.** Six kinds of fact drawn in the same ink, which reads as one
   kind of thing: it now names each of them — a version in the version violet, an
   environment in the amber an environment has everywhere, a TLS mode in the same orange and

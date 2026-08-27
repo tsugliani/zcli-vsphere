@@ -627,3 +627,49 @@ def test_the_cli_closes_only_the_sessions_it_opened():
     source = __import__("inspect").getsource(cli_mod.Ctx.session)
     assert "OPENED.append" in source, (
         "a session the command line opens has to be registered, or it is never closed")
+
+
+def test_nothing_reaches_the_console_before_the_sinks_are_chosen(tmp_path, monkeypatch):
+    """loguru installs a stderr sink at DEBUG when it is imported, and `setup` removes it
+    as its first act — which covers every run that reaches `setup` and no others.
+
+    Reported against `zcli-vsphere --version`: it answers from the callback and exits
+    before `setup`, and the entry point's `finally` then logs the run's timing. That line
+    arrived in loguru's own format, on a command with no `-v` anywhere on it — which is the
+    thing the ladder exists to prevent.
+    """
+    import sys
+
+    from loguru import logger
+
+    from zcli_vsphere import cli as cli_mod
+    from zcli_vsphere import log as log_mod
+
+    monkeypatch.setenv("ZCLI_VSPHERE_STATE_DIR", str(tmp_path))
+
+    # A sink of loguru's kind, put back so this test is about the removal and not about
+    # whatever the last test left behind.
+    logger.remove()
+    logger.add(sys.stderr, level="DEBUG")
+
+    added: list[object] = []
+    monkeypatch.setattr(logger, "add", lambda sink, **kw: added.append(sink))
+    log_mod.silence_until_configured()
+
+    # Nothing is added by silencing — it only takes away.
+    assert added == []
+    # And a record now goes nowhere rather than to a console nobody asked for.
+    logger.bind(mod="test").debug("this must not reach a terminal")
+
+    assert "silence_until_configured" in __import__("inspect").getsource(cli_mod.main), (
+        "the entry point has to silence loguru before anything can log")
+
+
+def test_the_version_is_the_one_in_the_tree():
+    """`--version` said 0.3.3 for the whole of 0.3.4's development: it asked the installed
+    distribution, and in a checkout the dist-info is whatever the venv was last built at.
+    A wheel has the two in step; an editable install is exactly where they drift."""
+    from zcli_vsphere import __version__
+    from zcli_vsphere.cli import _version
+
+    assert _version() == __version__

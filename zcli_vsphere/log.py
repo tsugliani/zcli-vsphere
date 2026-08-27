@@ -116,6 +116,18 @@ def log_path() -> Path:
 FILE_FORMAT = "{time:YYYY-MM-DD HH:mm:ss.SSS} {level: <5} {extra[mod]: <14} {message}"
 
 
+def silence_until_configured() -> None:
+    """Take loguru's own stderr sink away, before anything can write to it.
+
+    loguru adds one at import, at DEBUG, and `setup` removes it as its first act — which
+    covers every run that reaches `setup` and no others. `--version` answers and exits from
+    the callback before it, and the entry point's `finally` then logs the run's timing:
+    that line arrived on somebody's terminal in loguru's format, under a command with no
+    `-v` on it at all.
+    """
+    logger.remove()
+
+
 def console_level(verbose: int) -> str | None:
     """The console sink's floor for a `-v` count — or `None` for no console sink at all.
 

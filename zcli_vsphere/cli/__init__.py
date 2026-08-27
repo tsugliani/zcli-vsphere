@@ -162,11 +162,20 @@ app = typer.Typer(
 
 
 def _version() -> str:
-    """In PEP 723 mode there is no installed distribution to ask, so fall back."""
+    """What this code *is*, which is not always what was installed beside it.
+
+    `__version__` first, and the installed distribution only as a fallback. It was the
+    other way round, and in a checkout the dist-info is whatever the venv was built at:
+    `--version` said 0.3.3 for the whole of 0.3.4's development, from a tree that had 0.3.4
+    written in it. A wheel has the two in step, so nothing changes there; an editable
+    install is exactly where they drift, and there the source is the answer.
+    """
+    if __version__:
+        return __version__
     try:
         return version("zcli-vsphere")
     except PackageNotFoundError:
-        return __version__
+        return "unknown"
 
 
 def _write_svg() -> None:
@@ -708,9 +717,16 @@ def main() -> None:
     """
     global VERBOSITY
 
-    # First, before the arguments are even read: the clock has to cover the run an
-    # operator waited through, not the part of it that happened after the setup they
-    # cannot see.
+    # Before anything can log. loguru installs a stderr sink at DEBUG when it is imported,
+    # and `log.setup` is what removes it — so any path that ends before the callback runs
+    # kept it: `zcli-vsphere --version` printed the run's own timing line underneath the
+    # version, in loguru's format, with no `-v` anywhere on the line. Nothing may reach a
+    # console this app did not put there.
+    log.silence_until_configured()
+
+    # Then the clock, before the arguments are even read: it has to cover the run an
+    # operator waited through, not the part of it that happened after a setup they cannot
+    # see.
     telemetry.start_run()
     argv, VERBOSITY = strip_verbosity(sys.argv[1:])
     argv = hoist_globals(argv)
