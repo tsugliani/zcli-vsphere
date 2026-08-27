@@ -75,6 +75,64 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.7",
+        date="2026-08-28",
+        headline="An OVA this tool exports can be imported again — four faults in one loop, "
+                 "each hiding behind the one in front — and the `config` namespace answers "
+                 "instead of printing what it holds.",
+        highlights=(
+            Case(
+                slug="rel-037-roundtrip",
+                title="Export, catalogue, sync, deploy — the loop, not the four commands",
+                prose="""Reported as one line: <em>Line 9: Invalid value &#x27;0&#x27; for
+                attribute &#x27;capacity&#x27; on element &#x27;Disk&#x27;</em>, syncing back
+                an OVA this tool had just written. Every OVA it had ever written carried that
+                zero — <code>CreateDescriptor</code> writes the caller&#x27;s file list
+                verbatim, and the exporter passed <code>capacity=0</code> for every
+                disk.<br><br>Behind it were three more, each invisible until the one in front
+                was fixed: a <strong>CD-ROM holding an ISO</strong> exported as a drive
+                pointing at nothing, so the import went looking for the source&#x27;s
+                <code>_deviceImage-0.iso</code>; <code>template add NAME --url thing.ova</code>
+                — the line the export prints — catalogued as a <strong>web address</strong>,
+                so the sync handed a path to an HTTP client; and an upload whose
+                <strong>HTTP verb overwrote the transfer method</strong>, streaming what it
+                said it had cached and POSTing a file the host only takes by PUT.""",
+                cli="template-list",
+                tui="template_manager",
+                command="zcli-vsphere template sync zbox-13.6 --datastore NFS-04",
+                note="The live tier now runs the whole loop as four commands against a real "
+                     "vCenter — a VM with a thin disk and an ISO in the drive, exported, "
+                     "catalogued by relative path from another directory, synced and "
+                     "deployed. None of the four faults was visible to the tests as they "
+                     "stood: they exported a VM with no devices and imported over HTTP.",
+            ),
+            Case(
+                slug="rel-037-config",
+                title="`config` says what each setting is for, and which you have changed",
+                prose="""<code>config settings</code> printed a name, a value and a sentence
+                — and printed <code>tree-expanded</code> <strong>nine times</strong>, because
+                it walked the pane&#x27;s controls rather than the settings. One row per
+                setting now, grouped under the headings <kbd>F10</kbd> uses, with the default
+                shown beside anything you have changed and what the setting will
+                <em>take</em>, which is the half you need before typing
+                <code>config set</code>.<br><br><code>config settings &lt;name&gt;</code>
+                reads one in full. <code>config set</code> takes words and lists —
+                <code>theme</code> and <code>log-level</code> were unsettable from the command
+                line at all — and refuses a value outside the range <em>with</em> the range
+                rather than clamping it quietly. <code>config path</code> marks which paths
+                exist, how large each has grown and what lives there, and lists the log file
+                at last. <code>config show</code> is a summary on a terminal and the same
+                redacted JSON when it is piped.""",
+                cli="config-settings",
+                tui="settings_screen",
+                command="zcli-vsphere config settings",
+                note="The rule the last one follows is now written down: a command whose "
+                     "whole answer is a payload still reads its audience — a summary for a "
+                     "person, the payload unchanged for `jq`, and the pipe is the test.",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.6",
         date="2026-08-27",
         headline="Every namespace's help shows you a line to type, with the guardrail on "

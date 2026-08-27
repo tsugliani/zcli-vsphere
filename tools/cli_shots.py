@@ -300,6 +300,11 @@ SHOTS: list[tuple] = [
     ("guest-beacon", ["vm", "guest", "get-all", "zbox-35", "-d", "com.zpod.beacon"]),
     # Every environment's index, in inventory order, with what the index is for above it.
     ("index-refresh", ["index", "refresh", "--all-envs"]),
+    # What the tool is set to, from the capture configuration rather than anybody's own —
+    # which is also what makes this one safe to publish where `config path` is not: the
+    # names and values are the shipped defaults, and the marked row is a setting the
+    # capture config has changed.
+    ("config-settings", ["config", "settings"]),
     # There was a `vm shutdown vcsa -y` here, captured for the power section on the
     # grounds that it refuses. It does not: `vcsa` is the appliance the environment is
     # served by, Tools was running, and the exit 5 in its expectation was the session

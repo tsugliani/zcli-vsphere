@@ -434,7 +434,7 @@ def config_set(
         if option is not None and option.hi and not option.lo <= parsed <= option.hi:
             # Clamped by the validators anyway, and saying so beats saving 900 and
             # printing 40 back as though that was what was asked for.
-            raise UsageError(f"{key} is {option.lo}–{option.hi}, not {value}")
+            raise UsageError(f"{key} is {option.lo}-{option.hi}, not {value}")
     elif annotation is str:
         choices = [choice.strip() for choice in allowed.split("|")]
         if value not in choices:
@@ -496,7 +496,10 @@ def _allowed(attr: str, field, option) -> str:
     if option is not None and option.choices:
         return " | ".join(option.choices)
     if option is not None and option.hi:
-        return f"{option.lo}–{option.hi}"
+        # A hyphen and not an en dash, for the reason `settings.range_text` gives: the
+        # website's font is subset to the glyph set in `design/README.md`, and anything
+        # outside it is a box on the page.
+        return f"{option.lo}-{option.hi}"
     if field.annotation is bool:
         return "on | off"
     if field.annotation is int:
