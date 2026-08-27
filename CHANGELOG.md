@@ -8,9 +8,16 @@ symptom, the wrong diagnosis, the fix that was rejected — lives in the build b
 generated from the same repository: [docs/screens.html](docs/screens.html).
 
 **Cutting a release.** Every change lands under `[Unreleased]` as it is made. When enough
-has accumulated to be worth a version, that heading becomes the new one — bump the patch
-digit unless something changed for a person who has scripts (`0.2.1` → `0.2.2`) — and
-`zcli_vsphere/__init__.py` moves with it. Then pick the two to five entries a reader would
+has accumulated to be worth a version, that heading becomes the new one — **bump the patch
+digit** (`0.3.4` → `0.3.5`) — and `zcli_vsphere/__init__.py` moves with it.
+
+The patch digit whatever the change is, decided 2026-08-27 and until somebody says
+otherwise: this stays on `0.3.x` for the foreseeable future. Semantic versioning would put
+a `Breaking` entry into a minor, and that is the rule this project is choosing not to
+follow — a `0.x` line is pre-1.0 precisely so the shape can still move. What a break costs
+a reader is that it is **named in the Breaking section** and declared in
+`tests/test_json_contract.py`, which is the part that matters; the digit is not what warns
+anybody. Then pick the two to five entries a reader would
 want to *see* and add them as a `Release` in `tools/site_data.py`, each naming a TUI
 snapshot and a CLI capture; they become the release's section on the website's **What's
 new** page, above the full list read from this file. A test fails if a released version has
@@ -216,7 +223,8 @@ if it is stale.
   `tests/test_json_contract.py` gained a way to declare a break like this — named, with the
   release and the reason — because the guard that catches an accidental one has to keep
   catching them, and a deliberate one is a decision somebody made rather than something
-  that happened.
+  that happened. It lands in a **patch** release, not a minor: see *Cutting a release*
+  above, which is where that was decided rather than left to be argued at the tag.
 
 ### Fixed
 
