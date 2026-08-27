@@ -48,6 +48,36 @@ def test_every_recorded_payload_is_current():
     assert not extra, f"payloads recorded for commands that are gone: {extra}"
 
 
+# Changes to the payload that are *meant*, each with the release it lands in and the reason
+# it was worth breaking somebody's script for. This does not relax the guard: anything not
+# named here still fails, every entry has to be observed or it fails too — a list that
+# outlives the change it describes is a hole — and each one belongs in the changelog's
+# Breaking section on the same commit.
+BREAKING = {
+    "host-info:uptime  str → int":
+        "0.3.5 — a duration is a number of seconds. It was a `151:06:24` clock, which is a "
+        "string a script has to parse before it can ask whether a host has been up a week.",
+    "host-list:[].uptime  str → int":
+        "0.3.5 — the same field in the listing.",
+}
+
+
+def test_every_declared_break_is_a_break_that_happened():
+    """The list of deliberate breaks cannot outlive the breaks. An entry left behind after
+    its release is a key that may change type again with nothing to catch it."""
+    import json_drift
+
+    drift = json_drift.compare()
+    if drift.ref is None:
+        pytest.skip("no release to compare against")
+
+    observed = set(drift.removed) | set(drift.retyped)
+    stale = sorted(set(BREAKING) - observed)
+    assert not stale, (
+        "these are declared as deliberate breaks and the payload no longer breaks that "
+        f"way — drop them from BREAKING: {stale}")
+
+
 def test_no_key_has_vanished_or_changed_type_since_the_last_release():
     """The half that is about *versions*, which is the half nothing else asked.
 
@@ -58,6 +88,11 @@ def test_no_key_has_vanished_or_changed_type_since_the_last_release():
 
     Skipped where there is no baseline to read: a shallow clone, or a checkout with no
     tags. `svg_drift` answers the same question the same way.
+
+    A break that is *meant* is named in `BREAKING`, with the release and the reason, and
+    written into the changelog's Breaking section on the same commit. Everything else still
+    fails here, which is the point: the guard exists so that breaking the API is a decision
+    somebody made rather than something that happened.
     """
     import json_drift
 
@@ -65,12 +100,15 @@ def test_no_key_has_vanished_or_changed_type_since_the_last_release():
     if drift.ref is None:
         pytest.skip("no release to compare against")
 
-    assert not drift.removed, (
+    removed = [key for key in drift.removed if key not in BREAKING]
+    retyped = [key for key in drift.retyped if key not in BREAKING]
+
+    assert not removed, (
         "these keys were in the last release's payload and are gone — a script reading "
-        f"one of them breaks on upgrade: {drift.removed}")
-    assert not drift.retyped, (
+        f"one of them breaks on upgrade: {removed}")
+    assert not retyped, (
         "these keys changed type, which a reader does not notice until it misbehaves: "
-        f"{drift.retyped}")
+        f"{retyped}")
 
 
 def test_a_payload_carries_both_identifiers_and_machine_values():

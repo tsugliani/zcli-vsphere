@@ -204,7 +204,22 @@ if it is stale.
   task stays blue, a portgroup's kind stays one hue, a device keeps the blue-grey, a
   warning is orange and an unrecognised severity is blue.
 
+### Breaking
+
+- **`uptime` in `--json` is a number of seconds again, not a `"151:06:24"` string.**
+  `host list` and `host info` are affected; a script reading it as text needs to read it as
+  a number. It is the field's own history rather than a new idea — seconds is what it was
+  before 0.3.1 and what vCenter reports — and the reason it went back is in `design/cli.md`
+  now: a duration is a number of seconds and a size is a number of bytes, because the unit
+  belongs to the field's name rather than to its value. A host reporting no uptime is
+  `null` rather than `0`; never booted and no answer are different facts.
+  `tests/test_json_contract.py` gained a way to declare a break like this — named, with the
+  release and the reason — because the guard that catches an accidental one has to keep
+  catching them, and a deliberate one is a decision somebody made rather than something
+  that happened.
+
 ### Fixed
+
 
 - **Nine colours that were bugs rather than choices.** An IP address and a MAC address were
   drawn with no role at all in two listings; a VLAN was muted in three places against the

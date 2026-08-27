@@ -332,6 +332,11 @@ others follow from, and every one of them has been broken at least once:
   their fields — not a list of the strings that were about to be printed.
 - **One type per field.** A build number that is `12448` from one object and `"12448"` from
   another is a field a script has to guess about; the payload picks one.
+- **A duration is a number of seconds, and a size is a number of bytes.** The unit belongs
+  to the field's name, not to its value: `uptime` is `617364`, never `"151:06:24"` and never
+  `"7 days"`. A payload is read by a program, and a program that wants to know whether a
+  host has been up a week should not have to parse a clock to find out — the column beside
+  it is where a reader is served, and it is the one that rounds.
 - **Every page has a builder.** `pages.SECTION_DATA` maps a type to the function that
   builds its `sections` from collected values. A type missing from it falls back to the
   drawn rows, which is how three pages shipped with pictures in their payloads.

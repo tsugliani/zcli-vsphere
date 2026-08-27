@@ -1290,6 +1290,20 @@ something <em>is</em> rather than something chosen for it. Free space stays mute
 task stays blue, a portgroup's kind stays one hue, a device keeps the blue-grey, a
 warning is orange and an unrecognised severity is blue.</li>
 </ul>
+<h3>Breaking</h3>
+<ul>
+<li><strong><code>uptime</code> in <code>--json</code> is a number of seconds again, not a <code>&quot;151:06:24&quot;</code> string.</strong>
+<code>host list</code> and <code>host info</code> are affected; a script reading it as text needs to read it as
+a number. It is the field's own history rather than a new idea — seconds is what it was
+before 0.3.1 and what vCenter reports — and the reason it went back is in <code>design/cli.md</code>
+now: a duration is a number of seconds and a size is a number of bytes, because the unit
+belongs to the field's name rather than to its value. A host reporting no uptime is
+<code>null</code> rather than <code>0</code>; never booted and no answer are different facts.
+<code>tests/test_json_contract.py</code> gained a way to declare a break like this — named, with the
+release and the reason — because the guard that catches an accidental one has to keep
+catching them, and a deliberate one is a decision somebody made rather than something
+that happened.</li>
+</ul>
 <h3>Fixed</h3>
 <ul>
 <li>

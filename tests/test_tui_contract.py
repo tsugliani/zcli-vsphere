@@ -2552,12 +2552,11 @@ def test_a_host_says_how_long_it_has_been_up():
     own `summary.quickStats.uptime` instead: two clocks, and the one on this laptop is not
     the one the host booted by.
     """
-    import re
 
     from tests.pilot import page_text
     from zcli_vsphere import inventory
     from zcli_vsphere.demo import DemoSession
-    from zcli_vsphere.objects import TYPES, uptime_clock, uptime_short, uptime_text
+    from zcli_vsphere.objects import TYPES, uptime_short, uptime_text
 
     assert uptime_text(0) == "—" and uptime_short(None) == "—"
     assert uptime_text(43 * 60) == "43m"
@@ -2576,11 +2575,17 @@ def test_a_host_says_how_long_it_has_been_up():
 
     column = next(c for c in TYPES["h"].columns if c.header == "UPTIME")
     assert column.get(host) == uptime_text(host["summary.quickStats.uptime"])
-    # And `--json` gets it exactly, as a clock rather than as a second count: `453765` has
-    # to be divided twice before it means anything, which is what got it reported.
-    assert column.raw(host) == uptime_clock(host["summary.quickStats.uptime"])
-    assert re.fullmatch(r"\d+:[0-5]\d:[0-5]\d", column.raw(host)), column.raw(host)
-    assert uptime_clock(0) == "" and uptime_clock(3661) == "1:01:01"
+    # And `--json` gets the **seconds**, which is what vCenter reports and what a script
+    # can do arithmetic on. It was a `125:56:05` clock for a while, on the argument that a
+    # raw count has to be divided twice before it means anything — true of a *reader*, and
+    # a reader has the column beside it. A payload is read by a program, and `151:06:24` is
+    # a string it has to parse before it can ask whether a host has been up a week.
+    raw = column.raw(host)
+    assert raw == host["summary.quickStats.uptime"]
+    assert isinstance(raw, int), f"a duration is a number, not {type(raw).__name__}"
+    # Absent rather than zero where a host does not report one: never booted and no answer
+    # are different facts, and `0` reads as the first.
+    assert TYPES["h"].columns[-1].raw({}) is None
 
 
 def test_datastore_clusters_have_a_page_of_their_own():
