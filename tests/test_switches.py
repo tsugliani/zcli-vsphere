@@ -371,3 +371,86 @@ def test_the_groups_are_named_after_the_products():
     network = typer.main.get_command(cli_app).commands["network"].commands
     assert {"vds", "vss"} <= set(network)
     assert "switch" not in network and "vswitch" not in network
+
+
+# ── the switch listings, with what hangs off them ────────────────────────────
+
+
+def test_a_distributed_switch_lists_the_portgroups_on_it(monkeypatch):
+    """Asked for: `network vds list --tree`. A switch listing is looked at to find out what
+    a switch carries, and that was the one thing it could not say.
+
+    Matched through `switches.portgroups_of`, not by inventory path: a portgroup lives
+    under `/dc/network/` wherever its switch is, and what ties the two together is
+    `_switch_ref` for a distributed switch and the switch's own name for a standard one.
+    """
+    result, out = cli(monkeypatch, ["network", "vds", "list", "--tree"])
+
+    assert result.exit_code == 0, out
+    assert "mgmt-domain-cl01-vds01" in out
+    assert "├─" in out or "└─" in out, "the stems every other tree in this tool draws"
+    assert "pg-vmotion" in out, "a portgroup of that switch is missing from its tree"
+    # The VLAN is the reason to look: a column only the children fill.
+    assert "untagged" in out and "VLAN" in out
+
+
+def test_a_standard_switch_lists_its_own_host_s_portgroups(monkeypatch):
+    """A standard switch is one host's, so the same switch name on three hosts is three
+    rows — and each carries its own host's portgroups rather than all of them."""
+    result, out = cli(monkeypatch, ["network", "vss", "list", "--tree"])
+
+    assert result.exit_code == 0, out
+    body = [line for line in out.splitlines() if "─" in line]
+    assert body, "no portgroup was drawn under any standard switch"
+    assert all("lab-isolated" in line or "vSwitch" in line for line in body)
+
+
+def test_a_portgroup_under_a_switch_borrows_no_switch_value(monkeypatch):
+    """A version, an MTU, an uplink and a count of portgroups are facts about a switch. `—`
+    would say *unknown* and `0` would say *none*; both answer a question the row was never
+    asked."""
+    from zcli_vsphere.objects import switch_only
+
+    blank = switch_only(lambda _row: "should not be reached")
+    assert blank({"tag": "pg"}) == ""
+    assert blank({"tag": "vds"}) == "should not be reached"
+
+    _result, out = cli(monkeypatch, ["network", "vds", "list", "--tree"])
+    for line in out.splitlines():
+        if "─ " in line and "pg-" in line:
+            after_name = line.split("pg-", 1)[1]
+            assert "9.1.0" not in after_name, "a portgroup is showing the switch's version"
+
+
+def test_the_switch_tree_answers_in_json_with_each_row_as_itself(monkeypatch):
+    """A portgroup under a switch is a portgroup, with a portgroup's fields, and `depth`
+    saying where it sat."""
+    import json
+
+    result, out = cli(monkeypatch, ["--json", "network", "vds", "list", "--tree"])
+
+    assert result.exit_code == 0, out
+    rows = json.loads(out)
+    assert rows[0]["depth"] == 0 and rows[0]["type"] == "vds"
+    children = [row for row in rows if row["depth"] == 1]
+    assert children and all(row["type"] == "pg" for row in children)
+    assert all("switch" in row for row in children), "a portgroup payload names its switch"
+
+
+def test_both_switch_listings_offer_the_tree_and_the_flat_one_is_unchanged(monkeypatch):
+    """`--tree` is offered where there is something to nest. Without it, the listing is the
+    one it always was — a flag a script can pass and not notice is the failure this avoids.
+    """
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+
+    root = typer.main.get_command(cli_app)
+    for path in (("network", "vds", "list"), ("network", "vss", "list")):
+        command = root
+        for name in path:
+            command = command.commands[name]
+        assert "--tree" in {opt for param in command.params for opt in param.opts}, path
+
+    _result, flat = cli(monkeypatch, ["network", "vds", "list"])
+    assert "├─" not in flat and "└─" not in flat

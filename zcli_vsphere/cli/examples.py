@@ -88,6 +88,10 @@ EXAMPLES: dict[str, tuple[tuple[str, str], ...]] = {
          "zcli-vsphere network info mgmt-domain-cl01-vds01-pg-vm-mgmt"),
         ("the switches themselves — a distributed one has a version and can be upgraded",
          "zcli-vsphere network vds list"),
+        ("what a switch carries, read from the switch's end",
+         "zcli-vsphere network vds list --tree"),
+        ("a standard switch is one host's own, so each host has its own row",
+         "zcli-vsphere network vss list --tree"),
     ),
     "vapp": (
         ("every vApp, and how many VMs are in each",

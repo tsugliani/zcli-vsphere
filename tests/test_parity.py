@@ -611,10 +611,16 @@ def test_every_vm_listing_starts_from_the_same_three_columns():
 def _documented_commands() -> list[tuple[str, str]]:
     """Every documented `zcli-vsphere …` line. Harvested in `tests/docs.py`, because the
     sweep that *runs* them reads the same list — and two scanners would disagree about
-    which lines are commands by the next release."""
-    from tests.docs import documented_commands
+    which lines are commands by the next release.
 
-    return documented_commands()
+    Plus the examples written inside a command's own docstring, which that sweep cannot
+    run — one of them writes a screenshot to a path, and a sweep that leaves a file behind
+    on somebody's machine is worse than one that checks a shape. Checked against the
+    command tree here, which is what catches a renamed flag either way.
+    """
+    from tests.docs import docstring_examples, documented_commands
+
+    return documented_commands() + docstring_examples()
 
 
 def test_every_documented_command_line_is_one_the_cli_accepts():

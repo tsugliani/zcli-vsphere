@@ -1210,6 +1210,35 @@ def _switch_ports(row) -> str:
     return str(_g(row, "summary.numPorts", 0) or 0)
 
 
+def switch_only(cell):
+    """A switch column, blank on a portgroup drawn under one.
+
+    A version, an MTU, an uplink and a count of portgroups are facts about a switch, and a
+    portgroup has none of them — `—` would say *unknown* and `0` would say *none*, and both
+    are answers to a question the row was never asked. The same rule `cluster_only` follows
+    for a host under a cluster.
+    """
+    def get(row: dict) -> str:
+        return "" if row.get("tag") == "pg" else cell(row)
+
+    return get
+
+
+def switch_vlan(row: dict) -> str:
+    """The VLAN column on a switch listing: a portgroup's, and nothing on the switch.
+
+    A switch has no VLAN — it carries portgroups that do — so the column is empty on the
+    switch rows and filled on the portgroups drawn under them by `--tree`. The same shape
+    UPTIME has on a cluster listing: a column only the children fill, because a tree has
+    one header row and what a row does not have, the column says it does not have.
+    """
+    return pg_vlan(row) if row.get("tag") == "pg" else ""
+
+
+def switch_vlan_style(row: dict) -> str:
+    return pg_vlan_style(row) if row.get("tag") == "pg" else theme.MUTED
+
+
 DVSWITCH = ObjectType(
     tag="vds",
     colour="MAC",
@@ -1226,22 +1255,25 @@ DVSWITCH = ObjectType(
     container=True,
     columns=(
         Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
-        Column("VERSION", 9, dvs_version, style=dvs_version_style,
+        Column("VERSION", 9, switch_only(dvs_version), style=dvs_version_style,
                raw=lambda r: _g(r, "_version")),
         # Amber, which is what an MTU is drawn in everywhere else in this tool — see
         # `hostview.mtu_text`, which has said so since the host page gained its topology.
-        Column("MTU", 5, lambda r: str(_g(r, "_mtu", "") or theme.DASH),
+        Column("MTU", 5, switch_only(lambda r: str(_g(r, "_mtu", "") or theme.DASH)),
                align="right", style=lambda r: theme.AMBER if _g(r, "_mtu") else theme.MUTED,
                raw=lambda r: _g(r, "_mtu")),
+        # Only the portgroups `--tree` draws under a switch fill this.
+        Column("VLAN", 9, switch_vlan, style=switch_vlan_style,
+               raw=lambda r: _g(r, "_vlan") if r.get("tag") == "pg" else None),
         Column("PORTS", 6, _switch_ports, align="right",
                raw=lambda r: _g(r, "summary.numPorts", 0)),
-        Column("UPLINKS", 8, lambda r: str(len(_g(r, "_uplinks", []) or [])),
+        Column("UPLINKS", 8, switch_only(lambda r: str(len(_g(r, "_uplinks", []) or []))),
                align="right", raw=lambda r: len(_g(r, "_uplinks", []) or [])),
         Column(
             "HOSTS", 6, lambda r: str(len(_g(r, "summary.hostMember", []) or [])),
             align="right", raw=lambda r: len(_g(r, "summary.hostMember", []) or []),
         ),
-        Column("PGS", 4, lambda r: str(_g(r, "_pgs", 0) or 0), align="right",
+        Column("PGS", 4, switch_only(lambda r: str(_g(r, "_pgs", 0) or 0)), align="right",
                raw=lambda r: _g(r, "_pgs", 0)),
     ),
 )
@@ -1262,17 +1294,21 @@ VSWITCH = ObjectType(
     container=True,
     columns=(
         Column("NAME", 14, lambda r: _g(r, "name", "?"), fit=True),
-        Column("HOST", 24, lambda r: _g(r, "_host", "?"), fit=True,
+        Column("HOST", 24, switch_only(lambda r: _g(r, "_host", "?")), fit=True,
                raw=lambda r: _g(r, "_host")),
-        Column("MTU", 5, lambda r: str(_g(r, "_mtu", "") or theme.DASH), align="right",
+        Column("MTU", 5, switch_only(lambda r: str(_g(r, "_mtu", "") or theme.DASH)),
+               align="right",
                style=lambda r: theme.AMBER if _g(r, "_mtu") else theme.MUTED,
                raw=lambda r: _g(r, "_mtu")),
+        Column("VLAN", 9, switch_vlan, style=switch_vlan_style,
+               raw=lambda r: _g(r, "_vlan") if r.get("tag") == "pg" else None),
         Column("PORTS", 6, lambda r: str(_g(r, "_ports", 0) or 0), align="right",
                raw=lambda r: _g(r, "_ports", 0)),
-        Column("UPLINKS", 8, lambda r: ", ".join(_g(r, "_uplinks", []) or []) or theme.DASH,
+        Column("UPLINKS", 8,
+               switch_only(lambda r: ", ".join(_g(r, "_uplinks", []) or []) or theme.DASH),
                raw=lambda r: len(_g(r, "_uplinks", []) or [])),
-        Column("PGS", 4, lambda r: str(len(_g(r, "_portgroups", []) or [])), align="right",
-               raw=lambda r: len(_g(r, "_portgroups", []) or [])),
+        Column("PGS", 4, switch_only(lambda r: str(len(_g(r, "_portgroups", []) or []))),
+               align="right", raw=lambda r: len(_g(r, "_portgroups", []) or [])),
     ),
 )
 

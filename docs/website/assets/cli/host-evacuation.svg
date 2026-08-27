@@ -19,65 +19,65 @@
         font-weight: 700;
     }
 
-    .terminal-316374010-matrix {
+    .terminal-4292289906-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-316374010-title {
+    .terminal-4292289906-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-316374010-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-316374010-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-316374010-r3 { fill: #ced6e0 }
-.terminal-316374010-r4 { fill: #2b333f }
-.terminal-316374010-r5 { fill: #2b333f;font-weight: bold }
-.terminal-316374010-r6 { fill: #737e8c }
-.terminal-316374010-r7 { fill: #5fb6b6;font-weight: bold }
-.terminal-316374010-r8 { fill: #e4695e }
-.terminal-316374010-r9 { fill: #e0904f }
+    .terminal-4292289906-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-4292289906-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-4292289906-r3 { fill: #ced6e0 }
+.terminal-4292289906-r4 { fill: #2b333f }
+.terminal-4292289906-r5 { fill: #2b333f;font-weight: bold }
+.terminal-4292289906-r6 { fill: #737e8c }
+.terminal-4292289906-r7 { fill: #5fb6b6;font-weight: bold }
+.terminal-4292289906-r8 { fill: #e4695e }
+.terminal-4292289906-r9 { fill: #e0904f }
     </style>
 
     <defs>
-    <clipPath id="terminal-316374010-clip-terminal">
+    <clipPath id="terminal-4292289906-clip-terminal">
       <rect x="0" y="0" width="914.0" height="291.79999999999995" />
     </clipPath>
-    <clipPath id="terminal-316374010-line-0">
+    <clipPath id="terminal-4292289906-line-0">
     <rect x="0" y="1.5" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-1">
+<clipPath id="terminal-4292289906-line-1">
     <rect x="0" y="25.9" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-2">
+<clipPath id="terminal-4292289906-line-2">
     <rect x="0" y="50.3" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-3">
+<clipPath id="terminal-4292289906-line-3">
     <rect x="0" y="74.7" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-4">
+<clipPath id="terminal-4292289906-line-4">
     <rect x="0" y="99.1" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-5">
+<clipPath id="terminal-4292289906-line-5">
     <rect x="0" y="123.5" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-6">
+<clipPath id="terminal-4292289906-line-6">
     <rect x="0" y="147.9" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-7">
+<clipPath id="terminal-4292289906-line-7">
     <rect x="0" y="172.3" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-8">
+<clipPath id="terminal-4292289906-line-8">
     <rect x="0" y="196.7" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-9">
+<clipPath id="terminal-4292289906-line-9">
     <rect x="0" y="221.1" width="915" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-316374010-line-10">
+<clipPath id="terminal-4292289906-line-10">
     <rect x="0" y="245.5" width="915" height="24.65"/>
             </clipPath>
     </defs>
@@ -89,21 +89,21 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-316374010-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-4292289906-clip-terminal)">
     
-    <g class="terminal-316374010-matrix">
-    <text class="terminal-316374010-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-316374010-line-0)">$&#160;</text><text class="terminal-316374010-r2" x="24.4" y="20" textLength="854" clip-path="url(#terminal-316374010-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;host&#160;info&#160;esxi11.zcli-qa.zpod.io&#160;-s&#160;evacuation</text><text class="terminal-316374010-r3" x="915" y="20" textLength="12.2" clip-path="url(#terminal-316374010-line-0)">
-</text><text class="terminal-316374010-r3" x="915" y="44.4" textLength="12.2" clip-path="url(#terminal-316374010-line-1)">
-</text><text class="terminal-316374010-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#terminal-316374010-line-2)">╭─</text><text class="terminal-316374010-r5" x="48.8" y="68.8" textLength="292.8" clip-path="url(#terminal-316374010-line-2)">&#160;esxi11.zcli-qa.zpod.io&#160;</text><text class="terminal-316374010-r4" x="341.6" y="68.8" textLength="549" clip-path="url(#terminal-316374010-line-2)">─────────────────────────────────────────────</text><text class="terminal-316374010-r4" x="890.6" y="68.8" textLength="24.4" clip-path="url(#terminal-316374010-line-2)">─╮</text><text class="terminal-316374010-r3" x="915" y="68.8" textLength="12.2" clip-path="url(#terminal-316374010-line-2)">
-</text><text class="terminal-316374010-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#terminal-316374010-line-3)">│</text><text class="terminal-316374010-r6" x="48.8" y="93.2" textLength="756.4" clip-path="url(#terminal-316374010-line-3)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</text><text class="terminal-316374010-r4" x="902.8" y="93.2" textLength="12.2" clip-path="url(#terminal-316374010-line-3)">│</text><text class="terminal-316374010-r3" x="915" y="93.2" textLength="12.2" clip-path="url(#terminal-316374010-line-3)">
-</text><text class="terminal-316374010-r4" x="24.4" y="117.6" textLength="890.6" clip-path="url(#terminal-316374010-line-4)">╰───────────────────────────────────────────────────────────────────────╯</text><text class="terminal-316374010-r3" x="915" y="117.6" textLength="12.2" clip-path="url(#terminal-316374010-line-4)">
-</text><text class="terminal-316374010-r3" x="915" y="142" textLength="12.2" clip-path="url(#terminal-316374010-line-5)">
-</text><text class="terminal-316374010-r7" x="24.4" y="166.4" textLength="122" clip-path="url(#terminal-316374010-line-6)">EVACUATION</text><text class="terminal-316374010-r3" x="915" y="166.4" textLength="12.2" clip-path="url(#terminal-316374010-line-6)">
-</text><text class="terminal-316374010-r6" x="48.8" y="190.8" textLength="170.8" clip-path="url(#terminal-316374010-line-7)">vms&#160;to&#160;move&#160;&#160;&#160;</text><text class="terminal-316374010-r3" x="219.6" y="190.8" textLength="109.8" clip-path="url(#terminal-316374010-line-7)">4&#160;running</text><text class="terminal-316374010-r6" x="329.4" y="190.8" textLength="97.6" clip-path="url(#terminal-316374010-line-7)">&#160;·&#160;1&#160;off</text><text class="terminal-316374010-r6" x="427" y="190.8" textLength="475.8" clip-path="url(#terminal-316374010-line-7)">&#160;&#160;&#160;powered-off&#160;VMs&#160;stay&#160;registered&#160;here</text><text class="terminal-316374010-r3" x="915" y="190.8" textLength="12.2" clip-path="url(#terminal-316374010-line-7)">
-</text><text class="terminal-316374010-r6" x="48.8" y="215.2" textLength="170.8" clip-path="url(#terminal-316374010-line-8)">memory&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-316374010-r3" x="219.6" y="215.2" textLength="61" clip-path="url(#terminal-316374010-line-8)">65&#160;GB</text><text class="terminal-316374010-r6" x="280.6" y="215.2" textLength="451.4" clip-path="url(#terminal-316374010-line-8)">&#160;needed&#160;·&#160;62&#160;GB&#160;free&#160;on&#160;2&#160;other&#160;hosts</text><text class="terminal-316374010-r8" x="732" y="215.2" textLength="183" clip-path="url(#terminal-316374010-line-8)">&#160;&#160;&#160;will&#160;not&#160;fit</text><text class="terminal-316374010-r3" x="915" y="215.2" textLength="12.2" clip-path="url(#terminal-316374010-line-8)">
-</text><text class="terminal-316374010-r6" x="48.8" y="239.6" textLength="170.8" clip-path="url(#terminal-316374010-line-9)">blocked&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-316374010-r8" x="219.6" y="239.6" textLength="158.6" clip-path="url(#terminal-316374010-line-9)">1&#160;cannot&#160;move</text><text class="terminal-316374010-r3" x="915" y="239.6" textLength="12.2" clip-path="url(#terminal-316374010-line-9)">
-</text><text class="terminal-316374010-r3" x="219.6" y="264" textLength="390.4" clip-path="url(#terminal-316374010-line-10)">zbox-iso-demo&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-316374010-r9" x="610" y="264" textLength="280.6" clip-path="url(#terminal-316374010-line-10)">connected&#160;zcli-demo.iso</text><text class="terminal-316374010-r3" x="915" y="264" textLength="12.2" clip-path="url(#terminal-316374010-line-10)">
-</text><text class="terminal-316374010-r3" x="915" y="288.4" textLength="12.2" clip-path="url(#terminal-316374010-line-11)">
+    <g class="terminal-4292289906-matrix">
+    <text class="terminal-4292289906-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-4292289906-line-0)">$&#160;</text><text class="terminal-4292289906-r2" x="24.4" y="20" textLength="854" clip-path="url(#terminal-4292289906-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;host&#160;info&#160;esxi11.zcli-qa.zpod.io&#160;-s&#160;evacuation</text><text class="terminal-4292289906-r3" x="915" y="20" textLength="12.2" clip-path="url(#terminal-4292289906-line-0)">
+</text><text class="terminal-4292289906-r3" x="915" y="44.4" textLength="12.2" clip-path="url(#terminal-4292289906-line-1)">
+</text><text class="terminal-4292289906-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#terminal-4292289906-line-2)">╭─</text><text class="terminal-4292289906-r5" x="48.8" y="68.8" textLength="292.8" clip-path="url(#terminal-4292289906-line-2)">&#160;esxi11.zcli-qa.zpod.io&#160;</text><text class="terminal-4292289906-r4" x="341.6" y="68.8" textLength="549" clip-path="url(#terminal-4292289906-line-2)">─────────────────────────────────────────────</text><text class="terminal-4292289906-r4" x="890.6" y="68.8" textLength="24.4" clip-path="url(#terminal-4292289906-line-2)">─╮</text><text class="terminal-4292289906-r3" x="915" y="68.8" textLength="12.2" clip-path="url(#terminal-4292289906-line-2)">
+</text><text class="terminal-4292289906-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#terminal-4292289906-line-3)">│</text><text class="terminal-4292289906-r6" x="48.8" y="93.2" textLength="756.4" clip-path="url(#terminal-4292289906-line-3)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</text><text class="terminal-4292289906-r4" x="902.8" y="93.2" textLength="12.2" clip-path="url(#terminal-4292289906-line-3)">│</text><text class="terminal-4292289906-r3" x="915" y="93.2" textLength="12.2" clip-path="url(#terminal-4292289906-line-3)">
+</text><text class="terminal-4292289906-r4" x="24.4" y="117.6" textLength="890.6" clip-path="url(#terminal-4292289906-line-4)">╰───────────────────────────────────────────────────────────────────────╯</text><text class="terminal-4292289906-r3" x="915" y="117.6" textLength="12.2" clip-path="url(#terminal-4292289906-line-4)">
+</text><text class="terminal-4292289906-r3" x="915" y="142" textLength="12.2" clip-path="url(#terminal-4292289906-line-5)">
+</text><text class="terminal-4292289906-r7" x="24.4" y="166.4" textLength="122" clip-path="url(#terminal-4292289906-line-6)">EVACUATION</text><text class="terminal-4292289906-r3" x="915" y="166.4" textLength="12.2" clip-path="url(#terminal-4292289906-line-6)">
+</text><text class="terminal-4292289906-r6" x="48.8" y="190.8" textLength="170.8" clip-path="url(#terminal-4292289906-line-7)">vms&#160;to&#160;move&#160;&#160;&#160;</text><text class="terminal-4292289906-r3" x="219.6" y="190.8" textLength="109.8" clip-path="url(#terminal-4292289906-line-7)">4&#160;running</text><text class="terminal-4292289906-r3" x="915" y="190.8" textLength="12.2" clip-path="url(#terminal-4292289906-line-7)">
+</text><text class="terminal-4292289906-r6" x="48.8" y="215.2" textLength="170.8" clip-path="url(#terminal-4292289906-line-8)">memory&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4292289906-r3" x="219.6" y="215.2" textLength="61" clip-path="url(#terminal-4292289906-line-8)">65&#160;GB</text><text class="terminal-4292289906-r6" x="280.6" y="215.2" textLength="451.4" clip-path="url(#terminal-4292289906-line-8)">&#160;needed&#160;·&#160;61&#160;GB&#160;free&#160;on&#160;2&#160;other&#160;hosts</text><text class="terminal-4292289906-r8" x="732" y="215.2" textLength="183" clip-path="url(#terminal-4292289906-line-8)">&#160;&#160;&#160;will&#160;not&#160;fit</text><text class="terminal-4292289906-r3" x="915" y="215.2" textLength="12.2" clip-path="url(#terminal-4292289906-line-8)">
+</text><text class="terminal-4292289906-r6" x="48.8" y="239.6" textLength="170.8" clip-path="url(#terminal-4292289906-line-9)">blocked&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4292289906-r8" x="219.6" y="239.6" textLength="158.6" clip-path="url(#terminal-4292289906-line-9)">1&#160;cannot&#160;move</text><text class="terminal-4292289906-r3" x="915" y="239.6" textLength="12.2" clip-path="url(#terminal-4292289906-line-9)">
+</text><text class="terminal-4292289906-r3" x="219.6" y="264" textLength="390.4" clip-path="url(#terminal-4292289906-line-10)">testtimo&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4292289906-r9" x="610" y="264" textLength="256.2" clip-path="url(#terminal-4292289906-line-10)">connected&#160;TAMAMAN.iso</text><text class="terminal-4292289906-r3" x="915" y="264" textLength="12.2" clip-path="url(#terminal-4292289906-line-10)">
+</text><text class="terminal-4292289906-r3" x="915" y="288.4" textLength="12.2" clip-path="url(#terminal-4292289906-line-11)">
 </text>
     </g>
     </g>

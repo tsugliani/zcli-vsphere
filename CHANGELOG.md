@@ -40,6 +40,37 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Added
+
+- **`network vds list --tree` and `network vss list --tree` show the portgroups on each
+  switch.** A switch listing is looked at to find out what a switch carries, and that was
+  the one thing it could not say. `network list --tree` is the same tree read from the
+  other end — every portgroup, grouped under its switch — and both exist because both
+  questions get asked: *what is on this switch* and *where does this portgroup live*.
+  - Matched through the function both switch pages already use, not by inventory path: a
+    portgroup lives under `/dc/network/` wherever its switch is, and what ties them
+    together is `_switch_ref` for a distributed switch and the switch's own name for a
+    standard one — which is also why a standard switch, being one host's, carries only that
+    host's portgroups.
+  - Both listings gain a **VLAN** column that only the children fill, the way a cluster
+    listing's UPTIME is only filled by its hosts. A version, an MTU, an uplink and a count
+    of portgroups are facts about a switch, so those columns are blank on a portgroup
+    rather than showing `—`, which would say *unknown*, or `0`, which would say *none*.
+
+- **`vm keys` shows what typing at a console actually looks like.** It had one example
+  and no context; it now shows logging in, running a command with the wait that lets the
+  prompt come back, mounting an ISO and listing it, and the `vm screenshot` that reads the
+  answer back — because the console does not print to your terminal. With the two things
+  that bite: a password typed on the command line is a password in your shell history
+  (`--script` and `--macro` keep it out of both), and every run asks first unless `-y`,
+  since a keystroke sent to the wrong VM cannot be taken back.
+- The examples written inside a command's own docstring are now checked against the command
+  tree, like the ones in the namespace tables and the documentation. Not *run*: one of them
+  writes a screenshot to a path, and a sweep that leaves a file on somebody's machine is
+  worse than one that checks a shape.
+
 ## [0.3.6] — 2026-08-27
 
 ### Added

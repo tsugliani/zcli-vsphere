@@ -342,6 +342,52 @@ def _as_a_cluster_row(host: dict) -> dict:
     }
 
 
+def _under_this_path(session, row: dict, child_tag: str) -> list[dict]:
+    """Children by inventory path: a host, a pool or a vApp under `/dc/host/<cluster>/`."""
+    under = f"{str(row.get('path', '')).rstrip('/')}/"
+    if under == "/":
+        return []
+    return [child for child in inventory.rows_for(session, child_tag)
+            if str(child.get("path", "")).startswith(under)]
+
+
+def _on_this_switch(session, row: dict, _child_tag: str) -> list[dict]:
+    """The portgroups of one switch, from the function both surfaces already use.
+
+    Not by path: a portgroup lives under `/dc/network/`, and what ties it to a switch is
+    `_switch_ref` for a distributed one and the switch's own name for a standard one —
+    which `switches.portgroups_of` knows, because the switch pages have asked it since they
+    existed.
+    """
+    from .. import switches
+
+    return switches.portgroups_of(session, row)
+
+
+# How each parent type finds what hangs off it. A listing with `children=` and no entry
+# here falls back to the path, which is what containment means for most of the tree.
+CHILD_FINDERS = {"pg": _on_this_switch}
+
+
+def _as_a_switch_row(portgroup: dict) -> dict:
+    """A portgroup, in the fields a switch listing's columns read.
+
+    The same move `_as_a_cluster_row` makes. A portgroup has ports and hosts, which are
+    columns the switch spec already has; it has no version, no MTU of its own and no
+    uplinks, and those columns say so rather than borrowing the switch's.
+    """
+    return {
+        "_version": "", "_mtu": None, "_uplinks": [], "_pgs": "",
+        "_portgroups": [],
+        "summary.numPorts": portgroup.get("_ports") or 0,
+        "_ports": portgroup.get("_ports") or 0,
+        "summary.hostMember": portgroup.get("host") or [],
+        # A standard switch's listing has a HOST column; the portgroup is on the same host
+        # as the switch above it, and repeating it is a column of one repeated value.
+        "_host": "",
+    }
+
+
 def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: str) -> None:
     """The listing, with each child indented under the row that holds it.
 
@@ -364,22 +410,18 @@ def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: s
     for row in rows:
         groups.setdefault(row.get("_env", ""), []).append(row)
     several = len(groups) > 1
+    find = CHILD_FINDERS.get(child_tag, _under_this_path)
 
     ordered_by_env: list[tuple[str, list[tuple[int, dict]]]] = []
     for env, parents in groups.items():
         session = state.session(env) if env else state.session()
-        children = inventory.rows_for(session, child_tag)
         ordered: list[tuple[int, dict]] = []
         for row in parents:
             ordered.append((0, row))
-            under = f"{str(row.get('path', '')).rstrip('/')}/"
-            if under == "/":
-                continue
-            for child in children:
-                if str(child.get("path", "")).startswith(under):
-                    # The child belongs to the environment its parent came from, and the
-                    # payload says so for the same reason every other row does.
-                    ordered.append((1, dict(child, _env=env) if env else child))
+            for child in find(session, row, child_tag):
+                # The child belongs to the environment its parent came from, and the
+                # payload says so for the same reason every other row does.
+                ordered.append((1, dict(child, _env=env) if env else child))
         ordered_by_env.append((env, ordered))
 
     if state.as_json:
@@ -421,7 +463,8 @@ def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: s
             copy = dict(row)
             copy["name"] = f"{stem}{row.get('name', '?')}" if level else row.get("name", "?")
             if level:
-                copy.update(_as_a_cluster_row(row))
+                copy.update(_as_a_switch_row(row) if row.get("tag") == "pg"
+                            else _as_a_cluster_row(row))
                 # The environment is on the line above, and repeating it under every child
                 # is a column of the same word — the rule the switch column follows in
                 # `_print_grouped`.
@@ -538,8 +581,12 @@ ds_app.command("list")(_list_for("ds"))
 # the one type that had no list at all. Reported as "the storage view does not show
 # datastore clusters, nor the CLI" — the tree was the only place either surface drew them.
 ds_cluster_app.command("list")(_list_for("pod"))
-vds_app.command("list")(_list_for("vds"))
-vss_app.command("list")(_list_for("vss"))
+# `--tree` on a switch is the children form: the portgroups it carries, which is the one
+# thing a switch listing is looked at for and the one thing it could not say. `network list
+# --tree` is the same tree read from the other end — every portgroup, grouped under its
+# switch — and both exist because both questions get asked.
+vds_app.command("list")(_list_for("vds", children="pg"))
+vss_app.command("list")(_list_for("vss", children="pg"))
 vapp_app.command("list")(_list_for("va"))
 pool_app.command("list")(_list_for("rp"))
 # `vm template list`, not `vm templates`: the tree was swept singular and this was the

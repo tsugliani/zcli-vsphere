@@ -29,11 +29,32 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
     ) -> None:
         """Type into a VM's virtual keyboard via PutUsbScanCodes.
 
+        The console this uses is the client's own, and it needs nothing inside the guest:
+        no SSH key, no network, no agent. It is how you reach a VM that has just booted,
+        one whose network you have broken, or one you have no credentials on the network
+        for — which is most of what a console is for.
+
         Items are positional and ordered, so one command is one connection:
 
-            vm keys web01 "root" @enter @wait:1s "secret" @enter
+            # log in, then look at the disks
+            zcli-vsphere --dry-run vm keys zbox-35 "root" @enter @wait:1s "hunter2" @enter
 
-        @wait:2s pauses, @0x52 sends a raw HID code, @@ is a literal @.
+            # a command, and the wait that lets the prompt come back first
+            zcli-vsphere --dry-run vm keys zbox-35 @wait:2s "df -h" @enter
+
+            # mount the ISO that was just attached, and list what is on it
+            zcli-vsphere --dry-run vm keys zbox-35 "mount /dev/cdrom /mnt" @enter @wait:2s "ls -al /mnt" @enter
+
+            # and read the answer back, since the console does not print to your terminal
+            zcli-vsphere vm screenshot zbox-35 -o /tmp/console.png
+
+        `@wait:2s` pauses, `@0x52` sends a raw HID code, `@@` is a literal `@`.
+
+        **A password typed here is a password in your shell history.** `--script` reads the
+        items from a file and `--macro` runs a sequence saved in the config, which is the
+        way to keep one out of both. And every run asks first unless `-y` is given: a
+        keystroke sent to the wrong VM is a keystroke you cannot take back — `--dry-run`
+        prints the whole sequence, key by key, and sends nothing.
         """
         from . import state_of
 

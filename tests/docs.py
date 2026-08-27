@@ -74,6 +74,44 @@ def _words(text: str) -> list[str]:
         return text.split()
 
 
+def docstring_examples() -> list[tuple[str, str]]:
+    """`(source, command line)` for every example indented inside a command's own help.
+
+    The namespace tables are read from `EXAMPLES`; these are the ones written into a
+    command's docstring — `vm keys` shows four, because typing at a console is a thing
+    nobody guesses the shape of. They are checked against the command tree rather than run:
+    one of them writes a screenshot to a path, and a sweep that runs it leaves a file
+    behind on somebody's machine.
+    """
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+
+    def walk(command, path=()):
+        subs = getattr(command, "commands", None)
+        if subs:
+            for name, sub in subs.items():
+                yield from walk(sub, (*path, name))
+            return
+        yield path, command
+
+    out: list[tuple[str, str]] = []
+    for path, command in walk(typer.main.get_command(cli_app)):
+        for line in (command.help or "").splitlines():
+            if not (line.startswith("    ") and line.strip().startswith("zcli-vsphere ")):
+                continue
+            # Up to the shell, not past it: several of these end in a `jq` filter, and
+            # `-r` is an option of `jq` rather than of the command in front of it.
+            command = line.strip()
+            for ender in (" | ", " > ", " >> ", " && ", "; ", "  # "):
+                command = command.split(ender, 1)[0]
+            out.append((f"help:{' '.join(path)}", command.rstrip("\\").strip()))
+    return out
+
+
 def documented_commands() -> list[tuple[str, str]]:
     """`(source, command line)` for every example in the documentation."""
     found: list[tuple[str, str]] = list(_help_examples())
@@ -104,4 +142,4 @@ def documented_commands() -> list[tuple[str, str]]:
     return found
 
 
-__all__ = ["documented_commands"]
+__all__ = ["docstring_examples", "documented_commands"]

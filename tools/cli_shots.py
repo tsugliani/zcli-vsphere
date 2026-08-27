@@ -144,6 +144,9 @@ SHOTS: list[tuple] = [
     # The cluster with its hosts under it, and which one HA elected — the question this
     # listing was grown for, and one nothing else in the tool answers in a line.
     ("cluster-tree", ["cluster", "list", "--tree"]),
+    # A switch with what it carries — the one thing a switch listing is looked at for.
+    ("vds-tree", ["network", "vds", "list", "--tree"]),
+    ("vss-tree", ["network", "vss", "list", "--tree"]),
     ("host-network", ["host", "info", "esxi11.zcli-qa.zpod.io",
                       "-s", "network-topology, vmkernel-ports"]),
     ("ds-info", ["datastore", "info", "NFS-01"]),
