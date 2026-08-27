@@ -251,5 +251,7 @@
       }
     ]
   },
-  "type": "cl"
+  "type": "cl",
+  "uptime": null,
+  "vms": null
 }

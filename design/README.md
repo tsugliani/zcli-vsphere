@@ -191,6 +191,11 @@ the same section is not a nice-to-have here; a test compares them.
 **A new colour.** There isn't one. Use a role. If no role fits, the palette gains a role —
 in both palettes, in one commit.
 
+**A value another surface already draws.** Find where it is drawn and read that table.
+`cluster list --tree` and the cluster page both mark the HA primary; there is one
+`HA_ROLES` and one `HA_INK` in `objects.py`, and the listing reading its own copy for an
+afternoon is why this line is here.
+
 ## What holds this up
 
 | Guard | Fails when |

@@ -9,6 +9,8 @@
     "moref": "domain-c9",
     "name": "mgmt-domain-cl01",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01",
-    "type": "cl"
+    "type": "cl",
+    "uptime": null,
+    "vms": 21
   }
 ]

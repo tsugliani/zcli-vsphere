@@ -6120,3 +6120,135 @@ def test_an_environment_naming_itself_twice_is_trimmed():
     _rows, _total, problems = across(State(), ["zcli-qa", "cloud"], gather)
 
     assert problems == [("zcli-qa", 'no object named "Cluster"', "absent")]
+
+
+# ── cluster list --tree: the hosts under it, and which one HA elected ────────
+
+
+def test_a_cluster_tree_puts_its_hosts_under_it(monkeypatch):
+    """Asked for: the cluster, the host tree, and which host is the HA primary. Nothing in
+    the tool answered that in one line — `cluster info` counts hosts, `host list` does not
+    say which cluster, and neither says who won the election."""
+    result, out = _demo(monkeypatch, ["cluster", "list", "--tree"])
+
+    assert result.exit_code == 0, out
+    assert "mgmt-domain-cl01" in out
+    for host in ("esxi11.zcli-qa.zpod.io", "esxi12.zcli-qa.zpod.io"):
+        assert host in out
+    assert "├─" in out and "└─" in out, "the stems every other tree in this tool draws"
+
+
+def test_the_ha_column_says_primary_and_secondary_in_the_cluster_pages_own_ink():
+    """`*` amber for the master, `-` violet for the rest — the marks and the colours the
+    cluster page's per-host table has always drawn, read from the same table.
+
+    The listing had its own copy for one afternoon and it was a different green. Two tables
+    for one fact is one release away from `*` meaning something else in the other place.
+    """
+    from zcli_vsphere import theme
+    from zcli_vsphere.objects import HA_INK, cluster_ha_cell, cluster_ha_style
+
+    master = {"tag": "h", "runtime.dasHostState.state": "master"}
+    slave = {"tag": "h", "runtime.dasHostState.state": "connectedToMaster"}
+
+    assert cluster_ha_cell(master) == "* primary"
+    assert cluster_ha_cell(slave) == "- secondary"
+    assert cluster_ha_style(master) == theme.role(HA_INK["*"]) == theme.AMBER
+    assert cluster_ha_style(slave) == theme.role(HA_INK["-"]) == theme.VIOLET
+
+
+def test_the_cluster_page_and_the_cluster_listing_read_one_ha_table():
+    """Asserted rather than assumed, because they were two for an afternoon."""
+    import inspect
+
+    from zcli_vsphere import objects, pageview
+
+    assert objects.HA_INK == {"*": "AMBER", "-": "VIOLET", "!": "ORANGE"}
+    assert "HA_INK" not in dir(pageview), "pageview keeping its own copy is the bug"
+    assert "from .objects import HA_INK" in inspect.getsource(pageview._label)
+
+
+def test_the_unhappy_ha_states_are_the_reason_to_show_it():
+    """A host HA cannot coordinate with looks identical to a healthy one in every other
+    column of every other listing."""
+    from zcli_vsphere import theme
+    from zcli_vsphere.objects import cluster_ha_cell, cluster_ha_style
+
+    for state, word in (("networkIsolated", "network isolated"),
+                        ("networkPartitionedFromMaster", "network partitioned from master"),
+                        ("fdmUnreachable", "fdm unreachable"),
+                        ("hostDown", "host down")):
+        row = {"tag": "h", "runtime.dasHostState.state": state}
+        assert cluster_ha_cell(row) == f"! {word}", state
+        assert cluster_ha_style(row) == theme.ORANGE, (
+            f"{state} is the one row worth stopping at")
+
+    # A state this table has never heard of is spelled out rather than swallowed into
+    # "unknown", and still gets the mark that says *not a secondary*.
+    invented = {"tag": "h", "runtime.dasHostState.state": "somethingNew"}
+    assert cluster_ha_cell(invented) == "! something new"
+    # And a host with no HA at all says nothing rather than claiming a role.
+    assert cluster_ha_cell({"tag": "h"}) == theme.DASH
+
+
+def test_the_same_column_still_says_on_or_off_for_the_cluster():
+    from zcli_vsphere.objects import cluster_ha_cell
+
+    assert cluster_ha_cell({"tag": "cl", "configuration.dasConfig.enabled": True}) == "on"
+    assert cluster_ha_cell({"tag": "cl", "configuration.dasConfig.enabled": False}) == "off"
+
+
+def test_a_host_under_a_cluster_borrows_no_cluster_value(monkeypatch):
+    """HOSTS, DRS and EVC are facts about a cluster and a host has no answer to any of
+    them. `0` in the HOSTS column would read as a cluster with none."""
+    from zcli_vsphere.objects import cluster_only
+
+    blank = cluster_only(lambda _row: "should not be reached")
+    assert blank({"tag": "h"}) == ""
+    assert blank({"tag": "cl"}) == "should not be reached"
+
+    _result, out = _demo(monkeypatch, ["cluster", "list", "--tree"])
+    for line in out.splitlines():
+        if "─ esxi" in line:
+            assert " full " not in line and " on " not in line, (
+                f"a host row is showing the cluster's own values: {line}")
+
+
+def test_the_tree_answers_in_json_with_the_depth_and_the_role(monkeypatch):
+    """Each row through its own type — a host under a cluster is a host — with `depth`
+    saying where it sat and the role as the *value* vSphere reports, never the mark."""
+    import json
+
+    result, out = _demo(monkeypatch, ["--json", "cluster", "list", "--tree"])
+
+    assert result.exit_code == 0, out
+    rows = json.loads(out)
+    assert rows[0]["depth"] == 0 and rows[0]["type"] == "cl"
+    hosts = [row for row in rows if row["depth"] == 1]
+    assert hosts, "the fixture's cluster has hosts and the tree drew none"
+    assert all(row["type"] == "h" for row in hosts)
+    for row in hosts:
+        assert "*" not in str(row.get("ha_role")) and "-" not in str(row.get("ha_role") or "")
+    assert {row.get("ha_role") for row in hosts} <= {
+        "master", "connectedToMaster", None}
+
+
+def test_only_the_listings_with_a_tree_offer_the_flag():
+    """`--tree` is offered where there is something to nest — a portgroup under its switch,
+    a host under its cluster — and nowhere else."""
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+
+    root = typer.main.get_command(cli_app)
+
+    def options_of(*path):
+        command = root
+        for name in path:
+            command = command.commands[name]
+        return {opt for param in command.params for opt in param.opts}
+
+    assert "--tree" in options_of("cluster", "list")
+    assert "--tree" in options_of("network", "list")
+    assert "--tree" not in options_of("host", "list")
+    assert "--tree" not in options_of("datastore", "list")

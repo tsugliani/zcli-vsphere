@@ -2421,13 +2421,10 @@ def _cells(label) -> int:
     return label.cell_len if isinstance(label, Text) else len(str(label))
 
 
-# The HA marks and what each is drawn in. Amber for the primary, because amber is what
-# this app colours the one thing in a list that is different; violet for the secondaries,
-# which is a colour that reads as a category rather than as a warning; orange for a host
-# HA cannot account for, which is the one row worth stopping at.
-# Role names, resolved when the row is drawn: a hex written into a table like this one is
-# read before anybody has chosen a palette, and stays the colour it was.
-HA_INK = {"*": "AMBER", "-": "VIOLET", "!": "ORANGE"}
+# The ink for each HA mark lives in `objects`, beside the marks themselves, because the
+# cluster listing's HA column draws from the same table. Read through the module rather
+# than copied here: two of these would be one release away from disagreeing about what a
+# secondary looks like.
 
 
 def _label(mark: str, name: str) -> Text:
@@ -2439,6 +2436,8 @@ def _label(mark: str, name: str) -> Text:
     measured from its longest entry and has a floor of fourteen, so on ordinary host names
     the mark is free.
     """
+    from .objects import HA_INK
+
     out = Text(name, style=theme.MUTED)
     if mark:
         out.append("(", style=theme.MUTED)
@@ -2570,6 +2569,8 @@ def _ha_legend(hosts) -> list:
         said.append(("!", "not participating — see the host"))
     if not said:
         return []
+
+    from .objects import HA_INK
 
     line = Text()
     for mark, word in said:

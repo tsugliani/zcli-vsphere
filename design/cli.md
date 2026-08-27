@@ -406,7 +406,19 @@ carries a role per kind of thing and every surface reads it from there:
 | VLAN id | `VIOLET` — a trunk range `BLUE`, none muted, `mixed` orange | `objects.pg_vlan_style` |
 | version / build | `VERSION` | `lifecycle`, `objects` |
 | power, health, connection state | `theme.state_colour` | `theme` |
+| HA role — `*` primary, `-` secondary, `!` neither | `AMBER` · `VIOLET` · `ORANGE` | `objects.HA_ROLES`, `objects.HA_INK` |
 
 A new page that prints one of these calls the same function. Two of them — the switch pages
 — printed an MTU and a VLAN as ordinary text, which is how the rule came to be written down
 rather than merely followed.
+
+**And a value that is already drawn somewhere is drawn the same way in the second place.**
+The HA role is the worked example. The cluster page's per-host table has always marked the
+master `*` in amber and the rest `-` in violet, with `!` in orange for a host HA cannot
+account for — a colour that reads as a category rather than a warning for the ordinary
+case, and a warning colour for the one row worth stopping at. When `cluster list --tree`
+grew the same fact it started with its own table and its own greens, which is two answers
+to *what does `*` mean* one release apart. There is one `HA_ROLES`, one `HA_INK`, in
+`objects.py` beside the marks they colour, and both surfaces read them. Before adding a
+value to a listing, look for it on a page — and before adding it to a page, look for it in
+a listing.

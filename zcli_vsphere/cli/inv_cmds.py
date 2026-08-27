@@ -27,7 +27,7 @@ from .apps import (  # noqa: E402 - the groups, not a second set of them
 )
 
 
-def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
+def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = (), children: str = ""):
     """Build a `list` command for one type. Every list view shares these flags, which is
     the point of the descriptor table — there is nothing type-specific to write.
 
@@ -35,6 +35,10 @@ def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
     that draws them as parents. One type has any: a portgroup hangs off a switch, and a
     flat list of forty portgroups with the switch repeated in a column is the shape that
     made this worth doing.
+
+    `children` is the same flag pointing the other way — the type each listed row *holds*,
+    drawn indented under it. A cluster and its hosts is the case: the question "which host
+    is the HA primary" is about a cluster and answerable nowhere else in one line.
     """
 
     def command(
@@ -53,8 +57,10 @@ def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
             False, "--all-envs",
             help="Every registered environment, live. -e a,b names a subset instead. "
                  "Also accepted before the command."),
-        tree: bool = typer.Option(False, "--tree",
-                                  help="Group under the switch each one hangs off."),
+        tree: bool = typer.Option(
+            False, "--tree",
+            help="Group under the switch each one hangs off." if not children
+                 else f"Show the {TYPES[children].plural.lower()} under each one."),
         cluster: str = typer.Option(None, "--cluster",
                                     help="Only what is in this cluster."),
     ) -> None:
@@ -101,6 +107,14 @@ def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
         if limit:
             rows = rows[:limit]
 
+        if tree and children:
+            _print_children(state, spec, rows, children,
+                            summary=_summary(spec_tag, rows, total, filter_, pattern, tag,
+                                             envs=names if len(names) > 1 else None,
+                                             cluster=cluster))
+            _report_unreachable(unreachable)
+            return
+
         if tree and tree_of:
             _print_grouped(state, spec, rows, tree_of,
                            summary=_summary(spec_tag, rows, total, filter_, pattern, tag,
@@ -121,8 +135,8 @@ def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
         )
         _report_unreachable(unreachable)
 
-    if not tree_of:
-        # Only the listing that has parents gets the flag, rather than every listing
+    if not tree_of and not children:
+        # Only the listing that has parents or children gets the flag, rather than every listing
         # getting one that does nothing. Removed from the *signature* Typer reads, not from
         # the function: the parameter keeps its default, so the body still runs with
         # `tree=False`. Editing `__defaults__` instead — which is what this did first —
@@ -241,6 +255,17 @@ def _scoped(session, spec_tag, pattern, filter_, tag, fields_, cluster=None):
     rows = inventory.rows_for(session, spec_tag)
     total = len(rows)
 
+    if spec_tag == "cl":
+        # vCenter's cluster summary counts hosts and nothing else — no VM total — so it is
+        # summed from the hosts, here, where the session is to hand and the host rows are
+        # already cached. Stamped on a copy: the rows belong to the inventory cache and
+        # writing a derived field onto them would follow them everywhere else.
+        hosts = inventory.rows_for(session, "h")
+        rows = [dict(row, _vms=sum(
+            len(host.get("vm") or []) for host in hosts
+            if str(host.get("path", "")).startswith(f"{str(row.get('path', '')).rstrip('/')}/")
+        )) for row in rows]
+
     if cluster:
         rows = _in_cluster(session, rows, cluster)
     if pattern:
@@ -288,6 +313,89 @@ def _as_a_network_row(switch: dict) -> dict:
     return {"_kind": "vds", "_vlan": "", "_switch": "",
             "_ports": str(switch.get("summary.numPorts") or ""),
             "host": list(switch.get("summary.hostMember") or []), "vm": []}
+
+
+def _as_a_cluster_row(host: dict) -> dict:
+    """A host, in the fields a cluster listing's columns read.
+
+    The same move `_as_a_network_row` makes, in the other direction: a table has one header
+    row, so a host drawn under its cluster is drawn through the cluster's columns. Its
+    totals go into a stand-in summary — the cluster's CPU and MEM columns read one off
+    `row["summary"]`, and a host's own hardware is exactly what belongs there — and the
+    columns a host has no answer for say so rather than borrowing the cluster's.
+    """
+    from types import SimpleNamespace
+
+    # The host's own properties are collected as flattened paths — `summary.hardware` is
+    # not an object on the row, `summary.hardware.numCpuCores` is a key on it.
+    cores = host.get("summary.hardware.numCpuCores") or 0
+    mhz = host.get("summary.hardware.cpuMhz") or 0
+    return {
+        "summary": SimpleNamespace(
+            numHosts=None,
+            totalCpu=cores * mhz or None,
+            totalMemory=host.get("summary.hardware.memorySize"),
+            currentEVCModeKey=None,
+        ),
+        # DRS is a cluster's setting; a host has no answer and the column says so.
+        "configuration.drsConfig.enabled": None,
+    }
+
+
+def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: str) -> None:
+    """The listing, with each child indented under the row that holds it.
+
+    The inverse of `_print_grouped`, which puts a row under its *parent*: here the listed
+    rows are the parents, and what hangs under them is another type. A cluster and its
+    hosts is the case it was written for — `cluster list --tree` — and the arrangement is
+    the same one every tree in this tool uses: the stem and the name share a column, so
+    everything after them lines up.
+    """
+    session = state.session()
+    children = inventory.rows_for(session, child_tag)
+
+    ordered: list[tuple[int, dict]] = []
+    for row in rows:
+        ordered.append((0, row))
+        under = f"{str(row.get('path', '')).rstrip('/')}/"
+        ordered.extend(
+            (1, child) for child in children
+            if under != "/" and str(child.get("path", "")).startswith(under))
+
+    if state.as_json:
+        # Each row through its *own* type, the way `ls --tree --json` answers: a host under
+        # a cluster is a host, with a host's fields, and `depth` is what says where it sat.
+        # `ha_role` is added because it is the thing the tree was drawn for and no host
+        # column carries it — a value, never the mark drawn beside it.
+        payload = []
+        for level, row in ordered:
+            item = {**render.json_row(TYPES[row["tag"]], row), "depth": level}
+            if row.get("tag") == "h":
+                item["ha_role"] = objects._g(row, "runtime.dasHostState.state", None) or None
+            payload.append(item)
+        render.print_json(payload)
+        return
+
+    out = render.console()
+    out.print()
+    if not ordered:
+        out.print(Padding(Text("nothing to show", style="muted"), (0, 0, 1, 2)))
+        return
+
+    stems = render.tree_prefixes([level for level, _row in ordered], indent="")
+    drawn = []
+    for (level, row), stem in zip(ordered, stems, strict=True):
+        copy = dict(row)
+        copy["name"] = f"{stem}{row.get('name', '?')}" if level else row.get("name", "?")
+        if level:
+            copy.update(_as_a_cluster_row(row))
+        drawn.append(copy)
+
+    out.print(Padding(render.table(spec, drawn, long=state.long, moref=state.moref),
+                      (0, 0, 0, 2)))
+    line = objects.marker(spec.tag)
+    line.append(summary, style="muted")
+    out.print(Padding(line, (1, 0, 1, 2)))
 
 
 def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
@@ -379,7 +487,11 @@ def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None,
 
 vm_app.command("list")(_list_for("vm"))
 host_app.command("list")(_list_for("h"))
-cluster_app.command("list")(_list_for("cl"))
+# `--tree` here is the *children* form: a cluster with the hosts in it under it, and each
+# host's HA role beside it. Asked for as "the cluster, and the host tree, with the primary
+# and secondary" — a question about a cluster that nothing in this tool answered in one
+# line.
+cluster_app.command("list")(_list_for("cl", children="h"))
 net_app.command("list")(_list_for("pg", tree_of=("vds", "vss")))
 ds_app.command("list")(_list_for("ds"))
 # `datastore cluster list`, from the same factory as every other listing: the filters, the

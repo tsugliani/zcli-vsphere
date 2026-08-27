@@ -1114,3 +1114,31 @@ def test_a_listing_scoped_to_a_real_cluster(monkeypatch, live_session):
     every = payload(monkeypatch, live_session, ["vm", "list"])
     assert vms, "a cluster with hosts and no VMs at all would be a strange lab"
     assert len(vms) <= len(every)
+
+
+def test_a_cluster_tree_names_the_ha_primary_on_a_real_cluster(monkeypatch, live_session):
+    """One host in a cluster is the HA master and the rest report to it. Which one is a
+    fact only vCenter has, it changes on its own after a failure, and no other listing in
+    this tool says it."""
+    from zcli_vsphere import inventory
+
+    if not inventory.rows_for(live_session, "cl"):
+        pytest.skip("no cluster in this lab")
+
+    rows = payload(monkeypatch, live_session, ["cluster", "list", "--tree"])
+    clusters = [row for row in rows if row["depth"] == 0]
+    hosts = [row for row in rows if row["depth"] == 1]
+
+    assert clusters and hosts, "a cluster with hosts drew none of them"
+    assert all(row["type"] == "h" for row in hosts)
+    # The role is the value vSphere reports, never the mark the table draws beside it.
+    roles = [row.get("ha_role") for row in hosts]
+    assert all(role is None or "*" not in str(role) for role in roles), roles
+    if any(role for role in roles):
+        assert roles.count("master") == 1, (
+            f"exactly one host is the HA master in a healthy cluster: {roles}")
+
+    drawn, out = cli(monkeypatch, live_session, ["cluster", "list", "--tree"])
+    assert drawn.exit_code == 0, out[-400:]
+    if "master" in roles:
+        assert "* primary" in out and "- secondary" in out

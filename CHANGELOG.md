@@ -62,6 +62,24 @@ if it is stale.
     `--changed`, each setting beside what it was. Both surfaces read one list: it is inside
     the `host.config` the page already fetches, so it costs no round trip.
 
+- **`cluster list --tree` — the hosts under each cluster, and which one HA elected.**
+  Asked for as "the cluster, and the host tree, with the primary and secondary": a question
+  about a cluster that nothing here answered in one line, since `cluster info` counts hosts
+  without naming the master and `host list` does not say which cluster a host is in. `*`
+  amber for the primary, `-` violet for the secondaries and `!` orange for a host HA cannot
+  account for — the marks and the inks the cluster page's per-host table has always drawn,
+  now read by both from one `HA_ROLES` and one `HA_INK`.
+  - `--tree` on this listing is the *children* form: `network list --tree` puts each
+    portgroup under its parent switch, and this puts each host under the cluster that holds
+    it. Same stems, same one header row, same rule that what a row does not have the column
+    says it does not have — HOSTS, DRS and EVC are blank on a host rather than borrowing
+    the cluster's or inventing a zero.
+  - The listing gains **VMS** and **UPTIME**. A cluster's VM total is summed from its hosts
+    because vCenter's cluster summary does not carry one; a host's is its own count, and
+    uptime is a host fact that is blank on the cluster row.
+  - `--tree --json` answers with each row through its *own* type — a host under a cluster
+    is a host — plus `depth`, and `ha_role` carrying the state vSphere reports (`master`,
+    `connectedToMaster`) rather than the mark drawn beside it.
 - **`host list --cluster NAME`, and every listing a cluster can answer.** Asked for as
   "something to fetch all hosts of a cluster easily": `host list '/dc/host/<cluster>/*'`
   already worked and is not an answer, because it needs the datacenter and the folder typed

@@ -821,6 +821,18 @@ def _uptime(seconds: float | None, *, days: str) -> str:
 # drawing it as one would hide the one row worth looking at.
 HA_ROLES = {"master": ("*", "primary"), "connectedToMaster": ("-", "secondary")}
 
+# What each mark is drawn in. Amber for the primary, because amber is what this app
+# colours the one thing in a list that is different; violet for the secondaries, which is a
+# colour that reads as a category rather than as a warning; orange for a host HA cannot
+# account for, which is the one row worth stopping at.
+#
+# Role names, resolved when the row is drawn: a hex written into a table like this one is
+# read before anybody has chosen a palette, and stays the colour it was. Beside `HA_ROLES`
+# rather than in `pageview`, where it started, because the cluster listing's HA column and
+# the cluster page's per-host table are the same fact drawn twice and a second copy of this
+# would be the first one to go stale.
+HA_INK = {"*": "AMBER", "-": "VIOLET", "!": "ORANGE"}
+
 
 def ha_marker(row: dict) -> tuple[str, str]:
     """`(mark, why)` for a host's HA role. Empty when the cluster has no HA."""
@@ -848,6 +860,67 @@ def _sum(row: dict, attr: str, default: Any = None) -> Any:
     return default if value is None else value
 
 
+def cluster_vms_cell(row: dict) -> str:
+    """How many VMs are in a cluster, or on one host under it."""
+    count = cluster_vms_raw(row)
+    return str(count) if count is not None else ""
+
+
+def cluster_vms_raw(row: dict):
+    if row.get("tag") == "h":
+        return len(_g(row, "vm", []) or [])
+    # `_vms`, because a cluster's own summary does not carry one: it is summed from the
+    # hosts by whoever gathered the rows, which is the only place the host rows are to
+    # hand. Absent rather than zero when nothing summed it — a cluster with no VMs and a
+    # cluster nobody counted are different answers.
+    return row.get("_vms")
+
+
+def cluster_uptime_cell(row: dict) -> str:
+    if row.get("tag") != "h":
+        return ""
+    return uptime_text(_g(row, "summary.quickStats.uptime"))
+
+
+def cluster_only(cell):
+    """A cluster column, blank on a host drawn under one.
+
+    HOSTS, DRS and EVC are facts about a cluster and there is no host answer to any of
+    them — a host is not a container of hosts, and `0` in that column reads as a cluster
+    with none. The columns say they have nothing rather than borrowing the parent's value
+    or inventing a zero.
+    """
+    def get(row: dict) -> str:
+        return "" if row.get("tag") == "h" else cell(row)
+
+    return get
+
+
+def cluster_ha_cell(row: dict) -> str:
+    """The HA column, for a cluster row and for a host drawn under one.
+
+    One column, two facts of the same kind: whether the cluster has HA on, and — for a host
+    in it — which side of the election it came out on. A second column for the second fact
+    would be a column that is empty on every cluster row.
+
+    Through `ha_marker`, which the cluster page's per-host table has always used: the mark
+    and the word are one decision, made once, so the two surfaces cannot come to disagree
+    about what `*` means.
+    """
+    if row.get("tag") != "h":
+        return "on" if _g(row, "configuration.dasConfig.enabled") else "off"
+    mark, why = ha_marker(row)
+    return f"{mark} {why}" if mark else theme.DASH
+
+
+def cluster_ha_style(row: dict) -> str:
+    """The colour, from the same table the cluster page draws its marks from."""
+    if row.get("tag") != "h":
+        return "ok" if _g(row, "configuration.dasConfig.enabled") else "muted"
+    mark, _why = ha_marker(row)
+    return theme.role(HA_INK.get(mark, "MUTED"))
+
+
 def drs_cell(row: dict) -> str:
     if not _g(row, "configuration.drsConfig.enabled"):
         return "off"
@@ -871,23 +944,33 @@ CLUSTER = ObjectType(
     container=True,
     columns=(
         Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
-        Column("HOSTS", 6, lambda r: str(_sum(r, "numHosts", 0)), align="right",
-               raw=lambda r: _sum(r, "numHosts", 0)),
+        Column("HOSTS", 6, cluster_only(lambda r: str(_sum(r, "numHosts", 0))),
+               align="right", raw=lambda r: _sum(r, "numHosts", 0)),
+        # Summed from the hosts for a cluster, counted off the row for a host. vCenter's
+        # cluster summary has no VM count in it — `numHosts` and the totals, and nothing
+        # about what is running — so the number is derived where the rows are gathered.
+        Column("VMS", 5, cluster_vms_cell, align="right", raw=cluster_vms_raw),
         Column("CPU", 11, lambda r: f"{_sum(r, 'totalCpu', 0) / 1000:.0f} GHz", align="right",
                raw=lambda r: _sum(r, "totalCpu", 0)),   # MHz, as vCenter reports it
         Column("MEM", 9, lambda r: human_bytes(_sum(r, "totalMemory")), align="right",
                raw=lambda r: _sum(r, "totalMemory", 0)),
-        Column("DRS", 5, drs_cell,
+        Column("DRS", 5, cluster_only(drs_cell),
                style=lambda r: "ok" if _g(r, "configuration.drsConfig.enabled") else "muted",
                raw=lambda r: _g(r, "configuration.drsConfig.defaultVmBehavior")
                if _g(r, "configuration.drsConfig.enabled") else None),
-        Column("HA", 4, lambda r: "on" if _g(r, "configuration.dasConfig.enabled") else "off",
-               style=lambda r: "ok" if _g(r, "configuration.dasConfig.enabled") else "muted",
+        # Wide enough for `- secondary`, which is what this column holds on a host drawn
+        # under its cluster by `cluster list --tree`.
+        Column("HA", 11, cluster_ha_cell, style=cluster_ha_style,
                raw=lambda r: bool(_g(r, "configuration.dasConfig.enabled"))),
         # `null` rather than the em dash the table draws: a mode that is not set is
         # absent, and a script testing for it should test for absence.
-        Column("EVC", 10, lambda r: _sum(r, "currentEVCModeKey", theme.DASH),
+        Column("EVC", 10, cluster_only(lambda r: _sum(r, "currentEVCModeKey", theme.DASH)),
                raw=lambda r: _sum(r, "currentEVCModeKey", None)),
+        # A cluster's uptime is not a thing; a host's is, and this column exists for the
+        # hosts drawn under one by `cluster list --tree`. Last, where the host listing
+        # also keeps it.
+        Column("UPTIME", 7, cluster_uptime_cell,
+               raw=lambda r: _g(r, "summary.quickStats.uptime")),
     ),
 )
 
