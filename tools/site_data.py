@@ -75,6 +75,55 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.6",
+        date="2026-08-27",
+        headline="Every namespace's help shows you a line to type, with the guardrail on "
+                 "the ones that change something — and a listing stops cutting values the "
+                 "terminal had room for.",
+        highlights=(
+            Case(
+                slug="rel-036-examples",
+                title="`-h` shows you a line to type",
+                prose="""<code>zcli-vsphere host -h</code> said <code>Hosts.</code> and then
+                listed nine commands — a table of contents, written for people who already
+                know the answer. Every top-level namespace ends with examples now: a
+                <code>#</code> comment saying what the example answers, then the line to
+                type, the comment drawn a shade back from the command so the two read as the
+                different things they are.<br><br><strong>A namespace that can change
+                something ends with the line that protects you from it</strong> — the
+                <code>--dry-run</code>, the confirmation, <code>--keep-vms</code> — because
+                the place to learn that a command asks first is before running it. Fifty-one
+                examples across fourteen namespaces, and the sweep that runs every command
+                line this documentation prints runs them too: a renamed flag is a failing
+                test rather than a help text that lies.""",
+                cli="host-settings-mem",
+                tui="detail_screen_host_maintenance",
+                command="zcli-vsphere host -h",
+                note="It caught two of its author&#x27;s own examples on the first run — a "
+                     "field that does not exist, and a command called something else.",
+            ),
+            Case(
+                slug="rel-036-width",
+                title="The terminal is the only thing allowed to cut a value",
+                prose="""Reported against <code>host settings list --changed</code>: a
+                scratch location came out as
+                <code>/vmfs/volumes/6a04fffe-e1a57e61-d…</code> on a terminal with eighty
+                cells to spare. There was a constant in the command doing the cutting, and
+                a path somebody is about to paste is the one thing a listing must not
+                shorten.<br><br>The value column takes a <em>ceiling computed from what the
+                other columns leave</em> — a number from the terminal and the data rather
+                than one written in the code. On a wide terminal nothing is cut at all, and
+                when something must give it is the value rather than the key, which is the
+                row&#x27;s identity.""",
+                cli="host-settings-changed",
+                tui="detail_screen_host_maintenance",
+                command="zcli-vsphere host settings list esxi11.zcli-qa.zpod.io --changed",
+                note="Sizing every column by hand and sizing none of them were both tried "
+                     "first; the notes on why each failed are in the commit.",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.5",
         date="2026-08-27",
         headline="A host's advanced settings can be read and written, a cluster draws the "
