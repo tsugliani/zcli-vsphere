@@ -36,6 +36,7 @@ often invalidates three files you did not touch.**
 | the lab estate itself | `tools/record_estate.py <env>`, then everything for a TUI screen |
 | a CLI capture (needs a live vCenter) | `tools/cli_shots.py <env>`, then `tools/readme_shots.py` |
 | anything a command *prints as JSON* | `tools/json_shots.py` — no vCenter; it reads the recorded estate |
+| a rule in `design/` | `tools/design_guide.py` — the numbered one-page view of all three files |
 | `zcli_vsphere/__init__.py` (the version) | all of the above |
 
 All of them take `uv run python tools/<name>.py`. `readme_commands.py` and

@@ -1908,3 +1908,45 @@ def test_no_page_links_to_a_page_the_site_does_not_have():
             if target not in have:
                 broken.append(f"{page.name} → {target}")
     assert not broken, "these links point at pages that do not exist: " + repr(sorted(broken))
+
+
+def test_the_design_guide_page_numbers_every_rule_once():
+    """`design/` is three files and fourteen hundred lines — the right shape to read beside
+    the code, the wrong one to *point at*. The generated page gives every rule an identifier
+    so a change can be proposed as `C-14` rather than "the bit about widths".
+
+    Generated rather than written, for the reason everything else here is: a design guide
+    that has to be edited twice is one that disagrees with itself by the next release.
+    """
+    import re
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from design_guide import SOURCES, build, convert
+
+    page = build()
+    # Not `\bid=`: `data-id="C-14"` on the copy chip ends in the same three characters,
+    # and counting both made every rule look like a duplicate of itself.
+    ids = re.findall(r'(?<![-\w])id="([GCT]-\d+)"', page)
+
+    assert len(ids) == len(set(ids)), "two rules share an identifier"
+    assert len(ids) > 200, f"only {len(ids)} rules numbered — is the parser working?"
+
+    # Every file contributes, and each is numbered from one under its own prefix.
+    for prefix, _title, filename, _blurb in SOURCES:
+        doc = convert((root / "design" / filename).read_text(), prefix)
+        assert doc.count > 20, f"{filename} produced {doc.count} rules"
+        assert f'id="{prefix}-01"' in page
+
+    # A rule is a bullet or a paragraph that opens in bold. The prose between them explains
+    # *why*, and numbering that as well would make the numbers worth less.
+    assert '<p class="rule"' in page and '<li class="rule"' in page
+    assert re.search(r'<p>(?!<strong>)', page), "explanatory prose is not numbered"
+
+    # And nothing of the markdown survived into the page.
+    body = re.sub(r"<[^>]+>", "", page)
+    assert "**" not in body and "```" not in body
+    for name in ("zcli_table", "zcli_prompt", "zcli_modal", "theme.ENV"):
+        assert name in body, f"{name} is missing from the guide"

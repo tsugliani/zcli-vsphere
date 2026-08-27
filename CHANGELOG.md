@@ -144,6 +144,19 @@ if it is stale.
   publishing its notes from this file. The suite runs locally in forty seconds either way,
   which is where it was being run anyway.
 
+### Added
+
+- **The design guide as one page, with a number on every rule.** `design/` is three files
+  and fourteen hundred lines: the right shape to read beside the code, the wrong one to
+  *point at*. `tools/design_guide.py` builds `docs/design.html` from those three files,
+  numbering each rule as it goes — `G-nn` for the foundations, `C-nn` for the CLI
+  catalogue, `T-nn` for the TUI's, 301 of them — with a sidebar, a filter and an identifier
+  you click to copy. A change can be proposed as "`C-14`, make that a floor rather than a
+  cap" instead of "the bit about widths in the table section". A rule is a thing you could
+  disagree with — a bullet, or a paragraph that opens in bold; the prose that explains
+  *why* stays unnumbered, because numbering everything is the same as numbering nothing.
+  Generated, so the markdown files stay the source.
+
 ### Changed
 
 - **One name per kind of thing, and both surfaces read it.** An audit of every `style=` in

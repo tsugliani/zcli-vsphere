@@ -1227,6 +1227,19 @@ on a tag against five to six minutes per job on every push, and a tag has to kee
 publishing its notes from this file. The suite runs locally in forty seconds either way,
 which is where it was being run anyway.</li>
 </ul>
+<h3>Added</h3>
+<ul>
+<li><strong>The design guide as one page, with a number on every rule.</strong> <code>design/</code> is three files
+and fourteen hundred lines: the right shape to read beside the code, the wrong one to
+<em>point at</em>. <code>tools/design_guide.py</code> builds <code>docs/design.html</code> from those three files,
+numbering each rule as it goes — <code>G-nn</code> for the foundations, <code>C-nn</code> for the CLI
+catalogue, <code>T-nn</code> for the TUI's, 301 of them — with a sidebar, a filter and an identifier
+you click to copy. A change can be proposed as &quot;<code>C-14</code>, make that a floor rather than a
+cap&quot; instead of &quot;the bit about widths in the table section&quot;. A rule is a thing you could
+disagree with — a bullet, or a paragraph that opens in bold; the prose that explains
+<em>why</em> stays unnumbered, because numbering everything is the same as numbering nothing.
+Generated, so the markdown files stay the source.</li>
+</ul>
 <h3>Changed</h3>
 <ul>
 <li><strong>One name per kind of thing, and both surfaces read it.</strong> An audit of every <code>style=</code> in
