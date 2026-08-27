@@ -1950,3 +1950,39 @@ def test_the_design_guide_page_numbers_every_rule_once():
     assert "**" not in body and "```" not in body
     for name in ("zcli_table", "zcli_prompt", "zcli_modal", "theme.ENV"):
         assert name in body, f"{name} is missing from the guide"
+
+
+def test_the_design_guide_shows_the_palette_and_the_captures():
+    """The half a markdown file cannot carry: a role called `PEACH` means nothing until it
+    is beside `ORANGE`, on the ground each is drawn on, in both themes at once."""
+    import re
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from design_guide import PALETTE_ORDER, SAMPLES, build
+
+    page = build()
+    from zcli_vsphere.theme import _DARK, _LIGHT
+
+    # Every role of both palettes, in the colour it actually is.
+    for role in PALETTE_ORDER:
+        assert f'>{role}<' in page, f"{role} has no swatch"
+        assert _DARK[role] in page and _LIGHT[role] in page
+
+    # The semantic roles, with what they resolve to on each ground.
+    for role in ("ENV", "MOREF", "FREE_SPACE", "PROTOCOL"):
+        assert f"theme.{role}" in page
+
+    # And the captures, inlined — the same files the website shows, not mock-ups.
+    assert page.count('<svg class="rich-terminal"') == len(SAMPLES)
+    # Textual's exports name their ids the same in every file, so two on one page would
+    # fight over them and the second would be drawn in the first's colours.
+    assert '"terminal-line-0"' not in page, "an export was embedded without namespacing"
+    # Rich's own exports already carry a per-file hash, Textual's do not; both end up
+    # under a per-embed prefix, and what matters is that no two of them are the same.
+    clips = set(re.findall(r'id="([a-z0-9-]+)-clip-terminal"', page))
+    assert len(clips) == len(SAMPLES), clips
+    # A CDN font is a request this page cannot make and does not need.
+    assert "@font-face" not in page

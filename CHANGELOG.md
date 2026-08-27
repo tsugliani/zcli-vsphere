@@ -156,6 +156,16 @@ if it is stale.
   disagree with — a bullet, or a paragraph that opens in bold; the prose that explains
   *why* stays unnumbered, because numbering everything is the same as numbering nothing.
   Generated, so the markdown files stay the source.
+  - It also carries the two halves a markdown file cannot: **both palettes in the colours
+    they actually are** — every role, on the ground it is drawn on, dark beside light,
+    because `PEACH` means nothing until it is next to `ORANGE` — and the **semantic roles**
+    with what each resolves to on each ground and the sentence from `theme.py` saying what
+    it is for.
+  - And **ten of the committed captures, inlined**: the same SVGs the website and the build
+    book show, from both surfaces, not mock-ups of the colours but the colours. Textual's
+    exports name their ids the same in every file, so each embed is given a prefix of its
+    own — two on one page would otherwise fight over them and the second would be drawn in
+    the first's palette.
 
 ### Changed
 

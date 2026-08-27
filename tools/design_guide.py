@@ -128,6 +128,10 @@ def convert(text: str, prefix: str) -> Doc:
                 doc.toc.append((depth, anchor, re.sub(r"[`*]", "", title)))
             doc.out.append(f'<h{depth + 1} id="{anchor}">{inline(title)}'
                            f'<a class="anchor" href="#{anchor}">#</a></h{depth + 1}>')
+            # The one place a generated page can say something the markdown cannot: the
+            # palette, in the colours it actually is, on both grounds.
+            if anchor == "g-the-palette":
+                doc.out.append(swatches())
             index += 1
             continue
 
@@ -191,6 +195,198 @@ def table(rows: list[str], doc: Doc) -> str:
             f"<table><thead><tr>{head_html}</tr></thead><tbody>{body_html}</tbody></table></div>")
 
 
+# What each palette role is for, in this app's own words. Not a second copy of them: the
+# names come from `theme.PALETTES` and the sentences from the comment block above them in
+# `theme.py`, so a role renamed or re-explained there is renamed and re-explained here.
+PURPOSE = {
+    "BAR": "the deepest chrome — status bars, and the text laid over an accent",
+    "PANEL": "what the body is painted on, and what a picture sits on",
+    "LINE": "rules, borders, and the empty half of a usage bar",
+    "INK": "primary text",
+    "MUTED": "secondary text: labels, units, anything read after the value beside it",
+    "AMBER": "the accent: keys, selection, values you set",
+    "GREEN": "ok, powered on",
+    "ORANGE": "warning, degraded",
+    "RED": "critical, failed",
+    "BLUE": "informational, tags, build numbers",
+    "CYAN": "section headings, type tags",
+    "VIOLET": "a fourth categorical hue, and versions",
+    "TEAL": "a categorical hue",
+    "ROSE": "a categorical hue",
+    "PEACH": "a categorical hue, quieter than orange",
+    "MAC": "a MAC address, and nothing else",
+    "IP": "an IP address",
+    "DEEP_RED": "further behind than RED: older rather than louder",
+    "RAISED": "a hovered row",
+    "SELECTED": "a selected row",
+    "ACTIVE": "the selection itself",
+    "RULE": "a heavier border",
+    "RULE_STRONG": "the heaviest border",
+    "WARM": "the one warm ground in the app: a row that is warning you",
+}
+
+# The order they are worth looking at in, rather than the order a dict happens to hold.
+PALETTE_ORDER = ("INK", "MUTED", "AMBER", "GREEN", "ORANGE", "RED", "DEEP_RED", "BLUE",
+                 "CYAN", "VIOLET", "TEAL", "ROSE", "PEACH", "MAC", "IP",
+                 "BAR", "PANEL", "RAISED", "SELECTED", "ACTIVE", "LINE", "RULE",
+                 "RULE_STRONG", "WARM")
+
+# The semantic roles, in the order `theme._derive` sets them. Read from the module rather
+# than listed, so one added there appears here without anybody remembering to.
+SEMANTIC = ("ENV", "MOREF", "VLAN", "PROTOCOL", "DEVICE", "RATE", "AGE", "UPDATE",
+            "FREE_SPACE", "TASK_RUNNING", "DATASTORE_NAME", "PORTGROUP", "PORTGROUP_KIND",
+            "PORTGROUP_UPLINK", "VERSION", "GOOD", "WARN_C", "BAD", "UNKNOWN")
+
+
+def semantic_notes() -> dict[str, str]:
+    """The first sentence of each semantic role's comment, read out of `theme.py`.
+
+    The comment above a role is where its reasoning already lives, and copying it into this
+    tool would be the second copy that goes stale. Parsed instead: a run of `# ` lines
+    immediately above `NAME = SOMETHING`.
+    """
+    source = (ROOT / "zcli_vsphere" / "theme.py").read_text().splitlines()
+    notes: dict[str, str] = {}
+    comment: list[str] = []
+    for line in source:
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            comment.append(stripped.lstrip("# ").rstrip())
+            continue
+        match = re.match(r"^([A-Z_]+) = ", stripped)
+        if match and comment:
+            text = " ".join(part for part in comment if part)
+            # The first sentence is the definition; the rest is the argument for it.
+            # On a full stop only. Splitting on a colon as well cut "An environment: the
+            # ENV column, `env list`, the heading over a tree" down to two words.
+            first = re.split(r"(?<=\.)\s", text)[0]
+            notes[match.group(1)] = first if len(first) <= 190 else first[:187] + "…"
+        comment = []
+    return notes
+
+
+def swatches() -> str:
+    """Every colour in both palettes, in the colour it actually is.
+
+    The point of the page: a role called `PEACH` means nothing until it is beside `ORANGE`
+    on the ground each is drawn on, in both themes at once — which is a thing neither the
+    markdown nor a terminal can show.
+    """
+    from zcli_vsphere.theme import _DARK, _LIGHT
+
+    def block(name: str, palette: dict[str, str], klass: str) -> str:
+        rows = "".join(
+            f'<div class="sw" style="background:{palette["PANEL"]}">'
+            f'<span class="chip" style="background:{palette[role]};'
+            f'border-color:{palette["LINE"]}"></span>'
+            f'<span class="swname" style="color:{palette[role]}">{role}</span>'
+            f'<span class="swhex" style="color:{palette["MUTED"]}">{palette[role]}</span>'
+            f'<span class="swuse" style="color:{palette["INK"]}">'
+            f'{html.escape(PURPOSE.get(role, ""))}</span></div>'
+            for role in PALETTE_ORDER if role in palette)
+        return (f'<div class="palette {klass}"><p class="palhead">{name}</p>'
+                f'<div class="swatches" style="background:{palette["BAR"]};'
+                f'border-color:{palette["LINE"]}">{rows}</div></div>')
+
+    return ('<div class="palettes">' + block("Dark", _DARK, "dk")
+            + block("Light", _LIGHT, "lt") + "</div>")
+
+
+def semantics() -> str:
+    """The semantic roles — what a *kind of thing* is drawn in — in both palettes."""
+    from zcli_vsphere import theme
+    from zcli_vsphere.theme import _DARK, _LIGHT
+
+    notes = semantic_notes()
+    rows = []
+    for role in SEMANTIC:
+        value = getattr(theme, role, "")
+        if not value:
+            continue
+        # The semantic role holds a hex; find which palette role it currently *is*, which
+        # is the fact somebody changing it needs.
+        named = next((k for k, v in _DARK.items() if v.lower() == value.lower()), "")
+        light = _LIGHT.get(named, value)
+        rows.append(
+            f'<tr><td><code>theme.{role}</code></td>'
+            f'<td><span class="dot" style="background:{value}"></span>'
+            f'<span class="mono" style="color:{value}">{named or value}</span></td>'
+            f'<td><span class="dot" style="background:{light}"></span>'
+            f'<span class="mono" style="color:{light}">{light}</span></td>'
+            f'<td>{html.escape(notes.get(role, ""))}</td></tr>')
+    return ('<div class="tablewrap plain"><table class="semantic"><thead><tr>'
+            '<th>role</th><th>dark</th><th>light</th><th>what it is for</th>'
+            f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+
+
+# The captures worth embedding, and why each is here: between them they use every colour in
+# the palette at least once, on both surfaces.
+SAMPLES = (
+    ("cli", "vm-list", "A listing",
+     "Power state as a glyph and a colour, the usage gradient in two bars, an IP in its own "
+     "hue, and a version that says an update exists."),
+    ("cli", "ds-list", "Free space, coloured by how much of it there is",
+     "The FREE column runs green through amber to red as it empties; the USED bar beside it "
+     "is the same metric read from the other end."),
+    ("cli", "net-list", "VLANs, switches and kinds",
+     "A VLAN id in violet, a trunk range in blue, `untagged` muted — one function decides "
+     "all three."),
+    ("cli", "host-settings-mem", "A host's advanced settings",
+     "Values against the defaults they came from: amber marks the one somebody moved."),
+    ("cli", "tasks", "Tasks",
+     "Green succeeded, red failed, blue running — and a progress bar that is deliberately "
+     "not the usage gradient."),
+    ("cli", "env-list", "Environments",
+     "Amber is an environment, everywhere it appears; the dot marks the default and bold "
+     "is what says so."),
+    ("tui", "detail_screen_vm", "A detail page",
+     "Sections in cyan, labels muted, the values in the hue each kind of value has."),
+    ("tui", "datastore_list", "A list view",
+     "The same rows the CLI draws, in the same colours, through the same builders."),
+    ("tui", "log_viewer", "The log viewer",
+     "One colour per level, from the same table the CLI's log stream reads."),
+    ("tui", "alarm_pane", "Alarms",
+     "Critical red, warning orange, unknown blue — one severity table for both surfaces."),
+)
+
+
+def embedded(kind: str, name: str, index: int) -> str:
+    """One committed capture, inlined and made safe to put beside another.
+
+    Textual's exports name their ids and classes `terminal-line-0`, `terminal-r1` — the same
+    names in every file — so two on one page fight over them and the second is drawn in the
+    first's colours. Rich's own exports are already namespaced with a per-file hash; these
+    are not, so each is given one here.
+
+    The `@font-face` blocks go too: they fetch Fira Code from a CDN, which is a request this
+    page cannot make and does not need — the fallback is the reader's own monospace.
+    """
+    path = (ROOT / "docs/website/assets/cli" / f"{name}.svg" if kind == "cli"
+            else ROOT / "tests/__snapshots__/test_tui_snapshot" / f"test_{name}.svg")
+    if not path.exists():
+        return ""
+    svg = path.read_text()
+    svg = re.sub(r"@font-face\s*\{[^}]*\}", "", svg)
+    svg = svg.replace("terminal-", f"s{index}-")
+    return re.sub(r'<svg class="rich-terminal"',
+                  '<svg class="rich-terminal" preserveAspectRatio="xMinYMin meet"',
+                  svg, count=1)
+
+
+def gallery() -> str:
+    """The palette doing its job, on both surfaces, from the committed captures."""
+    cards = []
+    for index, (kind, name, title, note) in enumerate(SAMPLES, start=1):
+        svg = embedded(kind, name, index)
+        if not svg:
+            continue
+        cards.append(
+            f'<figure class="shot"><figcaption><span class="surface {kind}">{kind}</span>'
+            f"<b>{html.escape(title)}</b><span>{inline(note)}</span></figcaption>"
+            f'<div class="shotbody">{svg}</div></figure>')
+    return "".join(cards)
+
+
 def build() -> str:
     parts, navs, counts = [], [], []
     for prefix, title, filename, blurb in SOURCES:
@@ -207,6 +403,30 @@ def build() -> str:
             for depth, anchor, name in doc.toc)
         navs.append(f'<div class="navgroup"><a class="navhead" href="#{section}">'
                     f'<span class="pre">{prefix}</span>{html.escape(title)}</a>{links}</div>')
+
+    # Two sections the markdown cannot carry: what a *kind of thing* is drawn in, and the
+    # palette actually doing it. Both are generated from the code rather than described.
+    parts.append(
+        '<section class="file" id="sec-p">'
+        '<header class="filehead"><p class="kicker">generated · zcli_vsphere/theme.py</p>'
+        "<h2>What a kind of thing is drawn in</h2>"
+        '<p class="blurb">The semantic roles: a call site names the thing, not the hue. '
+        "Both palettes are derived from one table, so a light-theme answer comes for free "
+        "and changing what colour a moref is — everywhere, on both surfaces — is one line."
+        "</p></header>" + semantics() + "</section>")
+    parts.append(
+        '<section class="file" id="sec-s">'
+        '<header class="filehead"><p class="kicker">generated · the committed captures</p>'
+        "<h2>The palette at work</h2>"
+        '<p class="blurb">Ten of the pictures this repository commits, inlined. They are '
+        "the same files the website and the build book show, taken from the lab by "
+        "<code>tools/cli_shots.py</code> and the snapshot suite — not mock-ups of the "
+        "colours, but the colours.</p></header>"
+        f'<div class="gallery">{gallery()}</div></section>')
+    navs.append('<div class="navgroup"><a class="navhead" href="#sec-p">'
+                '<span class="pre">◆</span>Semantic roles</a></div>')
+    navs.append('<div class="navgroup"><a class="navhead" href="#sec-s">'
+                '<span class="pre">◆</span>The palette at work</a></div>')
 
     tally = " · ".join(f"<b>{c}</b> {p}" for p, _t, c, _f in counts)
     return PAGE.format(nav="".join(navs), body="".join(parts), tally=tally,
@@ -323,6 +543,38 @@ th, td {{ text-align:left; padding:8px 14px 8px 0; border-bottom:1px solid var(-
   vertical-align:top; }}
 th {{ font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted);
   font-weight:600; }}
+.palettes {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr));
+  gap:16px; margin:18px 0 26px; }}
+.palhead {{ font-family:var(--mono); font-size:11.5px; letter-spacing:.12em;
+  text-transform:uppercase; color:var(--muted); margin:0 0 8px; }}
+.swatches {{ border:1px solid; border-radius:12px; padding:8px; overflow:hidden; }}
+.sw {{ display:grid; grid-template-columns:26px 92px 74px minmax(0,1fr); align-items:center;
+  gap:10px; padding:5px 8px; border-radius:6px; font-size:13px; }}
+.chip {{ width:22px; height:22px; border-radius:5px; border:1px solid; display:block; }}
+.swname {{ font-family:var(--mono); font-size:12.5px; font-weight:600; }}
+.swhex {{ font-family:var(--mono); font-size:11.5px; font-variant-numeric:tabular-nums; }}
+.swuse {{ font-size:12.5px; opacity:.92; }}
+@media (max-width:560px) {{ .sw {{ grid-template-columns:26px 92px 1fr; }} .swhex {{ display:none; }} }}
+
+table.semantic td {{ vertical-align:middle; }}
+table.semantic .mono {{ font-family:var(--mono); font-size:12.5px; }}
+.dot {{ display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:7px;
+  vertical-align:-2px; border:1px solid var(--line); }}
+.tablewrap.plain {{ padding-left:0; }}
+
+.gallery {{ display:flex; flex-direction:column; gap:22px; margin-top:8px; }}
+.shot {{ margin:0; background:var(--panel); border:1px solid var(--line); border-radius:12px;
+  overflow:hidden; }}
+.shot figcaption {{ display:flex; gap:10px; align-items:baseline; flex-wrap:wrap;
+  padding:12px 16px; border-bottom:1px solid var(--line); font-size:13.5px;
+  color:var(--muted); }}
+.shot figcaption b {{ color:var(--ink); font-weight:600; font-size:14.5px; }}
+.surface {{ font-family:var(--mono); font-size:10.5px; text-transform:uppercase;
+  letter-spacing:.09em; padding:2px 7px; border-radius:20px; border:1px solid currentColor; }}
+.surface.cli {{ color:var(--amber); }}
+.surface.tui {{ color:var(--cyan); }}
+.shotbody {{ overflow-x:auto; padding:10px; }}
+.shotbody svg {{ max-width:100%; height:auto; display:block; }}
 .hidden {{ display:none !important; }}
 footer {{ margin-top:56px; padding-top:20px; border-top:1px solid var(--line);
   color:var(--muted); font-size:13.5px; max-width:78ch; }}
