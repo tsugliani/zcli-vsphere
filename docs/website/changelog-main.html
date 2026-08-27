@@ -1133,6 +1133,26 @@ the <code>host.config</code> the page already fetches, so it costs no round trip
 </ul>
 </li>
 <li>
+<p><strong><code>host list --cluster NAME</code>, and every listing a cluster can answer.</strong> Asked for as
+&quot;something to fetch all hosts of a cluster easily&quot;: <code>host list '/dc/host/&lt;cluster&gt;/*'</code>
+already worked and is not an answer, because it needs the datacenter and the folder typed
+out. <code>--cluster</code> is the spelling this CLI already uses for <em>in this cluster</em> on <code>vm deploy</code>, <code>template sync</code> and <code>vapp create</code>, and it composes with everything the listing
+already has — <code>--fields</code>, <code>--sort</code>, <code>--json</code>, <code>--filter</code>.</p>
+<ul>
+<li>Two rules, because vCenter files things in two places: a host, a pool and a vApp live
+<em>under</em> <code>/dc/host/&lt;cluster&gt;/</code> and are matched by path; a VM lives under <code>/dc/vm/</code>
+wherever it runs, so it is matched by the host it is on — a property already collected
+for every VM, so neither rule costs a round trip.</li>
+<li>Offered only on the five listings a cluster can answer — <code>host</code>, <code>vm</code>, <code>vm template</code>,
+<code>pool</code>, <code>vapp</code>. <code>datastore list --cluster</code> is not offered at all: a datastore is
+mounted by hosts rather than held by a cluster, and an option that always answers
+nothing is worse than one that is not there. Same rule and same mechanism as <code>--tree</code>.</li>
+<li>The count says what it was scoped to — <code>3 hosts · cluster: mgmt-domain-cl01</code> — and a
+cluster that does not exist exits 4 rather than drawing an empty table, because the
+thing that is missing is an object.</li>
+</ul>
+</li>
+<li>
 <p><strong><code>host settings</code> takes a cluster, a glob or a list, not just one host.</strong> The question
 is almost never about one host: a memory tunable applied to two hosts of three is a
 cluster whose hosts behave differently under pressure, which is worse than not having

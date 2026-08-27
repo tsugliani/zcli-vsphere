@@ -55,18 +55,26 @@ def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
                  "Also accepted before the command."),
         tree: bool = typer.Option(False, "--tree",
                                   help="Group under the switch each one hangs off."),
+        cluster: str = typer.Option(None, "--cluster",
+                                    help="Only what is in this cluster."),
     ) -> None:
         from . import state_of
 
         state = state_of(ctx)
         spec = TYPES[spec_tag]
         _check_fields(fields_)
+        # A listing whose `--cluster` was stripped from the signature never has it bound,
+        # so the parameter keeps its *declared default* — which is the `OptionInfo` object
+        # itself, not the `None` inside it. `if cluster:` on that is true, and the first
+        # thing it reached asked whether an `OptionInfo` looks like a moref. Coerced here,
+        # where the one line covers every type rather than every use site.
+        cluster = cluster if isinstance(cluster, str) else None
         # Either position means the same thing; neither wins over the other.
         names = (list(state.cfg.environments) if everywhere or state.all_envs
                  else state.env_list())
 
         def gather(session):
-            return _scoped(session, spec_tag, pattern, filter_, tag, fields_)
+            return _scoped(session, spec_tag, pattern, filter_, tag, fields_, cluster)
 
         rows, total, unreachable = _across(state, names, gather)
 
@@ -109,7 +117,7 @@ def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
             tags="_tags" in (rows[0] if rows else {}),
             envs=len(names) > 1,
             summary=_summary(spec_tag, rows, total, filter_, pattern, tag,
-                             envs=names if len(names) > 1 else None),
+                             envs=names if len(names) > 1 else None, cluster=cluster),
         )
         _report_unreachable(unreachable)
 
@@ -124,6 +132,16 @@ def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
         signature = inspect.signature(command)
         command.__signature__ = signature.replace(
             parameters=[p for name, p in signature.parameters.items() if name != "tree"])
+
+    if spec_tag not in CLUSTERABLE:
+        # Same rule as `--tree`, same mechanism: a cluster holds hosts, pools, vApps and —
+        # through its hosts — VMs, and nothing else in this table. Offering `--cluster` on
+        # `datastore list` would be offering a filter that answers nothing.
+        import inspect
+
+        signature = inspect.signature(command)
+        command.__signature__ = signature.replace(
+            parameters=[p for name, p in signature.parameters.items() if name != "cluster"])
 
     # The one thing that *is* type-specific, and it was missing: nine `list` commands came
     # out of this factory with no help at all, so `--help` and the website's generated
@@ -181,7 +199,39 @@ def _check_fields(fields_: list[str] | None) -> None:
         )
 
 
-def _scoped(session, spec_tag, pattern, filter_, tag, fields_):
+# The listings a cluster can scope. A cluster contains hosts, pools and vApps by *path* —
+# they live under `/dc/host/<cluster>/` — and it runs VMs and templates through the hosts
+# in it. Everything else it does not contain at all: a datastore is mounted by hosts rather
+# than held by a cluster, and a portgroup belongs to a switch. Those lists do not get the
+# option, the way only the listing with parents gets `--tree`, because an option that
+# always answers "nothing" is worse than one that is not offered.
+CLUSTERABLE = ("h", "vm", "tpl", "rp", "va")
+
+
+def _in_cluster(session, rows: list[dict], name: str) -> list[dict]:
+    """The rows of one cluster: by path where the type lives under it, by host where it
+    runs on it.
+
+    Two rules rather than one because vCenter files things in two places. A host, a
+    resource pool and a vApp are *under* `/dc/host/<cluster>/`, so their inventory path
+    says so. A VM is under `/dc/vm/`, wherever it happens to be running, so the only thing
+    that ties it to a cluster is the host it is on — which is a property this tool already
+    collects for every VM, so this costs no round trip either way.
+    """
+    cluster = inventory.resolve_one(session, name, "cl")
+    under = f"{str(cluster.get('path', '')).rstrip('/')}/"
+    hosts = {row["moref"] for row in inventory.rows_for(session, "h")
+             if str(row.get("path", "")).startswith(under)}
+
+    def belongs(row: dict) -> bool:
+        if str(row.get("path", "")).startswith(under):
+            return True
+        return getattr(row.get("runtime.host"), "_moId", "") in hosts
+
+    return [row for row in rows if belongs(row)]
+
+
+def _scoped(session, spec_tag, pattern, filter_, tag, fields_, cluster=None):
     """One environment's rows, scoped and filtered. Returns the rows and the total seen.
 
     Lifted out of the command unchanged so that running it against four environments is
@@ -191,6 +241,8 @@ def _scoped(session, spec_tag, pattern, filter_, tag, fields_):
     rows = inventory.rows_for(session, spec_tag)
     total = len(rows)
 
+    if cluster:
+        rows = _in_cluster(session, rows, cluster)
     if pattern:
         wanted = {r["moref"] for r in inventory.resolve(session, pattern, spec_tag, many=True)}
         rows = [r for r in rows if r["moref"] in wanted]
@@ -304,7 +356,7 @@ def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
 
 
 def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None,
-             envs: list[str] | None = None) -> str:
+             envs: list[str] | None = None, cluster: str | None = None) -> str:
     spec = TYPES[spec_tag]
     counted = total if len(rows) != total else len(rows)
     # Through `objects.plural`, which knows that a switch is switches: this had its own
@@ -312,6 +364,8 @@ def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None,
     noun = objects.plural(counted, spec.label.lower()).split(" ", 1)[1]
     text = f"{len(rows)} of {total} {noun}" if len(rows) != total else f"{len(rows)} {noun}"
     scope = []
+    if cluster:
+        scope.append(f"cluster: {cluster}")
     if pattern:
         scope.append(pattern)
     if filters:

@@ -62,6 +62,23 @@ if it is stale.
     `--changed`, each setting beside what it was. Both surfaces read one list: it is inside
     the `host.config` the page already fetches, so it costs no round trip.
 
+- **`host list --cluster NAME`, and every listing a cluster can answer.** Asked for as
+  "something to fetch all hosts of a cluster easily": `host list '/dc/host/<cluster>/*'`
+  already worked and is not an answer, because it needs the datacenter and the folder typed
+  out. `--cluster` is the spelling this CLI already uses for *in this cluster* on `vm
+  deploy`, `template sync` and `vapp create`, and it composes with everything the listing
+  already has — `--fields`, `--sort`, `--json`, `--filter`.
+  - Two rules, because vCenter files things in two places: a host, a pool and a vApp live
+    *under* `/dc/host/<cluster>/` and are matched by path; a VM lives under `/dc/vm/`
+    wherever it runs, so it is matched by the host it is on — a property already collected
+    for every VM, so neither rule costs a round trip.
+  - Offered only on the five listings a cluster can answer — `host`, `vm`, `vm template`,
+    `pool`, `vapp`. `datastore list --cluster` is not offered at all: a datastore is
+    mounted by hosts rather than held by a cluster, and an option that always answers
+    nothing is worse than one that is not there. Same rule and same mechanism as `--tree`.
+  - The count says what it was scoped to — `3 hosts · cluster: mgmt-domain-cl01` — and a
+    cluster that does not exist exits 4 rather than drawing an empty table, because the
+    thing that is missing is an object.
 - **`host settings` takes a cluster, a glob or a list, not just one host.** The question
   is almost never about one host: a memory tunable applied to two hosts of three is a
   cluster whose hosts behave differently under pressure, which is worse than not having

@@ -1093,3 +1093,24 @@ def test_a_setting_is_written_across_a_cluster_and_put_back(monkeypatch, live_se
     assert {row["value"] for row in payload(
         monkeypatch, live_session,
         ["host", "settings", "list", cluster, "-f", key])} == {was}
+
+
+def test_a_listing_scoped_to_a_real_cluster(monkeypatch, live_session):
+    """`--cluster` against a vCenter, where the hierarchy is vCenter's rather than a
+    recording's: the hosts of a cluster, and the VMs running on them."""
+    from zcli_vsphere import inventory
+
+    clusters = inventory.rows_for(live_session, "cl")
+    if not clusters:
+        pytest.skip("no cluster in this lab")
+    cluster = clusters[0]
+    expected = {row["name"] for row in inventory.rows_for(live_session, "h")
+                if str(row.get("path", "")).startswith(f"{cluster['path']}/")}
+
+    hosts = payload(monkeypatch, live_session, ["host", "list", "--cluster", cluster["name"]])
+    assert {row["name"] for row in hosts} == expected
+
+    vms = payload(monkeypatch, live_session, ["vm", "list", "--cluster", cluster["name"]])
+    every = payload(monkeypatch, live_session, ["vm", "list"])
+    assert vms, "a cluster with hosts and no VMs at all would be a strange lab"
+    assert len(vms) <= len(every)

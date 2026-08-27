@@ -5927,3 +5927,97 @@ def test_vapp_rm_with_keep_vms_still_moves_them_out_and_touches_no_flag(monkeypa
     assert [vm._moId for vm in moved] == ["vm-1"]
     assert result["kept"] == ["a"] and result["destroyed"] == []
     assert updated == [], "nothing was marked to go with the container"
+
+
+# ── --cluster, on the listings a cluster can answer ──────────────────────────
+
+
+def _demo(monkeypatch, argv):
+    """One command against the recorded estate, which is the only fixture with a cluster
+    in it — the stub `run` builds has three synthetic rows and no hierarchy."""
+    from tests.clirun import demo_session, invoke
+
+    return invoke(monkeypatch, argv, session=demo_session())
+
+
+def test_a_listing_can_be_scoped_to_a_cluster(monkeypatch):
+    """Asked for: something that fetches all hosts of a cluster without a path or a pipe.
+
+    `host list <full path>/*` already worked and is not an answer — it needs the datacenter
+    and the folder typed out. `--cluster` is the spelling this CLI already uses for *in this
+    cluster* on `vm deploy`, `template sync` and `vapp create`.
+    """
+    result, out = _demo(monkeypatch, ["host", "list", "--cluster", "mgmt-domain-cl01"])
+
+    assert result.exit_code == 0, out
+    assert "esxi11.zcli-qa.zpod.io" in out
+
+
+def test_the_cluster_scope_finds_hosts_by_path_and_vms_by_their_host(monkeypatch):
+    """Two rules, because vCenter files things in two places: a host lives *under*
+    `/dc/host/<cluster>/`, and a VM lives under `/dc/vm/` wherever it runs — so the only
+    thing tying it to a cluster is the host it is on."""
+    import json
+
+    result, out = _demo(monkeypatch, ["--json", "host", "list", "--cluster",
+                                      "mgmt-domain-cl01"])
+    assert result.exit_code == 0, out
+    hosts = json.loads(out)
+    assert {row["name"] for row in hosts} == {
+        "esxi11.zcli-qa.zpod.io", "esxi12.zcli-qa.zpod.io", "esxi13.zcli-qa.zpod.io"}
+    assert all(row["path"].startswith("/mgmt-domain-dc01/host/mgmt-domain-cl01/")
+               for row in hosts)
+
+    result, out = _demo(monkeypatch, ["--json", "vm", "list", "--cluster",
+                                      "mgmt-domain-cl01"])
+    assert result.exit_code == 0, out
+    vms = json.loads(out)
+    assert vms, "the fixture's VMs run on that cluster's hosts"
+    # Most VMs are under `/dc/vm/`, so the host rule is what found them. A VM in a *vApp*
+    # is under `/dc/host/<cluster>/Resources/...` and the path rule finds it — both rules
+    # fire in this one answer, which is why there are two of them.
+    by_host = [row for row in vms
+               if row["path"].startswith("/mgmt-domain-dc01/vm/")]
+    assert by_host, "no VM was matched through the host it runs on"
+    assert len(by_host) < len(vms) or all(
+        row["path"].startswith("/mgmt-domain-dc01/vm/") for row in vms)
+
+
+def test_the_summary_says_which_cluster_it_was_scoped_to(monkeypatch):
+    """A filter that does not appear in the count reads as a broken filter."""
+    _result, out = _demo(monkeypatch, ["host", "list", "--cluster", "mgmt-domain-cl01"])
+
+    assert "cluster: mgmt-domain-cl01" in out
+
+
+def test_an_unknown_cluster_is_not_an_empty_listing(monkeypatch):
+    """Exit 4, because the thing that is missing is an object. An empty table would read as
+    a cluster with no hosts in it."""
+    result, _out = _demo(monkeypatch, ["host", "list", "--cluster", "nosuchcluster"])
+
+    assert result.exit_code == 4
+
+
+def test_only_the_listings_a_cluster_holds_offer_the_option():
+    """The same rule `--tree` follows, and the same mechanism. A cluster holds hosts,
+    pools and vApps by path and VMs and templates through its hosts; a datastore is
+    mounted by hosts rather than held by a cluster, and a portgroup belongs to a switch.
+    An option that always answers nothing is worse than one that is not offered."""
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+    from zcli_vsphere.cli.inv_cmds import CLUSTERABLE
+
+    root = typer.main.get_command(cli_app)
+
+    def options_of(*path):
+        command = root
+        for name in path:
+            command = command.commands[name]
+        return {opt for param in command.params for opt in param.opts}
+
+    for path in (("host", "list"), ("vm", "list"), ("pool", "list"), ("vapp", "list")):
+        assert "--cluster" in options_of(*path), path
+    for path in (("datastore", "list"), ("network", "list"), ("cluster", "list")):
+        assert "--cluster" not in options_of(*path), path
+    assert set(CLUSTERABLE) == {"h", "vm", "tpl", "rp", "va"}

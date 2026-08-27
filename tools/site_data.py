@@ -2429,7 +2429,13 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
         <p>Standalone hosts, several clusters, or every host in the vCenter — the inventory
         is a payload, so the list of hosts is a <code>jq</code> filter rather than something
         typed by hand:</p>
-        <pre class="term"><span class="m"># every host in the environment, whatever it is attached to</span>
+        <pre class="term"><span class="m"># the hosts of one cluster, as names — the listing takes the scope itself</span>
+$ zcli-vsphere --json host list --cluster mgmt-domain-cl01 | jq -r '.[].name'
+  esxi11.zcli-qa.zpod.io
+  esxi12.zcli-qa.zpod.io
+  esxi13.zcli-qa.zpod.io
+
+<span class="m"># every host in the environment, whatever it is attached to</span>
 $ zcli-vsphere --json host list | jq -r '.[].name' | while read h; do
     zcli-vsphere -y host settings set "$h" Mem.ShareForceSalting 0
   done
@@ -2439,11 +2445,8 @@ $ zcli-vsphere --json cluster list | jq -r '.[].name' | while read c; do
     zcli-vsphere -y host settings set "$c" Mem.AllocGuestLargePage 0
   done
 
-<span class="m"># and the hosts one cluster holds, if you want to see them first</span>
-$ zcli-vsphere --json cluster info mgmt-domain-cl01 -s per-host | jq -r '.sections["per-host"][].name'
-  esxi11.zcli-qa.zpod.io
-  esxi12.zcli-qa.zpod.io
-  esxi13.zcli-qa.zpod.io</pre>
+<span class="m"># and the same hosts with what they are running, when you want to look first</span>
+$ zcli-vsphere host list --cluster mgmt-domain-cl01 --fields ver</pre>
         <p class="aside">A glob does the same thing without a pipe when the names line up:
         <code>host settings set &#x27;esxi1*&#x27; Mem.ShareForceSalting 0</code>, matched
         against the short name and the full one both.</p>
