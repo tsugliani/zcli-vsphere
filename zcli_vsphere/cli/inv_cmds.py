@@ -403,36 +403,38 @@ def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: s
         out.print(Padding(Text("nothing to show", style="muted"), (0, 0, 1, 2)))
         return
 
-    # Every row of every table, so the columns are sized once and the tables line up under
-    # each other. Six tables each measured from its own rows come out six widths, and a
-    # reader comparing a column down the page has to find it again in each one.
-    drawn_by_env = []
-    for env, ordered in ordered_by_env:
-        if not ordered:
-            continue
+    ordered_by_env = [(env, ordered) for env, ordered in ordered_by_env if ordered]
+
+    # One table, with the environment as its first column when a run spans several — the
+    # shape every other listing already uses for this. It was a heading and a blank line
+    # over a table per environment, which lines up only if every table is measured
+    # together and costs three lines per vCenter to say one word.
+    drawn: list[dict | None] = []
+    for _env, ordered in ordered_by_env:
         stems = render.tree_prefixes([level for level, _row in ordered], indent="")
-        drawn = []
         for (level, row), stem in zip(ordered, stems, strict=True):
+            # A blank line before each parent but the first. Two clusters of the same name
+            # in one vCenter is a real arrangement — and without a gap their two trees run
+            # together into one block with a cluster row somewhere in the middle of it.
+            if level == 0 and drawn:
+                drawn.append(None)
             copy = dict(row)
             copy["name"] = f"{stem}{row.get('name', '?')}" if level else row.get("name", "?")
             if level:
                 copy.update(_as_a_cluster_row(row))
+                # The environment is on the line above, and repeating it under every child
+                # is a column of the same word — the rule the switch column follows in
+                # `_print_grouped`.
+                copy["_env"] = ""
             drawn.append(copy)
-        drawn_by_env.append((env, drawn))
-    everything = [row for _env, drawn in drawn_by_env for row in drawn]
 
-    for env, drawn in drawn_by_env:
-        if several:
-            # A blank line under the name: the heading belongs to the table below it, and
-            # against it the two read as one wall of text.
-            out.print(Padding(Text(env or "?", style="accent"), (0, 0, 1, 2)))
-        out.print(Padding(render.table(spec, drawn, long=state.long, moref=state.moref,
-                                       measure=everything),
-                          (0, 0, 1 if several else 0, 2)))
+    out.print(Padding(render.table(spec, drawn, long=state.long, moref=state.moref,
+                                   envs=several),
+                      (0, 0, 0, 2)))
 
     line = objects.marker(spec.tag)
     line.append(summary, style="muted")
-    out.print(Padding(line, (0 if several else 1, 0, 1, 2)))
+    out.print(Padding(line, (1, 0, 1, 2)))
 
 
 def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],

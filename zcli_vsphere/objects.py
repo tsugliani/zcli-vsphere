@@ -972,7 +972,10 @@ CLUSTER = ObjectType(
         # A cluster's uptime is not a thing; a host's is, and this column exists for the
         # hosts drawn under one by `cluster list --tree`. Last, where the host listing
         # also keeps it.
-        Column("UPTIME", 7, cluster_uptime_cell,
+        # Eight, not the host listing's seven: `292 days` is eight cells and this column
+        # is the last one, so a cell short cuts it to `292 da…` — a value the terminal had
+        # room for.
+        Column("UPTIME", 8, cluster_uptime_cell,
                raw=lambda r: _g(r, "summary.quickStats.uptime")),
     ),
 )

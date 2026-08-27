@@ -6321,33 +6321,40 @@ def test_a_tree_reads_each_environments_children_from_that_environment(monkeypat
         "master", "connectedToMaster", "master"]
 
 
-def test_a_tree_across_environments_is_one_table_each(monkeypatch):
-    """Six clusters from four vCenters in one table, with a tree under some of them, is a
-    shape nobody can read — and the count line is the only thing that said which was
-    which."""
+def test_a_tree_across_environments_names_the_vcenter_in_a_column(monkeypatch):
+    """Six clusters from four vCenters need to say which is which, and the ENV column is
+    how every other listing says it.
+
+    It was a heading and a blank line over a table per environment, which costs three lines
+    per vCenter to say one word and lines up only if every table is measured together.
+    """
     import io
 
     from rich.console import Console
 
-    from zcli_vsphere import render
+    from zcli_vsphere import render, theme
     from zcli_vsphere.cli.inv_cmds import _print_children
     from zcli_vsphere.objects import TYPES
 
     clusters = _two_environments(monkeypatch)
     buffer = io.StringIO()
+    # With the app's own theme: the styles are role *names*, and a bare Console cannot
+    # resolve `accent` — which is a failure of the harness rather than of the table.
     monkeypatch.setattr(render, "console",
                         lambda **_kw: Console(file=buffer, width=120, no_color=True,
-                                              highlight=False))
+                                              highlight=False, theme=theme.RICH_THEME))
 
     _print_children(_tree_state(), TYPES["cl"], clusters, "h", summary="2 clusters")
     out = buffer.getvalue()
 
-    # Rich pads a line to the console width, so a heading is its name and then spaces.
-    headings = [line.strip() for line in out.splitlines() if line.strip() in ("a", "b")]
+    assert out.count("NAME") == 1, "one table, not one per environment"
+    assert "ENV" in out.splitlines()[1], "the environment is the first column"
+    assert out.index("a-esxi1") < out.index("b-esxi1"), "grouped, in the order named"
 
-    assert out.count("NAME") == 2, "one table per environment"
-    assert headings == ["a", "b"], "each table says which vCenter it is from"
-    assert out.index("a-esxi1") < out.index("b-esxi1")
-    # And the hosts of one are nowhere near the other's heading.
-    first, second = out.split("\n  b ", 1) if "\n  b " in out else out.split("\n  b\n", 1)
-    assert "b-esxi1" not in first and "a-esxi1" not in second
+    rows = [line for line in out.splitlines() if "Cluster" in line or "esxi" in line]
+    parents = [line for line in rows if "─" not in line]
+    childs = [line for line in rows if "─" in line]
+    assert all(line.strip().startswith(("a", "b")) for line in parents), (
+        "a parent row carries its environment")
+    assert not any(line.strip().startswith(("a ", "b ")) for line in childs), (
+        "repeating it under every child is a column of the same word")

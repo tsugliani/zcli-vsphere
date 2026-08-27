@@ -77,12 +77,13 @@ if it is stale.
   - The listing gains **VMS** and **UPTIME**. A cluster's VM total is summed from its hosts
     because vCenter's cluster summary does not carry one; a host's is its own count, and
     uptime is a host fact that is blank on the cluster row.
-  - **One table per environment** when a run spans several, each under the name of the
-    vCenter it came from, with a blank line between the two — the heading belongs to the
-    table below it and against it they read as one wall of text. Columns are measured over
-    **every row of every table**, so the tables line up under each other: six tables each
-    sized from its own rows come out six widths, and a reader comparing a column down the
-    page has to find it again in each one. Six clusters from four vCenters in one table with a tree under
+  - Across several environments it is **one table with an ENV column**, the shape every
+    other listing already uses — a heading over a table per vCenter cost three lines each
+    to say one word, and lined up only if every table was measured together. The
+    environment is on the cluster row and blank under its hosts, because repeating it on
+    every child is a column of the same word. A **blank line before each cluster**: two
+    clusters of the same name in one vCenter is a real arrangement, and without a gap the
+    two trees run together into one block. Six clusters from four vCenters in one table with a tree under
     some of them is a shape nobody can read, and the count line was the only thing saying
     which was which.
   - `--tree --json` answers with each row through its *own* type — a host under a cluster

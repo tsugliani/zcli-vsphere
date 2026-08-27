@@ -467,22 +467,20 @@ def grid(**kwargs) -> Table:
 
 
 def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool = False,
-          tags: bool = False, envs: bool = False,
-          measure: list[dict] | None = None) -> Table:
+          tags: bool = False, envs: bool = False) -> Table:
     """A list view for one object type.
 
-    `measure` is the rows the *columns* are sized from, when they are not the rows being
-    drawn. One caller needs it: `cluster list --tree` across several vCenters draws one
-    table per environment, and a table that measures only its own rows comes out a
-    different width from the one above it — six tables, six alignments, and a reader
-    comparing a column down the page has to re-find it each time. Measured over every row
-    of every table, drawn one table at a time.
+    A `None` in `rows` is a blank line. For the listings that group — `cluster list --tree`
+    puts a tree of hosts under each cluster — a run of rows with nothing between them reads
+    as one block, and two clusters of the same name in one vCenter is a real arrangement
+    with nothing to tell the two trees apart. Blank rows are not measured and not counted;
+    they are one line of nothing, in the middle of the table rather than between tables.
     """
     from . import objects
 
-    sized = measure if measure is not None else rows
-    widths = _text_widths(spec, sized, moref=moref, tags=tags, long=long, envs=envs)
-    bar = _size_bars(spec, sized, moref=moref, tags=tags, long=long, envs=envs,
+    data = [row for row in rows if row is not None]
+    widths = _text_widths(spec, data, moref=moref, tags=tags, long=long, envs=envs)
+    bar = _size_bars(spec, data, moref=moref, tags=tags, long=long, envs=envs,
                      widths=widths)
     grid = Table(
         box=None,
@@ -500,9 +498,9 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
         # default one in it, `-e` is the flag that sets it, and the palette's own word for
         # amber is *values you set*. It was `info` here and amber there, which is two
         # answers to what colour a vCenter is.
-        grid.add_column("ENV", width=_env_width(rows), no_wrap=True, style="accent")
+        grid.add_column("ENV", width=_env_width(data), no_wrap=True, style="accent")
     if moref:
-        grid.add_column("MOREF", width=_moref_width(rows), no_wrap=True)
+        grid.add_column("MOREF", width=_moref_width(data), no_wrap=True)
     for column in spec.columns:
         grid.add_column(
             column.header,
@@ -517,6 +515,9 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
         grid.add_column("PATH", no_wrap=True, style="muted")
 
     for row in rows:
+        if row is None:
+            grid.add_row()
+            continue
         cells: list[Any] = []
         if envs:
             cells.append(Text(row.get("_env", ""), style="accent"))
