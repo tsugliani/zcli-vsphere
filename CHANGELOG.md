@@ -98,6 +98,27 @@ if it is stale.
 
 ### Fixed
 
+- **The rest of that round trip: an exported OVA now syncs.** Three faults in a row, each
+  hidden behind the one in front of it, found by running the whole loop — deploy, export,
+  `template add`, `template sync` — against the lab.
+  - **A CD-ROM holding an ISO exported as a drive pointing at nothing.** The export sent
+    the disks and skipped every other file the lease offered, so `CreateDescriptor` wrote
+    `vmware.cdrom.iso` with no file beside it — and vCenter resolved that on import to the
+    *source's* backing path: *the import lease failed · File
+    ds:///vmfs/volumes/…/_deviceImage-0.iso was not found*. Every device file is fetched
+    and declared now, with the capacity going only to the disks, and the drive comes back
+    as `ovf:/file/file1` against a file inside the archive.
+  - **`--method cache` was ignored, and a local OVA could not be synced at all.** The
+    upload picked its HTTP verb into the variable holding the transfer method, then handed
+    that verb to the reader: nothing matched `cache`, so every upload streamed from the
+    source URL — a cached OVA downloaded again for each vCenter while the line said
+    `cached locally`, and a `file://` template died on *Request URL is missing an
+    'http://' or 'https://' protocol* before a byte moved.
+  - **`HTTP 405 · Cannot POST to non-disk files`.** The verb came from `fileItem.create`
+    the wrong way round, which nothing noticed while every file sent was a disk that
+    `ImportVApp` creates itself. Every file is PUT with `Overwrite` now, which is what the
+    host takes for both kinds.
+
 - **An OVA exported by `vm export` could not be imported anywhere.** `template sync` on
   one refused with *Line 9: Invalid value '0' for attribute 'capacity' on element 'Disk'*,
   and so would vCenter's own deploy wizard: the export passed `capacity=0` in every

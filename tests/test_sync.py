@@ -289,3 +289,77 @@ def test_the_confirmation_mentions_a_same_named_template_elsewhere():
     assert "zPodFactory/staging/zbox-13.5" in rows.get("note", ""), rows
     # It is a note, not a consequence: nothing is going to happen to that template.
     assert "replaces" not in consequence
+
+
+# ── Sending the files, which is where two verbs got confused ─────────────────
+
+
+def _upload_probe(monkeypatch, tmp_path, *, create: bool):
+    """Run `_put` against a fake lease and record what it did.
+
+    Everything the transport touches is stubbed: the point is the two decisions made
+    before a byte moves — how the archive is read, and which verb the host is asked for.
+    """
+    from types import SimpleNamespace as N
+
+    import httpx
+
+    from zcli_vsphere import importer
+
+    seen: dict = {}
+
+    def member_stream(_template, path, method):
+        seen["read_as"] = method
+        seen["member"] = path
+        yield b"payload"
+
+    class _Client:
+        def __init__(self, *_a, **_kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *_exc): return False
+
+        def request(self, verb, url, content, headers):
+            seen["verb"] = verb
+            seen["url"] = url
+            seen["headers"] = headers
+            seen["sent"] = b"".join(content)
+            return N(status_code=200, reason_phrase="OK", text="")
+
+    monkeypatch.setattr(importer, "_member_stream", member_stream)
+    monkeypatch.setattr(httpx, "Client", _Client)
+
+    template = config.Template(name="zbox", url=f"file://{tmp_path}/zbox.ova")
+    plan = N(template=template, method="cache")
+    lease = N(HttpNfcLeaseProgress=lambda _pct: None)
+    file_item = N(path="zbox-disk-0.vmdk", size=7, create=create, deviceId="k")
+    session = N(env=N(host="vcsa"), si=N(_stub=N(cookie="c")))
+
+    importer._put(session, plan, lease, "https://esxi/nfc/x", file_item,
+                  importer.Progress(), None, "cache")
+    return seen
+
+
+def test_the_upload_reads_the_archive_the_way_the_plan_said(monkeypatch, tmp_path):
+    """`_put` took the transfer method — `cache` or `stream` — and assigned an HTTP verb
+    over the top of it, then handed that verb to the reader as the method. Nothing ever
+    matched `cache`, so every upload streamed from the source URL: a cached OVA was
+    downloaded again for each vCenter while the progress line said `cached locally`, and a
+    `file://` template — the OVA `vm export` had just written — died on
+    `UnsupportedProtocol: Request URL is missing an 'http://' or 'https://' protocol`
+    before a byte moved."""
+    seen = _upload_probe(monkeypatch, tmp_path, create=False)
+    assert seen["read_as"] == "cache", "the plan said cache; a verb is not a plan"
+    assert seen["sent"] == b"payload"
+
+
+def test_every_file_in_a_lease_is_sent_with_the_verb_the_host_takes(monkeypatch, tmp_path):
+    """POST was sent for a file the spec said to create, PUT for one it did not — govmomi's
+    mapping inverted, and it survived because every file this tool had sent was a disk that
+    `ImportVApp` creates itself. The first ISO found the other half: `HTTP 405 · Cannot POST
+    to non-disk files`, with the import holding a lease. PUT with `Overwrite` is what the
+    host takes for both."""
+    for create in (True, False):
+        seen = _upload_probe(monkeypatch, tmp_path, create=create)
+        assert seen["verb"] == "PUT", f"create={create} was sent as {seen['verb']}"
+        assert seen["headers"]["Overwrite"] == "t"
+        assert seen["headers"]["Content-Length"] == "7", "vCenter refuses a chunked upload"

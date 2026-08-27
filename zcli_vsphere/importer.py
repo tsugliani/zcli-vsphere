@@ -464,15 +464,28 @@ def _put(session, plan, lease, url: str, file_item, progress: Progress, on_progr
     # The lease URL points at the ESXi host that owns the datastore. ImportVApp has already
     # created the target file, so a plain PUT is refused with "File exists, but overwrite
     # was not requested" — the Overwrite header is what makes it fill the existing file.
-    # `fileItem.create` chooses the verb: POST creates, PUT overwrites (as govmomi does).
     headers = {
         "Content-Type": "application/x-vnd.vmware-streamVmdk",
         "Content-Length": str(file_item.size),
         "Cookie": session.si._stub.cookie,
+        "Overwrite": "t",
     }
-    method = "POST" if file_item.create else "PUT"
-    if method == "PUT":
-        headers["Overwrite"] = "t"
+    # `verb`, not `method`. This was `method = "POST" if …`, which overwrote the transfer
+    # method — `cache` or `stream` — with an HTTP verb, and `watched()` below then handed
+    # that verb to `_member_stream` as the way to read the archive. Nothing matched
+    # `cache`, so every upload streamed: a cached OVA was silently downloaded again per
+    # vCenter while the progress line said "cached locally", and a `file://` template — an
+    # OVA `vm export` had just written — died on `UnsupportedProtocol`, because httpx is
+    # being asked to GET a path.
+    # Always PUT. The verb used to be chosen from `fileItem.create` — POST to create, PUT
+    # to overwrite — which is govmomi's mapping the wrong way round, and it survived
+    # because every file this tool had ever sent was a disk: `ImportVApp` creates those
+    # itself, so `create` is False and the branch that ran was the PUT. The first non-disk
+    # file found the other half. An ISO comes back `create=True`, the POST that produced
+    # got `HTTP 405 · Cannot POST to non-disk files`, and the import died holding a lease.
+    # PUT with `Overwrite` is what govmomi sends for a file it is creating and what the
+    # host accepts for one it has already made, so there is no branch left to get wrong.
+    log.debug(f"upload {file_item.path}: create={file_item.create}, {file_item.size} bytes")
     last_byte_at = time.monotonic()
 
     def watched() -> Iterator[bytes]:
@@ -494,7 +507,7 @@ def _put(session, plan, lease, url: str, file_item, progress: Progress, on_progr
     # the transport is not unauthenticated — but verifying it against the system trust
     # store would fail, so it is skipped for the NFC leg specifically.
     with _Keepalive(lease, progress), httpx.Client(verify=False, timeout=TIMEOUT) as client:
-        response = client.request(method, url, content=watched(), headers=headers)
+        response = client.request("PUT", url, content=watched(), headers=headers)
         if response.status_code not in (200, 201):
             raise TaskFailed(
                 f"upload of {file_item.path} was rejected",

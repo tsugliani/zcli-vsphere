@@ -1183,12 +1183,24 @@ def test_an_export_descriptor_is_one_vcenter_will_take_back(live_session, live_c
                                         populatedSize=1 << 20)
                  for index, (device, capacity) in enumerate(zip(urls, capacities,
                                                                 strict=True))]
+        # Every *other* file the lease offers, which for a VM holding an ISO is the CD-ROM
+        # image. Declared without a capacity, because a capacity is what makes the OVF
+        # schema call something a Disk — and undeclared, the drive comes out pointing at
+        # the source datastore's `_deviceImage-0.iso`, which the import cannot find.
+        files += [vim.OvfManager.OvfFile(deviceId=device.key, path=f"probe-file{index}.iso",
+                                         size=device.fileSize or 1)
+                  for index, device in enumerate(lease.info.deviceUrl) if not device.disk]
         made = live_session.content.ovfManager.CreateDescriptor(
             obj=vm, cdp=vim.OvfManager.CreateDescriptorParams(ovfFiles=files, name="probe"))
         assert not made.error, made.error
         assert 'ovf:capacity="0"' not in made.ovfDescriptor, (
             "the descriptor says the disk has no size, which is what made every exported "
             "OVA unimportable")
+        # A CD-ROM that says `vmware.cdrom.iso` and points at nothing is the second half of
+        # the same bug: on import vCenter resolves it to the source's own backing path.
+        if "vmware.cdrom.iso" in made.ovfDescriptor:
+            assert "ovf:/file/" in made.ovfDescriptor, (
+                "an ISO drive in the descriptor with no file inside the archive")
 
         target = inventory.resolve_one(
             live_session, live_config["target"]["datastore"], "ds")["obj"]

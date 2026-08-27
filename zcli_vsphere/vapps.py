@@ -17,6 +17,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 from pyVmomi import vim
@@ -333,7 +334,12 @@ def export(
 
     try:
         info = lease.info
-        progress.total = info.totalDiskCapacityInKB * 1024 if info.totalDiskCapacityInKB else 0
+        # The disks, plus whatever the device files weigh: `totalDiskCapacityInKB` is the
+        # disks alone, and an ISO transferred after them took the bar past 100%.
+        progress.total = (info.totalDiskCapacityInKB * 1024
+                          if info.totalDiskCapacityInKB else 0)
+        progress.total += sum(device.fileSize or 0
+                              for device in info.deviceUrl if not device.disk)
 
         if as_ova:
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -343,26 +349,48 @@ def export(
             tar = None
 
         try:
-            # Disks first: the descriptor must record their real transferred sizes, which
-            # are only known once each stream has finished.
-            for device in info.deviceUrl:
-                if not device.disk:
-                    continue
-                filename = f"{name}-{Path(device.targetId or device.key).name}"
-                if not filename.endswith(".vmdk"):
-                    filename += ".vmdk"
+            # Every device the lease offers, not only the disks. A CD-ROM with an ISO
+            # attached is offered here too — `disk=False`, a `fileSize`, a URL ending
+            # `.iso` — and skipping it does not leave the drive empty: `CreateDescriptor`
+            # writes `<rasd:ResourceSubType>vmware.cdrom.iso</rasd:ResourceSubType>` with
+            # no `HostResource` beside it, which on import resolves to the *source's*
+            # backing path and fails with `File ds:///vmfs/volumes/…/_deviceImage-0.iso
+            # was not found`. Fetched and declared, the same drive comes out as
+            # `<rasd:HostResource>ovf:/file/file1</rasd:HostResource>` against a file
+            # inside the archive, which is what makes the OVA self-contained.
+            #
+            # Sizes first, in transfer order: the descriptor must record what each stream
+            # actually produced, which is only known once it has finished.
+            transferred: list[tuple[object, str, int]] = []
+            for index, device in enumerate(info.deviceUrl):
+                if device.disk:
+                    filename = f"{name}-{Path(device.targetId or device.key).name}"
+                    if not filename.endswith(".vmdk"):
+                        filename += ".vmdk"
+                else:
+                    # Named for what it is and numbered by its place in the lease, because
+                    # a device file has no `targetId` — vCenter calls this one `disk-1.iso`
+                    # over the wire, which is a name no reader of the archive would guess.
+                    suffix = Path(urlparse(device.url).path).suffix or ".iso"
+                    filename = f"{name}-file{index}{suffix}"
                 progress.item = filename
                 size, digest = _fetch(
                     session, lease, device.url, filename, destination, tar, progress, on_progress
                 )
                 written.append((filename, size, digest))
+                transferred.append((device, filename, size))
 
-            disks = [d for d in info.deviceUrl if d.disk]
-            capacities = _disk_capacities(entity, disks)
+            disks = [d for d, _f, _s in transferred if d.disk]
+            capacities = dict(zip([d.key for d in disks], _disk_capacities(entity, disks),
+                                  strict=False))
             ovf_files = [
-                vim.OvfManager.OvfFile(deviceId=d.key, path=f, size=s,
-                                       capacity=capacity, populatedSize=s)
-                for (f, s, _), d, capacity in zip(written, disks, capacities, strict=False)
+                # A capacity belongs to a disk and to nothing else: an `OvfFile` for an ISO
+                # carries its size and its device, and vCenter fills in the rest.
+                vim.OvfManager.OvfFile(deviceId=device.key, path=filename, size=size,
+                                       capacity=capacities[device.key], populatedSize=size)
+                if device.disk else
+                vim.OvfManager.OvfFile(deviceId=device.key, path=filename, size=size)
+                for device, filename, size in transferred
             ]
             descriptor = session.content.ovfManager.CreateDescriptor(
                 obj=entity,

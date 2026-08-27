@@ -529,6 +529,30 @@ since a keystroke sent to the wrong VM cannot be taken back.</p>
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong>The rest of that round trip: an exported OVA now syncs.</strong> Three faults in a row, each
+hidden behind the one in front of it, found by running the whole loop — deploy, export,
+<code>template add</code>, <code>template sync</code> — against the lab.</p>
+<ul>
+<li><strong>A CD-ROM holding an ISO exported as a drive pointing at nothing.</strong> The export sent
+the disks and skipped every other file the lease offered, so <code>CreateDescriptor</code> wrote
+<code>vmware.cdrom.iso</code> with no file beside it — and vCenter resolved that on import to the
+<em>source's</em> backing path: <em>the import lease failed · File
+ds:///vmfs/volumes/…/_deviceImage-0.iso was not found</em>. Every device file is fetched
+and declared now, with the capacity going only to the disks, and the drive comes back
+as <code>ovf:/file/file1</code> against a file inside the archive.</li>
+<li><strong><code>--method cache</code> was ignored, and a local OVA could not be synced at all.</strong> The
+upload picked its HTTP verb into the variable holding the transfer method, then handed
+that verb to the reader: nothing matched <code>cache</code>, so every upload streamed from the
+source URL — a cached OVA downloaded again for each vCenter while the line said
+<code>cached locally</code>, and a <code>file://</code> template died on <em>Request URL is missing an
+'http://' or 'https://' protocol</em> before a byte moved.</li>
+<li><strong><code>HTTP 405 · Cannot POST to non-disk files</code>.</strong> The verb came from <code>fileItem.create</code>
+the wrong way round, which nothing noticed while every file sent was a disk that
+<code>ImportVApp</code> creates itself. Every file is PUT with <code>Overwrite</code> now, which is what the
+host takes for both kinds.</li>
+</ul>
+</li>
+<li>
 <p><strong>An OVA exported by <code>vm export</code> could not be imported anywhere.</strong> <code>template sync</code> on
 one refused with <em>Line 9: Invalid value '0' for attribute 'capacity' on element 'Disk'</em>,
 and so would vCenter's own deploy wizard: the export passed <code>capacity=0</code> in every

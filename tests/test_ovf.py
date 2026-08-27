@@ -301,3 +301,78 @@ def test_a_vapp_export_gives_each_member_its_own_disk_capacities():
     # And interleaved, which is what a lease may actually hand back.
     shuffled = [urls[0], urls[2], urls[1]]
     assert _disk_capacities(vapp, shuffled) == [10, 30, 20]
+
+
+def test_an_export_carries_the_cd_rom_image_it_was_holding(tmp_path, monkeypatch):
+    """A CD-ROM with an ISO attached is a file the lease offers, and skipping it does not
+    leave the drive empty.
+
+    `CreateDescriptor` writes `<rasd:ResourceSubType>vmware.cdrom.iso</rasd:ResourceSubType>`
+    with no `HostResource` beside it, and vCenter resolves that on import to the *source's*
+    backing path: *the import lease failed · File
+    ds:///vmfs/volumes/b2032d35-d9b81c65/_deviceImage-0.iso was not found*. Fetched and
+    declared, the same drive comes back as `ovf:/file/file1` against a file inside the
+    archive.
+
+    A capacity belongs to a disk and to nothing else — an ISO's `OvfFile` carries its size
+    and its device, and passing a capacity for one is what the OVF schema calls a Disk.
+    """
+    from types import SimpleNamespace
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import vapps
+
+    lease = SimpleNamespace(
+        info=SimpleNamespace(
+            totalDiskCapacityInKB=50 * 1024 * 1024,
+            deviceUrl=[
+                SimpleNamespace(disk=True, key="/vm-326/ParaVirtualSCSIController0:0",
+                                targetId="disk-0.vmdk", fileSize=None,
+                                url="https://esxi12/nfc/52ff/disk-0.vmdk"),
+                # As vCenter offers it: no targetId, a size, and a name of its own choosing.
+                SimpleNamespace(disk=False, key="/vm-326/VirtualIDEController0:0",
+                                targetId=None, fileSize=921600,
+                                url="https://esxi12/nfc/52ff/disk-1.iso"),
+            ]),
+        HttpNfcLeaseComplete=lambda: None,
+        HttpNfcLeaseProgress=lambda _pct: None,
+    )
+    disk_device = vim.vm.device.VirtualDisk()
+    disk_device.capacityInBytes = 53687091200
+    entity = SimpleNamespace(
+        _moId="vm-326",
+        name="zbox-export-test",
+        runtime=SimpleNamespace(powerState="poweredOff"),
+        config=SimpleNamespace(hardware=SimpleNamespace(device=[disk_device])),
+        ExportVm=lambda: lease,
+    )
+
+    handed: dict = {}
+
+    def create_descriptor(obj, cdp):
+        handed["files"] = list(cdp.ovfFiles)
+        return SimpleNamespace(error=None, ovfDescriptor="<Envelope/>")
+
+    session = SimpleNamespace(content=SimpleNamespace(
+        ovfManager=SimpleNamespace(CreateDescriptor=create_descriptor)))
+
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch",
+                        lambda *_a, **_kw: (1051417600 if "vmdk" in _a[3] else 921600, "x"))
+
+    result = vapps.export(session, entity, tmp_path / "zbox-export-test.ova")
+
+    names = [f.path for f in handed["files"]]
+    assert names == ["zbox-export-test-disk-0.vmdk", "zbox-export-test-file1.iso"], (
+        "both files are declared, in the order the lease offered them")
+    disk_file, iso_file = handed["files"]
+    assert disk_file.capacity == 53687091200 and disk_file.populatedSize == 1051417600
+    assert iso_file.capacity is None and iso_file.populatedSize is None, (
+        "an ISO is not a disk, and a capacity on it is what makes vCenter call it one")
+    assert iso_file.size == 921600
+
+    # And it is in the archive and in the manifest, or the descriptor points at nothing.
+    written = [entry["name"] for entry in result["files"]]
+    assert "zbox-export-test-file1.iso" in written
+    assert written[0].endswith(".ovf") and written[-1].endswith(".mf")
