@@ -134,19 +134,20 @@ def report_unreachable(problems) -> None:
     for problem in problems:
         name, why = problem[0], problem[1]
         kind = problem[2] if len(problem) > 2 else UNREACHABLE
-        # The environment keeps its colour on both kinds of line. It is the identifier
-        # somebody is scanning for — which of the six did not contribute — and a block of
-        # entirely muted text under a table is a block that gets skipped. What separates
-        # the two kinds is the mark and the words, not the absence of colour: `!` and
+        # The environment keeps its colour on both kinds of line, and it is the same amber
+        # an environment is drawn in everywhere else — the ENV column, `env list`, the
+        # heading over each tree. It is the identifier somebody is scanning for, and a
+        # block of entirely muted text under a table is a block that gets skipped. What
+        # separates the two kinds is the mark and the words, not the colour: `!` and
         # *unreachable* is a fault to act on, `·` and *answered* is a caveat about the
         # answer above it.
         if kind == ABSENT:
             line = Text("  · ", style="muted")
-            line.append(f"{name} ", style="warn")
+            line.append(f"{name} ", style="accent")
             line.append(f"answered, nothing matched · {why}", style="muted")
         else:
             line = Text("  ! ", style="warn")
-            line.append(f"{name} ", style="warn")
+            line.append(f"{name} ", style="accent")
             line.append(f"{kind} · {why}", style="muted")
         out.print(line)
     out.print()

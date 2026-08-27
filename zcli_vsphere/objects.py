@@ -946,10 +946,6 @@ CLUSTER = ObjectType(
         Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
         Column("HOSTS", 6, cluster_only(lambda r: str(_sum(r, "numHosts", 0))),
                align="right", raw=lambda r: _sum(r, "numHosts", 0)),
-        # Summed from the hosts for a cluster, counted off the row for a host. vCenter's
-        # cluster summary has no VM count in it — `numHosts` and the totals, and nothing
-        # about what is running — so the number is derived where the rows are gathered.
-        Column("VMS", 5, cluster_vms_cell, align="right", raw=cluster_vms_raw),
         Column("CPU", 11, lambda r: f"{_sum(r, 'totalCpu', 0) / 1000:.0f} GHz", align="right",
                raw=lambda r: _sum(r, "totalCpu", 0)),   # MHz, as vCenter reports it
         Column("MEM", 9, lambda r: human_bytes(_sum(r, "totalMemory")), align="right",
@@ -966,6 +962,13 @@ CLUSTER = ObjectType(
         # absent, and a script testing for it should test for absence.
         Column("EVC", 10, cluster_only(lambda r: _sum(r, "currentEVCModeKey", theme.DASH)),
                raw=lambda r: _sum(r, "currentEVCModeKey", None)),
+        # Summed from the hosts for a cluster, counted off the row for a host. vCenter's
+        # cluster summary has no VM count in it — `numHosts` and the totals, and nothing
+        # about what is running — so the number is derived where the rows are gathered.
+        # Beside UPTIME rather than beside HOSTS: both are facts about what is *on* the
+        # thing rather than what it is made of, and the host listing keeps its own VMS in
+        # the same neighbourhood.
+        Column("VMS", 5, cluster_vms_cell, align="right", raw=cluster_vms_raw),
         # A cluster's uptime is not a thing; a host's is, and this column exists for the
         # hosts drawn under one by `cluster list --tree`. Last, where the host listing
         # also keeps it.

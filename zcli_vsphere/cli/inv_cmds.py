@@ -403,11 +403,13 @@ def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: s
         out.print(Padding(Text("nothing to show", style="muted"), (0, 0, 1, 2)))
         return
 
+    # Every row of every table, so the columns are sized once and the tables line up under
+    # each other. Six tables each measured from its own rows come out six widths, and a
+    # reader comparing a column down the page has to find it again in each one.
+    drawn_by_env = []
     for env, ordered in ordered_by_env:
         if not ordered:
             continue
-        if several:
-            out.print(Padding(Text(env or "?", style="info"), (0, 0, 0, 2)))
         stems = render.tree_prefixes([level for level, _row in ordered], indent="")
         drawn = []
         for (level, row), stem in zip(ordered, stems, strict=True):
@@ -416,7 +418,16 @@ def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: s
             if level:
                 copy.update(_as_a_cluster_row(row))
             drawn.append(copy)
-        out.print(Padding(render.table(spec, drawn, long=state.long, moref=state.moref),
+        drawn_by_env.append((env, drawn))
+    everything = [row for _env, drawn in drawn_by_env for row in drawn]
+
+    for env, drawn in drawn_by_env:
+        if several:
+            # A blank line under the name: the heading belongs to the table below it, and
+            # against it the two read as one wall of text.
+            out.print(Padding(Text(env or "?", style="accent"), (0, 0, 1, 2)))
+        out.print(Padding(render.table(spec, drawn, long=state.long, moref=state.moref,
+                                       measure=everything),
                           (0, 0, 1 if several else 0, 2)))
 
     line = objects.marker(spec.tag)

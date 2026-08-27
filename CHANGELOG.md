@@ -78,7 +78,11 @@ if it is stale.
     because vCenter's cluster summary does not carry one; a host's is its own count, and
     uptime is a host fact that is blank on the cluster row.
   - **One table per environment** when a run spans several, each under the name of the
-    vCenter it came from. Six clusters from four vCenters in one table with a tree under
+    vCenter it came from, with a blank line between the two — the heading belongs to the
+    table below it and against it they read as one wall of text. Columns are measured over
+    **every row of every table**, so the tables line up under each other: six tables each
+    sized from its own rows come out six widths, and a reader comparing a column down the
+    page has to find it again in each one. Six clusters from four vCenters in one table with a tree under
     some of them is a shape nobody can read, and the count line was the only thing saying
     which was which.
   - `--tree --json` answers with each row through its *own* type — a host under a cluster
@@ -149,6 +153,13 @@ if it is stale.
   none at all. Each environment's children now come from that environment's own session,
   and each child carries the `env` its parent came from in `--json`.
 
+- **An environment was two colours.** The ENV column of a listing drew it in blue and
+  `env list` drew it in amber, which is two answers to *what colour is a vCenter* — noticed
+  by a reader rather than by a test. Amber everywhere now: the column, `env list`, the
+  heading over each table in `cluster list --tree`, and the name in a fan-out's line. The
+  palette's word for amber is *values you set* and `-e` is the flag that sets this one;
+  bold, not a second colour, is what says *default*. Written into `design/cli.md` beside
+  the other value colours.
 - **A vCenter that answered was being called unreachable.** `host list --cluster Cluster
   --all-envs` ended with `! zcli-qa unreachable · no object named "Cluster" on zcli-qa` for
   four environments that were up, had answered, and simply have no cluster by that name —

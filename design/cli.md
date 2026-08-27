@@ -407,10 +407,18 @@ carries a role per kind of thing and every surface reads it from there:
 | version / build | `VERSION` | `lifecycle`, `objects` |
 | power, health, connection state | `theme.state_colour` | `theme` |
 | HA role — `*` primary, `-` secondary, `!` neither | `AMBER` · `VIOLET` · `ORANGE` | `objects.HA_ROLES`, `objects.HA_INK` |
+| an environment's name — anywhere it appears | `AMBER` | `render.table`'s ENV column, `env_cmds`, `across` |
 
 A new page that prints one of these calls the same function. Two of them — the switch pages
 — printed an MTU and a VLAN as ordinary text, which is how the rule came to be written down
 rather than merely followed.
+
+**An environment is amber, everywhere.** The ENV column of a listing, the name in
+`env list`, the heading over each table in `cluster list --tree`, the name in a fan-out's
+"nothing matched" line. It had been `info` in the column and amber in `env list`, which is
+two answers to *what colour is a vCenter*, noticed by a reader rather than by a test. Amber
+is right rather than arbitrary: the palette's word for it is **values you set**, and `-e`
+is the flag that sets this one. Bold, not a second colour, is what says *default*.
 
 **And a value that is already drawn somewhere is drawn the same way in the second place.**
 The HA role is the worked example. The cluster page's per-host table has always marked the

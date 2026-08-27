@@ -467,12 +467,22 @@ def grid(**kwargs) -> Table:
 
 
 def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool = False,
-          tags: bool = False, envs: bool = False) -> Table:
-    """A list view for one object type."""
+          tags: bool = False, envs: bool = False,
+          measure: list[dict] | None = None) -> Table:
+    """A list view for one object type.
+
+    `measure` is the rows the *columns* are sized from, when they are not the rows being
+    drawn. One caller needs it: `cluster list --tree` across several vCenters draws one
+    table per environment, and a table that measures only its own rows comes out a
+    different width from the one above it — six tables, six alignments, and a reader
+    comparing a column down the page has to re-find it each time. Measured over every row
+    of every table, drawn one table at a time.
+    """
     from . import objects
 
-    widths = _text_widths(spec, rows, moref=moref, tags=tags, long=long, envs=envs)
-    bar = _size_bars(spec, rows, moref=moref, tags=tags, long=long, envs=envs,
+    sized = measure if measure is not None else rows
+    widths = _text_widths(spec, sized, moref=moref, tags=tags, long=long, envs=envs)
+    bar = _size_bars(spec, sized, moref=moref, tags=tags, long=long, envs=envs,
                      widths=widths)
     grid = Table(
         box=None,
@@ -486,7 +496,11 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
     if envs:
         # First, because it is the thing that makes two identically named objects
         # different, and reading it after the name is reading it too late.
-        grid.add_column("ENV", width=_env_width(rows), no_wrap=True, style="info")
+        # Amber, the way an environment is drawn everywhere else: `env list` marks the
+        # default one in it, `-e` is the flag that sets it, and the palette's own word for
+        # amber is *values you set*. It was `info` here and amber there, which is two
+        # answers to what colour a vCenter is.
+        grid.add_column("ENV", width=_env_width(rows), no_wrap=True, style="accent")
     if moref:
         grid.add_column("MOREF", width=_moref_width(rows), no_wrap=True)
     for column in spec.columns:
@@ -505,7 +519,7 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
     for row in rows:
         cells: list[Any] = []
         if envs:
-            cells.append(Text(row.get("_env", ""), style="info"))
+            cells.append(Text(row.get("_env", ""), style="accent"))
         if moref:
             cells.append(Text(row.get("moref", ""), style="muted"))
         for column in spec.columns:

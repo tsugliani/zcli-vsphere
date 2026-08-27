@@ -170,7 +170,10 @@ def env_list(ctx: typer.Context) -> None:
     for env in cfg.environments.values():
         is_default = cfg.default_env == env.name
         marker = Text(f"{theme.ON} " if is_default else "  ", style="accent")
-        marker.append(env.name, style="bold" if is_default else "")
+        # The name in the same amber as the dot beside it and as the ENV column of every
+        # listing: one colour for one kind of thing. Bold is what says *this is the
+        # default*, which is a different fact from *this is an environment*.
+        marker.append(env.name, style="bold accent" if is_default else "accent")
         # Port and sync method are shown by `env info`; they are almost never non-default
         # and cost the columns that make the rest readable at 100 cells.
         host = env.host if env.port == 443 else f"{env.host}:{env.port}"
