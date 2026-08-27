@@ -528,6 +528,7 @@ VM = ObjectType(
         Column("MEM", 7, mem_cell, align="right",
                raw=lambda r: _g(r, "config.hardware.memoryMB", 0)),
         Column("IP ADDRESS", 15, lambda r: _g(r, "guest.ipAddress", theme.DASH),
+               style=lambda r: theme.IP if _g(r, "guest.ipAddress") else theme.MUTED,
                raw=lambda r: _g(r, "guest.ipAddress")),
         Column("TOOLS", 8, tools_cell, style=tools_style,
                raw=lambda r: _g(r, "guest.toolsRunningStatus")),
@@ -1083,13 +1084,19 @@ DVPG_PROPS = (
 )
 
 def pg_kind(row: dict) -> str:
-    """What the portgroup is, including the one kind you must not place a VM on.
+    """What the portgroup is, including the two kinds you must not place a VM on.
 
     An uplink is a distributed portgroup as far as vCenter is concerned, and listing it as
     one hides the only fact about it that changes what you can do with it.
+
+    A portgroup nothing can reach says `gone` here as well as being drawn in red. It was
+    red and nothing else — colour as the only carrier of the fact — so `--no-color`, a
+    pipe through `cat` and a colour-blind reader all lost it entirely.
     """
     if row.get("_uplink"):
         return "uplink"
+    if row.get("summary.accessible") is False:
+        return "gone"
     return _g(row, "_kind", "std")
 
 
@@ -1193,7 +1200,9 @@ def dvs_version(row) -> str:
 
 
 def dvs_version_style(row) -> str:
-    return theme.ORANGE if _g(row, "_upgradable") else theme.INK
+    """The same colour `host list` gives the same fact. It was orange here and green
+    there, on two listings a reader puts side by side."""
+    return theme.UPDATE if _g(row, "_upgradable") else theme.INK
 
 
 def _switch_ports(row) -> str:

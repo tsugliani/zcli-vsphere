@@ -363,15 +363,52 @@ def test_alarm_and_task_panes_are_bound():
 
 
 def test_alarm_severity_colours():
-    """Critical red, warning yellow, info blue — the rule the whole app follows."""
-    from zcli_vsphere import theme
-    from zcli_vsphere.tui.panes import SEVERITY_COLOUR
+    """Critical red, warning **orange**, unknown blue — the rule the whole app follows,
+    from the one table that holds it.
 
-    # Role names, resolved against whichever palette is in force — see `theme.role`.
-    assert theme.role(SEVERITY_COLOUR["critical"]) == theme.RED
-    assert theme.role(SEVERITY_COLOUR["warning"]) == theme.AMBER
-    assert theme.role(SEVERITY_COLOUR["unknown"]) == theme.BLUE
-    assert theme.role(SEVERITY_COLOUR["ok"]) == theme.GREEN
+    A warning was amber on this surface and orange on the other, out of three severity
+    tables in three files that disagreed about two of their four values. `theme.SEVERITY`
+    is the only one now, and both surfaces read it — which is what makes changing what a
+    warning looks like a one-line change rather than a search.
+    """
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.panes import severity_colour
+
+    assert severity_colour("critical") == theme.RED
+    assert severity_colour("warning") == theme.ORANGE, "amber is the accent, not a warning"
+    assert severity_colour("unknown") == theme.BLUE
+    assert severity_colour("ok") == theme.GREEN
+    # vCenter's own words for the same four, which is what an alarm row actually carries.
+    assert severity_colour("red") == theme.RED
+    assert severity_colour("yellow") == theme.ORANGE
+    assert severity_colour("green") == theme.GREEN
+    # And anything it has never heard of is the unknown colour rather than an error.
+    assert severity_colour("chartreuse") == theme.UNKNOWN
+
+
+def test_one_table_decides_each_kind_of_colour():
+    """The audit that produced these roles found the same value drawn two ways in fifteen
+    places. A role is what stops that: the colour of a kind of thing is decided once, in
+    `theme`, and both surfaces read it — so tuning the palette is one file.
+    """
+    from zcli_vsphere import theme
+
+    for name in ("ENV", "MOREF", "VLAN", "PROTOCOL", "DEVICE", "RATE", "AGE", "UPDATE",
+                 "FREE_SPACE", "TASK_RUNNING", "DATASTORE_NAME", "PORTGROUP",
+                 "PORTGROUP_KIND", "PORTGROUP_UPLINK"):
+        assert getattr(theme, name, ""), f"theme.{name} is not set"
+
+    # And they follow a palette switch, which is the whole point of deriving them.
+    dark = {name: getattr(theme, name) for name in ("ENV", "MOREF", "VLAN")}
+    try:
+        theme.use("light")
+        light = {name: getattr(theme, name) for name in ("ENV", "MOREF", "VLAN")}
+    finally:
+        theme.use("dark")
+    assert dark != light, "the semantic roles were captured, not derived"
+
+    for table in (theme.SEVERITY, theme.LOG_LEVEL, theme.TASK_STATE):
+        assert table and all(value.startswith("#") for value in table.values())
 
 
 def test_task_progress_bar_is_not_the_usage_gradient():

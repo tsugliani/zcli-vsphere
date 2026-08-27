@@ -188,8 +188,11 @@ fails the build.
 **A new page section.** Write it in `pageview.py` so both surfaces draw it. The CLI printing
 the same section is not a nice-to-have here; a test compares them.
 
-**A new colour.** There isn't one. Use a role. If no role fits, the palette gains a role —
-in both palettes, in one commit.
+**A new colour.** There isn't one. Use a role — and the role you want is almost always a
+*semantic* one, `theme.MOREF` rather than `theme.MUTED`: name the thing being drawn, not
+the hue you want it in. If no semantic role fits, add one to the block in `theme._derive`,
+pointing at a palette role. If no *palette* role fits either, the palette gains one — in
+both palettes, in one commit.
 
 **A value another surface already draws.** Find where it is drawn and read that table.
 `cluster list --tree` and the cluster page both mark the HA primary; there is one

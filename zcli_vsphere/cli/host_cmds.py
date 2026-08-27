@@ -83,7 +83,7 @@ def host_vmknics(ctx: typer.Context,
         if item.get("error"):
             out.print(Padding(Text(item["error"], style="crit"), (0, 0, 0, 4)))
         for vmk in item["vmknics"]:
-            line = Text(f"{vmk.device:<{device_w}}", style=theme.MAC)
+            line = Text(f"{vmk.device:<{device_w}}", style=theme.DEVICE)
             line.append_text(hostview.vmknic_line(vmk, widths, full=True))
             out.print(Padding(line, (0, 0, 0, 4)))
         if not item["vmknics"] and not item.get("error"):

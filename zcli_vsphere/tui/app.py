@@ -1553,7 +1553,7 @@ class PaletteScreen(ModalScreen[dict]):
         out = Text()
         if self._flat:
             row = self._flat[self.cursor]
-            out.append(f" {row['moref']:<15}", style=theme.CYAN)
+            out.append(f" {row['moref']:<15}", style=theme.MOREF)
             out.append(f"{row['path']:.62}", style=theme.MUTED)
         else:
             out.append(" no matches", style=theme.MUTED)

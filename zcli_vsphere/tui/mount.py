@@ -245,7 +245,7 @@ class MountScreen(ModalScreen[None]):
             out.append(" server    ", style=theme.MUTED)
             out.append(f"{self.share.server}:{self.share.folder}\n", style=theme.INK)
             out.append(" protocol  ", style=theme.MUTED)
-            out.append(self.share.protocol, style=theme.VERSION)
+            out.append(self.share.protocol, style=theme.PROTOCOL)
             out.append("   access  ", style=theme.MUTED)
             out.append("read-only" if self.share.read_only else "read-write",
                        style=theme.INK)
@@ -422,7 +422,7 @@ class RemoveScreen(ModalScreen[None]):
             out.append(" server    ", style=theme.MUTED)
             out.append(f"{self.share.server}:{self.share.folder}\n", style=theme.INK)
             out.append(" protocol  ", style=theme.MUTED)
-            out.append(self.share.protocol, style=theme.VERSION)
+            out.append(self.share.protocol, style=theme.PROTOCOL)
             out.append("   access  ", style=theme.MUTED)
             out.append("read-only" if self.share.read_only else "read-write",
                        style=theme.INK)
@@ -929,10 +929,10 @@ class AddDatastoreWizard(ModalScreen[None]):
             for label, value, style in (
                     ("name", share.name, theme.INK),
                     ("server", f"{share.server}:{share.folder}", theme.INK),
-                    ("protocol", share.protocol, theme.VERSION),
+                    ("protocol", share.protocol, theme.PROTOCOL),
                     ("access", "read-only" if share.read_only else "read-write", theme.INK),
                     ("adapter", (share.vmknic or ("per host" if self.per_host else "any"))
-                     if self.bind_vmknic else "not bound", theme.MAC),
+                     if self.bind_vmknic else "not bound", theme.DEVICE),
                     ("hosts", ", ".join(row.get("name", "?") for row in self.targets),
                      theme.INK)):
                 out.append(f" {label:<10}", style=theme.MUTED)
@@ -942,7 +942,7 @@ class AddDatastoreWizard(ModalScreen[None]):
                 for row in self.targets:
                     out.append(f" {row.get('name', '?')}  ", style=theme.MUTED)
                     out.append(f"{self.per_host.get(row.get('moref', ''), '—')}\n",
-                               style=theme.MAC)
+                               style=theme.DEVICE)
             if not self._mounting and not self._done:
                 out.append("\n enter", style=theme.AMBER)
                 out.append(" mounts it on every host above\n", style=theme.MUTED)

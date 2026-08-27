@@ -258,7 +258,8 @@ def register(vm_app: typer.Typer) -> None:
             line.append(f"{net.get('name', '?')[:width - 1]:<{width}}", style="ink")
             line.append(f"{net.get('_kind', 'std'):<6}", style="muted")
             vlan = net.get("_vlan")
-            line.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}", style="muted")
+            line.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}",
+                        style=theme.VLAN if vlan else "muted")
             line.append(f"{net.get('_switch', ''):<{switch_w}}", style="muted")
             if net.get("name") in current:
                 line.append("a NIC is on this one", style="ok")
@@ -315,7 +316,7 @@ def register(vm_app: typer.Typer) -> None:
             grid.add_row(
                 Text(item["nic"], style="ink"),
                 Text(item["type"], style="muted"),
-                Text(item["mac"] or theme.DASH),
+                Text(item["mac"] or theme.DASH, style=theme.MAC),
                 Text("connected" if item["connected"] else "disconnected",
                      style="ok" if item["connected"] else "muted"),
                 Text(item["network"], style="ink"),

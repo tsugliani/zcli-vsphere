@@ -29,7 +29,6 @@
 .terminal-r9 { fill: #2b333f }
 .terminal-r10 { fill: #64bc8c }
 .terminal-r11 { fill: #c7c05e }
-.terminal-r12 { fill: #5fb6b6 }
     </style>
 
     <defs>
@@ -187,7 +186,7 @@
 </text><text class="terminal-r7" x="0" y="776.4" textLength="12.2" clip-path="url(#terminal-line-31)">│</text><text class="terminal-r7" x="1451.8" y="776.4" textLength="12.2" clip-path="url(#terminal-line-31)">│</text><text class="terminal-r6" x="1464" y="776.4" textLength="12.2" clip-path="url(#terminal-line-31)">
 </text><text class="terminal-r7" x="0" y="800.8" textLength="1464" clip-path="url(#terminal-line-32)">└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘</text><text class="terminal-r6" x="1464" y="800.8" textLength="12.2" clip-path="url(#terminal-line-32)">
 </text><text class="terminal-r2" x="0" y="825.2" textLength="439.2" clip-path="url(#terminal-line-33)">&#160;&#160;1&#160;datastore&#160;cluster&#160;·&#160;6&#160;datastores</text><text class="terminal-r6" x="1464" y="825.2" textLength="12.2" clip-path="url(#terminal-line-33)">
-</text><text class="terminal-r12" x="12.2" y="849.6" textLength="183" clip-path="url(#terminal-line-34)">group-p69&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-r2" x="195.2" y="849.6" textLength="524.6" clip-path="url(#terminal-line-34)">/mgmt-domain-dc01/datastore/sddc-ds-cluster</text><text class="terminal-r6" x="1464" y="849.6" textLength="12.2" clip-path="url(#terminal-line-34)">
+</text><text class="terminal-r2" x="12.2" y="849.6" textLength="183" clip-path="url(#terminal-line-34)">group-p69&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-r2" x="195.2" y="849.6" textLength="524.6" clip-path="url(#terminal-line-34)">/mgmt-domain-dc01/datastore/sddc-ds-cluster</text><text class="terminal-r6" x="1464" y="849.6" textLength="12.2" clip-path="url(#terminal-line-34)">
 </text><text class="terminal-r3" x="12.2" y="874" textLength="61" clip-path="url(#terminal-line-35)">enter</text><text class="terminal-r2" x="73.2" y="874" textLength="61" clip-path="url(#terminal-line-35)">&#160;open</text><text class="terminal-r3" x="170.8" y="874" textLength="12.2" clip-path="url(#terminal-line-35)">x</text><text class="terminal-r2" x="183" y="874" textLength="97.6" clip-path="url(#terminal-line-35)">&#160;actions</text><text class="terminal-r3" x="317.2" y="874" textLength="24.4" clip-path="url(#terminal-line-35)">^F</text><text class="terminal-r2" x="341.6" y="874" textLength="85.4" clip-path="url(#terminal-line-35)">&#160;filter</text><text class="terminal-r3" x="463.6" y="874" textLength="24.4" clip-path="url(#terminal-line-35)">^Y</text><text class="terminal-r2" x="488" y="874" textLength="146.4" clip-path="url(#terminal-line-35)">&#160;identifiers</text><text class="terminal-r3" x="671" y="874" textLength="36.6" clip-path="url(#terminal-line-35)">tab</text><text class="terminal-r2" x="707.6" y="874" textLength="122" clip-path="url(#terminal-line-35)">&#160;next&#160;view</text><text class="terminal-r3" x="866.2" y="874" textLength="12.2" clip-path="url(#terminal-line-35)">?</text><text class="terminal-r2" x="878.4" y="874" textLength="61" clip-path="url(#terminal-line-35)">&#160;help</text>
     </g>
     </g>

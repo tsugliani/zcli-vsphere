@@ -1599,7 +1599,8 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         line.append(f"{ops.disk_label(device):<8}", style=ink)
         line.append(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ",
                     style=theme.DISK if here else theme.LINE)
-        line.append(f"{store:<18}", style=theme.CYAN if here else theme.LINE)
+        line.append(f"{store:<18}",
+                    style=theme.DATASTORE_NAME if here else theme.LINE)
         line.append(filename.split("] ")[-1] if "] " in filename else filename,
                     style=theme.MUTED if here else theme.LINE)
         return line

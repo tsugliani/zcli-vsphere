@@ -32,20 +32,18 @@ from .widgets import (
 
 log = mod("tui")
 
-SEVERITY_COLOUR = {
-    # Role names — see `theme.role`. Built at import, drawn after a palette is chosen.
-    "critical": "RED",
-    "warning": "AMBER",
-    "ok": "GREEN",
-    "unknown": "BLUE",
-}
+# An alarm's severity and a task's state, from the one table each that decides them.
+# There were three severity tables in this repository — here, in `blocks.py` as inline
+# literals, and in `cli/alarm_cmds.py` — and they disagreed about two of the four values:
+# a warning was amber on this surface and orange on the other, and an unrecognised
+# severity was blue here and muted there. `theme.SEVERITY` and `theme.TASK_STATE` are the
+# answer for both surfaces now, and they follow a palette switch like everything else.
+def severity_colour(name: str) -> str:
+    return theme.SEVERITY.get(str(name).lower(), theme.UNKNOWN)
 
-TASK_COLOUR = {
-    "success": "GREEN",
-    "error": "RED",
-    "running": "CYAN",
-    "queued": "MUTED",
-}
+
+def task_colour(state: str) -> str:
+    return theme.TASK_STATE.get(str(state).lower(), theme.MUTED)
 
 
 def severity_text(severity: str, acknowledged: bool = False) -> Text:
@@ -55,7 +53,7 @@ def severity_text(severity: str, acknowledged: bool = False) -> Text:
     is on it" is a property of the whole row, and the column it used to occupy was pushing
     the table past the width of a standard terminal.
     """
-    colour = theme.role(SEVERITY_COLOUR.get(severity, "BLUE"))
+    colour = severity_colour(severity)
     if acknowledged:
         return Text(f"{theme.OK}{severity:<9}", style=theme.MUTED)
     return Text(f" {severity:<9}", style=f"bold {colour}")
@@ -274,7 +272,7 @@ class AlarmScreen(Screen):
             for level in ("critical", "warning", "unknown"):
                 if counts[level]:
                     summary.append(f"{counts[level]} {level}   ",
-                                   style=theme.role(SEVERITY_COLOUR[level]))
+                                   style=severity_colour(level))
             acked = sum(1 for a in alarms if a.acknowledged)
             if acked:
                 summary.append(
@@ -351,7 +349,7 @@ class TaskScreen(Screen):
          lambda t, s: progress_bar(t.progress, settings=s) if t.state in ("running", "queued")
          else Text(t.error if t.error else "", style=theme.RED)),
         ("state", "STATE",
-         lambda t, s: Text(t.state, style=theme.role(TASK_COLOUR.get(t.state, "MUTED")))),
+         lambda t, s: Text(t.state, style=task_colour(t.state))),
         ("user", "USER", lambda t, s: Text(short_user(t.user), style=theme.MUTED)),
         ("started", "STARTED", lambda t, s: _clock(t.started or t.queued)),
         ("ended", "ENDED", lambda t, s: _clock(t.completed, date=False)),

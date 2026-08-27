@@ -561,7 +561,8 @@ def net_blocks(session, row: dict) -> list:
     return [
         ("NETWORK", [
             ("type", row.get("_kind", "std"), None),
-            ("vlan", row.get("_vlan", theme.DASH), None),
+            ("vlan", row.get("_vlan", theme.DASH),
+             theme.VLAN if row.get("_vlan") else None),
             ("switch", row.get("_switch", theme.DASH), None),
             ("ports", row.get("_ports", theme.DASH), None),
             ("hosts", str(len(row.get("host") or [])), None),
@@ -790,7 +791,9 @@ def ds_blocks(session, row: dict, *, bar_cells: int) -> list:
             ("type", row.get("summary.type", "?"), None),
             *cluster,
             ("capacity", human_bytes(capacity), None),
-            ("free", human_bytes(free), theme.GREEN),
+            # Not green: green means *good* everywhere else in this app, and 2 GB
+            # free is not good. The bar beside it is what says how worried to be.
+            ("free", human_bytes(free), theme.FREE_SPACE),
             # Gradient rather than three buckets: 79% and 81% are not meaningfully
             # different, and a hard jump at the boundary implies they are.
             ("used", f"{theme.bar(pct, bar_cells)} {pct:.0f}%", theme.gradient(pct)),
@@ -1534,7 +1537,8 @@ def vm_disk_rows(vm, row_width: int = 0) -> list:
         thin = getattr(device.backing, "thinProvisioned", False)
         line = Text(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ", style=theme.DISK)
         line.append(f"{'thin' if thin else 'thick':<7}", style=theme.MUTED)
-        line.append(f"{theme.elide(store, store_col - 2):<{store_col}}", style=theme.CYAN)
+        line.append(f"{theme.elide(store, store_col - 2):<{store_col}}",
+                    style=theme.DATASTORE_NAME)
         line.append(theme.elide_left(path, path_col), style=theme.MUTED)
         out.append((ops.disk_label(device), line, None))
     return out
@@ -2130,7 +2134,7 @@ def vm_utilisation(session, row: dict, *, vm, layout) -> list:
     ]
 
     throughput = Text()
-    throughput.append(f"net {_rate(live.net_kbps):<11}", style=theme.MAC)
+    throughput.append(f"net {_rate(live.net_kbps):<11}", style=theme.RATE)
     throughput.append(f"disk r {_rate(live.disk_read_kbps):<11}", style=theme.CYAN)
     throughput.append(f"w {_rate(live.disk_write_kbps):<11}", style=theme.CYAN)
     if live.latency_ms:
@@ -2410,7 +2414,7 @@ def _host_rows(hosts, cells: int) -> list:
         line = bar_cell(sample.cpu_pct, bar_width=cells, pad=cpu_col)
         line.append(bar_cell(consumed_pct, bar_width=cells, pad=mem_col))
         line.append(bar_cell(active_pct, bar_width=cells, pad=mem_col))
-        line.append(f"{f'{sample.net_kbps / 1024:.1f} MB/s':<{NET_COL}}", style=theme.MAC)
+        line.append(f"{f'{sample.net_kbps / 1024:.1f} MB/s':<{NET_COL}}", style=theme.RATE)
         line.append(f"{uptime:>{UPTIME_COL}}", style=theme.MUTED)
         rows.append((_label(mark, name), line, None))
     return rows
@@ -2456,7 +2460,7 @@ def _host_rows_narrow(hosts) -> list:
     rows = []
     for name, sample, consumed_pct, active_pct, mark, uptime in hosts:
         first = _gauge("cpu", sample.cpu_pct, width=5)
-        first.append(f"net {sample.net_kbps / 1024:>5.1f} MB/s", style=theme.MAC)
+        first.append(f"net {sample.net_kbps / 1024:>5.1f} MB/s", style=theme.RATE)
         first.append(f"   up {uptime}", style=theme.MUTED)
 
         second = Text("  ")
@@ -2708,7 +2712,9 @@ def pod_blocks(session, row: dict, *, width: int, cells_for) -> list:
         ("CAPACITY", [
             ("datastores", str(len(children)), None),
             ("capacity", human_bytes(capacity), None),
-            ("free", human_bytes(free), theme.GREEN),
+            # Not green: green means *good* everywhere else in this app, and 2 GB
+            # free is not good. The bar beside it is what says how worried to be.
+            ("free", human_bytes(free), theme.FREE_SPACE),
             ("used", f"{theme.bar(pct, cells_for(BARE_ROW_RESERVE))} {pct:.0f}%",
              theme.gradient(pct)),
         ]),

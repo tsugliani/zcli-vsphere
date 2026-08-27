@@ -83,8 +83,9 @@ class PageBlocks:
             log_absent("alarm block", exc)
             return []
 
-        colours = {"critical": theme.RED, "warning": theme.AMBER,
-                   "ok": theme.GREEN, "unknown": theme.BLUE}
+        # `theme.SEVERITY`, not a fourth copy of it: this table used to be written out
+        # here as literals and disagreed with the pane's about what a warning is.
+        from .panes import severity_colour as colour_of
         out = []
         for alarm in alarms:
             # Fixed-width columns first, free text last. An alarm name is arbitrary prose —
@@ -94,7 +95,7 @@ class PageBlocks:
             # be any length and the columns before it always line up.
             line = Text()
             line.append(f"{alarm.severity:<9}",
-                        style=f"bold {colours.get(alarm.severity, theme.BLUE)}")
+                        style=f"bold {colour_of(alarm.severity)}")
             when = f"{alarm.time:%Y-%m-%d %H:%M}" if alarm.time else theme.DASH
             line.append(f"{when:<18}", style=theme.MUTED)
             if alarm.acknowledged:

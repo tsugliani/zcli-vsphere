@@ -280,14 +280,19 @@ class EnvScreen(Screen):
             rows.append(
                 [
                     marker,
-                    Text(env.name, style=f"bold {theme.INK}" if env.name == connected
-                         else theme.INK),
+                    # Amber, like the ENV column and `env list`: one colour for one
+                    # kind of thing. Bold is what says *this is the one you are on*.
+                    Text(env.name, style=f"bold {theme.ENV}" if env.name == connected
+                         else theme.ENV),
                     Text(env.host if env.port == 443 else f"{env.host}:{env.port}"),
                     Text(env.user),
                     Text("skip" if env.insecure else "verify",
                          style=theme.ORANGE if env.insecure else theme.GREEN),
                     Text(env.api_version or theme.DASH),
-                    Text(_ago(env.last_ok), style=theme.GREEN if env.last_ok else theme.MUTED),
+                    # Muted whether or not it answered: an age is context for the row
+                    # beside it, not a verdict, and it is muted in every other table in
+                    # this app. The TLS column two cells left is what carries a colour.
+                    Text(_ago(env.last_ok), style=theme.AGE),
                     # A glyph and a word, never a colour on its own — the same rule the
                     # TLS column and the toggles follow.
                     Text(f"{theme.OK} yes", style=theme.GREEN) if env.name in in_tree
@@ -352,7 +357,7 @@ class EnvScreen(Screen):
         body = self.query_one("#envbody", Static)
         env = self._current()
         if extra is not None:
-            head = Text(f" {env.name if env else ''}\n", style=f"bold {theme.INK}")
+            head = Text(f" {env.name if env else ''}\n", style=f"bold {theme.ENV}")
             head.append_text(extra)
             body.update(head)
             return

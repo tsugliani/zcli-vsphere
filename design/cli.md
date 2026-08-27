@@ -407,7 +407,19 @@ carries a role per kind of thing and every surface reads it from there:
 | version / build | `VERSION` | `lifecycle`, `objects` |
 | power, health, connection state | `theme.state_colour` | `theme` |
 | HA role — `*` primary, `-` secondary, `!` neither | `AMBER` · `VIOLET` · `ORANGE` | `objects.HA_ROLES`, `objects.HA_INK` |
-| an environment's name — anywhere it appears | `AMBER` | `render.table`'s ENV column, `env_cmds`, `across` |
+| an environment's name — anywhere it appears | `theme.ENV` | `render.table`'s ENV column, `env_cmds`, `across` |
+| a moref | `theme.MOREF` | `render`, `find`, `inspect`, the TUI's identity bar |
+| a device or adapter — `vmk1`, `vmhba64` | `theme.DEVICE` | `hostview`, `ds_cmds`, `mount` |
+| a throughput figure | `theme.RATE` | `pageview` |
+| a storage protocol | `theme.PROTOCOL` | `ds_cmds`, `mount`, `hostview` |
+| a datastore's name, written out | `theme.DATASTORE_NAME` | `pageview`, `detail`, `xvmotion` |
+| a portgroup, and what kind it is | `theme.PORTGROUP`, `theme.PORTGROUP_KIND` | `objects.pg_kind_style` |
+| an available update — the `↑` | `theme.UPDATE` | `objects`, `lifecycle_cmds`, `envs` |
+| free space on a datastore | `theme.FREE_SPACE` | `pageview`, `svmotion`, `blocks` |
+| a timestamp or an age | `theme.AGE` | everywhere one is drawn |
+| an alarm's severity | `theme.SEVERITY` | `panes.severity_colour`, `alarm_cmds` |
+| a log level | `theme.LOG_LEVEL` | `logs.level_colour`, the file sink |
+| a task's state | `theme.TASK_STATE` | `panes.task_colour`, `ops_cmds` |
 
 A new page that prints one of these calls the same function. Two of them — the switch pages
 — printed an MTU and a VLAN as ordinary text, which is how the rule came to be written down
@@ -419,6 +431,20 @@ rather than merely followed.
 two answers to *what colour is a vCenter*, noticed by a reader rather than by a test. Amber
 is right rather than arbitrary: the palette's word for it is **values you set**, and `-e`
 is the flag that sets this one. Bold, not a second colour, is what says *default*.
+
+**Name the thing, not the hue.** `theme.py` holds two kinds of name: a *palette* role —
+what a colour is, `AMBER`, `CYAN` — and a *semantic* role — what a thing is, `theme.MOREF`,
+`theme.FREE_SPACE`. **A call site names the thing.** `style=theme.CYAN` on a moref is a
+decision made in a render function, which is a decision the next render function makes
+differently; `style=theme.MOREF` is the same decision made once, in the one file that can
+be read end to end. Both palettes derive from the same table, so a light-theme answer comes
+for free, and re-tuning the whole app is editing one block.
+
+A role exists even where the answer is "ordinary text": `theme.PORTGROUP` is `INK` today,
+and giving it a hue later is one line rather than an archaeology exercise. An audit found
+the same value drawn two ways in fifteen places before this block existed — a warning
+orange on one surface and amber on the other, a moref muted here and cyan there, an
+available update green in three files and orange in two.
 
 **And a value that is already drawn somewhere is drawn the same way in the second place.**
 The HA role is the worked example. The cluster page's per-host table has always marked the

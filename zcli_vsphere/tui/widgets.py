@@ -76,7 +76,7 @@ class IdLine(Static):
         # where a key hint belongs; saying it twice on one screen is noise, and saying it
         # twice is how one of the two goes stale.
         line = Text(" ")
-        line.append(f"{self._moref:<15}", style=theme.CYAN)
+        line.append(f"{self._moref:<15}", style=theme.MOREF)
         line.append(self._path, style=theme.MUTED)
         return line
 

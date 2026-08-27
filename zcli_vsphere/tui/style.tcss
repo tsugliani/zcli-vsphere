@@ -877,8 +877,10 @@ ValueScreen {
    after clearing an alarm in the light theme.
 
    The fix is the rule the rest of the app already follows: one table, two palettes, and
-   every colour read from it. The severity colours are the same three the pages use for
-   the same three meanings, so a warning is the same amber wherever it appears. */
+   every colour read from it. The severity colours are the ones the rest of the app uses
+   for the same meanings: green is good, orange is a warning, red is bad and blue is
+   merely informational. An informational toast was green — the colour of *success* — and
+   a warning was amber, which is the accent rather than a warning anywhere else. */
 Toast {
     background: $zc-raised;
     color: $zc-ink;
@@ -894,19 +896,19 @@ Toast {
 }
 
 Toast.-information {
-    border-left: outer $zc-green;
+    border-left: outer $zc-blue;
 }
 
 Toast.-information .toast--title {
-    color: $zc-green;
+    color: $zc-blue;
 }
 
 Toast.-warning {
-    border-left: outer $zc-amber;
+    border-left: outer $zc-orange;
 }
 
 Toast.-warning .toast--title {
-    color: $zc-amber;
+    color: $zc-orange;
 }
 
 Toast.-error {

@@ -207,7 +207,7 @@ class SvMotionScreen(ModalScreen[None]):
                        else theme.INK)
         else:
             out.append("        ")
-        out.append(f"  {human_bytes(target.free):>10} free", style=theme.MUTED)
+        out.append(f"  {human_bytes(target.free):>10} free", style=theme.FREE_SPACE)
 
         if target.current:
             out.append("   the VM is here", style=theme.CYAN)

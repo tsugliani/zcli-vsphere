@@ -253,7 +253,7 @@ def _lun_line(lun, widths: list[int]) -> Text:
         out.append(f"{lun.firmware:<{firmware_w - 3}}", style=theme.VERSION)
     else:
         out.append(" " * firmware_w)
-    out.append(f"{lun.adapter or theme.DASH:<9}", style=theme.MAC)
+    out.append(f"{lun.adapter or theme.DASH:<9}", style=theme.DEVICE)
     out.append(f"{'local' if lun.local else 'shared' if lun.local is False else '':<8}",
                style=theme.MUTED)
     # What has claimed the device, as chips — the same lit tag the VMkernel ports and the

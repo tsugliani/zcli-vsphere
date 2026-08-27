@@ -102,7 +102,7 @@ def source_lines(source: xvmotion.Source) -> Text:
             out.append(f"   {disk.label:<{width}}", style=theme.MUTED)
             out.append(f"{disk.gb:>7.0f} GB  ", style=theme.DISK)
             out.append(f"{'thin' if disk.thin else 'thick':<7}", style=theme.MUTED)
-            out.append(f"{disk.datastore}\n", style=theme.CYAN)
+            out.append(f"{disk.datastore}\n", style=theme.DATASTORE_NAME)
 
     if source.blockers:
         out.append("\n WILL NOT MOVE\n", style=f"bold {theme.RED}")
@@ -135,7 +135,7 @@ def disclosure(src_env: str, dst_env, connected: bool) -> Text:
 
     out.append(" ROUTE\n", style=f"bold {theme.CYAN}")
     out.append(f"   {'from':<12}", style=theme.MUTED)
-    out.append(f"{src_env}\n", style=theme.INK)
+    out.append(f"{src_env}\n", style=theme.ENV)
     out.append(f"   {'to':<12}", style=theme.MUTED)
     out.append(f"{dst_env.name}   {dst_env.host}:{dst_env.port}\n", style=theme.INK)
     out.append(f"   {'session':<12}", style=theme.MUTED)

@@ -127,7 +127,10 @@ def _replay(command: str) -> Console:
     picture — and anybody reusing the image had to caption it themselves.
     """
     out = _svg_console(_needed_width(console(), command))
-    out.print(Text("$ ", style="bold #61BC8D") + Text(command, style="#CED6E0"))
+    # Roles, not the two dark-palette hexes this had baked in: `--svg --theme light`
+    # kept a dark-theme prompt on a light picture, which is the exact thing
+    # `theme.svg_theme()` below exists to prevent.
+    out.print(Text("$ ", style=f"bold {theme.GREEN}") + Text(command, style=theme.INK))
     for args, kwargs in _printed:
         out.print(*args, **kwargs)
     return out

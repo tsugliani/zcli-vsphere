@@ -59,7 +59,7 @@ def _mount_plan(state, out, share, rows: list[dict], per_host: dict | None = Non
                       + Text(share.name, style=f"bold {theme.INK}"), (0, 0, 1, 2)))
     for label, value, style in (
             ("server", f"{share.server}:{share.folder}", theme.INK),
-            ("protocol", share.protocol, theme.VERSION),
+            ("protocol", share.protocol, theme.PROTOCOL),
             ("access", "read-only" if share.read_only else "read-write", theme.INK)):
         line = Text("    ")
         line.append(f"{label:<10}", style="muted")
@@ -71,7 +71,7 @@ def _mount_plan(state, out, share, rows: list[dict], per_host: dict | None = Non
         line = Text("    ")
         line.append(f"{row.get('name', '?'):<{width + 2}}", style="ink")
         adapter = (per_host or {}).get(row.get("moref", "")) or share.vmknic
-        line.append(f"via {adapter}" if adapter else "any adapter", style=theme.MAC)
+        line.append(f"via {adapter}" if adapter else "any adapter", style=theme.DEVICE)
         out.print(line)
     out.print(Padding(
         Text(f"{len(rows)} host(s) · nothing was changed", style="muted"), (1, 0, 1, 2)))
@@ -90,8 +90,8 @@ def _mount_report(out, share, rows: list[dict], results: list, *,
     out.print(Padding(
         Text(heading, style="muted") + Text(share.name, style=f"bold {theme.INK}")
         + Text(f"  {share.server}:{share.folder}", style=theme.MUTED)
-        + Text(f"  {share.protocol}", style=theme.VERSION)
-        + (Text(f"  via {share.vmknic}", style=theme.MAC) if share.vmknic else Text("")),
+        + Text(f"  {share.protocol}", style=theme.PROTOCOL)
+        + (Text(f"  via {share.vmknic}", style=theme.DEVICE) if share.vmknic else Text("")),
         (0, 0, 1, 2)))
 
     width = max([len(r.get("name", "")) for r in rows] or [10])

@@ -136,6 +136,13 @@ PALETTES: dict[str, dict[str, str]] = {"dark": _DARK, "light": _LIGHT}
 BAR = PANEL = LINE = INK = MUTED = AMBER = GREEN = ORANGE = PEACH = RED = ""
 BLUE = CYAN = VIOLET = TEAL = ROSE = MAC = IP = DEEP_RED = ""
 RAISED = SELECTED = ACTIVE = RULE = RULE_STRONG = WARM = ""
+# The semantic roles — what a *kind of thing* is drawn in, as opposed to what a hue is.
+# Filled in by `_derive()`; see the block that sets them for what each one is for.
+ENV = MOREF = VLAN = PROTOCOL = DEVICE = RATE = AGE = UPDATE = FREE_SPACE = ""
+TASK_RUNNING = DATASTORE_NAME = PORTGROUP = PORTGROUP_KIND = PORTGROUP_UPLINK = ""
+SEVERITY: dict[str, str] = {}
+LOG_LEVEL: dict[str, str] = {}
+TASK_STATE: dict[str, str] = {}
 
 _active = "dark"
 
@@ -283,6 +290,79 @@ def _derive() -> None:
         # one — and then it is the only thing on the screen you are reading.
         "none": MUTED,
     }
+
+    # ── What a *kind of thing* is drawn in ───────────────────────────────────
+    #
+    # One name per kind of object or value this app puts on a screen, so a colour is
+    # decided once and both surfaces follow. Everything above this block is a *palette*
+    # role — what a hue is — and everything in it is a *semantic* role — what a thing is.
+    # Changing what colour a moref is, everywhere, on both surfaces, is one line here.
+    #
+    # It was written after an audit found the same value drawn two ways in fifteen places:
+    # a warning orange in the CLI and amber in the TUI, a moref muted in one and cyan in
+    # the other, an available update green in three files and orange in two. Each of those
+    # was a call site picking a hue rather than naming a thing.
+    #
+    # A role whose colour is still under discussion says so in its comment. A role that is
+    # deliberately the ordinary text colour is `INK` here rather than absent, so that
+    # giving it a hue later is one line and not an archaeology exercise.
+    global ENV, MOREF, VLAN, PROTOCOL, DEVICE, RATE, AGE, UPDATE, FREE_SPACE
+    global TASK_RUNNING, DATASTORE_NAME, PORTGROUP, PORTGROUP_KIND, PORTGROUP_UPLINK
+    global SEVERITY, LOG_LEVEL, TASK_STATE
+
+    # An environment: the ENV column, `env list`, the heading over a tree, the name in a
+    # fan-out's line. Amber because the palette's word for amber is *values you set*, and
+    # `-e` is the flag that sets this one.
+    ENV = AMBER
+    # A managed object reference. Muted: it is an identifier a script reads and a person
+    # copies, never the thing being looked at.
+    MOREF = MUTED
+    # A VLAN id. Violet — `objects.pg_vlan_style` decides the shade for the special cases
+    # (a trunk range is blue, none is muted, mixed is orange) and this is the ordinary one.
+    VLAN = VIOLET
+    # A storage protocol — NFS 4.1, iSCSI, FC. Cyan, which is what `CLAIM_COLOURS` says a
+    # protocol is.
+    PROTOCOL = CYAN
+    # A device or adapter name: `vmk1`, `vmhba64`, an uplink. It had been `MAC`, which is
+    # the colour of a MAC address and nothing else — nine sites had drifted into using MAC
+    # as an ad-hoc "network-ish" hue, which weakens the one thing it is pinned to.
+    DEVICE = MAC
+    # A throughput figure — MB/s on a NIC, on a port, on a lease. Also formerly `MAC`.
+    RATE = MAC
+    # A timestamp, an age, a "3 days ago". Muted everywhere: it is context for the value
+    # beside it, not the value.
+    AGE = MUTED
+    # An update is available — the `↑` beside a version. **Two answers today**: green in
+    # `host list` and the env pane, orange on a distributed switch. Green provisionally,
+    # because an update being available is not a fault.
+    UPDATE = GREEN
+    # How much room is left on a datastore. **Two answers today**: green on the pages,
+    # muted in the TUI. Muted provisionally — green means *good* everywhere else in this
+    # app, and 2 GB free is not good.
+    FREE_SPACE = MUTED
+    # A task that is running. **Two answers today**: blue in the CLI, cyan in the TUI.
+    # Blue provisionally: blue is what this app uses for what is informational and live.
+    TASK_RUNNING = BLUE
+    # A datastore's name where it is written out rather than marked with its type icon.
+    # **Two answers today**: cyan on the pages, and the datastore type's own colour is
+    # blue. Cyan provisionally, which is what every page draws.
+    DATASTORE_NAME = CYAN
+    # A portgroup's name, and what kind it is. `objects.pg_kind_style` decides the special
+    # cases — an uplink group, one nothing can reach.
+    PORTGROUP = INK
+    PORTGROUP_KIND = CYAN
+    PORTGROUP_UPLINK = ORANGE
+
+    # One table for an alarm's severity, one for a log level, one for a task's state.
+    # There were three severity tables in three files, disagreeing about two of the four
+    # values; a log level was amber where a warning is orange everywhere else.
+    SEVERITY = {"red": BAD, "critical": BAD, "yellow": WARN_C, "warning": WARN_C,
+                "green": GOOD, "ok": GOOD, "gray": UNKNOWN, "grey": UNKNOWN,
+                "unknown": UNKNOWN}
+    LOG_LEVEL = {"CRITICAL": BAD, "ERROR": BAD, "WARNING": WARN_C, "SUCCESS": GOOD,
+                 "INFO": INK, "DEBUG": MUTED, "TRACE": MUTED}
+    TASK_STATE = {"success": GOOD, "error": BAD, "running": TASK_RUNNING,
+                  "queued": MUTED}
 
     # Green until it matters, then amber, orange and red. The stops are where an operator's
     # concern actually changes, not evenly spaced.

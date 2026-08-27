@@ -341,8 +341,11 @@ class NicScreen(ModalScreen[None]):
                        style=theme.AMBER if current else theme.LINE)
             out.append(f"{nic.label:<{label_w}}", style=theme.INK)
             out.append(f"{nic.mac:<19}", style=theme.MAC)
-            out.append(f"{nic.network[:net_w - 1]:<{net_w}}", style=theme.CYAN)
-            out.append_text(chip(nic.kind, theme.BLUE if nic.kind == "dvpg" else theme.TEAL))
+            out.append(f"{nic.network[:net_w - 1]:<{net_w}}", style=theme.PORTGROUP)
+            # One colour for what kind of portgroup this is, not a hue invented here: it
+            # was blue for a dvpg and teal for a standard one, against `pg_kind_style`
+            # saying cyan for both and reserving the other hues for what is wrong with it.
+            out.append_text(chip(nic.kind, theme.PORTGROUP_KIND))
             out.append("  ")
             out.append("connected" if nic.connected else "disconnected",
                        style=theme.state_colour("connected" if nic.connected
@@ -376,7 +379,8 @@ class NicScreen(ModalScreen[None]):
             out.append(f"{net.get('name', '?')[:width - 1]:<{width}}", style=theme.INK)
             out.append(f"{net.get('_kind', 'std'):<6}", style=theme.MUTED)
             vlan = net.get("_vlan")
-            out.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}", style=theme.MUTED)
+            out.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}",
+                       style=theme.VLAN if vlan else theme.MUTED)
             out.append(f"{net.get('_switch', '')}", style=theme.MUTED)
             out.append("\n")
         return out

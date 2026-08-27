@@ -144,7 +144,38 @@ if it is stale.
   publishing its notes from this file. The suite runs locally in forty seconds either way,
   which is where it was being run anyway.
 
+### Changed
+
+- **One name per kind of thing, and both surfaces read it.** An audit of every `style=` in
+  the tool found the same value drawn two ways in fifteen places — a warning **orange in
+  the CLI and amber in the TUI**, a moref muted in one and cyan in the other, an available
+  update green in three files and orange in two, three alarm-severity tables in three files
+  disagreeing about two of their four values. Each was a call site picking a hue instead of
+  naming a thing. `theme.py` now holds *semantic* roles beside the palette ones —
+  `theme.ENV`, `theme.MOREF`, `theme.VLAN`, `theme.PROTOCOL`, `theme.DEVICE`, `theme.RATE`,
+  `theme.AGE`, `theme.UPDATE`, `theme.FREE_SPACE`, `theme.TASK_RUNNING`,
+  `theme.DATASTORE_NAME`, `theme.PORTGROUP`, plus one table each for a severity, a log
+  level and a task state — derived from the palette, so they follow a light/dark switch and
+  re-tuning the whole app is one block in one file. A role exists even where the answer is
+  ordinary text, so giving it a hue later is one line.
+
 ### Fixed
+
+- **Nine colours that were bugs rather than choices.** An IP address and a MAC address were
+  drawn with no role at all in two listings; a VLAN was muted in three places against the
+  rule that says violet; an environment was ordinary text on four surfaces including the
+  TUI's own Environments screen; a storage protocol was violet where `theme.py` says a
+  protocol is cyan; `theme.MAC` — the colour of a MAC address — had drifted into an ad-hoc
+  "network-ish" hue on nine values that are not MAC addresses; a distributed switch drew
+  *update available* orange where every other surface draws it green; and `render.py` held
+  the only two literal hexes outside the palette, both dark-theme, so `--svg --theme light`
+  kept a dark prompt on a light picture.
+- **Three places where colour was the only carrier of meaning.** An *informational* toast
+  was green — the colour of success — while blue is what informational means everywhere
+  else. A portgroup nothing can reach was signalled by red and nothing else, so `--no-color`
+  and a pipe through `cat` lost the fact entirely; its TYPE column says `gone` now. And an
+  environment's last-seen age was coloured as a verdict, where every other age in the app
+  is muted and the TLS column two cells away is what carries a colour.
 
 - **A tree across environments drew one lab's hosts under another lab's cluster.**
   `cluster list --tree --all-envs` read the children from the *default* session and matched

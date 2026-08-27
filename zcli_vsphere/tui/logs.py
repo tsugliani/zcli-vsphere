@@ -24,20 +24,19 @@ from textual.widgets import Static
 from .. import config, log, theme
 from .widgets import PaneBar, pane_hints, pane_title
 
+
 # loguru's own scheme, in this app's palette: debug recedes, info is ordinary text,
 # success and warning and error escalate. Kept as a table rather than an if-chain so a
 # level nobody thought about still gets a colour instead of an exception.
-LEVEL_COLOUR = {
-    # Role names, resolved where they are drawn: this table is built at import and the
-    # palette is chosen after that.
-    "TRACE": "MUTED",
-    "DEBUG": "BLUE",
-    "INFO": "INK",
-    "SUCCESS": "GREEN",
-    "WARNING": "AMBER",
-    "ERROR": "RED",
-    "CRITICAL": "RED",
-}
+def level_colour(level: str) -> str:
+    """A log level's colour, from `theme.LOG_LEVEL`.
+
+    This was a table of its own and it drew a WARNING amber, where a warning is orange
+    everywhere else in the app — the CLI's `warn` style, the confirmation's title bar, an
+    alarm's severity. One table for it now, beside the others, so a palette switch and a
+    change of mind both reach every surface at once.
+    """
+    return theme.LOG_LEVEL.get(str(level).upper(), theme.MUTED)
 
 
 def render(entries: list[log.Entry], *, width: int = 0) -> Text:
@@ -55,7 +54,7 @@ def render(entries: list[log.Entry], *, width: int = 0) -> Text:
         return out
 
     for entry in entries:
-        colour = theme.role(LEVEL_COLOUR.get(entry.level, "INK"))
+        colour = level_colour(entry.level)
         out.append(f" {entry.time} ", style=theme.MUTED)
         # Bold as well as coloured: the levels that matter must not depend on colour
         # alone, which is the same rule the type markers follow.
@@ -114,7 +113,7 @@ class LogScreen(ModalScreen[None]):
 
         title = pane_title("Logs  ")
         title.append(f"{self.level}",
-                     style=theme.role(LEVEL_COLOUR.get(self.level, "INK")))
+                     style=level_colour(self.level))
         title.append(f" and above · {len(entries)} of {len(log.TAIL)} buffered",
                      style=theme.MUTED)
         self.query_one("#logs-title", Static).update(title)

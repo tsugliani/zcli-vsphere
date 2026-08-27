@@ -237,7 +237,8 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
                 out.print()
                 head = Text("  ")
                 head.append(plan.template.name, style="bold")
-                head.append(f" → {session.env.name}", style="muted")
+                head.append(" → ", style="muted")
+                head.append(session.env.name, style=theme.ENV)
                 head.append(f" · {plan.folder_path} · {plan.datastore.name}", style="muted")
                 out.print(head)
 
