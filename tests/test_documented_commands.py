@@ -86,6 +86,9 @@ FIXTURE_CANNOT: dict[str, str] = {
     # fresh one — so there is nothing catalogued to ask about. `tests/test_config.py`
     # seeds a catalog and drives these against it.
     "template info": "the catalog is local config, and the suite's is deliberately empty",
+    # `template inspect` reads a URL. A suite that fetches somebody's web server is a suite
+    # that fails on a train — `tests/test_ovf.py` drives the reader against a local archive.
+    "template inspect": "it reads an OVA over the network, which no test should do",
 }
 
 # Lines that document a *failure*: the page shows the error on purpose, so the error is

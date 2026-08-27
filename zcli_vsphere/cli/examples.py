@@ -136,10 +136,27 @@ EXAMPLES: dict[str, tuple[tuple[str, str], ...]] = {
     "template": (
         ("the catalog this tool keeps, and whether each OVA is cached",
          "zcli-vsphere template list"),
-        ("one entry, with what it would deploy",
+        ("a synced column per vCenter, which is the fleet answer to *where is this*",
+         "zcli-vsphere template list --all-envs"),
+        ("one entry: its properties, your defaults, and what it would deploy",
          "zcli-vsphere template info zbox-13.6"),
-        ("what has been synced into a vCenter, and what is out of date",
+        ("read any OVA's descriptor and OVF properties without cataloguing it — a ranged "
+         "read of the archive, not a download",
+         "zcli-vsphere template inspect https://cloud.tsugliani.fr/ova/zpodfactory.ova"),
+        ("stage the OVA locally, so a sync does not download it again per vCenter",
+         "zcli-vsphere template cache zbox-13.6"),
+        ("push it into the current vCenter as a template",
+         "zcli-vsphere --dry-run template sync zbox-13.6"),
+        ("or into a named cluster and datastore, on a chosen network",
+         "zcli-vsphere --dry-run template sync zbox-13.6 --cluster mgmt-domain-cl01 "
+         "--datastore NFS-01 --network VM=VLAN42"),
+        ("which of them are on this vCenter, and which are behind the catalog",
          "zcli-vsphere template status"),
+        ("re-read the descriptors upstream and say what changed",
+         "zcli-vsphere template refresh"),
+        ("`unsync` deletes the template from the vCenter and keeps the catalog entry; "
+         "`rm` is the other way round, and `cache --purge` only frees disk",
+         "zcli-vsphere --dry-run template unsync zbox-13.6"),
     ),
     "env": (
         ("the vCenters this tool knows, and which is the default",

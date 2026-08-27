@@ -59,6 +59,15 @@ if it is stale.
     of portgroups are facts about a switch, so those columns are blank on a portgroup
     rather than showing `—`, which would say *unknown*, or `0`, which would say *none*.
 
+- **The `template` namespace shows the whole loop, not three reads.** Cataloguing is only
+  half of what that group does: it now shows `list --all-envs` (a synced column per
+  vCenter, which is the fleet answer to *where is this*), `cache` before a sync so an OVA
+  is downloaded once rather than once per vCenter, `sync` both bare and with a cluster,
+  datastore and network named, `refresh` for what changed upstream, and the three ways to
+  take something away — `unsync` deletes from the vCenter and keeps the catalog entry, `rm`
+  is the other way round, and `cache --purge` only frees disk. Plus `template inspect
+  <url>`, which reads any OVA's descriptor and OVF properties without cataloguing it: a
+  ranged read of the archive rather than a download.
 - **`vm keys` shows what typing at a console actually looks like.** It had one example
   and no context; it now shows logging in, running a command with the wait that lets the
   prompt come back, mounting an ISO and listing it, and the `vm screenshot` that reads the
