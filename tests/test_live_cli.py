@@ -1529,3 +1529,279 @@ def test_a_nic_moves_between_networks_through_the_command(monkeypatch, live_sess
 
     # The NIC stays: `scratch_vm` is module-scoped and the next test to want one finds it
     # already there, which is the same shape the fixture hands on for everything else.
+
+
+# ── the amber band: commands that change an estate and had only unit tests ────
+#
+# Every fault this suite has found lived here — four in `vm export`, one each in `vapp
+# export`, `datastore mount`, `vapp ip` and `vapp clone` — and each left the same way, by
+# something running the command against a real vCenter. These are the rest of that band.
+#
+# Each test builds its own VM rather than borrowing `scratch_vm`: power state is the thing
+# under test, and a module-scoped fixture handed on suspended or reset is a fixture the next
+# test cannot trust.
+
+
+def a_vm_of_our_own(live_session, target, suffix, *, megabytes=0, hardware=""):
+    """A small VM this test owns, optionally with a disk or a named hardware version."""
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    datastore = target["datastore"]["name"]
+    changes = []
+    if megabytes:
+        changes = [
+            vim.vm.device.VirtualDeviceSpec(
+                operation=vim.vm.device.VirtualDeviceSpec.Operation.add,
+                device=vim.vm.device.VirtualLsiLogicController(
+                    key=-101, busNumber=0, sharedBus="noSharing")),
+            vim.vm.device.VirtualDeviceSpec(
+                operation=vim.vm.device.VirtualDeviceSpec.Operation.add,
+                fileOperation=vim.vm.device.VirtualDeviceSpec.FileOperation.create,
+                device=vim.vm.device.VirtualDisk(
+                    key=-102, unitNumber=0, controllerKey=-101,
+                    capacityInKB=megabytes * 1024,
+                    backing=vim.vm.device.VirtualDisk.FlatVer2BackingInfo(
+                        diskMode="persistent", thinProvisioned=True,
+                        fileName=f"[{datastore}]"))),
+        ]
+    spec = vim.vm.ConfigSpec(
+        name=named(suffix), memoryMB=128, numCPUs=1, guestId="otherGuest",
+        files=vim.vm.FileInfo(vmPathName=f"[{datastore}]"), deviceChange=changes)
+    if hardware:
+        spec.version = hardware
+    vm = ops.task(target["cluster"]["obj"].parent.parent.vmFolder.CreateVM_Task(
+        config=spec, pool=target["cluster"]["obj"].resourcePool))
+    track("vm", vm)
+    live_session.invalidate("vm")
+    return vm
+
+
+def _settles(vm, state, *, timeout=60):
+    """Wait for a power state. vCenter reports the task done before the property moves."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if vm.runtime.powerState == state:
+            return True
+        time.sleep(0.5)
+    return vm.runtime.powerState == state
+
+
+@mutating
+def test_the_vapp_power_verbs_against_a_vapp_this_run_owns(monkeypatch, live_session, target):
+    """`vapp on · suspend · restart · shutdown · off`, as commands.
+
+    All five were unit-only, and a recorded estate has no power state to change. The member
+    has no guest and needs none: a vApp's ordered stop honours each member's *stop action*,
+    which is `powerOff` unless somebody sets otherwise, so the graceful path runs here
+    without VMware Tools being in the picture at all.
+    """
+    from zcli_vsphere import vapps
+
+    pool = target["cluster"]["obj"].resourcePool
+    folder = target["cluster"]["obj"].parent.parent.vmFolder
+    vapp = vapps.create(named("powervapp"), pool, folder)
+    track("vapp", vapp)
+    live_session.invalidate("va")
+
+    member = a_vm_of_our_own(live_session, target, "powermember")
+    vapps.add_members(vapp, [member])
+
+    result, out = cli(monkeypatch, live_session, ["vapp", "on", vapp.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert _settles(member, "poweredOn"), member.runtime.powerState
+    assert vapps.state_of(live_session, vapp) == "poweredOn"
+
+    result, out = cli(monkeypatch, live_session, ["vapp", "suspend", vapp.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert _settles(member, "suspended"), member.runtime.powerState
+
+    result, out = cli(monkeypatch, live_session, ["vapp", "on", vapp.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert _settles(member, "poweredOn"), "a suspended vApp resumes rather than cold-boots"
+
+    # `restart` is a stop and a start, in that order and in the vApp's own order.
+    result, out = cli(monkeypatch, live_session, ["vapp", "restart", vapp.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert _settles(member, "poweredOn"), member.runtime.powerState
+
+    result, out = cli(monkeypatch, live_session, ["vapp", "shutdown", vapp.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert _settles(member, "poweredOff"), "the ordered stop honours the member's stop action"
+
+    cli(monkeypatch, live_session, ["vapp", "on", vapp.name, "-y"])
+    _settles(member, "poweredOn")
+    result, out = cli(monkeypatch, live_session, ["vapp", "off", vapp.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert _settles(member, "poweredOff"), "the hard stop ignores order and stops it anyway"
+
+    vapps.remove_members(pool, [member])
+
+
+@mutating
+def test_the_vm_power_verbs_and_what_they_refuse_without_tools(monkeypatch, live_session,
+                                                               target):
+    """`vm reset`, and the two that need a guest agent to be honest about not having one.
+
+    `vm shutdown` and `vm restart` ask the *guest*, so on a VM with no Tools they must
+    refuse — naming the hard equivalent — rather than dispatching a request nothing will
+    answer and reporting success. That refusal is the half a recorded estate cannot show:
+    it has no Tools state that means anything.
+    """
+    vm = a_vm_of_our_own(live_session, target, "powervm")
+
+    result, out = cli(monkeypatch, live_session, ["vm", "reset", vm.name, "-y"])
+    assert result.exit_code != OK, "a powered-off VM cannot be reset"
+
+    result, out = cli(monkeypatch, live_session, ["vm", "on", vm.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert _settles(vm, "poweredOn")
+
+    result, out = cli(monkeypatch, live_session, ["vm", "reset", vm.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert vm.runtime.powerState == "poweredOn", "a reset leaves it running"
+
+    result, out = cli(monkeypatch, live_session, ["vm", "shutdown", vm.name, "-y"])
+    assert result.exit_code == USAGE, out[-400:]
+    assert vm.runtime.powerState == "poweredOn", "a refused shutdown must not have run"
+
+    result, out = cli(monkeypatch, live_session, ["vm", "restart", vm.name, "-y"])
+    assert result.exit_code == USAGE, out[-400:]
+
+    result, out = cli(monkeypatch, live_session, ["vm", "off", vm.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert _settles(vm, "poweredOff")
+
+
+@mutating
+def test_hardware_upgrade_moves_the_version_and_refuses_while_it_is_running(
+        monkeypatch, live_session, target):
+    """`vm hw upgrade` on a VM built deliberately old.
+
+    The upgrade is one-way and the refusal is the guard: vSphere will not change the
+    hardware version of a running machine, and the command has to say so before it tries.
+    """
+    vm = a_vm_of_our_own(live_session, target, "hwvm", hardware="vmx-14")
+    assert vm.config.version == "vmx-14"
+
+    cli(monkeypatch, live_session, ["vm", "on", vm.name, "-y"])
+    assert _settles(vm, "poweredOn")
+    result, out = cli(monkeypatch, live_session, ["vm", "hw", "upgrade", vm.name, "-y"])
+    assert result.exit_code != OK, "a running VM cannot have its hardware upgraded"
+    assert vm.config.version == "vmx-14"
+
+    cli(monkeypatch, live_session, ["vm", "off", vm.name, "-y"])
+    assert _settles(vm, "poweredOff")
+
+    result, out = cli(monkeypatch, live_session, ["vm", "hw", "upgrade", vm.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert int(vm.config.version.removeprefix("vmx-")) > 14, vm.config.version
+
+
+@mutating
+def test_a_disk_grows_and_will_not_shrink(monkeypatch, live_session, target):
+    """`vm disk grow`, which is irreversible in the direction it works and refused in the
+    other — shrinking a virtual disk is how a filesystem is lost, and vSphere does not
+    offer it."""
+    vm = a_vm_of_our_own(live_session, target, "diskvm", megabytes=64)
+
+    listed = payload(monkeypatch, live_session, ["vm", "disk", "list", vm.name])
+    assert listed, "the VM was built with a disk"
+    label = listed[0].get("disk") or listed[0].get("name") or "disk1"
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "disk", "grow", vm.name, "--disk", label, "--size", "256M"])
+    assert result.exit_code == OK, out[-400:]
+
+    from pyVmomi import vim
+
+    disk = next(d for d in vm.config.hardware.device
+                if isinstance(d, vim.vm.device.VirtualDisk))
+    assert disk.capacityInKB == 256 * 1024, disk.capacityInKB
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "disk", "grow", vm.name, "--disk", label, "--size", "64M"])
+    assert result.exit_code != OK, "a smaller size is refused rather than attempted"
+    assert disk.capacityInKB == 256 * 1024
+
+
+@mutating
+def test_the_data_set_write_commands_against_a_real_vcenter(monkeypatch, live_session,
+                                                            target):
+    """`vm guest set · set-all · delete`, as commands.
+
+    Data sets are REST rather than SOAP, so the fixture refuses them by design and the unit
+    tier drives a stub — which leaves the commands themselves unproven. Hardware 20 is the
+    precondition, and it is the one that makes this fail incomprehensibly elsewhere: a VM
+    built without naming a version inherits the host's default.
+    """
+    from zcli_vsphere import datasets
+
+    vm = a_vm_of_our_own(live_session, target, "dsetvm",
+                         hardware=f"vmx-{datasets.MIN_HARDWARE + 1}")
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "guest", "set", vm.name, "address", "10.0.0.5/24"])
+    assert result.exit_code == OK, out[-400:]
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "guest", "set-all", vm.name,
+                       "--set", "gateway=10.0.0.1", "--set", "hostname=edge01"])
+    assert result.exit_code == OK, out[-400:]
+
+    # The payload is an object with the VM's identity and an `entries` array, not a bare
+    # list: `get-all` answers *about a VM*, and a listing that lost which VM it was about
+    # would be the sort of thing `--json` exists to prevent.
+    written = payload(monkeypatch, live_session, ["vm", "guest", "get-all", vm.name])
+    values = {item["key"]: item["value"] for item in written["entries"]}
+    assert values["address"] == "10.0.0.5/24"
+    assert values["gateway"] == "10.0.0.1" and values["hostname"] == "edge01"
+
+    # One key, then the whole data set — both confirm, and both are asked here with -y.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "guest", "delete", vm.name, "address", "-y"])
+    assert result.exit_code == OK, out[-400:]
+    left = payload(monkeypatch, live_session, ["vm", "guest", "get-all", vm.name])["entries"]
+    assert "address" not in {item["key"] for item in left}
+    assert {"gateway", "hostname"} <= {item["key"] for item in left}
+
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "delete", vm.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert not payload(monkeypatch, live_session,
+                       ["vm", "guest", "get-all", vm.name])["entries"]
+
+
+@mutating
+def test_keystrokes_reach_a_console_and_the_screen_can_be_read_back(monkeypatch,
+                                                                    live_session, target,
+                                                                    tmp_path):
+    """`vm keys`, the one command here with no undo — it types into a machine's keyboard,
+    which is why it asks first and why nothing had ever run it against a vCenter.
+
+    The VM has no guest, so what is typed goes into a BIOS screen and changes nothing. What
+    is being proven is the path: the sequence is encoded, accepted by the console API, and
+    the screen can be read back afterwards — which is the only way to see what a keystroke
+    did, since the console does not print to your terminal.
+    """
+    vm = a_vm_of_our_own(live_session, target, "keysvm")
+    cli(monkeypatch, live_session, ["vm", "on", vm.name, "-y"])
+    assert _settles(vm, "poweredOn")
+    time.sleep(5)   # let the firmware get as far as a screen to type at
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "keys", vm.name, "hello", "@tab", "@enter", "-y"])
+    assert result.exit_code == OK, out[-400:]
+
+    # A sequence that cannot be encoded is refused before anything is sent.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "keys", vm.name, "@nosuchkey", "-y"])
+    assert result.exit_code != OK
+
+    shot = tmp_path / "console.png"
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "screenshot", vm.name, "-o", str(shot)])
+    assert result.exit_code == OK, out[-400:]
+    assert shot.exists() and shot.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+
+    cli(monkeypatch, live_session, ["vm", "off", vm.name, "-y"])

@@ -74,6 +74,15 @@ if it is stale.
   between what somebody types and what the library does. It runs `vm net add`, `vm net
   list` and `vm net set` now, and checks that a portgroup this vCenter does not have is a
   refusal rather than a reconfigure.
+- **Every command that changes an estate is now run against one.** The band that had only
+  unit tests — five `vapp` power verbs, `vm reset · restart · shutdown`, `vm hw upgrade`,
+  `vm disk grow`, `vm keys`, `vm guest set · set-all · delete` — is empty. Each test builds
+  its own VM or vApp rather than borrowing a fixture, because power state is the thing under
+  test and a machine handed on suspended is a machine the next test cannot trust. The
+  refusals are asserted beside the successes: a guest shutdown without Tools, a hardware
+  upgrade on a running VM, a disk asked to shrink, a keystroke sequence that cannot be
+  encoded. **106 of 142 commands are now proven against a real vCenter**, and the 30 that
+  remain unit-only are all reads.
 - The six that remain are named and reasoned: five `host service`/`maintenance` verbs that
   act on a machine the suite does not own, and `vm snapshot info`, which needs a snapshot
   this tool deliberately cannot take.

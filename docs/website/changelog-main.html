@@ -58,6 +58,15 @@ moved a NIC through <code>ops.set_network</code>, and that is a different claim:
 parsing, the name resolution and the backing chosen from the target's type all sit
 between what somebody types and what the library does. It runs <code>vm net add</code>, <code>vm net list</code> and <code>vm net set</code> now, and checks that a portgroup this vCenter does not have is a
 refusal rather than a reconfigure.</li>
+<li><strong>Every command that changes an estate is now run against one.</strong> The band that had only
+unit tests — five <code>vapp</code> power verbs, <code>vm reset · restart · shutdown</code>, <code>vm hw upgrade</code>,
+<code>vm disk grow</code>, <code>vm keys</code>, <code>vm guest set · set-all · delete</code> — is empty. Each test builds
+its own VM or vApp rather than borrowing a fixture, because power state is the thing under
+test and a machine handed on suspended is a machine the next test cannot trust. The
+refusals are asserted beside the successes: a guest shutdown without Tools, a hardware
+upgrade on a running VM, a disk asked to shrink, a keystroke sequence that cannot be
+encoded. <strong>106 of 142 commands are now proven against a real vCenter</strong>, and the 30 that
+remain unit-only are all reads.</li>
 <li>The six that remain are named and reasoned: five <code>host service</code>/<code>maintenance</code> verbs that
 act on a machine the suite does not own, and <code>vm snapshot info</code>, which needs a snapshot
 this tool deliberately cannot take.</li>
