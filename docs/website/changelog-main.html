@@ -6,7 +6,7 @@
 </head><body>
 <div class="layout">
   <nav class="rail">
-    <div class="brand"><b>zcli-vsphere <em>v0.3.8</em></b>
+    <div class="brand"><b>zcli-vsphere <em>v0.3.9</em></b>
       <span class="tests"></span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
@@ -17,7 +17,7 @@
 <a class="topic" data-page="reference" href="reference.html"><span>Reference</span><em>Conventions, the keymap, exit codes and the object model</em></a>
 <div class="kids" data-of="reference" hidden><a class="child" data-page="search" href="search.html">Finding things</a><a class="child" data-page="objects" href="objects.html">Objects and their pages</a><a class="child" data-page="vm" href="vm.html">Virtual machines</a><a class="child" data-page="hosts" href="hosts.html">Hosts, clusters and pools</a><a class="child" data-page="storage" href="storage.html">Storage</a><a class="child" data-page="vsan" href="vsan.html">vSAN, decoded</a><a class="child" data-page="network" href="network.html">Networking</a><a class="child" data-page="organise" href="organise.html">Folders, vApps and tags</a><a class="child" data-page="templates" href="templates.html">Templates and deployment</a><a class="child" data-page="activity" href="activity.html">Tasks, events and alarms</a><a class="child" data-page="env" href="env.html">Environments and config</a><a class="child" data-page="automate" href="automate.html">Scripting it</a><a class="child" data-page="tui" href="tui.html">The TUI, and making it yours</a></div>
 <a class="topic" data-page="changelog" href="changelog.html"><span>Changelog</span><em>Every release, and what it looks like</em></a>
-<div class="kids" data-of="changelog"><a class="child active" data-page="changelog-main" href="changelog-main.html">Current main branch</a><a class="child" data-page="changelog-0-3-8" href="changelog-0-3-8.html">v0.3.8</a><a class="child" data-page="changelog-0-3-7" href="changelog-0-3-7.html">v0.3.7</a><a class="child" data-page="changelog-0-3-6" href="changelog-0-3-6.html">v0.3.6</a><a class="child" data-page="changelog-0-3-5" href="changelog-0-3-5.html">v0.3.5</a><a class="child" data-page="changelog-0-3-4" href="changelog-0-3-4.html">v0.3.4</a><a class="child" data-page="changelog-0-3-3" href="changelog-0-3-3.html">v0.3.3</a><a class="child" data-page="changelog-0-3-2" href="changelog-0-3-2.html">v0.3.2</a><a class="child" data-page="changelog-0-3-1" href="changelog-0-3-1.html">v0.3.1</a><a class="child" data-page="changelog-0-3-0" href="changelog-0-3-0.html">v0.3.0</a><a class="child" data-page="changelog-0-2-5" href="changelog-0-2-5.html">v0.2.5</a><a class="child" data-page="changelog-0-2-4" href="changelog-0-2-4.html">v0.2.4</a><a class="child" data-page="changelog-0-2-3" href="changelog-0-2-3.html">v0.2.3</a><a class="child" data-page="changelog-0-2-2" href="changelog-0-2-2.html">v0.2.2</a><a class="child" data-page="changelog-0-2-1" href="changelog-0-2-1.html">v0.2.1</a><a class="child" data-page="changelog-0-2-0" href="changelog-0-2-0.html">v0.2.0</a></div>
+<div class="kids" data-of="changelog"><a class="child active" data-page="changelog-main" href="changelog-main.html">Current main branch</a><a class="child" data-page="changelog-0-3-9" href="changelog-0-3-9.html">v0.3.9</a><a class="child" data-page="changelog-0-3-8" href="changelog-0-3-8.html">v0.3.8</a><a class="child" data-page="changelog-0-3-7" href="changelog-0-3-7.html">v0.3.7</a><a class="child" data-page="changelog-0-3-6" href="changelog-0-3-6.html">v0.3.6</a><a class="child" data-page="changelog-0-3-5" href="changelog-0-3-5.html">v0.3.5</a><a class="child" data-page="changelog-0-3-4" href="changelog-0-3-4.html">v0.3.4</a><a class="child" data-page="changelog-0-3-3" href="changelog-0-3-3.html">v0.3.3</a><a class="child" data-page="changelog-0-3-2" href="changelog-0-3-2.html">v0.3.2</a><a class="child" data-page="changelog-0-3-1" href="changelog-0-3-1.html">v0.3.1</a><a class="child" data-page="changelog-0-3-0" href="changelog-0-3-0.html">v0.3.0</a><a class="child" data-page="changelog-0-2-5" href="changelog-0-2-5.html">v0.2.5</a><a class="child" data-page="changelog-0-2-4" href="changelog-0-2-4.html">v0.2.4</a><a class="child" data-page="changelog-0-2-3" href="changelog-0-2-3.html">v0.2.3</a><a class="child" data-page="changelog-0-2-2" href="changelog-0-2-2.html">v0.2.2</a><a class="child" data-page="changelog-0-2-1" href="changelog-0-2-1.html">v0.2.1</a><a class="child" data-page="changelog-0-2-0" href="changelog-0-2-0.html">v0.2.0</a></div>
 <a class="topic" data-page="about" href="about.html"><span>About</span><em>What it is, how it was built, and what it does not promise</em></a>
 <div class="kids" data-of="about" hidden><a class="child" data-page="compare" href="compare.html">How it compares</a><a class="child" data-page="verification" href="verification.html">Verification</a></div>
   </nav>
@@ -30,76 +30,7 @@
     <p class="prose">Nothing this release changed shows up in a capture — the pictures are the same as the release before it.</p>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Added</h3>
-<ul>
-<li><strong><code>vm snapshot create</code> and <code>vm snapshot rm</code>.</strong> This namespace read snapshots and would not
-touch them, and the line has moved rather than disappeared: a snapshot taken by mistake
-costs disk, one removed by mistake costs the ability to go back, and one <em>reverted</em> by
-mistake costs everything written since it was taken. So <code>create</code> is an ordinary command,
-<code>rm</code> is a guarded one, and <strong>there is still no <code>revert</code></strong>.
-<ul>
-<li><code>create</code> takes <code>--memory</code> (writes the guest's RAM beside its disks, and needs the VM
-running) and <code>--quiesce</code> (asks Tools to still the filesystems, and needs Tools). Both
-are <strong>refused</strong> rather than quietly downgraded when their precondition is missing — a
-crash-consistent copy wearing the name <code>quiesced</code> is worse than an error.</li>
-<li><strong>A name is not an identifier.</strong> vSphere allows two snapshots of one VM to share a name,
-including two children of the same parent, so <code>rm</code> resolves by <strong>id</strong> (<code>#7</code>, unique and
-stable), by <strong>path</strong> (<code>/before the upgrade/after the upgrade</code>, which is what the tree
-prints), or by name — and a name matching more than one node is refused with every
-candidate's id rather than resolved by taking the first. That is the difference between
-a command and an accident.</li>
-<li>Before anything goes, <code>rm</code> draws what would go and says the two things a <code>y/N</code> cannot
-carry: that snapshots below the target survive and are re-parented, and whether the node
-named is the one the VM would otherwise revert to. The name is then typed, as <code>vapp rm</code>
-asks. <code>--children</code> is a separate instruction and lists every node in the subtree;
-<code>--dry-run</code> prints the plan and stops.</li>
-<li>The website has a page for it: <a href="https://tsugliani.github.io/zcli-vsphere/website/uc-snapshot.html">A snapshot before you change
-something</a>.</li>
-</ul>
-</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li><strong><code>vapp ip</code> had never worked.</strong> It sent the word a person types — <code>fixed</code>, <code>dhcp</code> — where
-vSphere's enum wants <code>fixedPolicy</code>, <code>dhcpPolicy</code>, so every invocation came back <em>A
-specified parameter was not correct: ipAssignment.ipAllocationPolicy</em> and no policy was
-ever set. The typed spelling stays short, because <code>--policy fixedPolicy</code> is vSphere's
-noise rather than yours, and the API's own spelling is accepted too — a value copied out
-of the documentation should not be a usage error.</li>
-<li><strong><code>vapp clone</code> had never worked either.</strong> <code>vim.vApp.CloneSpec</code> is not
-<code>VirtualMachineCloneSpec</code>: its <code>location</code> <strong>is</strong> the datastore rather than a
-<code>RelocateSpec</code>, so the command raised <code>TypeError: For &quot;location&quot; expected type vim.Datastore</code> before a single call left the machine. It clones to the source's own
-datastore now, and an <em>empty</em> vApp — which is on no datastore, and for which vCenter
-requires one — is told which flag answers that rather than raising about a field nobody
-named.</li>
-</ul>
-<h3>Testing</h3>
-<ul>
-<li><strong>The cheap half of the coverage gap is closed: 15 commands nothing ran, down to 6.</strong>
-<code>vapp props list · set</code>, <code>vapp ip</code>, <code>vapp clone</code>, <code>vm props list · set</code> and <code>vm guest info</code> are all live now, against objects the run already builds — and two of them were
-broken, which is the argument for running a command rather than reading it. <code>config macro add · list · rm</code> are unit tests, including the one that proves a macro that cannot be
-typed is refused when it is <em>saved</em> rather than at 3am. <code>template unsync</code> runs as a
-command at the end of the export round trip, where the teardown used to destroy the
-object directly.</li>
-<li><strong><code>vm net set</code> is driven as the command, not only as the library call.</strong> The live test
-moved a NIC through <code>ops.set_network</code>, and that is a different claim: the argument
-parsing, the name resolution and the backing chosen from the target's type all sit
-between what somebody types and what the library does. It runs <code>vm net add</code>, <code>vm net list</code> and <code>vm net set</code> now, and checks that a portgroup this vCenter does not have is a
-refusal rather than a reconfigure.</li>
-<li><strong>Every command that changes an estate is now run against one.</strong> The band that had only
-unit tests — five <code>vapp</code> power verbs, <code>vm reset · restart · shutdown</code>, <code>vm hw upgrade</code>,
-<code>vm disk grow</code>, <code>vm keys</code>, <code>vm guest set · set-all · delete</code> — is empty. Each test builds
-its own VM or vApp rather than borrowing a fixture, because power state is the thing under
-test and a machine handed on suspended is a machine the next test cannot trust. The
-refusals are asserted beside the successes: a guest shutdown without Tools, a hardware
-upgrade on a running VM, a disk asked to shrink, a keystroke sequence that cannot be
-encoded. <strong>106 of 142 commands are now proven against a real vCenter</strong>, and the 30 that
-remain unit-only are all reads.</li>
-<li>The six that remain are named and reasoned: five <code>host service</code>/<code>maintenance</code> verbs that
-act on a machine the suite does not own, and <code>vm snapshot info</code>, which needs a snapshot
-this tool deliberately cannot take.</li>
-</ul>
-</div>
+      <div class="relbody"><p>Nothing yet.</p></div>
     </details></div></main>
 </div>
 <script>window.__zcliBundle=false;</script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>

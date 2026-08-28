@@ -75,6 +75,61 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.9",
+        date="2026-08-28",
+        headline="Snapshots can be taken and removed, and the guard on removing one is "
+                 "knowing which one you meant — plus every command that changes an estate "
+                 "is now run against one.",
+        highlights=(
+            Case(
+                slug="rel-039-snapshots",
+                title="Two verbs added, and one still deliberately absent",
+                prose="""This namespace read snapshots and would not touch them. The line
+                has moved rather than disappeared, and where it sits is the design: a
+                snapshot <em>taken</em> by mistake costs disk, one <em>removed</em> by
+                mistake costs the ability to go back, and one <em>reverted</em> by mistake
+                costs everything written since it was taken. So <code>create</code> is an
+                ordinary command, <code>rm</code> is a guarded one, and there is still no
+                <code>revert</code>.<br><br>The guard is identification rather than
+                ceremony. <strong>A name is not an identifier</strong>: vSphere allows two
+                snapshots of one VM to share a name, including two children of the same
+                parent, so a name matching more than one node is refused with every
+                candidate&#x27;s id instead of resolved by taking the first. Removing one
+                draws what would go, says whether children survive and whether you named the
+                node the VM would revert to, and then asks for the name to be typed.""",
+                cli="snapshot-tree",
+                command="zcli-vsphere -e vcf910400 vm snapshot tree",
+                note="`--memory` and `--quiesce` are refused rather than downgraded when "
+                     "their precondition is missing: a crash-consistent copy wearing the "
+                     "name `quiesced` is worse than an error.",
+            ),
+            Case(
+                slug="rel-039-coverage",
+                title="Every command that changes an estate is now run against one",
+                prose="""The band of commands that had only ever been tested against a
+                recording is empty. A recording cannot refuse, cannot time out and has no
+                power state to change — and that band is where every fault this project has
+                found was living. Covering it turned up four more: <code>vapp ip</code> sent
+                the word a person types where vSphere&#x27;s enum wants
+                <code>fixedPolicy</code>, so it had <em>never</em> worked; <code>vapp
+                clone</code> built the wrong spec type and raised before a call left the
+                machine; a vApp export still wrote <code>capacity=&quot;0&quot;</code>; and
+                mounting a share a host already had was reported as a
+                failure.<br><br><strong>106 of 142 commands are proven against a real
+                vCenter</strong>, the 30 that remain unit-only are all reads, and the six
+                nothing runs are named with their reasons.""",
+                cli="vm-export-plan",
+                tui="template_catalog_pair",
+                keys="Ctrl+T",
+                command="zcli-vsphere --dry-run vm export zbox-13.6 -o zbox-13.6.ova",
+                note="The live suite's own teardown had a hole that destroyed two templates "
+                     "in this lab — it skipped its ownership check whenever an object would "
+                     "not give its name. No name, no destroy, and the name is now recorded "
+                     "when the object is created and checked before it is removed.",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.8",
         date="2026-08-28",
         headline="An export carries what the machine has and leaves out what somebody left "
