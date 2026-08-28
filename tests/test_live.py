@@ -1306,3 +1306,135 @@ def test_a_vapp_export_gives_each_member_the_capacity_it_actually_has(
     # And the members come out of the vApp before teardown, so destroying it does not take
     # a VM this run also tracked and would then fail to find.
     vapps.remove_members(pool, built)
+
+
+@mutating
+def test_a_nic_moved_between_networks_lands_on_the_right_backing(live_session, live_config,
+                                                                 scratch_vm):
+    """The failure this guards against is silent, and `ops.set_network` says so in a comment:
+    a backing object of the wrong *kind* is accepted by vCenter and then does nothing.
+
+    A distributed portgroup needs a `DistributedVirtualPortBackingInfo` carrying the switch
+    UUID and the portgroup key; a standard one needs a `NetworkBackingInfo` with a device
+    name. Send the second where the first belongs and `ReconfigVM_Task` succeeds, the
+    command prints what it meant to do, and the NIC is on the network it was already on. No
+    unit test can see that — the recorded estate accepts whatever it is handed, exactly as
+    the real one does.
+
+    So this asserts what came *back*: the backing kind, the identifier inside it, and the
+    network name read through the tool's own reader, which is what a listing would show.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    # `_uplink` is the field the listing draws its kind from, and an uplink portgroup is
+    # not something a VM NIC may be connected to — vCenter refuses the reconfigure, which
+    # is how this test first failed.
+    networks = [row for row in inventory.rows_for(live_session, "pg")
+                if row.get("name") and not row.get("_uplink")]
+    if len(networks) < 2:
+        pytest.skip("this lab has fewer than two portgroups to move between")
+
+    first, second = networks[0], networks[1]
+    ops.add_nic(scratch_vm, first["obj"])
+    nic = ops.nics(scratch_vm)[0]
+    label = ops.nic_label(nic)
+
+    moved = ops.set_network(live_session, scratch_vm, label, second["obj"], connect=False)
+    assert moved["network"] == second["name"]
+
+    device = ops.find_nic(scratch_vm, label)
+    if isinstance(second["obj"], vim.dvs.DistributedVirtualPortgroup):
+        assert isinstance(
+            device.backing,
+            vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo), (
+            f"a dvpg got {type(device.backing).__name__}, which vCenter accepts and ignores")
+        assert device.backing.port.portgroupKey == second["obj"].key
+    else:
+        assert isinstance(device.backing,
+                          vim.vm.device.VirtualEthernetCard.NetworkBackingInfo)
+        assert device.backing.deviceName == second["name"]
+
+    # And the name the tool reads back off the device is the one it was moved to — the
+    # listing and the reconfigure agreeing is the whole of what an operator sees.
+    assert ops.network_name(live_session, device) == second["name"]
+
+    # Back where it started, so the fixture VM is handed on as it was found.
+    ops.set_network(live_session, scratch_vm, label, first["obj"], connect=False)
+    assert ops.network_name(live_session, ops.find_nic(scratch_vm, label)) == first["name"]
+
+
+@mutating
+def test_what_a_mount_does_before_it_mounts(live_session, live_config, target):
+    """`datastore mount` and `datastore rm` against real hosts, for everything that can be
+    proven without a share this lab does not have.
+
+    What is **not** covered here, and why: a genuinely new mount needs an export the filer
+    serves and vSphere has not mounted, and there is not one — `/FILER/STORAGE01/NFS-06` is
+    answered with *The NFS server denied the mount request*. Add an idle export to the lab
+    filer and the missing half of this test is ten lines. Until then these four paths are
+    the ones that actually run in anger, and all four are real calls to a real vCenter:
+
+    * the share is read off an existing datastore, which is what `ds mount` copies;
+    * a share already mounted is reported as such rather than mounted twice;
+    * a datastore holding VMs refuses to be removed, and names what is in the way;
+    * a share the server denies fails per host, with the server's own sentence.
+    """
+    from zcli_vsphere import mounts
+    from zcli_vsphere.errors import UsageError
+
+    name = live_config["target"]["files_datastore"]
+    datastore = inventory.resolve_one(live_session, name, "ds")["obj"]
+
+    share = mounts.share_of(datastore)
+    assert share.server and share.folder.startswith("/"), share
+    assert share.name == name
+
+    # Every host that has it, and every host that does not — the two halves a plan is made
+    # of. In this lab the second is empty, and that is the assertion: a share on all three
+    # hosts leaves nothing to do.
+    with_it = mounts.hosts_with(live_session, datastore)
+    without = mounts.hosts_without(live_session, datastore)
+    assert with_it, f"{name} is mounted nowhere"
+    assert not [row for row in without if row in with_it]
+
+    # Mounting what is already there is the outcome asked for, so it succeeds and changes
+    # nothing. Run against one host to keep it quick.
+    plan = mounts.Plan(share=share, hosts=with_it[:1])
+    results = mounts.mount(plan)
+    assert results and all(item.ok for item in results), results
+    assert any("already" in (item.detail or "") for item in results), results
+
+    # And the guard, which is the reason `datastore rm` is safe to have at all.
+    if mounts.registered_on(datastore):
+        with pytest.raises(UsageError) as caught:
+            mounts.removable(datastore)
+        assert "still has" in caught.value.message
+        assert "VM" in caught.value.message or "template" in caught.value.message
+
+
+@mutating
+def test_a_share_the_server_denies_fails_per_host_and_creates_nothing(live_session,
+                                                                      live_config, target):
+    """The other half of a mount, and the half an operator meets more often: a path the NFS
+    server will not serve. It must fail *per host*, say what the server said, and leave no
+    datastore behind — exit 7, partial, not a traceback."""
+    from zcli_vsphere import mounts
+
+    real = mounts.share_of(
+        inventory.resolve_one(live_session, live_config["target"]["files_datastore"], "ds")["obj"])
+    nowhere = mounts.Share(name=named("nfs"), server=real.server,
+                           folder=f"{real.folder.rsplit('/', 1)[0]}/{named('export')}")
+
+    hosts = mounts.hosts_with(
+        live_session,
+        inventory.resolve_one(live_session, live_config["target"]["datastore"], "ds")["obj"])[:1]
+    results = mounts.mount(mounts.Plan(share=nowhere, hosts=hosts))
+
+    assert results and not any(item.ok for item in results), results
+    assert any(item.detail for item in results), "the server's own sentence is the useful part"
+
+    live_session.invalidate("ds")
+    assert not [row for row in inventory.rows_for(live_session, "ds")
+                if row.get("name") == nowhere.name], "a failed mount left a datastore behind"

@@ -740,3 +740,51 @@ def test_the_plan_of_a_delete_says_what_it_would_take_in_json(monkeypatch):
 def test_deleting_something_that_is_not_there_says_so(monkeypatch):
     result, _out = cli(monkeypatch, ["datastore", "files", "rm", "NFS-05:/nope", "-y"])
     assert result.exit_code == 4
+
+
+def test_a_name_already_taken_by_this_share_is_the_outcome_asked_for():
+    """Two situations wear one fault word, and only one of them is a success.
+
+    `AlreadyExists` is what vCenter raises for *this share under another name* — the host
+    has the export, so the mount asked for already holds. `DuplicateName` is what it raises
+    for *this name*, and that is either the same thing again (`NFS-05` mounted on a host
+    that already has `NFS-05` from the same server and path — reported as a failure until a
+    live test tried it) or a genuine conflict: the name taken by a different share, which
+    an operator has to resolve and must not be told is fine.
+    """
+    from types import SimpleNamespace
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import mounts
+
+    share = mounts.Share(name="NFS-05", server="filer.lab", folder="/EXPORTS/NFS-05")
+
+    def host_with(existing):
+        system = SimpleNamespace(
+            datastore=existing,
+            CreateNasDatastore=lambda spec: (_ for _ in ()).throw(vim.fault.DuplicateName()))
+        return SimpleNamespace(configManager=SimpleNamespace(datastoreSystem=system))
+
+    def datastore(name, server, path):
+        return SimpleNamespace(name=name, info=SimpleNamespace(
+            nas=SimpleNamespace(remoteHost=server, remotePath=path)))
+
+    same = mounts._mount_one(
+        {"obj": host_with([datastore("NFS-05", "filer.lab", "/EXPORTS/NFS-05")]),
+         "name": "esxi11"}, share)
+    assert same.ok and same.detail == "already mounted"
+
+    other = mounts._mount_one(
+        {"obj": host_with([datastore("NFS-05", "other.lab", "/EXPORTS/SOMETHING")]),
+         "name": "esxi11"}, share)
+    assert not other.ok
+    assert "taken on this host by other.lab:/EXPORTS/SOMETHING" in other.detail
+
+    # The older fault still means what it meant: the export is here under another name.
+    def raises_already(spec):
+        raise vim.fault.AlreadyExists()
+
+    named_twice = SimpleNamespace(configManager=SimpleNamespace(
+        datastoreSystem=SimpleNamespace(datastore=[], CreateNasDatastore=raises_already)))
+    assert mounts._mount_one({"obj": named_twice, "name": "esxi11"}, share).ok

@@ -92,6 +92,14 @@ if it is stale.
   - Found by the new live test on its first run — a two-member vApp built with **different**
     disk sizes, so a mapping that is off by one shows up as a swapped pair rather than as
     nothing at all.
+- **Mounting a share a host already has, under its own name, was reported as a failure.**
+  vCenter has two faults for it and only one was handled: `AlreadyExists` for *this share
+  under another name*, which was answered with `already mounted`, and `DuplicateName` for
+  *this name*, which fell through to the generic handler and came out as *The name 'NFS-05'
+  already exists* on a host where nothing was wrong. Both now answer `already mounted` when
+  the name belongs to the same server and path — and a name taken by a **different** share
+  stays a failure, naming the share that has it, because being told your mount is fine when
+  another one is there is worse than being told nothing.
 - **A failed export no longer leaves a finished-looking OVA.** The archive is opened before
   the first disk is read, so a transfer that died half way left `x.ova` on disk with a
   truncated archive inside — and `template add` on one says *this archive contains no .ovf
@@ -104,6 +112,19 @@ if it is stale.
 - **`vapp export` is proven against a real vCenter**, which nothing had ever done: the live
   tier builds a vApp, puts two VMs with different-sized thin disks in it, exports it and
   reads the capacities back out of the descriptor.
+- **`vm net set` is proven against a real vCenter.** `ops.set_network` carries a comment
+  saying a backing object of the wrong *kind* is accepted by vCenter and then does nothing —
+  the definition of a silent failure, and one no recorded estate can show. The live test
+  moves a NIC between two portgroups and asserts what came back: the backing class, the
+  portgroup key or device name inside it, and the network name read through the tool's own
+  reader, which is what a listing would print.
+- **`datastore mount` and `datastore rm` run against real hosts** for everything this lab
+  can prove: the share read off an existing datastore, a share already mounted answered as
+  such, the guard that refuses to remove a datastore with VMs on it and names them, and a
+  path the NFS server denies — which fails per host, carries the server's own sentence and
+  leaves no datastore behind. The one half not covered is a genuinely new mount: it needs an
+  export the filer serves and vSphere has not mounted, and this lab has none. The test says
+  so in its own docstring rather than implying coverage it does not have.
 - **`tests/test_transfer_faults.py`** — twelve cases for what the export and the import do
   when the transfer goes *wrong*, which a recorded estate cannot express: a lease that
   errors before a byte moves, a disk that fails mid-transfer, a descriptor vCenter will not

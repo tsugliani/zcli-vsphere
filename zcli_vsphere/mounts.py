@@ -363,9 +363,28 @@ def _mount_one(row: dict, share: Share) -> Mounted:
         datastore = system.CreateNasDatastore(spec=share.spec())
     except vim.fault.AlreadyExists:
         # Not a failure: the outcome asked for is the outcome that already holds. Said
-        # plainly rather than reported as an error nobody needs to act on.
+        # plainly rather than reported as an error nobody needs to act on. This is the
+        # fault for *this share, under another name* — the host already has the export.
         result.ok = True
         result.detail = "already mounted"
+        return result
+    except vim.fault.DuplicateName:
+        # And this is the fault for *this name*, which is two different situations wearing
+        # one word. Mounting `NFS-05` on a host that already has `NFS-05` from the same
+        # server and path is the outcome asked for, and was reported as a failure — *The
+        # name 'NFS-05' already exists* — because only the fault above was handled. A name
+        # taken by a **different** share is a real conflict and stays one: silently
+        # accepting it would tell an operator their share is mounted when another one is.
+        existing = next((item for item in system.datastore if item.name == share.name), None)
+        nas = getattr(getattr(existing, "info", None), "nas", None)
+        if nas and nas.remoteHost == share.server and nas.remotePath == share.folder:
+            result.ok = True
+            result.detail = "already mounted"
+        else:
+            result.detail = (f"the name {share.name} is taken on this host by "
+                             + (f"{nas.remoteHost}:{nas.remotePath}" if nas
+                                else "another datastore"))
+            log.warning(f"{name}: {result.detail}")
         return result
     except Exception as exc:  # noqa: BLE001 - every fault here belongs on the operator's screen
         result.detail = fault_text(exc)
