@@ -44,7 +44,8 @@ if it is stale.
 
 ### Added
 
-- **`vm export --no-images` leaves a mounted ISO out of the archive.** ovftool spells it
+- **`vm export --no-images` leaves out what is mounted in a drive, and nothing else** —
+  the ISO in a CD-ROM, the image in a floppy. ovftool spells it
   `--noImageFiles` and govc spells it `-i=false`, which is its default; here the default is
   ovftool's — what the machine had is what the archive carries — and this is the opt-out.
   A golden image with an installer still in the drive was packing that installer into every
@@ -57,8 +58,11 @@ if it is stale.
     `_deviceImage-0.iso was not found` this release opens with. So the drive is emptied in
     the descriptor too, and the OVA comes out the shape an appliance one is: disk, `.ovf`,
     `.mf`, and a client-device drive.
-  - An **NVRAM** file is not an image and is never dropped: it is what an EFI VM boots
-    with.
+  - **NVRAM is never dropped, by this flag or any other.** On a UEFI machine that file is
+    the firmware state — boot entries, boot order, Secure Boot keys — and a VM that arrives
+    without it does not boot. The rule is written the safe way round: the flag names the
+    two suffixes it may leave out, so a disk, an NVRAM, or a file kind the code has never
+    seen ends up in the archive rather than missing from it.
 
 - **`vm export` takes a template as well as a VM.** A template on a vCenter is a
   `VirtualMachine` with a flag set — `ExportVm` works on one, and a golden image is what

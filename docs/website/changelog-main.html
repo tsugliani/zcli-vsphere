@@ -33,7 +33,8 @@
       <div class="relbody"><h3>Added</h3>
 <ul>
 <li>
-<p><strong><code>vm export --no-images</code> leaves a mounted ISO out of the archive.</strong> ovftool spells it
+<p><strong><code>vm export --no-images</code> leaves out what is mounted in a drive, and nothing else</strong> —
+the ISO in a CD-ROM, the image in a floppy. ovftool spells it
 <code>--noImageFiles</code> and govc spells it <code>-i=false</code>, which is its default; here the default is
 ovftool's — what the machine had is what the archive carries — and this is the opt-out.
 A golden image with an installer still in the drive was packing that installer into every
@@ -47,8 +48,11 @@ vCenter resolves that on import to the <em>source's</em> datastore path — the
 <code>_deviceImage-0.iso was not found</code> this release opens with. So the drive is emptied in
 the descriptor too, and the OVA comes out the shape an appliance one is: disk, <code>.ovf</code>,
 <code>.mf</code>, and a client-device drive.</li>
-<li>An <strong>NVRAM</strong> file is not an image and is never dropped: it is what an EFI VM boots
-with.</li>
+<li><strong>NVRAM is never dropped, by this flag or any other.</strong> On a UEFI machine that file is
+the firmware state — boot entries, boot order, Secure Boot keys — and a VM that arrives
+without it does not boot. The rule is written the safe way round: the flag names the
+two suffixes it may leave out, so a disk, an NVRAM, or a file kind the code has never
+seen ends up in the archive rather than missing from it.</li>
 </ul>
 </li>
 <li>

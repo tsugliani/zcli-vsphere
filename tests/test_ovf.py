@@ -408,6 +408,11 @@ def test_an_export_can_leave_a_mounted_image_behind(tmp_path, monkeypatch):
                                 url="https://esxi/nfc/x/disk-1.iso"),
                 SimpleNamespace(disk=False, key="/vm-1/nvram", targetId=None,
                                 fileSize=8684, url="https://esxi/nfc/x/disk-2.nvram"),
+                # A kind this code has never seen. Carried, because the skip is a list of
+                # two image suffixes and everything else is part of the machine — the
+                # failure to avoid is dropping a file because it was not recognised.
+                SimpleNamespace(disk=False, key="/vm-1/whatever", targetId=None,
+                                fileSize=17, url="https://esxi/nfc/x/disk-3.tpmdata"),
             ]),
         HttpNfcLeaseComplete=lambda: None,
         HttpNfcLeaseProgress=lambda _pct: None,
@@ -439,8 +444,10 @@ def test_an_export_can_leave_a_mounted_image_behind(tmp_path, monkeypatch):
     result = vapps.export(session, entity, tmp_path / "appliance.ova", images=False)
 
     assert [f.path for f in handed["files"]] == ["appliance-disk-0.vmdk",
-                                                 "appliance-file2.nvram"], (
-        "the ISO is left out and the NVRAM is not")
+                                                 "appliance-file2.nvram",
+                                                 "appliance-file3.tpmdata"], (
+        "the ISO is left out; the NVRAM — which is what a UEFI machine boots with, its "
+        "boot entries and its secure-boot keys — and anything else are not")
     assert result["images_left_out"] == 1
 
     import tarfile

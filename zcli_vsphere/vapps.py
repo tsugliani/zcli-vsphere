@@ -298,17 +298,28 @@ def export_guard(session, entity, *, is_vapp: bool) -> list[str]:
     return [entity.name] if entity.runtime.powerState == POWER_ON else []
 
 
-# What counts as an image in a drive rather than as part of the machine. `.nvram` is
-# deliberately not here: it is a device file like the others, it is what an EFI VM boots
-# with, and an OVA that names it without carrying it is broken in the same way one that
-# names an ISO it does not carry is.
-IMAGE_SUFFIXES = (".iso", ".img")
+# Media sitting *in* a removable drive: the ISO in a CD-ROM, the image in a floppy. That
+# is the entire scope of `--no-images` — something somebody mounted, which the machine does
+# not need to boot and which an appliance OVA should not be shipping.
+#
+# Everything else the lease offers is part of the machine and always travels, whether or
+# not this code recognises it. **`.nvram` above all**: on a UEFI machine that file *is* the
+# firmware state — the boot entries, the boot order, the Secure Boot keys — and a VM that
+# arrives without it does not boot. It is not media and there is no flag that drops it.
+#
+# The list is what may be *left out*, never what may be kept, so a file kind nobody here
+# has seen ends up in the archive rather than missing from it.
+DRIVE_MEDIA = (".iso", ".img")
 
 
-def _is_image(device) -> bool:
-    """A file mounted *in* a drive, from the URL the lease gives it."""
+def _is_drive_media(device) -> bool:
+    """Something mounted in a drive, by the name the lease gives the file.
+
+    A disk is never this — `device.disk` says so before the suffix is looked at — so the
+    only files that can match are the ones a CD-ROM or a floppy is holding.
+    """
     return (not device.disk
-            and Path(urlparse(device.url).path).suffix.lower() in IMAGE_SUFFIXES)
+            and Path(urlparse(device.url).path).suffix.lower() in DRIVE_MEDIA)
 
 
 def export(
@@ -327,12 +338,15 @@ def export(
     directory produces ``.ovf`` + disks + ``.mf``. A manifest with SHA-256 per file is
     always written so the artefact verifies on re-import.
 
-    ``images=False`` leaves a mounted ISO out and empties the drive that held it — ovftool
-    spells it ``--noImageFiles`` and govc spells it ``-i=false``, which is its default. It
-    is *not* simply skipping the download: a drive whose image is missing from the archive
-    is what the descriptor calls `vmware.cdrom.iso` with nothing to point at, and vCenter
-    resolves that on import to the source's own datastore path. So the drive comes back
-    as a client device, which is what an appliance OVA ships with anyway.
+    ``images=False`` leaves out **what is mounted in a removable drive, and nothing else**
+    — the ISO in a CD-ROM, the image in a floppy — and empties the drive that held it.
+    ovftool spells it ``--noImageFiles`` and govc spells it ``-i=false``, which is its
+    default. Disks, NVRAM and every other file the lease offers travel either way.
+
+    It is *not* simply skipping the download: a drive whose image is missing from the
+    archive is what the descriptor calls `vmware.cdrom.iso` with nothing to point at, and
+    vCenter resolves that on import to the source's own datastore path. So the drive comes
+    back as a client device, which is what an appliance OVA ships with anyway.
     """
     import hashlib
 
@@ -385,7 +399,7 @@ def export(
             transferred: list[tuple[object, str, int]] = []
             skipped_images = 0
             for index, device in enumerate(info.deviceUrl):
-                if not images and _is_image(device):
+                if not images and _is_drive_media(device):
                     # Not fetched, not declared, and the drive is emptied below. Counted,
                     # because "918 MB smaller than you asked for" is a thing the result
                     # should be able to say.
