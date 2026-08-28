@@ -1538,6 +1538,35 @@ def test_the_website_states_the_version_it_was_built_from():
     assert f"content:'v{__version__}'" in bundle
 
 
+def test_the_rail_is_one_asset_rather_than_ninety_copies():
+    """Same fault as the search index, reported the same number of times.
+
+    The rail is identical on every page — only which entry is *active* differs — so
+    writing it into each file meant that adding one changelog page on a release changed
+    all ninety of them by a line. It is `assets/nav.js` now, and the browser marks the
+    active entry from `<body data-page>`.
+
+    The bundle still carries it inline, and must: a published artifact is one file.
+    """
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    site = root / "docs/website"
+    asset = site / "assets/nav.js"
+
+    assert asset.exists(), "no shared rail — rebuild with tools/build_site.py"
+    assert asset.read_text().startswith("window.__zcliNav="), asset.read_text()[:60]
+
+    pages = [page for page in sorted(site.glob("*.html"))]
+    carrying = [page.name for page in pages if 'class="topic' in page.read_text()]
+    assert not carrying, (
+        f"these pages still write the rail into their markup: {carrying[:5]}")
+    assert all('<body data-page="' in page.read_text() for page in pages), (
+        "a page with no slug on its body cannot mark its own rail entry")
+    assert 'class="topic' in (root / "docs/index.html").read_text(), (
+        "the one-file bundle carries its own rail, because it cannot ask for a second file")
+
+
 def test_the_site_holds_one_copy_of_its_search_index():
     """Reported while reviewing a diff: regenerating the site rewrote all 88 pages.
 

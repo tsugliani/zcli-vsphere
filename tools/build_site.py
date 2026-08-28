@@ -462,6 +462,11 @@ def nav_html(current: str, *, bundle: bool) -> str:
     A flat list of seventy entries is the same problem as one page of seventy sections.
     The children of the topic being read are shown; the rest stay folded, so the rail is
     a map rather than a wall.
+
+    `current` is empty for the shared asset: the rail is byte-for-byte the same on every
+    page, and which entry is active — and which fold is open — is decided in the browser
+    from `<body data-page>`. It used to be written into all ninety files, so adding one
+    changelog page on a release changed every one of them. See `nav_js`.
     """
     here = next((page for page in PAGES if page.slug == current), None)
     open_topic = (here.parent or here.slug) if here else "index"
@@ -489,6 +494,21 @@ def nav_html(current: str, *, bundle: bool) -> str:
             for child in children)
         out.append(f'<div class="kids" data-of="{page.slug}"{shown}>{kids}</div>')
     return "\n".join(out)
+
+
+@cache
+def nav_js() -> str:
+    """The rail, as one string every page loads instead of carrying.
+
+    Same reasoning as the search index beside it: a release adds a changelog page, the
+    rail gains a link to it, and with the rail written into each file that was a one-line
+    change to ninety files — which buries the change actually made. The rail is chrome and
+    identical everywhere; only *which* entry is active differs, and a browser can work
+    that out from the page it is on.
+    """
+    import json
+
+    return f"window.__zcliNav={json.dumps(nav_html('', bundle=False))};"
 
 
 @cache
@@ -858,6 +878,33 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 
 JS = """
 (function () {
+  // ── the rail ──────────────────────────────────────────────────────────────
+  // Injected rather than written into every page: the rail is identical everywhere and a
+  // release adds a link to it, which used to be a one-line change to ninety files. Which
+  // entry is active, and which fold is open, is decided here from `<body data-page>`.
+  //
+  // First thing in this file on purpose — the search below asks for `#q`, which lives
+  // inside the rail.
+  var railBox = document.querySelector('.rail');
+  if (railBox && window.__zcliNav && !railBox.querySelector('.topic')) {
+    railBox.insertAdjacentHTML('beforeend', window.__zcliNav);
+    var slug = document.body.dataset.page || 'index';
+    railBox.querySelectorAll('a[data-page]').forEach(function (link) {
+      link.classList.toggle('active', link.dataset.page === slug);
+    });
+    var open = railBox.querySelector('.kids[data-of="' + slug + '"]');
+    if (!open) {
+      railBox.querySelectorAll('.kids').forEach(function (block) {
+        if (block.querySelector('a[data-page="' + slug + '"]')) open = block;
+      });
+    }
+    railBox.querySelectorAll('.kids').forEach(function (block) {
+      block.hidden = block !== open;
+    });
+  }
+})();
+
+(function () {
   // ── search ────────────────────────────────────────────────────────────────
   // Over titles first and text second, because somebody typing "mac" wants the page
   // about finding by MAC before every page that mentions one.
@@ -1158,7 +1205,8 @@ def font_face() -> str:
             f"src:url(data:font/woff2;base64,{encoded}) format('woff2');font-display:block;}}")
 
 
-def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = "") -> str:
+def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = "",
+          slug: str = "") -> str:
     """One page. `standalone` writes the CSS and JS inline, for the bundle."""
     # The bundle is one file, so the link that opens a capture on its own has nothing to
     # resolve against — a published artifact has no `assets/` beside it. Hidden there
@@ -1175,8 +1223,11 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
     # actually made. It loads before `site.js`, which reads it as that file runs.
     boot = f"<script>window.__zcliBundle={'true' if standalone else 'false'};</script>"
     if standalone:
-        boot = f"<script>window.__zcliIndex={search_index()};</script>" + boot
+        # The bundle is one file and cannot ask for a second, so it carries both inline.
+        boot = (f"<script>window.__zcliIndex={search_index()};</script>"
+                + f"<script>{nav_js()}</script>" + boot)
     tail = boot + (f"<script>{JS}{extra_js}</script>" if standalone else
+                   '<script src="assets/nav.js"></script>'
                    '<script src="assets/search-index.js"></script>'
                    '<script src="assets/site.js"></script>')
     return f"""<!doctype html>
@@ -1184,7 +1235,7 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html_mod.escape(title)} · zcli-vsphere</title>
 {head}
-</head><body>
+</head><body data-page="{html_mod.escape(slug)}">
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em class="version"></em></b>
@@ -1250,6 +1301,7 @@ def build() -> None:
     colours = variables_css(captured, historical)
     (assets / "site.css").write_text(
         font_face() + CSS + colours + counts_css() + version_css())
+    (assets / "nav.js").write_text(nav_js())
     (assets / "site.js").write_text(JS)
     # One copy for the whole site, rather than one per page. See `shell`.
     (assets / "search-index.js").write_text(f"window.__zcliIndex={search_index()};")
@@ -1282,8 +1334,7 @@ def build() -> None:
     for page in PAGES:
         name = "index.html" if page.slug == "index" else f"{page.slug}.html"
         (OUT / name).write_text(
-            shell(page.title, nav_html(page.slug, bundle=False), page_html(page),
-                  standalone=False))
+            shell(page.title, "", page_html(page), standalone=False, slug=page.slug))
         print(f"wrote {OUT / name}")
 
     # And the same content in one file, for publishing.
@@ -1293,7 +1344,7 @@ def build() -> None:
         for page in PAGES)
     BUNDLE.write_text(
         shell("zcli-vsphere", nav_html("index", bundle=True), sections,
-              standalone=True, extra_js=ROUTER))
+              standalone=True, extra_js=ROUTER, slug="index"))
     print(f"wrote {BUNDLE} ({BUNDLE.stat().st_size // 1024} KB)")
 
 

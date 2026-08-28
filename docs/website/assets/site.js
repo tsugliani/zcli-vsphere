@@ -1,5 +1,32 @@
 
 (function () {
+  // ── the rail ──────────────────────────────────────────────────────────────
+  // Injected rather than written into every page: the rail is identical everywhere and a
+  // release adds a link to it, which used to be a one-line change to ninety files. Which
+  // entry is active, and which fold is open, is decided here from `<body data-page>`.
+  //
+  // First thing in this file on purpose — the search below asks for `#q`, which lives
+  // inside the rail.
+  var railBox = document.querySelector('.rail');
+  if (railBox && window.__zcliNav && !railBox.querySelector('.topic')) {
+    railBox.insertAdjacentHTML('beforeend', window.__zcliNav);
+    var slug = document.body.dataset.page || 'index';
+    railBox.querySelectorAll('a[data-page]').forEach(function (link) {
+      link.classList.toggle('active', link.dataset.page === slug);
+    });
+    var open = railBox.querySelector('.kids[data-of="' + slug + '"]');
+    if (!open) {
+      railBox.querySelectorAll('.kids').forEach(function (block) {
+        if (block.querySelector('a[data-page="' + slug + '"]')) open = block;
+      });
+    }
+    railBox.querySelectorAll('.kids').forEach(function (block) {
+      block.hidden = block !== open;
+    });
+  }
+})();
+
+(function () {
   // ── search ────────────────────────────────────────────────────────────────
   // Over titles first and text second, because somebody typing "mac" wants the page
   // about finding by MAC before every page that mentions one.

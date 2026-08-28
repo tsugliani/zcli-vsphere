@@ -40,6 +40,22 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Changed
+
+- **A release changes four files on the website, not ninety.** The version was written into
+  every page's masthead and the navigation rail into every page's markup, so cutting a
+  release rewrote all ninety files by a line or two each — and a diff that touches
+  everything hides the change actually made. Both are chrome, identical on every page, and
+  both now live in the one asset every page already loads: the version in
+  `assets/site.css` (as the test counts beside it already did) and the rail in
+  `assets/nav.js`, with the browser marking the active entry from `<body data-page>`.
+  Measured by bumping the version, adding a changelog section, rebuilding and comparing
+  hashes: `site.css`, `nav.js` when a page is added, `search-index.js`, the changelog page
+  itself, and the one-file bundle — which carries everything inline because a published
+  artifact cannot ask for a second file.
+
 ## [0.3.9] — 2026-08-28
 
 ### Added
