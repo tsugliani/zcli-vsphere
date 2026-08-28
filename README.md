@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1789%20unit%20%C2%B7%20103%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1799%20unit%20%C2%B7%20103%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -550,7 +550,7 @@ both spellings invites you to wonder how they differ.
 | *(top level)* | `ls` · `find` · `related` · `inspect` · `event` · `task` · `doctor` · `tui` | browse a path, find anything, see what is related, read the history |
 | `env` | `add` · `list` · `test` · `use` · `rm` · `info` · `version` | the vCenters you have registered, and what each is running |
 | `vm` | `list` · `info` · `on` · `shutdown` · `restart` · `off` · `reset` · `console` · `move` · `xvmotion` · `rm` · `clone` · `task` · `event` · `keys` · `screenshot` · `deploy` · `export` · `ssh` | the object most of this tool exists for |
-| `vm snapshot` | `list` · `tree` · `info` | read-only, deliberately — see the design notes |
+| `vm snapshot` | `list` · `tree` · `info` · `create` · `rm` | read-only, deliberately — see the design notes |
 | `vm template` | `list` |  |
 | `vm net` | `targets` · `list` · `set` · `connect` · `disconnect` · `add` | a VM's NICs, and what they can be moved onto |
 | `vm disk` | `list` · `grow` · `add` | virtual disks — growing one is refused if it would shrink |

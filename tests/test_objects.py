@@ -265,3 +265,81 @@ def test_the_hierarchy_order_runs_root_first_and_workload_last():
                 if child == parent:
                     continue  # a folder inside a folder is the same rung
                 assert order.index(parent) < order.index(child), (parent, child, order)
+
+
+# ── snapshot identification ──────────────────────────────────────────────────
+
+
+def _snapshot_tree():
+    """A VM whose tree carries the same name twice, in two branches.
+
+        /base
+        /base/branch-a
+        /base/branch-a/checkpoint     #3
+        /base/branch-b
+        /base/branch-b/checkpoint     #5
+    """
+    from types import SimpleNamespace as N
+
+    def node(name, snapshot_id, children=()):
+        return N(name=name, id=snapshot_id, childSnapshotList=list(children),
+                 snapshot=N(_moId=f"snapshot-{snapshot_id}"), createTime=None,
+                 state="poweredOff", description="", quiesced=False)
+
+    root = node("base", 1, [
+        node("branch-a", 2, [node("checkpoint", 3)]),
+        node("branch-b", 4, [node("checkpoint", 5)]),
+    ])
+    return N(name="zbox-35", snapshot=N(rootSnapshotList=[root], currentSnapshot=None))
+
+
+def test_a_snapshot_is_found_by_id_or_by_path():
+    """Two spellings that always mean one node, and the tree prints both."""
+    from zcli_vsphere.storage import find_snapshot, snapshot_nodes
+
+    vm = _snapshot_tree()
+    assert [path for path, _sid, _n in snapshot_nodes(vm)] == [
+        "/base", "/base/branch-a", "/base/branch-a/checkpoint",
+        "/base/branch-b", "/base/branch-b/checkpoint"]
+
+    path, snapshot_id, _node = find_snapshot(vm, "#3")
+    assert (path, snapshot_id) == ("/base/branch-a/checkpoint", 3)
+    assert find_snapshot(vm, "5")[0] == "/base/branch-b/checkpoint", "a bare number is an id"
+    assert find_snapshot(vm, "/base/branch-b/checkpoint")[1] == 5
+    assert find_snapshot(vm, "branch-a")[1] == 2, "a name that matches once is enough"
+
+
+def test_a_name_that_matches_two_snapshots_is_refused_with_both():
+    """The reason ids exist here at all. vSphere allows two children of one parent to carry
+    the same name, so resolving `checkpoint` by taking the first match deletes a node
+    somebody did not name — and they find out when they try to go back."""
+    import pytest
+
+    from zcli_vsphere.errors import Ambiguous, NotFound
+    from zcli_vsphere.storage import find_snapshot
+
+    vm = _snapshot_tree()
+    with pytest.raises(Ambiguous) as caught:
+        find_snapshot(vm, "checkpoint")
+    assert {candidate[0] for candidate in caught.value.candidates} == {"#3", "#5"}
+    assert "#3" in (caught.value.hint or "") and "#5" in (caught.value.hint or "")
+
+    with pytest.raises(NotFound):
+        find_snapshot(vm, "no-such-snapshot")
+    with pytest.raises(NotFound):
+        find_snapshot(vm, "#99")
+
+
+def test_a_snapshot_taken_with_memory_says_so_when_it_is_read():
+    """`state` is the power state the snapshot was taken in, which is how a reader tells a
+    resumable snapshot from a crash-consistent one — the flag itself is not stored."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere.storage import _walk_tree
+
+    tree = N(currentSnapshot=None, rootSnapshotList=[
+        N(name="mid-flight", id=1, childSnapshotList=[], snapshot=N(),
+          createTime=None, state="poweredOn", description="", quiesced=True)])
+    snap = _walk_tree(tree)[0]
+    assert snap.has_memory and snap.quiesced
+    assert snap.snapshot_id == 1 and snap.path == "/mid-flight"

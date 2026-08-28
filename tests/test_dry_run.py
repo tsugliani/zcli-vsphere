@@ -57,6 +57,7 @@ PLANS: dict[str, list[str]] = {
     # refuses a datastore with anything registered on it — which is the guard working, and
     # a dry run that never reaches the flag.
     "datastore rm":     ["datastore", "rm", "NFS-04"],
+    "vm snapshot create": ["vm", "snapshot", "create", "zbox-35", "before-the-upgrade"],
     "vm guest set":     ["vm", "guest", "set", "zbox-35", "k", "v"],
     "vm guest set-all": ["vm", "guest", "set-all", "zbox-35", "--set", "k=v"],
 }
@@ -73,6 +74,10 @@ COVERED_ELSEWHERE: dict[str, str] = {
     # Deletes a data set through the REST API, which the fixture refuses on purpose (see
     # `_RefusedRest`). tests/test_datasets.py runs it against a stub that answers.
     "vm guest delete": "REST-only; the dry run is asserted in tests/test_datasets.py",
+    # Nothing in the recorded estate carries a snapshot, so the command refuses at
+    # `find_snapshot` before it reaches the flag — which is the right order. The live tier
+    # asserts the plan against a VM it builds a five-node tree on.
+    "vm snapshot rm": "the fixture has no snapshots; the plan is asserted live",
     # Both resolve placement — a pool, a host, a folder — on the *target* vCenter and then
     # read the OVF descriptor from the catalogued URL. The recorded estate has neither, so
     # these are the two dry runs the live tier owns; see tests/test_live_cli.py.

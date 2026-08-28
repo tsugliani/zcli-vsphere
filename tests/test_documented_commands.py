@@ -86,6 +86,11 @@ FIXTURE_CANNOT: dict[str, str] = {
     # fresh one — so there is nothing catalogued to ask about. `tests/test_config.py`
     # seeds a catalog and drives these against it.
     "template info": "the catalog is local config, and the suite's is deliberately empty",
+    # The recorded estate has no snapshot manager: `CreateSnapshot_Task` is a call the
+    # fixture does not answer, and a snapshot is state rather than a property to record.
+    # tests/test_live_cli.py takes and removes a five-node tree against a real vCenter,
+    # including two nodes deliberately sharing a name.
+    "vm snapshot create": "the fixture has no snapshot manager — covered live",
     # `template inspect` reads a URL. A suite that fetches somebody's web server is a suite
     # that fails on a train — `tests/test_ovf.py` drives the reader against a local archive.
     "template inspect": "it reads an OVA over the network, which no test should do",

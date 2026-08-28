@@ -1,13 +1,21 @@
-"""Snapshots, read-only.
+"""Snapshots: three ways to read them, two to change them, and one that is still absent.
 
-Read-only on purpose, and stated here so nobody adds the other half by reflex: there is
-no create, no revert, no delete, on either surface. A revert on the wrong VM is
-unrecoverable and takes everything written since with it, and the one thing a terminal
-tool is unusually good at is doing something to the object you did not mean.
+The reading came first and is still the part an estate is missing: which VMs are carrying
+snapshots, how old, how deep, and which node is current — a question nobody can answer
+from the vSphere client without opening VMs one at a time.
 
-What is missing from an estate is the *reading*: which VMs are carrying snapshots, how
-old, how deep, and which node is current. That is a question nobody can answer from the
-vSphere client without opening VMs one at a time."""
+`create` and `rm` were added later, and the line between what is here and what is not is
+the same one it always was. **A snapshot taken by mistake costs disk. A snapshot removed
+by mistake costs the ability to go back. A snapshot *reverted* by mistake costs everything
+written since it was taken** — so the first is an ordinary command, the second is guarded,
+and the third does not exist. Reverting is the one operation where a terminal's great
+strength, doing exactly what it was told to the object it was told, is the whole danger.
+
+The guard on `rm` is identification rather than ceremony. vSphere allows two snapshots of
+one VM to carry the same name, *including two children of the same parent*, so a name that
+matches more than one node is refused with every candidate's id instead of resolved by
+taking the first — see `storage.find_snapshot`. What goes is drawn before it goes, the
+name has to be typed, and `--children` is a separate instruction from removing one node."""
 
 from __future__ import annotations
 
@@ -16,6 +24,7 @@ from rich.padding import Padding
 from rich.text import Text
 
 from .. import inventory, objects, render, theme
+from ..errors import UsageError
 from ..objects import human_bytes
 from .apps import snap_app
 
@@ -363,4 +372,196 @@ def snapshot_info(
         rows.insert(1, render.kv("description", snap.description))
     # `sections` prints; printing what it returns puts a `None` under the block.
     render.sections([("SNAPSHOT", rows)])
+    out.print()
+
+
+# ── the two verbs that act ───────────────────────────────────────────────────
+#
+# This file was read-only, and said so at the top for a reason that still holds for
+# `revert`: it is unrecoverable and takes everything written since the snapshot with it.
+# Taking one and removing one are different in kind. A snapshot taken by mistake costs
+# disk; a snapshot removed by mistake costs the ability to go back — so `create` is an
+# ordinary command and `rm` is a guarded one.
+
+
+def _vm_row(state, ref: str) -> dict:
+    """The VM, or the template — a template carries snapshots like anything else."""
+    return inventory.resolve_one(state.session(), ref, ("vm", "tpl"))
+
+
+def _identity(row: dict) -> dict:
+    """Which VM a payload is about. Every snapshot payload starts with it."""
+    return {"name": row.get("name"), "moref": row.get("moref"), "path": row.get("path")}
+
+
+@snap_app.command("create")
+def snapshot_create(
+    ctx: typer.Context,
+    ref: str,
+    name: str = typer.Argument(..., help="What to call it."),
+    description: str = typer.Option("", "--description", help="Why it was taken."),
+    memory: bool = typer.Option(False, "--memory",
+                                help="Capture RAM too: resumable, and as large as the VM."),
+    quiesce: bool = typer.Option(False, "--quiesce",
+                                 help="Ask Tools to flush the guest's filesystems first."),
+) -> None:
+    """Take a snapshot of a VM.
+
+    \b
+    zcli-vsphere vm snapshot create zbox-35 "before the 9.1 upgrade"
+    zcli-vsphere vm snapshot create zbox-35 "mid-flight" --memory
+    zcli-vsphere vm snapshot create db01 "pre-migration" --quiesce \\
+        --description "taken by the migration runbook, step 3"
+
+    The two options are the whole of what a snapshot *is*, and neither is free.
+    `--memory` writes the guest's RAM beside its disks — a 64 GB VM writes 64 GB — and
+    makes the result resumable rather than crash-consistent; it needs the VM running.
+    `--quiesce` asks VMware Tools to still the filesystems first, so what lands on disk is
+    a filesystem rather than the state after a power cut; it needs Tools, and it is refused
+    rather than quietly skipped when they are not there.
+
+    A snapshot is a debt. `vm snapshot list` is what tells you how old the estate's are.
+    """
+    from .. import ops
+    from .. import storage as storage_info
+    from . import state_of
+
+    state = state_of(ctx)
+    row = _vm_row(state, ref)
+    vm = row["obj"]
+    out = render.console()
+
+    if state.dry_run:
+        plan = {"dry_run": True, "action": "snapshot create", "name": row["name"],
+                "moref": row["moref"], "snapshot": name, "memory": memory,
+                "quiesce": quiesce, "description": description or None}
+        if state.as_json:
+            render.print_json(plan)
+            return
+        out.print()
+        out.print(Padding(Text(f"would snapshot {row['name']} as {name!r}", style="bold"),
+                          (0, 0, 1, 2)))
+        render.step(out, "memory", "captured" if memory else "not captured",
+                    "as large as the VM's RAM" if memory else "crash-consistent")
+        render.step(out, "quiesce", "yes" if quiesce else "no",
+                    "needs VMware Tools" if quiesce else "")
+        out.print(Padding(Text("nothing was created", style="muted"), (1, 0, 1, 2)))
+        return
+
+    with render.working(f"taking {name!r} on {row['name']}", quiet=state.as_json):
+        ops.take_snapshot(vm, name, description=description, memory=memory, quiesce=quiesce)
+    state.session().invalidate("vm")
+
+    found = storage_info.snapshot_nodes(vm)
+    made = found[-1] if found else None
+    if state.as_json:
+        render.print_json({**_identity(row), "snapshot": name,
+                           "id": made[1] if made else None,
+                           "path": made[0] if made else None,
+                           "memory": memory, "quiesced": quiesce})
+        return
+
+    out.print()
+    render.step(out, "snapshot", name, f"#{made[1]} · {made[0]}" if made else "")
+    render.step(out, "memory", "captured" if memory else "not captured", "")
+    out.print(Padding(Text(f"remove it with: zcli-vsphere vm snapshot rm {row['name']} "
+                           f"#{made[1] if made else '<id>'}", style="muted"), (1, 0, 1, 2)))
+
+
+@snap_app.command("rm")
+def snapshot_rm(
+    ctx: typer.Context,
+    ref: str,
+    snapshot: str = typer.Argument(..., help="Its id (#7), its path (/a/b), or its name."),
+    children: bool = typer.Option(False, "--children",
+                                  help="Remove everything under it as well."),
+    confirm: str = typer.Option(None, "--confirm", help="Type the snapshot's name."),
+    yes: bool = typer.Option(False, "-y", "--yes", help="Skip the confirmation."),
+) -> None:
+    """Remove a snapshot, and only the one you meant.
+
+    \b
+    zcli-vsphere vm snapshot tree zbox-35            # find it, and read its id
+    zcli-vsphere --dry-run vm snapshot rm zbox-35 "#7"
+    zcli-vsphere vm snapshot rm zbox-35 "/before the upgrade/after the upgrade"
+    zcli-vsphere vm snapshot rm zbox-35 "#7" --children
+
+    **A name is not an identifier here.** vSphere allows two snapshots of one VM to carry
+    the same name, including two children of the same parent, so a name that matches more
+    than one node is refused with every candidate's id rather than resolved by picking the
+    first — which for a delete is the difference between a command and an accident. The id
+    is unique and stable; the path is what the tree prints.
+
+    By default **only that snapshot** goes: its delta is consolidated into its parent and
+    everything below it survives, re-parented by vSphere. `--children` removes the subtree,
+    and then the confirmation lists every node that would go, because "delete this
+    snapshot" and "delete these six" are not the same instruction.
+    """
+    from .. import ops
+    from .. import storage as storage_info
+    from . import state_of
+
+    state = state_of(ctx)
+    row = _vm_row(state, ref)
+    vm = row["obj"]
+    out = render.console()
+
+    path, snapshot_id, node = storage_info.find_snapshot(vm, snapshot)
+    everything = storage_info.snapshot_nodes(vm)
+    below = [item for item in everything
+             if item[0].startswith(f"{path}/") and item[1] != snapshot_id]
+    going = [(path, snapshot_id)] + [(p, sid) for p, sid, _n in below] if children \
+        else [(path, snapshot_id)]
+
+    # What a reader has to know before answering, and what a `y` cannot carry: whether the
+    # node they named is the one the VM would revert to, and how many others go with it.
+    current = next((snap for snap in storage_info.vm_storage(state.session(), vm).snapshots
+                    if snap.current), None)
+    is_current = bool(current and current.snapshot_id == snapshot_id)
+
+    if state.as_json and state.dry_run:
+        render.print_json({"dry_run": True, "action": "snapshot rm", **_identity(row),
+                           "removing": [{"id": sid, "path": p} for p, sid in going],
+                           "children": children, "was_current": is_current,
+                           "orphans_reparented": 0 if children else len(below)})
+        return
+
+    out.print()
+    if below and not children:
+        out.print(Padding(
+            Text(f"{theme.WARN} {len(below)} snapshot(s) below this one stay, re-parented "
+                 "by vSphere onto its parent", style="warn"), (0, 0, 1, 2)))
+    if is_current:
+        out.print(Padding(
+            Text(f"{theme.WARN} this is the CURRENT snapshot — after removing it the VM "
+                 "reverts to its parent instead", style="warn"), (0, 0, 1, 2)))
+
+    out.print(Padding(Text(f"{theme.WARN} REMOVE — a snapshot removed cannot be taken back",
+                           style="crit"), (0, 0, 1, 2)))
+    for going_path, going_id in going:
+        render.step(out, "remove", f"#{going_id}", going_path, warn=True)
+    out.print()
+
+    if state.dry_run:
+        out.print(Padding(Text("nothing was removed", style="muted"), (0, 0, 1, 2)))
+        return
+
+    # Typed rather than a y/N, like `vapp rm`: this is the command that takes away the
+    # ability to go back, and a reflex `y` is exactly what a guard is for.
+    if not (state.yes or yes):
+        typed = confirm or typer.prompt(
+            f"  Type the snapshot's name to confirm ({path.rsplit('/', 1)[-1]})")
+        if typed.strip() != path.rsplit("/", 1)[-1]:
+            raise UsageError("that is not the snapshot's name — nothing was removed")
+
+    with render.working(f"removing #{snapshot_id} from {row['name']}", quiet=state.as_json):
+        ops.remove_snapshot(node, children=children)
+    state.session().invalidate("vm")
+
+    if state.as_json:
+        render.print_json({**_identity(row), "removed": [{"id": sid, "path": p}
+                                                         for p, sid in going]})
+        return
+    out.print()
+    render.step(out, "removed", f"{len(going)} snapshot(s)", "consolidated into the parent")
     out.print()

@@ -42,6 +42,31 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **`vm snapshot create` and `vm snapshot rm`.** This namespace read snapshots and would not
+  touch them, and the line has moved rather than disappeared: a snapshot taken by mistake
+  costs disk, one removed by mistake costs the ability to go back, and one *reverted* by
+  mistake costs everything written since it was taken. So `create` is an ordinary command,
+  `rm` is a guarded one, and **there is still no `revert`**.
+  - `create` takes `--memory` (writes the guest's RAM beside its disks, and needs the VM
+    running) and `--quiesce` (asks Tools to still the filesystems, and needs Tools). Both
+    are **refused** rather than quietly downgraded when their precondition is missing — a
+    crash-consistent copy wearing the name `quiesced` is worse than an error.
+  - **A name is not an identifier.** vSphere allows two snapshots of one VM to share a name,
+    including two children of the same parent, so `rm` resolves by **id** (`#7`, unique and
+    stable), by **path** (`/before the upgrade/after the upgrade`, which is what the tree
+    prints), or by name — and a name matching more than one node is refused with every
+    candidate's id rather than resolved by taking the first. That is the difference between
+    a command and an accident.
+  - Before anything goes, `rm` draws what would go and says the two things a `y/N` cannot
+    carry: that snapshots below the target survive and are re-parented, and whether the node
+    named is the one the VM would otherwise revert to. The name is then typed, as `vapp rm`
+    asks. `--children` is a separate instruction and lists every node in the subtree;
+    `--dry-run` prints the plan and stops.
+  - The website has a page for it: [A snapshot before you change
+    something](https://tsugliani.github.io/zcli-vsphere/website/uc-snapshot.html).
+
 ### Fixed
 
 - **`vapp ip` had never worked.** It sent the word a person types — `fixed`, `dhcp` — where

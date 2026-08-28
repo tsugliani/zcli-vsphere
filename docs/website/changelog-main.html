@@ -13,7 +13,7 @@
 <a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
 <a class="topic" data-page="quickstart" href="quickstart.html"><span>Quickstart</span><em>Installed, connected and looking at your estate in two minutes</em></a>
 <a class="topic" data-page="use-cases" href="use-cases.html"><span>Use cases</span><em>A real question, answered end to end, on both surfaces</em></a>
-<div class="kids" data-of="use-cases" hidden><a class="child" data-page="uc-address" href="uc-address.html">An address off a firewall log</a><a class="child" data-page="uc-nfs" href="uc-nfs.html">A new NFS share, on the hosts that are missing it</a><a class="child" data-page="uc-iso" href="uc-iso.html">An ISO onto a datastore, and into a VM</a><a class="child" data-page="uc-export" href="uc-export.html">A VM out to an OVA, and back again</a><a class="child" data-page="uc-memory" href="uc-memory.html">Nested lab memory optimisations</a><a class="child" data-page="uc-maintenance" href="uc-maintenance.html">Taking a host out on a Friday</a><a class="child" data-page="uc-datasets" href="uc-datasets.html">Configuring an appliance you have no route to</a></div>
+<div class="kids" data-of="use-cases" hidden><a class="child" data-page="uc-address" href="uc-address.html">An address off a firewall log</a><a class="child" data-page="uc-nfs" href="uc-nfs.html">A new NFS share, on the hosts that are missing it</a><a class="child" data-page="uc-iso" href="uc-iso.html">An ISO onto a datastore, and into a VM</a><a class="child" data-page="uc-snapshot" href="uc-snapshot.html">A snapshot before you change something</a><a class="child" data-page="uc-export" href="uc-export.html">A VM out to an OVA, and back again</a><a class="child" data-page="uc-memory" href="uc-memory.html">Nested lab memory optimisations</a><a class="child" data-page="uc-maintenance" href="uc-maintenance.html">Taking a host out on a Friday</a><a class="child" data-page="uc-datasets" href="uc-datasets.html">Configuring an appliance you have no route to</a></div>
 <a class="topic" data-page="reference" href="reference.html"><span>Reference</span><em>Conventions, the keymap, exit codes and the object model</em></a>
 <div class="kids" data-of="reference" hidden><a class="child" data-page="search" href="search.html">Finding things</a><a class="child" data-page="objects" href="objects.html">Objects and their pages</a><a class="child" data-page="vm" href="vm.html">Virtual machines</a><a class="child" data-page="hosts" href="hosts.html">Hosts, clusters and pools</a><a class="child" data-page="storage" href="storage.html">Storage</a><a class="child" data-page="vsan" href="vsan.html">vSAN, decoded</a><a class="child" data-page="network" href="network.html">Networking</a><a class="child" data-page="organise" href="organise.html">Folders, vApps and tags</a><a class="child" data-page="templates" href="templates.html">Templates and deployment</a><a class="child" data-page="activity" href="activity.html">Tasks, events and alarms</a><a class="child" data-page="env" href="env.html">Environments and config</a><a class="child" data-page="automate" href="automate.html">Scripting it</a><a class="child" data-page="tui" href="tui.html">The TUI, and making it yours</a></div>
 <a class="topic" data-page="changelog" href="changelog.html"><span>Changelog</span><em>Every release, and what it looks like</em></a>
@@ -30,7 +30,35 @@
     <p class="prose">Nothing this release changed shows up in a capture — the pictures are the same as the release before it.</p>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Fixed</h3>
+      <div class="relbody"><h3>Added</h3>
+<ul>
+<li><strong><code>vm snapshot create</code> and <code>vm snapshot rm</code>.</strong> This namespace read snapshots and would not
+touch them, and the line has moved rather than disappeared: a snapshot taken by mistake
+costs disk, one removed by mistake costs the ability to go back, and one <em>reverted</em> by
+mistake costs everything written since it was taken. So <code>create</code> is an ordinary command,
+<code>rm</code> is a guarded one, and <strong>there is still no <code>revert</code></strong>.
+<ul>
+<li><code>create</code> takes <code>--memory</code> (writes the guest's RAM beside its disks, and needs the VM
+running) and <code>--quiesce</code> (asks Tools to still the filesystems, and needs Tools). Both
+are <strong>refused</strong> rather than quietly downgraded when their precondition is missing — a
+crash-consistent copy wearing the name <code>quiesced</code> is worse than an error.</li>
+<li><strong>A name is not an identifier.</strong> vSphere allows two snapshots of one VM to share a name,
+including two children of the same parent, so <code>rm</code> resolves by <strong>id</strong> (<code>#7</code>, unique and
+stable), by <strong>path</strong> (<code>/before the upgrade/after the upgrade</code>, which is what the tree
+prints), or by name — and a name matching more than one node is refused with every
+candidate's id rather than resolved by taking the first. That is the difference between
+a command and an accident.</li>
+<li>Before anything goes, <code>rm</code> draws what would go and says the two things a <code>y/N</code> cannot
+carry: that snapshots below the target survive and are re-parented, and whether the node
+named is the one the VM would otherwise revert to. The name is then typed, as <code>vapp rm</code>
+asks. <code>--children</code> is a separate instruction and lists every node in the subtree;
+<code>--dry-run</code> prints the plan and stops.</li>
+<li>The website has a page for it: <a href="https://tsugliani.github.io/zcli-vsphere/website/uc-snapshot.html">A snapshot before you change
+something</a>.</li>
+</ul>
+</li>
+</ul>
+<h3>Fixed</h3>
 <ul>
 <li><strong><code>vapp ip</code> had never worked.</strong> It sent the word a person types — <code>fixed</code>, <code>dhcp</code> — where
 vSphere's enum wants <code>fixedPolicy</code>, <code>dhcpPolicy</code>, so every invocation came back <em>A

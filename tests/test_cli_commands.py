@@ -5618,10 +5618,15 @@ def test_one_tree_drawer_serves_all_three_listings():
     assert render.tree_column(stems, ["vc", "a", "b"], minimum=20) == 20
 
 
-def test_snapshot_reading_is_all_there_is(monkeypatch):
-    """Read-only, and stated as a rule rather than as an omission: no create, no revert,
-    no delete, on either surface. A revert on the wrong VM is unrecoverable and takes
-    everything written since with it.
+def test_snapshots_can_be_taken_and_removed_but_never_reverted(monkeypatch):
+    """The rule changed once and it is worth stating what did not change with it.
+
+    `create` and `rm` arrived because both are survivable: a snapshot taken by mistake
+    costs disk, and one removed by mistake costs the ability to go back — which is why `rm`
+    is guarded rather than merely confirmed. **`revert` is still absent**, and not by
+    omission: it is unrecoverable, it takes everything written since the snapshot with it,
+    and the one thing a terminal tool is unusually good at is doing something to the object
+    you did not mean.
     """
     from zcli_vsphere.cli import apps
 
@@ -5629,16 +5634,9 @@ def test_snapshot_reading_is_all_there_is(monkeypatch):
     # *operations* are offered rather than how many ways there are to spell them.
     offered = {command.name for command in apps.snap_app.registered_commands
                if not command.hidden}
-    assert offered == {"list", "tree", "info"}, offered
-
-    from tests.commands import leaf_commands
-
-    dangerous = [list(path) for path, _command in leaf_commands()
-                 if "snapshot" in list(path)
-                 and list(path)[-1] in ("create", "revert", "rm", "rm-all", "delete",
-                                        "remove")]
-    assert not dangerous, dangerous
-
+    assert offered == {"list", "tree", "info", "create", "rm"}, offered
+    assert "revert" not in offered, (
+        "reverting is unrecoverable and takes everything written since with it")
 
 def test_the_snapshot_tree_spans_environments(monkeypatch):
     """"can we make this work too? `vm snapshot tree --all-envs`, and with `-e "cloud,

@@ -2538,6 +2538,94 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
         </div>""",
     ),
     Page(
+        slug="uc-snapshot",
+        title="A snapshot before you change something",
+        blurb="Take one, find it again, and remove the one you meant",
+        intro="""<p>This tool read snapshots for a long time and would not touch them, and
+        the reason was written at the top of the file: a terminal is unusually good at doing
+        exactly what it was told to the object it was told, and a snapshot operation on the
+        wrong object is not always recoverable.</p>
+        <p>That reasoning does not apply equally to all three verbs, which is why two of them
+        now exist and the third still does not. <strong>A snapshot taken by mistake costs
+        disk. A snapshot removed by mistake costs the ability to go back. A snapshot
+        <em>reverted</em> by mistake costs everything written since it was taken.</strong> So
+        <code>create</code> is an ordinary command, <code>rm</code> is a guarded one, and
+        there is no <code>revert</code>.</p>""",
+        cases=(
+            Case(
+                slug="taking",
+                title="Taking one",
+                prose="""<code>vm snapshot create zbox-35 &quot;before the 9.1 upgrade&quot;</code>,
+                and the two options are the whole of what a snapshot <em>is</em>.
+                <code>--memory</code> writes the guest&#x27;s RAM beside its disks — a 64&nbsp;GB
+                VM writes 64&nbsp;GB — and makes the result resumable rather than
+                crash-consistent; it needs the VM running, and says so rather than quietly
+                taking a lesser snapshot under the name you gave it. <code>--quiesce</code>
+                asks VMware Tools to still the filesystems first, so what lands on disk is a
+                filesystem rather than the state after a power cut; without Tools it is
+                refused for the same reason.<br><br>What it prints back is the
+                <strong>id</strong>, because that is what you will need to remove it.""",
+                cli="snapshot-list",
+                command="zcli-vsphere -e \"zcli-qa, cloud\" vm snapshot list",
+                note="A snapshot is a debt, and this is the estate-wide statement of it: "
+                     "which VMs are carrying one, how many, how old and how deep.",
+            ),
+            Case(
+                slug="finding",
+                title="Finding the one you mean",
+                prose="""A name is <strong>not</strong> an identifier. vSphere allows two
+                snapshots of one VM to carry the same name — including two children of the
+                same parent — so a tool that resolves a name by taking the first match
+                deletes a node nobody asked for, and the owner finds out when they try to go
+                back.<br><br>Three spellings are accepted, and only one of them can never be
+                ambiguous: the <strong>id</strong> (<code>#7</code>), vSphere&#x27;s own
+                number for that node; the <strong>path</strong>
+                (<code>/before the upgrade/after the upgrade</code>), which is what the tree
+                prints; and the bare name, which is refused when it matches more than one —
+                with every candidate&#x27;s id, rather than a guess.""",
+                cli="snapshot-tree",
+                command="zcli-vsphere -e vcf910400 vm snapshot tree",
+            ),
+        ),
+        extra="""<h3>What a removal says before it does anything</h3>
+        <p>The guard is identification and disclosure rather than ceremony. Ambiguity is
+        refused outright:</p>
+        <pre class="term">$ zcli-vsphere vm snapshot rm snapdemo &quot;after the vCenter step&quot; -y
+
+  <span class="r">✗ ambiguous</span>  2 snapshots on snapdemo match &#x27;after the vCenter step&#x27;
+               <span class="y">#2</span>  <span class="m">/before the 9.1 upgrade/after the vCenter step</span>
+               <span class="y">#3</span>  <span class="m">/before the 9.1 upgrade/after the vCenter step/after the vCenter step</span>
+               <span class="m">fix: name one by its id, which is unique: #2, #3</span>
+               <span class="m">exit 4</span></pre>
+        <p>And a removal that <em>is</em> unambiguous still says what it will do — including
+        the two things a <code>y/N</code> cannot carry: that snapshots below this one survive
+        and are re-parented, and whether the node named is the one the VM would otherwise
+        revert to.</p>
+        <pre class="term">$ zcli-vsphere --dry-run vm snapshot rm snapdemo &quot;#1&quot;
+
+  <span class="y">⚠ 1 snapshot(s) below this one stay, re-parented by vSphere onto its parent</span>
+
+  <span class="r">⚠ REMOVE — a snapshot removed cannot be taken back</span>
+
+   <span class="y">⚠ remove</span>    <span class="y">#1</span>     <span class="m">/before the 9.1 upgrade</span>
+
+  <span class="m">nothing was removed</span></pre>
+        <p>Then the name has to be typed — as <code>vapp rm</code> asks — or <code>-y</code>
+        given deliberately. <strong><code>--children</code> is a separate instruction</strong>:
+        without it only the node named goes and its delta is consolidated into its parent;
+        with it the whole subtree goes, and every node in it is listed above the
+        confirmation, because &quot;delete this snapshot&quot; and &quot;delete these
+        six&quot; are not the same sentence.</p>
+        <h3>Why there is no <code>revert</code></h3>
+        <p>Every guard above buys a second chance. Reverting has none to offer: it discards
+        everything written since the snapshot was taken, in one call, with no task to cancel
+        and nothing left to restore from. The vSphere client asks for it in a place where
+        you have the VM open and its snapshot tree in front of you, which is not the same as
+        typing a name at a prompt. If it is ever added here it will be because somebody
+        argued for it, not because the set looked incomplete.</p>""",
+        parent="use-cases",
+    ),
+    Page(
         slug="uc-export",
         title="A VM out to an OVA, and back again",
         blurb="Export it, catalogue it, sync it — and decide what rides along",

@@ -232,6 +232,14 @@ class Snapshot:
     current: bool = False
     depth: int = 0
     size: int | None = None  # None where a branched tree makes attribution a guess
+    # vSphere's own number for this node, unique within the VM and stable for its life.
+    # The only identifier that always says exactly one snapshot.
+    snapshot_id: int = 0
+    # `/Before patch/After patch`, built from the names above it. What somebody reads a
+    # tree to find — and *not* unique: vSphere allows two children of one parent to carry
+    # the same name, which is why `id` exists beside this and why anything destructive
+    # resolves through `find_snapshot` rather than by matching a name.
+    path: str = ""
 
     @property
     def age_days(self) -> int:
@@ -597,21 +605,93 @@ def _walk_tree(tree) -> list[Snapshot]:
     current = getattr(tree, "currentSnapshot", None)
     out: list[Snapshot] = []
 
-    def walk(nodes, depth: int) -> None:
+    def walk(nodes, depth: int, parent: str) -> None:
         for node in nodes or []:
+            name = node.name or ""
+            path = f"{parent}/{name}"
             out.append(Snapshot(
-                name=node.name or "",
+                name=name,
                 created=node.createTime,
                 state=str(node.state or ""),
                 description=(node.description or "").strip(),
                 quiesced=bool(node.quiesced),
                 current=node.snapshot == current,
                 depth=depth,
+                snapshot_id=int(getattr(node, "id", 0) or 0),
+                path=path,
             ))
-            walk(node.childSnapshotList, depth + 1)
+            walk(node.childSnapshotList, depth + 1, path)
 
-    walk(getattr(tree, "rootSnapshotList", None), 0)
+    walk(getattr(tree, "rootSnapshotList", None), 0, "")
     return out
+
+
+def snapshot_nodes(vm) -> list[tuple[str, int, object]]:
+    """`(path, id, node)` for every snapshot on a VM, depth-first.
+
+    The reading side works in values — `Snapshot` carries no object, so a payload cannot
+    accidentally contain one — and anything that *acts* needs the `vim.vm.Snapshot`
+    reference. This is the one place that hands both over together.
+    """
+    tree = getattr(vm, "snapshot", None)
+    found: list[tuple[str, int, object]] = []
+
+    def walk(nodes, parent: str) -> None:
+        for node in nodes or []:
+            path = f"{parent}/{node.name or ''}"
+            found.append((path, int(getattr(node, "id", 0) or 0), node))
+            walk(node.childSnapshotList, path)
+
+    walk(getattr(tree, "rootSnapshotList", None), "")
+    return found
+
+
+def find_snapshot(vm, ref: str):
+    """One snapshot on this VM, named the way a person would.
+
+    Three spellings, in the order they are tried:
+
+    * **an id** — `7` or `#7`, vSphere's own number, unique within the VM and the only
+      form that cannot be ambiguous;
+    * **a path** — `/Before patch/After patch`, which is what the tree prints;
+    * **a name** — matched against every node's name, at any depth.
+
+    The last two can match more than one node, because vSphere allows two snapshots of one
+    VM to share a name — *including two children of the same parent*. An ambiguous
+    reference is refused with every candidate's id, path and age rather than resolved by
+    picking one, which for a delete is the difference between a command and an accident.
+    """
+    from .errors import Ambiguous, NotFound
+
+    nodes = snapshot_nodes(vm)
+    if not nodes:
+        raise NotFound(f"{vm.name} has no snapshots")
+
+    wanted = (ref or "").strip()
+    if wanted.lstrip("#").isdigit():
+        number = int(wanted.lstrip("#"))
+        for path, snapshot_id, node in nodes:
+            if snapshot_id == number:
+                return path, snapshot_id, node
+        raise NotFound(f"{vm.name} has no snapshot #{number}",
+                       near=[str(sid) for _p, sid, _n in nodes])
+
+    if wanted.startswith("/"):
+        hits = [item for item in nodes if item[0] == wanted.rstrip("/")]
+    else:
+        hits = [item for item in nodes if item[0].rsplit("/", 1)[-1] == wanted]
+
+    if not hits:
+        raise NotFound(f"{vm.name} has no snapshot {wanted!r}",
+                       near=[path for path, _sid, _n in nodes])
+    if len(hits) > 1:
+        raise Ambiguous(
+            f"{len(hits)} snapshots on {vm.name} match {wanted!r}",
+            candidates=[(f"#{sid}", path, "") for path, sid, _n in hits],
+            hint="name one by its id, which is unique: "
+                 + ", ".join(f"#{sid}" for _p, sid, _n in hits),
+        )
+    return hits[0]
 
 
 def _flat_nodes(nodes):

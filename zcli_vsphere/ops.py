@@ -262,6 +262,56 @@ def restart(vm) -> str:
     return "reboot requested"
 
 
+# ── snapshots ────────────────────────────────────────────────────────────────
+#
+# The reading half lives in `storage.py`; this is the acting half, and it is deliberately
+# two verbs. There is no `revert`: reverting is unrecoverable, it takes everything written
+# since the snapshot with it, and a terminal is unusually good at doing something to the
+# object you did not mean. Taking one and removing one are both survivable — a snapshot
+# taken by mistake costs disk, and a snapshot removed by mistake costs the ability to go
+# back, which is why *that* one is guarded rather than merely confirmed.
+
+
+def take_snapshot(vm, name: str, *, description: str = "", memory: bool = False,
+                  quiesce: bool = False) -> str:
+    """Take a snapshot. `memory` captures RAM, `quiesce` asks Tools to still the disk.
+
+    The two options are not interchangeable and neither is free:
+
+    * **memory** writes the guest's RAM beside the disks — a 64 GB VM writes 64 GB — and
+      makes the snapshot resumable rather than crash-consistent. Only meaningful on a
+      running VM, and vSphere ignores it on one that is off.
+    * **quiesce** asks VMware Tools to flush the guest's filesystems first, so what is on
+      disk is a filesystem rather than the state after a power cut. It needs Tools, and it
+      is refused rather than silently skipped when they are not there.
+    """
+    if memory and vm.runtime.powerState != POWER_ON:
+        raise UsageError(
+            f"{vm.name} is not running, so there is no memory to capture",
+            hint=f"zcli-vsphere vm snapshot create {vm.name} {name!r}   (without --memory)")
+    if quiesce and not _tools_running(vm):
+        raise UsageError(
+            f"{vm.name} has no running VMware Tools",
+            detail="quiescing asks the guest to flush its filesystems; without Tools "
+                   "nothing hears the request and the result is a crash-consistent copy "
+                   "wearing a name that says otherwise",
+            hint=f"zcli-vsphere vm snapshot create {vm.name} {name!r}   (without --quiesce)")
+    task(vm.CreateSnapshot_Task(name=name, description=description,
+                                memory=bool(memory), quiesce=bool(quiesce)))
+    return name
+
+
+def remove_snapshot(node, *, children: bool = False) -> str:
+    """Remove one snapshot, or it and everything under it.
+
+    `consolidate=True` because the delta this leaves behind is the whole cost of having
+    taken it: a removal that does not consolidate leaves the redo log on the datastore and
+    a VM that needs a separate operation nobody remembers to run.
+    """
+    task(node.snapshot.RemoveSnapshot_Task(removeChildren=bool(children), consolidate=True))
+    return "removed with its children" if children else "removed"
+
+
 def reset(vm) -> str:
     _refuse_if_it_is_this_vcenter(vm, "reset")
     if vm.runtime.powerState != POWER_ON:
