@@ -1517,9 +1517,25 @@ def test_the_website_states_the_version_it_was_built_from():
     from zcli_vsphere import __version__
 
     root = Path(__file__).resolve().parent.parent
-    page = (root / "docs/website/index.html").read_text()
-    assert f"v{__version__}" in page, (
+    stylesheet = (root / "docs/website/assets/site.css").read_text()
+    assert f"content:'v{__version__}'" in stylesheet, (
         f"the site does not carry v{__version__} — rebuild it with tools/build_site.py")
+
+    # In the stylesheet and **nowhere else**, for the reason the search index is one asset:
+    # the version used to be written into every page's masthead, so cutting a release
+    # rewrote ninety files with a two-line change each and hid the change actually made.
+    # Reported three times. The nav's link to that release's changelog page is a different
+    # thing — it is a page that did not exist before, and a link to it is content.
+    pages = sorted((root / "docs/website").glob("*.html"))
+    carrying = [page.name for page in pages
+                if f"<em>v{__version__}</em>" in page.read_text()]
+    assert not carrying, (
+        "these pages write the version into their markup instead of reading it from the "
+        f"stylesheet: {carrying}")
+
+    # The bundle is one file and carries everything inline, which is the point of it.
+    bundle = (root / "docs/index.html").read_text()
+    assert f"content:'v{__version__}'" in bundle
 
 
 def test_the_site_holds_one_copy_of_its_search_index():

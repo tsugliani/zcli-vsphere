@@ -1136,6 +1136,22 @@ def counts_css() -> str:
             f"{tests['unit']} unit tests · {live} live" "';}")
 
 
+def version_css() -> str:
+    """The version in the masthead, from the stylesheet rather than from the markup.
+
+    Reported three times, and the third time with the diff attached: the version was
+    written into every page's `<div class="brand">`, so cutting a release rewrote all
+    ninety of them with a two-line change each — and a diff that touches everything hides
+    the change actually made. It is the same fault the search index had, and it takes the
+    same fix: masthead chrome belongs in the one asset every page already links, so a
+    release now changes `assets/site.css` and nothing else.
+
+    The build book states the version as *text*, in its own file, for anyone who needs to
+    select or search it.
+    """
+    return f".brand em.version::after{{content:'{_version()}';}}"
+
+
 def font_face() -> str:
     encoded = base64.b64encode(FONT.read_bytes()).decode()
     return ("@font-face{font-family:'zmono';"
@@ -1148,7 +1164,7 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
     # resolve against — a published artifact has no `assets/` beside it. Hidden there
     # rather than built differently: one markup path, and the reader of the bundle still
     # has the picture, inline and themed, which is what they came for.
-    head = (f"<style>{font_face()}{CSS}{capture_colours()}{counts_css()}"
+    head = (f"<style>{font_face()}{CSS}{capture_colours()}{counts_css()}{version_css()}"
             ".asimg{display:none;}</style>"
             if standalone else '<link rel="stylesheet" href="assets/site.css">')
     # The bundle carries the search index inline, because a published artifact is one
@@ -1171,7 +1187,7 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
 </head><body>
 <div class="layout">
   <nav class="rail">
-    <div class="brand"><b>zcli-vsphere <em>{_version()}</em></b>
+    <div class="brand"><b>zcli-vsphere <em class="version"></em></b>
       <span class="tests"></span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     {nav}
@@ -1232,7 +1248,8 @@ def build() -> None:
     historical = tuple(text for version in ("main", *(r.version for r in _releases))
                        for text in gallery_captures(version))
     colours = variables_css(captured, historical)
-    (assets / "site.css").write_text(font_face() + CSS + colours + counts_css())
+    (assets / "site.css").write_text(
+        font_face() + CSS + colours + counts_css() + version_css())
     (assets / "site.js").write_text(JS)
     # One copy for the whole site, rather than one per page. See `shell`.
     (assets / "search-index.js").write_text(f"window.__zcliIndex={search_index()};")
