@@ -360,6 +360,9 @@ def export(
         )
 
     as_ova = (fmt or ("ova" if destination.suffix.lower() == ".ova" else "ovf")) == "ova"
+    # Whether the archive was already there, so a failure removes what this run wrote and
+    # nothing else. Read before the lease, because after it there is a file either way.
+    existed = destination.exists()
     lease = entity.ExportVApp() if is_vapp else entity.ExportVm()
     _await_lease(lease)
 
@@ -460,6 +463,15 @@ def export(
                 tar.close()
     except BaseException:
         _abort(lease)
+        # The tar is opened before the first disk is read, so a transfer that dies half way
+        # leaves `x.ova` on disk: the right name, the right suffix, a truncated archive
+        # inside. `template add` on one says *this archive contains no .ovf descriptor*,
+        # which sends somebody looking at the OVA rather than at the export that failed.
+        # Only what this run created, and only the single-file form — an OVF directory can
+        # hold files that were there first.
+        if as_ova and not existed:
+            with contextlib.suppress(OSError):
+                destination.unlink(missing_ok=True)
         raise
 
     return {
@@ -554,11 +566,21 @@ def _disk_capacities(entity, device_urls) -> list[int]:
     somebody tried to sync one back. Exporting worked, the file was complete, the manifest
     checksummed — and the one number that makes it a *template* was zero.
 
-    Matched by the moref in the lease's own key — `/vm-320/ParaVirtualSCSIController0:0` —
-    rather than by position across the whole list, because a vApp export leases the disks
-    of several VMs at once and position alone would give one member's capacity to another's
-    disk. Within one VM the order is the device order, which is the order the lease lists
-    them in.
+    Matched by the moref in the lease's own key rather than by position across the whole
+    list, because a vApp export leases the disks of several VMs at once and position alone
+    would give one member's capacity to another's disk. Within one VM the order is the
+    device order, which is the order the lease lists them in.
+
+    The key is not the same shape for the two kinds of export, and reading it as though it
+    were is how a vApp came out with a zero after the single-VM case was fixed::
+
+        /vm-320/ParaVirtualSCSIController0:0                 a VM
+        /resgroup-v368/vm-370/VirtualLsiLogicController0:0    a member of a vApp
+
+    Taking the first segment gave `resgroup-v368` for every member, which matches nothing,
+    so both disks fell back to the first member's — and the second one, which that member
+    does not have, was `0`. So the moref is looked for **among the members we know**, last
+    segment first, which is right for either shape and for a vApp inside a vApp.
     """
     from pyVmomi import vim as _vim
 
@@ -571,13 +593,26 @@ def _disk_capacities(entity, device_urls) -> list[int]:
             if isinstance(device, _vim.vm.device.VirtualDisk)
         ]
 
+    # Every member's disks in member order, for the last resort below.
+    flattened = [disk for disks in by_moref.values() for disk in disks]
+
     seen: dict[str, int] = {}
     out: list[int] = []
-    for url in device_urls:
-        moref = str(url.key).lstrip("/").split("/", 1)[0]
+    for position, url in enumerate(device_urls):
+        segments = [part for part in str(url.key).split("/") if part]
+        moref = next((part for part in reversed(segments) if part in by_moref), "")
         index = seen.get(moref, 0)
         seen[moref] = index + 1
-        disks = by_moref.get(moref) or next(iter(by_moref.values()), [])
+        if moref:
+            disks = by_moref[moref]
+        else:
+            # A key shape nobody here has seen. Position across the whole list is what this
+            # function exists to avoid, so it is the fallback rather than the rule, and it
+            # says so — a wrong capacity is an OVA that imports and is wrong, which is
+            # worse to find than one that does not import at all.
+            log.warning(f"export: no member matches {url.key!r}; sizing that disk by "
+                        "position, which is only right if the lease is in member order")
+            disks, index = flattened, position
         disk = disks[index] if index < len(disks) else None
         # `capacityInBytes` is the modern field and `capacityInKB` the one every build has;
         # zero from both is what this function exists to stop shipping.

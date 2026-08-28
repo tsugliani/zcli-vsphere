@@ -1211,3 +1211,98 @@ def test_an_export_descriptor_is_one_vcenter_will_take_back(live_session, live_c
         assert not spec.error, [getattr(e, "msg", str(e)) for e in spec.error]
     finally:
         lease.HttpNfcLeaseAbort()
+
+
+@mutating
+def test_a_vapp_export_gives_each_member_the_capacity_it_actually_has(
+        live_session, target, tmp_path):
+    """The multi-member half of the export, which nothing had ever run against a vCenter.
+
+    `vm export` had four faults in it and every one of them is in code `vapp export` shares.
+    The one that is *only* reachable here is the matching: a vApp leases the disks of
+    several VMs at once, and `_disk_capacities` maps each back to its own member by the
+    moref inside the lease's device key. Matched by position instead — which is what the
+    code did before there was a reason to look — one member's capacity lands on another
+    member's disk, and the OVA is wrong in a way that still imports.
+
+    So the two members are built with **different** disk sizes on purpose. A mapping that
+    is off by one shows up as a swapped pair rather than as nothing at all.
+    """
+    import re
+    import tarfile
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    datastore = target["datastore"]["name"]
+    folder = target["cluster"]["obj"].parent.parent.vmFolder
+    pool = target["cluster"]["obj"].resourcePool
+
+    vapp = vapps.create(named("expvapp"), pool, folder)
+    track("vapp", vapp)
+    live_session.invalidate("va")
+
+    # Sizes far enough apart that no rounding can confuse them, and small enough that an
+    # empty thin disk exports in seconds.
+    wanted = {named("expvm-a"): 64, named("expvm-b"): 192}
+    built = []
+    for name, megabytes in wanted.items():
+        controller = vim.vm.device.VirtualLsiLogicController(
+            key=-101, busNumber=0, sharedBus="noSharing")
+        disk = vim.vm.device.VirtualDisk(
+            key=-102, unitNumber=0, controllerKey=-101, capacityInKB=megabytes * 1024,
+            backing=vim.vm.device.VirtualDisk.FlatVer2BackingInfo(
+                diskMode="persistent", thinProvisioned=True, fileName=f"[{datastore}]"))
+        member = ops.task(folder.CreateVM_Task(
+            config=vim.vm.ConfigSpec(
+                name=name, memoryMB=128, numCPUs=1, guestId="otherGuest",
+                files=vim.vm.FileInfo(vmPathName=f"[{datastore}]"),
+                deviceChange=[
+                    vim.vm.device.VirtualDeviceSpec(
+                        operation=vim.vm.device.VirtualDeviceSpec.Operation.add,
+                        device=controller),
+                    vim.vm.device.VirtualDeviceSpec(
+                        operation=vim.vm.device.VirtualDeviceSpec.Operation.add, device=disk,
+                        fileOperation=vim.vm.device.VirtualDeviceSpec.FileOperation.create),
+                ]),
+            pool=pool))
+        track("vm", member)
+        built.append(member)
+    live_session.invalidate("vm")
+
+    # Into the vApp the way the tool does it: a vApp is a resource pool, so joining one is
+    # a pool move. Creating a VM *in* one is not — `CreateVM_Task` with a vApp as its pool
+    # is refused with `A specified parameter was not correct: pool`.
+    vapps.add_members(vapp, built)
+    live_session.invalidate("va")
+
+    members = vapps.members(live_session, vapp)
+    assert sorted(member.name for member in members) == sorted(wanted), members
+
+    archive = tmp_path / f"{run_prefix()}-vapp.ova"
+    result = vapps.export(live_session, vapp, archive, is_vapp=True)
+    assert archive.exists()
+    assert sum(1 for f in result["files"] if f["name"].endswith(".vmdk")) == 2, result["files"]
+
+    with tarfile.open(archive) as tar:
+        descriptor = tar.extractfile(
+            next(m for m in tar.getnames() if m.endswith(".ovf"))).read().decode()
+
+    # A vApp is a VirtualSystemCollection, so both machines are in one descriptor — and
+    # each `<Disk>` carries the capacity of the member it belongs to.
+    units = {"byte * 2^20": 1024 ** 2, "byte * 2^30": 1024 ** 3, "byte": 1}
+    sizes = []
+    for element in re.findall(r"<Disk [^>]*/>", descriptor):
+        capacity = int(re.search(r'ovf:capacity="(\d+)"', element).group(1))
+        allocation = re.search(r'ovf:capacityAllocationUnits="([^"]+)"', element)
+        sizes.append(capacity * units[allocation.group(1) if allocation else "byte"])
+
+    assert sorted(sizes) == sorted(size * 1024 ** 2 for size in wanted.values()), (
+        f"the disks came out as {sizes}, and the members were built as {wanted} — a "
+        "capacity that landed on the wrong member is a mapping done by position")
+    assert 'ovf:capacity="0"' not in descriptor
+
+    # And the members come out of the vApp before teardown, so destroying it does not take
+    # a VM this run also tracked and would then fail to find.
+    vapps.remove_members(pool, built)

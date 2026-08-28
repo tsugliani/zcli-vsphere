@@ -1,0 +1,359 @@
+"""What the export and the import do when the transfer goes wrong.
+
+The recorded estate cannot answer this. It never returns a fault, never times out, never
+says the device is in use — so every command that moves bytes over an NFC lease was tested
+only along the path where nothing fails, which is the path that was never the problem. Four
+faults were found in `vm export` by running it against a real vCenter; none of them would
+have been found by a test of the happy path, and none of *these* need a vCenter at all.
+
+The stubs are deliberately thin. What is asserted is not the wording of a message but the
+things that decide whether an operator is left with a mess:
+
+* the **lease is aborted** on every exit path, because vCenter keeps a half-built VM or a
+  half-read machine until something tells it not to;
+* the **fault text survives** — vCenter's own sentence is the useful part, and a traceback
+  is not;
+* a **partial archive is not left behind** wearing the name of a finished one;
+* the failure is a `TaskFailed`, which is exit 5, rather than whatever the transport raised.
+"""
+
+from __future__ import annotations
+
+import tarfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from pyVmomi import vim
+
+from zcli_vsphere import config, importer, ovf, vapps
+from zcli_vsphere.errors import TaskFailed
+
+pytestmark = pytest.mark.unit
+
+
+# ── the lease, as little of it as the code touches ───────────────────────────
+
+
+class FakeLease:
+    """An `HttpNfcLease` that records what was done to it.
+
+    `state` is a plain attribute so a test can put the lease in `error` the way vCenter
+    does — asynchronously, while the caller is looking somewhere else.
+    """
+
+    def __init__(self, device_urls=(), *, state=vim.HttpNfcLease.State.ready, error=None):
+        self.state = state
+        self.error = error
+        self.aborted = False
+        self.completed = False
+        self.progress: list[int] = []
+        self.info = SimpleNamespace(
+            deviceUrl=list(device_urls),
+            totalDiskCapacityInKB=64 * 1024,
+            entity=SimpleNamespace(name="imported", MarkAsTemplate=lambda: None),
+        )
+
+    def HttpNfcLeaseAbort(self):        # noqa: N802 - vSphere's own spelling
+        self.aborted = True
+        self.state = vim.HttpNfcLease.State.error
+
+    def HttpNfcLeaseComplete(self):     # noqa: N802
+        self.completed = True
+
+    def HttpNfcLeaseProgress(self, percent):  # noqa: N802
+        self.progress.append(percent)
+
+
+def a_disk(key="/vm-1/SCSIController0:0", url="https://esxi/nfc/x/disk-0.vmdk"):
+    return SimpleNamespace(disk=True, key=key, targetId="disk-0.vmdk", fileSize=None, url=url)
+
+
+def a_vm(moid="vm-1", capacity=64 * 1024**2):
+    disk = vim.vm.device.VirtualDisk()
+    disk.capacityInBytes = capacity
+    return SimpleNamespace(
+        _moId=moid, name="machine",
+        runtime=SimpleNamespace(powerState="poweredOff"),
+        config=SimpleNamespace(hardware=SimpleNamespace(device=[disk])),
+    )
+
+
+def a_session(descriptor="<Envelope/>", errors=None):
+    def create_descriptor(obj, cdp):
+        return SimpleNamespace(error=errors, ovfDescriptor=descriptor)
+
+    return SimpleNamespace(content=SimpleNamespace(
+        ovfManager=SimpleNamespace(CreateDescriptor=create_descriptor)))
+
+
+# ── export ───────────────────────────────────────────────────────────────────
+
+
+def test_a_lease_that_never_becomes_ready_is_not_transferred_from(monkeypatch, tmp_path):
+    """vCenter refuses the export *after* handing back a lease — no disk is read, and the
+    fault it gives is the whole of what the operator needs."""
+    lease = FakeLease([a_disk()], state=vim.HttpNfcLease.State.error,
+                      error=SimpleNamespace(msg="Insufficient permissions"))
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+
+    fetched = []
+    monkeypatch.setattr(vapps, "_fetch", lambda *a, **k: fetched.append(a) or (0, ""))
+
+    with pytest.raises(TaskFailed) as caught:
+        vapps.export(a_session(), entity, tmp_path / "x.ova")
+
+    assert "Insufficient permissions" in (caught.value.detail or "")
+    assert not fetched, "a lease that is not ready must not be read from"
+    assert not (tmp_path / "x.ova").exists(), "nothing was transferred, so nothing is written"
+
+
+def test_a_disk_that_fails_mid_transfer_aborts_the_lease(monkeypatch, tmp_path):
+    """The NFC endpoint answering 500 half way through is the ordinary way an export dies:
+    a host that went into maintenance, a network that dropped. The lease has to go back."""
+    lease = FakeLease([a_disk()])
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+
+    def explode(*_a, **_kw):
+        raise TaskFailed("export of x.vmdk was refused", detail="HTTP 500 internal error")
+
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch", explode)
+
+    with pytest.raises(TaskFailed) as caught:
+        vapps.export(a_session(), entity, tmp_path / "x.ova")
+
+    assert "HTTP 500" in (caught.value.detail or "")
+    assert lease.aborted, "a lease left open holds the machine until vCenter times it out"
+    assert not lease.completed
+
+
+def test_a_descriptor_vcenter_will_not_write_is_reported_and_the_lease_released(
+        monkeypatch, tmp_path):
+    """`CreateDescriptor` returning errors is the last thing that can go wrong before the
+    archive is closed, and it is the one that produced an unimportable OVA for a release:
+    the error list was there to be read and nothing read it."""
+    lease = FakeLease([a_disk()])
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch", lambda *_a, **_kw: (1024, "digest"))
+    session = a_session(errors=[SimpleNamespace(msg="Unsupported hardware version")])
+
+    with pytest.raises(TaskFailed) as caught:
+        vapps.export(session, entity, tmp_path / "x.ova")
+
+    assert "Unsupported hardware version" in (caught.value.detail or "")
+    assert lease.aborted
+
+
+def test_a_failed_export_does_not_leave_a_finished_looking_archive(monkeypatch, tmp_path):
+    """The tar is opened before the first disk is read, so a failure half way through used
+    to leave `x.ova` on disk: the right name, the right suffix, and a truncated archive
+    inside. `template add` on one says *this archive contains no .ovf descriptor*, which
+    sends somebody looking at the wrong thing entirely."""
+    lease = FakeLease([a_disk()])
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch", lambda *_a, **_kw: (_ for _ in ()).throw(
+        TaskFailed("export of disk-0.vmdk was refused", detail="HTTP 503")))
+
+    archive = tmp_path / "half.ova"
+    with pytest.raises(TaskFailed):
+        vapps.export(a_session(), entity, archive)
+
+    assert not archive.exists(), "a partial OVA under a finished name is a trap"
+
+
+def test_a_finished_export_is_a_readable_archive(monkeypatch, tmp_path):
+    """The other side of the line above: when nothing fails, the file is there, it opens,
+    and the lease was completed rather than aborted."""
+    lease = FakeLease([a_disk()])
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch", lambda *_a, **_kw: (1024, "digest"))
+
+    archive = tmp_path / "whole.ova"
+    vapps.export(a_session(), entity, archive)
+
+    assert archive.exists() and tarfile.is_tarfile(archive)
+    assert lease.completed and not lease.aborted
+
+
+# ── import ───────────────────────────────────────────────────────────────────
+
+
+def a_plan(tmp_path, *, method="cache", name="tpl"):
+    ova = tmp_path / f"{name}.ova"
+    if not ova.exists():
+        with tarfile.open(ova, "w") as tar:
+            payload = tmp_path / f"{name}.vmdk"
+            payload.write_bytes(b"x" * 32)
+            tar.add(payload, arcname=f"{name}.vmdk")
+    template = config.Template(name=name, url=ova.as_uri())
+    return SimpleNamespace(
+        template=template, method=method, entity_name=name,
+        pool=None, folder=None, host=None, datastore=None,
+        network_map={}, properties={}, disk_mode="thin", replaces=None,
+    )
+
+
+def test_an_import_spec_vcenter_rejects_costs_nothing(monkeypatch, tmp_path):
+    """The order is the point: the spec is validated *before* a lease exists, so a bad OVA
+    is a message rather than a half-built VM. This is the call that reported the
+    `capacity="0"` every exported OVA carried."""
+    plan = a_plan(tmp_path)
+    leased = []
+
+    monkeypatch.setattr(importer, "_descriptor_bytes", lambda _t: b"<Envelope/>")
+    monkeypatch.setattr(ovf, "parse",
+                        lambda _x: SimpleNamespace(single_vm=True, networks=[], properties=[]))
+    session = SimpleNamespace(content=SimpleNamespace(ovfManager=SimpleNamespace(
+        CreateImportSpec=lambda **_kw: SimpleNamespace(
+            error=[SimpleNamespace(msg="Line 9: Invalid value '0' for attribute 'capacity'")],
+            warning=[], importSpec=None, fileItem=[]))))
+    plan.pool = SimpleNamespace(ImportVApp=lambda **_kw: leased.append(1))
+
+    with pytest.raises(TaskFailed) as caught:
+        importer.import_ova(session, plan)
+
+    assert "Invalid value '0'" in (caught.value.detail or "")
+    assert not leased, "the spec is checked before a lease is taken, so a bad OVA is free"
+
+
+def test_an_upload_the_host_rejects_aborts_the_lease(monkeypatch, tmp_path):
+    """A 405 on the PUT is not hypothetical — it is what the host answered when a file was
+    POSTed that it only takes by PUT, and the import sat there holding a lease. What must
+    happen is the abort: vCenter keeps the half-built VM until it is told."""
+    plan = a_plan(tmp_path)
+    file_item = SimpleNamespace(deviceId="k", path=f"{plan.template.name}.vmdk",
+                                size=32, create=True)
+    lease = FakeLease([SimpleNamespace(importKey="k", url="https://esxi/nfc/x/disk-0.vmdk")])
+
+    monkeypatch.setattr(importer, "_descriptor_bytes", lambda _t: b"<Envelope/>")
+    monkeypatch.setattr(ovf, "parse",
+                        lambda _x: SimpleNamespace(single_vm=True, networks=[], properties=[]))
+    monkeypatch.setattr(importer, "_await_lease", lambda *_a, **_kw: None)
+
+    class _Client:
+        def __init__(self, *_a, **_kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *_exc): return False
+        def request(self, _verb, _url, content, headers):
+            b"".join(content)
+            return SimpleNamespace(status_code=405, reason_phrase="Method Not Allowed",
+                                   text="Cannot POST to non-disk files")
+
+    monkeypatch.setattr(httpx, "Client", _Client)
+    session = SimpleNamespace(
+        env=SimpleNamespace(host="vcsa"), si=SimpleNamespace(_stub=SimpleNamespace(cookie="c")),
+        content=SimpleNamespace(ovfManager=SimpleNamespace(
+            CreateImportSpec=lambda **_kw: SimpleNamespace(
+                error=[], warning=[], importSpec=object(), fileItem=[file_item]))))
+    plan.pool = SimpleNamespace(ImportVApp=lambda **_kw: lease)
+
+    with pytest.raises(TaskFailed) as caught:
+        importer.import_ova(session, plan)
+
+    assert "405" in (caught.value.detail or "") and "Cannot POST" in (caught.value.detail or "")
+    assert lease.aborted, "the lease must go back, or vCenter keeps the partial VM"
+    assert not lease.completed
+
+
+def test_a_source_that_goes_quiet_falls_back_to_the_cache(monkeypatch, tmp_path):
+    """`--method auto` exists for a source that stalls — a web server that stops sending
+    half way through a gigabyte. The fallback stages the file locally and sends it again;
+    what proves it is that the download happened and the upload was retried, not that a
+    message said so."""
+    plan = a_plan(tmp_path, method="auto")
+    file_item = SimpleNamespace(deviceId="k", path=f"{plan.template.name}.vmdk",
+                                size=32, create=False)
+    lease = FakeLease([SimpleNamespace(importKey="k", url="https://esxi/nfc/x/disk-0.vmdk")])
+    staged = []
+    attempts = []
+
+    def put(session, plan_, lease_, url, item, progress, on_progress, method):
+        attempts.append(method)
+        if len(attempts) == 1:
+            raise importer._Stalled(item.path)
+
+    monkeypatch.setattr(importer, "_put", put)
+    monkeypatch.setattr(importer, "download", lambda template, **_kw: staged.append(template))
+
+    importer._upload(SimpleNamespace(env=SimpleNamespace(host="vcsa")), plan, lease,
+                     SimpleNamespace(fileItem=[file_item]), importer.Progress(), None)
+
+    assert attempts == ["cache", "cache"], attempts
+    assert staged, "the fallback has to stage the file before sending it again"
+
+
+def test_a_stall_is_raised_when_the_method_was_chosen_by_hand(monkeypatch, tmp_path):
+    """`--method stream` is an instruction, not a preference: falling back to a gigabyte of
+    disk behind somebody's back is not a favour."""
+    plan = a_plan(tmp_path, method="stream")
+    file_item = SimpleNamespace(deviceId="k", path=f"{plan.template.name}.vmdk",
+                                size=32, create=False)
+    lease = FakeLease([SimpleNamespace(importKey="k", url="https://esxi/nfc/x/disk-0.vmdk")])
+    staged = []
+
+    def put(*_a, **_kw):
+        raise importer._Stalled("disk-0.vmdk")
+
+    monkeypatch.setattr(importer, "_put", put)
+    monkeypatch.setattr(importer, "download", lambda template, **_kw: staged.append(template))
+
+    with pytest.raises(importer._Stalled):
+        importer._upload(SimpleNamespace(env=SimpleNamespace(host="vcsa")), plan, lease,
+                         SimpleNamespace(fileItem=[file_item]), importer.Progress(), None)
+
+    assert not staged, "a named method is not overridden by a stall"
+
+
+def test_the_keepalive_stops_when_the_transfer_does(monkeypatch):
+    """A lease is dropped by vCenter if nothing reports progress, so a thread ticks while a
+    multi-gigabyte PUT runs. It is a daemon and it has to stop on the way out — a thread
+    still poking an aborted lease logs an error a minute after the command exited."""
+    lease = FakeLease()
+    progress = importer.Progress()
+    with importer._Keepalive(lease, progress) as alive:
+        assert alive._thread.is_alive()
+    assert not alive._thread.is_alive(), "the keepalive outlived the transfer"
+
+
+def test_an_abort_never_masks_the_failure_that_caused_it(monkeypatch):
+    """The abort is best-effort on purpose: a lease that has already gone away raises, and
+    that exception must not replace the one being reported. This is why `_abort` swallows —
+    and the swallow is worth a test, because it is the kind of thing a tidy-up refactor
+    removes."""
+    class Gone:
+        state = vim.HttpNfcLease.State.ready
+
+        def HttpNfcLeaseAbort(self):    # noqa: N802
+            raise vim.fault.NotFound(msg="the lease no longer exists")
+
+    importer._abort(Gone())     # must not raise
+    vapps._abort(Gone())
+
+
+def test_a_local_ova_is_read_from_disk_and_never_from_the_network(monkeypatch, tmp_path):
+    """The fault that made a `file://` template unsyncable was not a fault of the network —
+    it was the transfer method being overwritten, so the reader went to httpx with a path.
+    Locked here as well as at the unit level: reading a local archive must not construct an
+    HTTP client at all."""
+    plan = a_plan(tmp_path, name="local")
+
+    def refuse(*_a, **_kw):
+        raise AssertionError("a local OVA must not be read over HTTP")
+
+    monkeypatch.setattr(httpx, "Client", refuse)
+    chunks = b"".join(importer._member_stream(plan.template, "local.vmdk", "cache"))
+    assert chunks == b"x" * 32
+    assert Path(importer.cache_path(plan.template)).exists()

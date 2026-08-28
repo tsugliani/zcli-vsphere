@@ -287,6 +287,45 @@ file the lease offers is transferred now, whatever kind it is.</li>
 </ul>
 </li>
 </ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>A vApp export wrote <code>capacity=&quot;0&quot;</code> for every disk but one.</strong> The single-VM fix did not
+cover the vApp case, because the lease names its files differently:
+<code>/vm-320/ParaVirtualSCSIController0:0</code> for a VM and
+<code>/resgroup-v368/vm-370/VirtualLsiLogicController0:0</code> for a member of a vApp. Reading the
+first segment gave <code>resgroup-v368</code> for every member, matched nothing, and fell back to the
+first member's disks — so the second one, which that member does not have, went out as
+zero. The moref is now looked for <strong>among the members</strong>, last segment first, which is
+right for either shape and for a vApp inside a vApp; a key that matches nothing falls back
+to position <em>and says so in the log</em> rather than quietly sizing a disk wrongly.
+<ul>
+<li>Found by the new live test on its first run — a two-member vApp built with <strong>different</strong>
+disk sizes, so a mapping that is off by one shows up as a swapped pair rather than as
+nothing at all.</li>
+</ul>
+</li>
+<li><strong>A failed export no longer leaves a finished-looking OVA.</strong> The archive is opened before
+the first disk is read, so a transfer that died half way left <code>x.ova</code> on disk with a
+truncated archive inside — and <code>template add</code> on one says <em>this archive contains no .ovf
+descriptor</em>, which sends you looking at the wrong thing. What this run created is removed
+on the way out; an OVF <em>directory</em> is left alone, because it can hold files that were
+there first.</li>
+</ul>
+<h3>Testing</h3>
+<ul>
+<li><strong><code>vapp export</code> is proven against a real vCenter</strong>, which nothing had ever done: the live
+tier builds a vApp, puts two VMs with different-sized thin disks in it, exports it and
+reads the capacities back out of the descriptor.</li>
+<li><strong><code>tests/test_transfer_faults.py</code></strong> — twelve cases for what the export and the import do
+when the transfer goes <em>wrong</em>, which a recorded estate cannot express: a lease that
+errors before a byte moves, a disk that fails mid-transfer, a descriptor vCenter will not
+write, an import spec it rejects, an upload the host answers 405 to, a source that stalls
+(with and without <code>--method auto</code>), a keepalive that has to stop, an abort that must not
+mask the failure that caused it, and a <code>file://</code> template that must never reach an HTTP
+client. What they assert is the part that decides whether an operator is left with a mess:
+the lease goes back, the fault text survives, and nothing half-written keeps a finished
+name.</li>
+</ul>
 </div>
     </details></div></main>
 </div>

@@ -78,6 +78,42 @@ if it is stale.
     exported before this release named a file the archive did not contain. Every device
     file the lease offers is transferred now, whatever kind it is.
 
+### Fixed
+
+- **A vApp export wrote `capacity="0"` for every disk but one.** The single-VM fix did not
+  cover the vApp case, because the lease names its files differently:
+  `/vm-320/ParaVirtualSCSIController0:0` for a VM and
+  `/resgroup-v368/vm-370/VirtualLsiLogicController0:0` for a member of a vApp. Reading the
+  first segment gave `resgroup-v368` for every member, matched nothing, and fell back to the
+  first member's disks — so the second one, which that member does not have, went out as
+  zero. The moref is now looked for **among the members**, last segment first, which is
+  right for either shape and for a vApp inside a vApp; a key that matches nothing falls back
+  to position *and says so in the log* rather than quietly sizing a disk wrongly.
+  - Found by the new live test on its first run — a two-member vApp built with **different**
+    disk sizes, so a mapping that is off by one shows up as a swapped pair rather than as
+    nothing at all.
+- **A failed export no longer leaves a finished-looking OVA.** The archive is opened before
+  the first disk is read, so a transfer that died half way left `x.ova` on disk with a
+  truncated archive inside — and `template add` on one says *this archive contains no .ovf
+  descriptor*, which sends you looking at the wrong thing. What this run created is removed
+  on the way out; an OVF *directory* is left alone, because it can hold files that were
+  there first.
+
+### Testing
+
+- **`vapp export` is proven against a real vCenter**, which nothing had ever done: the live
+  tier builds a vApp, puts two VMs with different-sized thin disks in it, exports it and
+  reads the capacities back out of the descriptor.
+- **`tests/test_transfer_faults.py`** — twelve cases for what the export and the import do
+  when the transfer goes *wrong*, which a recorded estate cannot express: a lease that
+  errors before a byte moves, a disk that fails mid-transfer, a descriptor vCenter will not
+  write, an import spec it rejects, an upload the host answers 405 to, a source that stalls
+  (with and without `--method auto`), a keepalive that has to stop, an abort that must not
+  mask the failure that caused it, and a `file://` template that must never reach an HTTP
+  client. What they assert is the part that decides whether an operator is left with a mess:
+  the lease goes back, the fault text survives, and nothing half-written keeps a finished
+  name.
+
 ## [0.3.7] — 2026-08-28
 
 ### Added

@@ -291,12 +291,26 @@ def test_a_vapp_export_gives_each_member_its_own_disk_capacities():
             config=SimpleNamespace(hardware=SimpleNamespace(device=devices)))
 
     vapp = SimpleNamespace(vm=[member("vm-1", 10, 20), member("vm-2", 30)])
-    # As a lease lists them: both of the first member's, then the second member's.
-    urls = [SimpleNamespace(key="/vm-1/SCSIController0:0", disk=True),
-            SimpleNamespace(key="/vm-1/SCSIController0:1", disk=True),
-            SimpleNamespace(key="/vm-2/SCSIController0:0", disk=True)]
+    # The shape a real vApp lease uses, which is **not** the shape a VM's does: the
+    # resource group comes first and the member's moref second.
+    #
+    #     /vm-320/ParaVirtualSCSIController0:0                  a VM
+    #     /resgroup-v368/vm-370/VirtualLsiLogicController0:0    a member of a vApp
+    #
+    # Read as though it were the first shape, every member resolved to `resgroup-v368`,
+    # matched nothing, and fell back to the first member's disks — so the second disk,
+    # which that member does not have, was exported as `capacity="0"`. Found by the live
+    # test on its first run, against a two-member vApp built with different disk sizes.
+    urls = [SimpleNamespace(key="/resgroup-v9/vm-1/SCSIController0:0", disk=True),
+            SimpleNamespace(key="/resgroup-v9/vm-1/SCSIController0:1", disk=True),
+            SimpleNamespace(key="/resgroup-v9/vm-2/SCSIController0:0", disk=True)]
 
     assert _disk_capacities(vapp, urls) == [10, 20, 30]
+
+    # And the single-VM shape still reads, because both are matched the same way: look for
+    # a member's moref among the segments, last one first.
+    plain = [SimpleNamespace(key="/vm-2/SCSIController0:0", disk=True)]
+    assert _disk_capacities(vapp, plain) == [30]
 
     # And interleaved, which is what a lease may actually hand back.
     shuffled = [urls[0], urls[2], urls[1]]
