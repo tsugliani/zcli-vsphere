@@ -40,6 +40,38 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Fixed
+
+- **`vapp ip` had never worked.** It sent the word a person types — `fixed`, `dhcp` — where
+  vSphere's enum wants `fixedPolicy`, `dhcpPolicy`, so every invocation came back *A
+  specified parameter was not correct: ipAssignment.ipAllocationPolicy* and no policy was
+  ever set. The typed spelling stays short, because `--policy fixedPolicy` is vSphere's
+  noise rather than yours, and the API's own spelling is accepted too — a value copied out
+  of the documentation should not be a usage error.
+- **`vapp clone` had never worked either.** `vim.vApp.CloneSpec` is not
+  `VirtualMachineCloneSpec`: its `location` **is** the datastore rather than a
+  `RelocateSpec`, so the command raised `TypeError: For "location" expected type
+  vim.Datastore` before a single call left the machine. It clones to the source's own
+  datastore now, and an *empty* vApp — which is on no datastore, and for which vCenter
+  requires one — is told which flag answers that rather than raising about a field nobody
+  named.
+
+### Testing
+
+- **The cheap half of the coverage gap is closed: 15 commands nothing ran, down to 6.**
+  `vapp props list · set`, `vapp ip`, `vapp clone`, `vm props list · set` and `vm guest
+  info` are all live now, against objects the run already builds — and two of them were
+  broken, which is the argument for running a command rather than reading it. `config macro
+  add · list · rm` are unit tests, including the one that proves a macro that cannot be
+  typed is refused when it is *saved* rather than at 3am. `template unsync` runs as a
+  command at the end of the export round trip, where the teardown used to destroy the
+  object directly.
+- The six that remain are named and reasoned: five `host service`/`maintenance` verbs that
+  act on a machine the suite does not own, and `vm snapshot info`, which needs a snapshot
+  this tool deliberately cannot take.
+
 ## [0.3.8] — 2026-08-28
 
 ### Added

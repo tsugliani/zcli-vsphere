@@ -33,7 +33,17 @@ TIMEOUT = httpx.Timeout(30.0, read=300.0, write=300.0)
 
 STOP_ACTIONS = ("powerOff", "guestShutdown", "suspend", "none")
 START_ACTIONS = ("powerOn", "none")
+# The words a person types, and the words vSphere takes. They are not the same words, and
+# `vapp ip` sent the first set for as long as it existed: every invocation came back with
+# *A specified parameter was not correct: ipAssignment.ipAllocationPolicy* and the command
+# had never once worked. Nothing caught it because nothing ran it against a vCenter — the
+# recorded estate accepts an enum it has no opinion about.
+#
+# The typed spelling stays the short one: `--policy fixed` reads better than
+# `--policy fixedPolicy`, and vSphere's own suffix is noise on a command line. Both are
+# accepted, because a value copied out of the API docs should not be a usage error.
 IP_POLICIES = ("dhcp", "transient", "fixed", "fixedAllocated")
+IP_POLICY_VALUES = {policy: f"{policy}Policy" for policy in IP_POLICIES}
 
 
 @dataclass
@@ -147,10 +157,16 @@ def state_of(session, vapp) -> str:
 
 
 def set_ip_policy(vapp, policy: str, protocol: str = "IPv4") -> str:
-    if policy not in IP_POLICIES:
+    """Set the allocation policy, in the spelling vSphere actually takes.
+
+    See `IP_POLICY_VALUES`: what a person types is `fixed`, what the API wants is
+    `fixedPolicy`, and sending the first is a refusal rather than a no-op.
+    """
+    wanted = IP_POLICY_VALUES.get(policy, policy)
+    if wanted not in IP_POLICY_VALUES.values():
         raise UsageError(f"unknown IP policy: {policy}", hint="one of: " + ", ".join(IP_POLICIES))
     spec = vim.vApp.VAppConfigSpec(
-        ipAssignment=vim.vApp.IPAssignmentInfo(ipAllocationPolicy=policy, ipProtocol=protocol)
+        ipAssignment=vim.vApp.IPAssignmentInfo(ipAllocationPolicy=wanted, ipProtocol=protocol)
     )
     vapp.UpdateVAppConfig(spec=spec)
     return f"{policy} · {protocol}"
@@ -210,11 +226,30 @@ def remove_members(pool, vms: list) -> str:
 
 
 def clone(vapp, name: str, target_pool, folder, *, datastore=None, host=None) -> object:
-    spec = vim.vApp.CloneSpec(
-        location=vim.vm.RelocateSpec(datastore=datastore, host=host),
-        vmFolder=folder,
-        provisioning=[],
-    )
+    """Copy a vApp, its members and its own configuration.
+
+    `CloneSpec` is not `VirtualMachineCloneSpec` and does not hold a `RelocateSpec`: its
+    `location` **is** the datastore, and the host sits beside it. Built the other way, this
+    raised `TypeError: For "location" expected type vim.Datastore, but got
+    vim.vm.RelocateSpec` before a single call left the machine — so `vapp clone` had never
+    worked, and nothing said so because nothing had run it against a vCenter.
+
+    `provisioning` is a string (`thin`, `thick`, `sameAsSource`), not a list. Left unset,
+    which means the same as the source.
+    """
+    if datastore is None:
+        # vCenter requires somewhere to put it, and `location` is not optional. The
+        # source's own datastore is the answer that needs no flag — but a vApp with no
+        # members has none, and the fault for that is a `TypeError` about a required field,
+        # which says nothing to the person who typed the command.
+        datastore = next((store for store in (getattr(vapp, "datastore", None) or [])), None)
+    if datastore is None:
+        raise UsageError(
+            f"{getattr(vapp, 'name', 'this vApp')} has no datastore of its own to copy to",
+            detail="an empty vApp is a container: there is nothing on a datastore yet, so "
+                   "vCenter cannot infer where the copy goes",
+            hint="name one with --datastore")
+    spec = vim.vApp.CloneSpec(location=datastore, host=host, vmFolder=folder)
     return task(vapp.CloneVApp_Task(name=name, target=target_pool, spec=spec))
 
 

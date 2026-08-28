@@ -23,7 +23,7 @@ import time
 
 import pytest
 
-from tests.clirun import invoke
+from tests.clirun import OK, USAGE, invoke
 from tests.conftest_live import assert_ours, named, run_prefix, track
 
 pytestmark = pytest.mark.live
@@ -1296,3 +1296,178 @@ def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, 
             f"the CD-ROM came back as {type(backing).__name__}")
         assert backing.fileName and backing.fileName != iso, (
             f"the deployed VM still points at the source's ISO: {backing.fileName}")
+
+    # ── 5 · and out again, through the command rather than the API ───────────
+    # `unsync` deletes the template from this vCenter and keeps the catalogue entry, which
+    # is the half of the pair somebody runs when a template is stale. The teardown could
+    # destroy the object directly — it did — and then nothing ran the command.
+    result, out = cli(monkeypatch, live_session, ["template", "unsync", name, "-y"])
+    assert result.exit_code == 0, out[-600:]
+    live_session.invalidate("tpl")
+    assert not [row for row in inventory.rows_for(live_session, "tpl")
+                if row.get("name") == name], "unsync left the template on the vCenter"
+    assert name in config.load().templates, "unsync keeps the catalogue entry — `rm` is the "\
+        "other way round"
+
+
+# ── the commands that hang off objects this run already builds ───────────────
+#
+# Each of these was uncovered for the same reason: it needs an object with something on it
+# — a vApp with a property, a VM with a vApp property, a policy that can be read back — and
+# the live suite already creates all three kinds. None of them is a new kind of test.
+
+
+def _with_a_property(entity, *, key="guestinfo.covered", value="yes"):
+    """Give a vApp or a VM one OVF property, the way an OVA would have.
+
+    A vApp created empty has none, and neither does a VM built by `CreateVM_Task` — so the
+    commands that read and write them had nothing to run against. This is the fixture that
+    was missing rather than a fault in the commands.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    spec = vim.vApp.VAppConfigSpec(property=[vim.vApp.PropertySpec(
+        operation=vim.option.ArrayUpdateSpec.Operation.add,
+        info=vim.vApp.PropertyInfo(key=1, id=key, type="string", label="Covered",
+                                   description="added by the live suite",
+                                   defaultValue=value, value=value, userConfigurable=True))])
+    if isinstance(entity, vim.VirtualApp):
+        entity.UpdateVAppConfig(spec=spec)
+    else:
+        ops.task(entity.ReconfigVM_Task(spec=vim.vm.ConfigSpec(vAppConfig=spec)))
+    return key
+
+
+@mutating
+def test_vapp_properties_and_ip_policy_read_and_write(monkeypatch, live_session, target,
+                                                      scratch_vm):
+    """`vapp props list · set` and `vapp ip`, against a vApp this run makes."""
+    from zcli_vsphere import vapps
+
+    pool = target["cluster"]["obj"].resourcePool
+    folder = target["cluster"]["obj"].parent.parent.vmFolder
+    vapp = vapps.create(named("propvapp"), pool, folder)
+    track("vapp", vapp)
+    live_session.invalidate("va")
+    key = _with_a_property(vapp)
+
+    rows = payload(monkeypatch, live_session, ["vapp", "props", "list", vapp.name])
+    assert [item["key"] for item in rows] == [key], rows
+    assert rows[0]["value"] == "yes" and rows[0]["type"] == "string"
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vapp", "props", "set", vapp.name, f"{key}=covered-now"])
+    assert result.exit_code == OK, out[-400:]
+    assert dict((item[0], item[1]) for item in
+                [(p[0], p[1]) for p in vapps.properties(vapp)])[key] == "covered-now"
+
+    # The allocation policy is read back off the vApp rather than out of the output: what
+    # the command printed and what vCenter stored are the two different things worth
+    # comparing, and only one of them is the estate. This is also what proves the spelling
+    # — `vapp ip` sent `fixed` where vSphere wants `fixedPolicy`, so every invocation of it
+    # came back *A specified parameter was not correct* and the command had never worked.
+    result, out = cli(monkeypatch, live_session,
+                      ["vapp", "ip", vapp.name, "--policy", "transient"])
+    assert result.exit_code == OK, out[-400:]
+    assert vapp.vAppConfig.ipAssignment.ipAllocationPolicy == "transientPolicy"
+
+    # The API's own spelling is accepted too, because a value copied out of the
+    # documentation should not be a usage error.
+    result, out = cli(monkeypatch, live_session,
+                      ["vapp", "ip", vapp.name, "--policy", "fixedPolicy"])
+    assert result.exit_code == OK, out[-400:]
+    assert vapp.vAppConfig.ipAssignment.ipAllocationPolicy == "fixedPolicy"
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vapp", "ip", vapp.name, "--policy", "nonsense"])
+    assert result.exit_code == USAGE, "an unknown policy is refused with the list"
+    assert vapp.vAppConfig.ipAssignment.ipAllocationPolicy == "fixedPolicy", (
+        "a refused policy must not have been sent")
+
+
+@mutating
+def test_a_vapp_clone_keeps_what_the_original_had(monkeypatch, live_session, target,
+                                                  scratch_vm):
+    """`vapp clone` copies the container, its members and the properties on it. The member
+    here has no disk, so this costs seconds rather than gigabytes — what is being proven is
+    that the clone arrives with the vApp's own configuration, not that vSphere can copy a
+    disk."""
+    from zcli_vsphere import inventory, vapps
+
+    pool = target["cluster"]["obj"].resourcePool
+    folder = target["cluster"]["obj"].parent.parent.vmFolder
+    source = vapps.create(named("clonesrc"), pool, folder)
+    track("vapp", source)
+    live_session.invalidate("va")
+    key = _with_a_property(source, value="from-the-original")
+
+    # An empty vApp is nowhere yet, and `CloneSpec.location` is required — so the command
+    # says which flag answers that rather than raising about a field nobody named.
+    empty, out = cli(monkeypatch, live_session,
+                     ["vapp", "clone", source.name, "--name", named("never"), "-y"])
+    assert empty.exit_code == USAGE, out[-400:]
+
+    vapps.add_members(source, [scratch_vm])
+
+    clone_name = named("clonedst")
+    result, out = cli(monkeypatch, live_session,
+                      ["vapp", "clone", source.name, "--name", clone_name, "-y"])
+    assert result.exit_code == OK, out[-600:]
+
+    live_session.invalidate("va")
+    live_session.invalidate("vm")
+    clone = inventory.resolve_one(live_session, clone_name, "va")["obj"]
+    track("vapp", clone)
+
+    assert dict((item[0], item[1]) for item in vapps.properties(clone))[key] == \
+        "from-the-original", "the clone did not carry the vApp's own properties"
+    assert len(vapps.members(live_session, clone)) == 1, "the member did not come with it"
+
+    # The clone goes now rather than at teardown: its copy of the member carries the same
+    # name as the original, and a name that resolves to two VMs is exit 4 for every command
+    # in the tests that follow. Tracked as well, in case an assertion above fails first.
+    from zcli_vsphere import ops
+
+    ops.task(clone.Destroy_Task())
+    live_session.invalidate("va")
+    live_session.invalidate("vm")
+
+    # And the original's member goes back to the plain pool, so teardown destroys the vApp
+    # without taking a VM another test's fixture owns.
+    vapps.remove_members(pool, [scratch_vm])
+
+
+@mutating
+def test_vm_vapp_properties_are_written_to_a_live_vm(monkeypatch, live_session, scratch_vm):
+    """`vm props list · set` — the VM-level half of the same pair, on a VM this run built.
+
+    Worth having beside the vApp one because they are different calls: a VM's properties
+    live in its own `vAppConfig`, and a value set here is what the guest reads out of
+    `guestinfo` at boot.
+    """
+    key = _with_a_property(scratch_vm)
+
+    rows = payload(monkeypatch, live_session, ["vm", "props", "list", scratch_vm.name])
+    assert [item["key"] for item in rows] == [key], rows
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "props", "set", scratch_vm.name, f"{key}=written"])
+    assert result.exit_code == OK, out[-400:]
+
+    from zcli_vsphere import ops
+
+    assert dict((k, v) for k, v, _label in ops.vapp_properties(scratch_vm))[key] == "written"
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "props", "set", scratch_vm.name, "no.such.property=x"])
+    assert result.exit_code != OK, "a property the VM does not have is refused"
+
+
+def test_guest_info_says_what_tools_is_doing(monkeypatch, live_session, scratch_vm):
+    """`vm guest info` is a read and answers for any VM — including one with no Tools at
+    all, which is the case it has to be honest about rather than empty."""
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "info", scratch_vm.name])
+    assert result.exit_code == OK, out[-400:]
+    assert "tools" in out.lower(), out[-400:]

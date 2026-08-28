@@ -147,3 +147,80 @@ def test_describe_table_shape():
     assert rows[0]["usbhidcode"] == "0x00040007"
     assert rows[0]["modifiers"] == "leftShift"
     assert rows[-1]["modifiers"] == "pause"
+
+
+# ── macros, which are keystrokes saved in the config ─────────────────────────
+
+
+def test_a_macro_is_saved_listed_and_removed(monkeypatch, tmp_path):
+    """The three commands nothing ran. They need no vCenter — the suite redirects the
+    config directory — so they were uncovered for no reason other than that nobody wrote
+    them, which is exactly the kind of gap a coverage sweep is for.
+
+    What is worth asserting is that the round trip keeps the *items*: a macro is typed into
+    a console with no undo, and one that comes back different from what was saved is the
+    fault the validation on save exists to prevent.
+    """
+    import json
+
+    from tests.clirun import OK, invoke
+    from zcli_vsphere import config
+
+    result, out = invoke(monkeypatch, ["config", "macro", "add", "dcui-login",
+                                       "root", "@tab", "VMware1!", "@enter",
+                                       "--description", "log into the DCUI"])
+    assert result.exit_code == OK, out
+    saved = config.load().macros["dcui-login"]
+    assert saved.items == ["root", "@tab", "VMware1!", "@enter"]
+    assert saved.description == "log into the DCUI"
+
+    result, out = invoke(monkeypatch, ["--json", "config", "macro", "list"])
+    assert result.exit_code == OK, out
+    listed = json.loads(out)
+    assert [item["name"] for item in listed] == ["dcui-login"]
+    assert listed[0]["items"] == saved.items, "the payload carries what would be typed"
+
+    result, out = invoke(monkeypatch, ["config", "macro", "list"])
+    assert "dcui-login" in out and "DCUI" in out
+
+    result, out = invoke(monkeypatch, ["config", "macro", "rm", "dcui-login"])
+    assert result.exit_code == OK, out
+    assert "dcui-login" not in config.load().macros
+
+    result, out = invoke(monkeypatch, ["config", "macro", "rm", "dcui-login"])
+    assert result.exit_code != OK, "removing what is not there says so"
+
+
+def test_a_macro_that_cannot_be_typed_is_refused_when_it_is_saved(monkeypatch, tmp_path):
+    """Validated on the way in rather than on the way out — the docstring's own promise,
+    and the reason is that the way out is a console at 3am with no undo."""
+    from tests.clirun import OK, invoke
+    from zcli_vsphere import config
+
+    result, out = invoke(monkeypatch, ["config", "macro", "add", "broken", "@nosuchkey"])
+    assert result.exit_code != OK, out
+    assert "broken" not in config.load().macros, "a refused macro must not be half-saved"
+
+    result, out = invoke(monkeypatch, ["config", "macro", "add", "empty"])
+    assert result.exit_code != OK, "nothing to save is a usage error, not an empty macro"
+
+
+def test_a_macro_can_be_saved_from_a_script_file(monkeypatch, tmp_path):
+    """`--script` is the half a runbook uses: the sequence lives in a file next to the
+    playbook that sends it, and the file is parsed with the same parser `vm keys --script`
+    uses rather than a second one."""
+    from tests.clirun import OK, invoke
+    from zcli_vsphere import config
+
+    script = tmp_path / "boot.keys"
+    script.write_text('root\n@tab\n"VMware1!"\n@enter\n')
+
+    result, out = invoke(monkeypatch, ["config", "macro", "add", "first-boot",
+                                       "--script", str(script)])
+    assert result.exit_code == OK, out
+    saved = config.load().macros["first-boot"]
+    assert saved.items[0] == "root" and saved.items[-1] == "@enter"
+
+    result, out = invoke(monkeypatch, ["config", "macro", "add", "missing",
+                                       "--script", str(tmp_path / "nope.keys")])
+    assert result.exit_code != OK, "a script that is not there is a usage error"
