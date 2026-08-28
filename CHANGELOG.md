@@ -44,6 +44,10 @@ if it is stale.
 
 ### Added
 
+- **The website has a page for the export loop**: [A VM out to an OVA, and back
+  again](https://tsugliani.github.io/zcli-vsphere/website/uc-export.html) — what an export
+  carries, what `--no-images` leaves behind and why emptying the drive is the half that is
+  not obvious, and the catalogue on the other side. Both plans are captured from the lab.
 - **`vm export --no-images` leaves out what is mounted in a drive, and nothing else** —
   the ISO in a CD-ROM, the image in a floppy. ovftool spells it
   `--noImageFiles` and govc spells it `-i=false`, which is its default; here the default is

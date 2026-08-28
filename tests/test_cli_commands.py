@@ -4933,7 +4933,8 @@ def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     sys.path.insert(0, "tools")
     from cli_shots import DRY_RUN_SAFE, REFUSED_VERBS, is_read_only
 
-    assert {"mount", "add", "rm", "mkdir", "upload"} <= REFUSED_VERBS, "a mount is an estate change"
+    assert {"mount", "add", "rm", "mkdir", "upload",
+            "export"} <= REFUSED_VERBS, "a mount is an estate change"
     # The closed list, named here so a sixth verb cannot join it without this test being
     # part of the change. `rm` earned its place the way the first two did — `ds_rm` prints
     # the plan and returns above the confirmation and well above the first removal — and
@@ -4941,7 +4942,14 @@ def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     # says so rather than printing a tidy plan for an operation that cannot happen.
     # `mkdir` and `upload` joined on the same terms and were read the same way: both print
     # their plan above the call that would act, and `upload` never builds its HTTP client.
-    assert {"mount", "add", "rm", "mkdir", "upload"} == DRY_RUN_SAFE, DRY_RUN_SAFE
+    # `export` is the sixth and was read the same way: `_export` resolves the object, runs
+    # `export_guard` — so a powered-on VM is refused here exactly as it would be for real —
+    # and prints its plan above `vapps.export`, so no lease is opened and no disk moves. It
+    # is refused undried not because it changes an estate but because a picture is not
+    # worth a gigabyte off one.
+    assert {"mount", "add", "rm", "mkdir", "upload", "export"} == DRY_RUN_SAFE, DRY_RUN_SAFE
+    assert is_read_only(["vm", "export", "zbox-01", "-o", "x.ova"])[0] is False
+    assert is_read_only(["--dry-run", "vm", "export", "zbox-01", "-o", "x.ova"])[0] is True
     assert is_read_only(["ds", "add", "NFS-06"])[0] is False
     assert is_read_only(["--dry-run", "ds", "add", "NFS-06"])[0] is True
     assert is_read_only(["ds", "rm", "NFS-05"])[0] is False

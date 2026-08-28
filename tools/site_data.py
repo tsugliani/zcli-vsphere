@@ -2485,6 +2485,101 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
         </div>""",
     ),
     Page(
+        slug="uc-export",
+        title="A VM out to an OVA, and back again",
+        blurb="Export it, catalogue it, sync it — and decide what rides along",
+        intro="""<p>The loop is four commands and it is how a golden image is made: deploy
+        one from a template, change what needs changing, export it, and put the result back
+        in the catalogue so the next deployment starts from it. Every one of those steps
+        goes through a descriptor that vCenter writes and vCenter reads, and a descriptor
+        that names a file the archive does not carry is refused on the way back in —
+        sometimes with a message about a path on a datastore that no longer exists.</p>
+        <p>So the useful thing to understand about an export is <strong>which files come
+        with it</strong>. There are three kinds, and only one of them is a choice.</p>""",
+        cases=(
+            Case(
+                slug="what-travels",
+                title="What an export carries",
+                prose="""Three kinds of file arrive on the export lease, and the archive
+                needs all three to be importable: the <strong>disks</strong>, declared with
+                the capacity they actually have; the <strong>NVRAM</strong>, which on a UEFI
+                machine is the firmware state — boot entries, boot order, Secure Boot keys —
+                and without which the VM that arrives does not boot; and whatever is
+                <strong>mounted in a drive</strong>, which is the one you get to decide
+                about.<br><br>A template is exportable too, which is usually what somebody
+                actually wants an OVA of. The plan says what would happen before anything
+                is transferred, and a powered-on VM is refused here rather than after a
+                lease is open and a gigabyte has moved.""",
+                cli="vm-export-plan",
+                command="zcli-vsphere --dry-run vm export zbox-13.6 -o zbox-13.6.ova",
+                note="OVF export needs everything powered off; `--shutdown` does it for you "
+                     "and `--restore-power` puts it back.",
+            ),
+            Case(
+                slug="no-images",
+                title="Leaving the drive's contents behind",
+                prose="""An installer left in a CD drive is packed into the archive
+                byte-for-byte and then written out again beside every VM deployed from it,
+                as vCenter&#x27;s own <code>_deviceImage-0.iso</code>. One template in this
+                lab was carrying a 918&nbsp;MB appliance OVA that way — mounted once,
+                exported, imported, exported again — and it was 47% of every copy.
+                <br><br><code>--no-images</code> leaves out <em>what is mounted in a
+                removable drive, and nothing else</em>: the ISO in a CD-ROM, the image in a
+                floppy. Disks and NVRAM always travel. ovftool spells this
+                <code>--noImageFiles</code>; govc spells it <code>-i=false</code> and
+                defaults to it. The default here is ovftool&#x27;s — what the machine had is
+                what the archive carries — because an export that quietly drops a drive&#x27;s
+                contents is a surprise in the other direction.""",
+                cli="vm-export-no-images",
+                command="zcli-vsphere --dry-run vm export zbox-13.6 -o zbox-13.6.ova --no-images",
+                note="No short flag on purpose: `-i` reads as `--moref` elsewhere, and a "
+                     "letter that means two things is worse than a word.",
+            ),
+            Case(
+                slug="back-in",
+                title="And back into the catalogue",
+                prose="""The export ends by printing the line to run next, and that line
+                takes the path as typed — <code>template add golden --url
+                zbox-13.6.ova</code> — and the catalogue stores it as an absolute
+                <code>file://</code> URI, because an entry is read from wherever the next
+                command happens to run. From there it is the ordinary catalogue, the one
+                below: sync it into this vCenter, or into four of them, and deploy with the
+                properties pre-answered.""",
+                cli="template-list",
+                tui="template_catalog_pair",
+                keys="Ctrl+T",
+                command="zcli-vsphere template list",
+            ),
+        ),
+        extra="""<h3>What is in the archive</h3>
+        <p>The same VM, exported both ways. The difference is exactly the size of what was
+        in the drive — here a 900&nbsp;KB ISO, which is why the totals look alike; on the
+        template that was carrying an appliance OVA it was 918&nbsp;MB, or 47% of the
+        file.</p>
+        <pre class="term">$ tar tf with-iso.ova            $ tar tf no-iso.ova
+  <span class="m">with-iso-disk-0.vmdk</span>            <span class="m">no-iso-disk-0.vmdk</span>
+  <span class="y">with-iso-file1.iso</span>              <span class="m">no-iso.ovf</span>
+  <span class="m">with-iso.ovf</span>                    <span class="m">no-iso.mf</span>
+  <span class="m">with-iso.mf</span>
+  <span class="m">1004 MB</span>                         <span class="m">1003 MB</span></pre>
+        <p>And the two descriptors, at the drive:</p>
+        <pre class="term"><span class="m">packed</span>    &lt;File ovf:href=&quot;with-iso-file1.iso&quot; ovf:id=&quot;file1&quot; ovf:size=&quot;921600&quot;/&gt;
+          &lt;rasd:ResourceSubType&gt;<span class="y">vmware.cdrom.iso</span>&lt;/rasd:ResourceSubType&gt;
+          &lt;rasd:HostResource&gt;<span class="g">ovf:/file/file1</span>&lt;/rasd:HostResource&gt;
+
+<span class="m">left out</span>  &lt;rasd:ResourceSubType&gt;<span class="g">vmware.cdrom.remotepassthrough</span>&lt;/rasd:ResourceSubType&gt;</pre>
+        <p><strong>Emptying the drive is the half that is not obvious.</strong> Skipping the
+        download alone leaves the descriptor saying <code>vmware.cdrom.iso</code> with
+        nothing to point at, and vCenter resolves that on import against the <em>source&#x27;s</em>
+        datastore:</p>
+        <pre class="term">  <span class="r">✗ task failed</span>  the import lease failed
+                 <span class="m">File ds:///vmfs/volumes/b2032d35-d9b81c65/_deviceImage-0.iso was not found</span></pre>
+        <p>So <code>--no-images</code> rewrites the drive to a client device as well, and the
+        OVA comes out the shape an appliance one is: disk, <code>.ovf</code>, <code>.mf</code>,
+        and an empty drive.</p>""",
+        parent="use-cases",
+    ),
+    Page(
         slug="uc-memory",
         title="Nested lab memory optimisations",
         blurb="Two settings, every host, and the RAM you get back",

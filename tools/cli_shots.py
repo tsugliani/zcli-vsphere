@@ -300,6 +300,13 @@ SHOTS: list[tuple] = [
     ("guest-beacon", ["vm", "guest", "get-all", "zbox-35", "-d", "com.zpod.beacon"]),
     # Every environment's index, in inventory order, with what the index is for above it.
     ("index-refresh", ["index", "refresh", "--all-envs"]),
+    # The two halves of the export choice, as plans: what an OVA of this template would
+    # carry, and the same with whatever is mounted in a drive left behind. A template
+    # because `vm export` takes one — a golden image is what people want an OVA of — and
+    # because it is the same object every time this runs.
+    ("vm-export-plan", ["vm", "export", "zbox-13.6", "-o", "zbox-13.6.ova", "--dry-run"]),
+    ("vm-export-no-images", ["vm", "export", "zbox-13.6", "-o", "zbox-13.6.ova",
+                             "--no-images", "--dry-run"]),
     # What the tool is set to, from the capture configuration rather than anybody's own —
     # which is also what makes this one safe to publish where `config path` is not: the
     # names and values are the shipped defaults, and the marked row is a setting the
@@ -338,6 +345,11 @@ REFUSED_VERBS = frozenset({
     # the guard believed it was an ordinary read. It is refused now, and the exception is
     # declared in `STAGED` below where a reader will find it.
     "upgrade",
+    # `export` changes nothing on the estate and is refused all the same: it opens a lease
+    # on a VM and pulls its disks down this machine, which is a gigabyte and several
+    # minutes for a picture of a plan. The `--dry-run` form is what the page shows, and it
+    # is the whole of what a reader needs — the plan is the part that differs.
+    "export",
 })
 
 # Group names, not actions. `net list` and `vm net targets` read; `net` is refused only
@@ -368,7 +380,12 @@ GROUPS = frozenset({"vm", "host", "cluster", "datastore", "network", "ds", "net"
 # the datastore, stats the local file and prints the plan above `files.upload`, so the
 # HTTP client is never constructed. The refusals both commands make — no such file, a file
 # already there — happen either side of that line and are pictured by their own shots.
-DRY_RUN_SAFE = frozenset({"mount", "add", "rm", "mkdir", "upload"})
+# `export` joins them, read the same way before it did: `_export` resolves the object, runs
+# `export_guard` — so a powered-on VM is refused here as it would be for real — and then,
+# `if state.dry_run`, prints the plan and returns, above `vapps.export` and therefore above
+# `ExportVm()`. No lease is opened and no byte is transferred; what the shot captures is the
+# plan, which is the half that differs between packing a drive's contents and leaving them.
+DRY_RUN_SAFE = frozenset({"mount", "add", "rm", "mkdir", "upload", "export"})
 
 
 def is_read_only(argv: list[str]) -> tuple[bool, str]:

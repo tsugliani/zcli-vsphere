@@ -201,6 +201,20 @@ the hue you want it in. If no semantic role fits, add one to the block in `theme
 pointing at a palette role. If no *palette* role fits either, the palette gains one — in
 both palettes, in one commit.
 
+**A feature — anything a person can now type or press.** It is not finished when the tests
+pass. In the *same* request it also gets: the entry in `CHANGELOG.md`, the examples in the
+namespace's help where the namespace has them, and **a page on the website** — a section on
+the chapter page it belongs to, or a `uc-` page of its own when it is a workflow rather than
+a verb. A feature nobody can find is a feature nobody has. This line exists because it kept
+being asked for after the fact, one feature at a time, and asking is the part that should
+not be necessary.
+
+The website page needs a picture, and the picture has to be takeable: if a real run of the
+command would move a gigabyte or change an estate, capture the `--dry-run` and add the verb
+to `DRY_RUN_SAFE` in `tools/cli_shots.py` — after reading the command to confirm it prints
+its plan above the call that acts. If the feature has a TUI half, the page shows both, and
+they answer the same question about the same object.
+
 **A value another surface already draws.** Find where it is drawn and read that table.
 `cluster list --tree` and the cluster page both mark the HA primary; there is one
 `HA_ROLES` and one `HA_INK` in `objects.py`, and the listing reading its own copy for an
