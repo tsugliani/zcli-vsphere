@@ -24,7 +24,7 @@ import time
 import pytest
 
 from tests.clirun import OK, USAGE, invoke
-from tests.conftest_live import assert_ours, named, run_prefix, track
+from tests.conftest_live import assert_ours, named, run_prefix, track, untrack
 
 pytestmark = pytest.mark.live
 
@@ -1303,6 +1303,10 @@ def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, 
     # destroy the object directly — it did — and then nothing ran the command.
     result, out = cli(monkeypatch, live_session, ["template", "unsync", name, "-y"])
     assert result.exit_code == 0, out[-600:]
+    # The command removed it, so teardown must stop holding the reference: a moref whose
+    # object is gone is one vCenter may hand to the next thing created, and destroying it
+    # then destroys somebody else's.
+    untrack(row["obj"])
     live_session.invalidate("tpl")
     assert not [row for row in inventory.rows_for(live_session, "tpl")
                 if row.get("name") == name], "unsync left the template on the vCenter"
@@ -1431,6 +1435,7 @@ def test_a_vapp_clone_keeps_what_the_original_had(monkeypatch, live_session, tar
     from zcli_vsphere import ops
 
     ops.task(clone.Destroy_Task())
+    untrack(clone)
     live_session.invalidate("va")
     live_session.invalidate("vm")
 
@@ -1804,4 +1809,132 @@ def test_keystrokes_reach_a_console_and_the_screen_can_be_read_back(monkeypatch,
     assert result.exit_code == OK, out[-400:]
     assert shot.exists() and shot.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
 
+    cli(monkeypatch, live_session, ["vm", "off", vm.name, "-y"])
+
+
+@mutating
+def test_snapshots_are_taken_and_removed_by_the_one_you_meant(monkeypatch, live_session,
+                                                              target):
+    """`vm snapshot create` and `rm`, on a VM built for this and nothing else.
+
+    The tree is deliberately nasty, because the danger in removing a snapshot is not the
+    API call — it is naming the wrong node. vSphere allows two snapshots of one VM to carry
+    the same name, so this builds exactly that: `checkpoint` under one parent and
+    `checkpoint` under another. A tool that resolves a name by taking the first match
+    deletes the wrong one and nobody finds out until they try to go back.
+
+        /base
+        /base/branch-a
+        /base/branch-a/checkpoint
+        /base/branch-b            (taken after reverting is not needed — a second child)
+        /base/branch-b/checkpoint
+
+    What is asserted: the ambiguous name is refused with both ids, the id and the path each
+    resolve to exactly one node, `--dry-run` names what would go without touching anything,
+    a wrong confirmation removes nothing, removing one leaves its children re-parented, and
+    `--children` takes the subtree.
+    """
+    from zcli_vsphere import storage as storage_info
+
+    vm = a_vm_of_our_own(live_session, target, "snapvm", megabytes=64)
+
+    def take(name, description=""):
+        argv = ["vm", "snapshot", "create", vm.name, name]
+        if description:
+            argv += ["--description", description]
+        result, out = cli(monkeypatch, live_session, argv)
+        assert result.exit_code == OK, out[-400:]
+
+    # A tree with two nodes of the same name in different branches. Each `create` hangs off
+    # whatever is current, so the order is what builds the shape.
+    take("base", "the one everything hangs off")
+    take("branch-a")
+    take("checkpoint")
+    _, _sid, node = storage_info.find_snapshot(vm, "/base")
+    ops_module = __import__("zcli_vsphere.ops", fromlist=["ops"])
+    ops_module.task(node.snapshot.RevertToSnapshot_Task())   # back to base, to branch again
+    take("branch-b")
+    take("checkpoint")
+
+    paths = [path for path, _sid, _n in storage_info.snapshot_nodes(vm)]
+    assert paths == ["/base", "/base/branch-a", "/base/branch-a/checkpoint",
+                     "/base/branch-b", "/base/branch-b/checkpoint"], paths
+
+    # A name that matches two nodes is refused, and the message carries both ids.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "rm", vm.name, "checkpoint", "-y"])
+    assert result.exit_code == 4, out[-500:]
+    assert len(storage_info.snapshot_nodes(vm)) == 5, "an ambiguous name removed something"
+
+    # The path resolves to one, and a dry run touches nothing.
+    result, out = cli(monkeypatch, live_session,
+                      ["--dry-run", "vm", "snapshot", "rm", vm.name,
+                       "/base/branch-a/checkpoint", "-y"])
+    assert result.exit_code == OK, out[-500:]
+    assert "nothing was removed" in out
+    assert len(storage_info.snapshot_nodes(vm)) == 5
+
+    # A confirmation that is not the name removes nothing either.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "rm", vm.name, "/base/branch-a/checkpoint",
+                       "--confirm", "not-the-name"])
+    assert result.exit_code == USAGE, out[-500:]
+    assert len(storage_info.snapshot_nodes(vm)) == 5
+
+    # By id, with the right name typed: one goes, the rest stay.
+    _path, target_id, _node = storage_info.find_snapshot(vm, "/base/branch-a/checkpoint")
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "rm", vm.name, f"#{target_id}",
+                       "--confirm", "checkpoint"])
+    assert result.exit_code == OK, out[-500:]
+    paths = [path for path, _sid, _n in storage_info.snapshot_nodes(vm)]
+    assert paths == ["/base", "/base/branch-a", "/base/branch-b",
+                     "/base/branch-b/checkpoint"], paths
+
+    # Removing a node with children keeps them, re-parented — which the command says before
+    # it does it.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "rm", vm.name, "/base/branch-b", "-y"])
+    assert result.exit_code == OK, out[-500:]
+    paths = [path for path, _sid, _n in storage_info.snapshot_nodes(vm)]
+    assert paths == ["/base", "/base/branch-a", "/base/checkpoint"], paths
+
+    # And `--children` takes the subtree, which is the other instruction entirely.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "rm", vm.name, "/base", "--children", "-y"])
+    assert result.exit_code == OK, out[-500:]
+    assert not storage_info.snapshot_nodes(vm), "the whole tree should be gone"
+
+
+@mutating
+def test_a_snapshot_with_memory_needs_a_running_vm(monkeypatch, live_session, target):
+    """`--memory` on a VM that is off has no memory to capture, and `--quiesce` without
+    Tools produces a crash-consistent copy wearing a name that says otherwise. Both are
+    refused rather than silently downgraded — and then the real one, with memory, on a VM
+    that is running."""
+    from zcli_vsphere import storage as storage_info
+
+    vm = a_vm_of_our_own(live_session, target, "memsnap", megabytes=64)
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "create", vm.name, "no-ram", "--memory"])
+    assert result.exit_code == USAGE, out[-400:]
+    assert not storage_info.snapshot_nodes(vm)
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "create", vm.name, "no-tools", "--quiesce"])
+    assert result.exit_code == USAGE, out[-400:]
+    assert not storage_info.snapshot_nodes(vm)
+
+    cli(monkeypatch, live_session, ["vm", "on", vm.name, "-y"])
+    assert _settles(vm, "poweredOn")
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "create", vm.name, "mid-flight", "--memory"])
+    assert result.exit_code == OK, out[-400:]
+
+    taken = storage_info.vm_storage(live_session, vm).snapshots
+    assert [snap.name for snap in taken] == ["mid-flight"]
+    assert taken[0].has_memory, "a snapshot taken with --memory says so when it is read"
+
+    cli(monkeypatch, live_session, ["vm", "snapshot", "rm", vm.name, "mid-flight", "-y"])
     cli(monkeypatch, live_session, ["vm", "off", vm.name, "-y"])

@@ -27,7 +27,9 @@ HERE = Path(__file__).resolve().parent
 PREFIX_ROOT = "zcli-vsphere-test"
 
 # Objects created by the current run, swept even if the process dies.
-_created: list[tuple[str, object]] = []
+# `(kind, object, the name it was created under)`. The third field is the guard: see
+# `track` and `_teardown`.
+_created: list[tuple[str, object, str]] = []
 _run_id = uuid.uuid4().hex[:8]
 
 
@@ -297,8 +299,36 @@ def scratch_vm(request, live_session, target, mutating):
 
 
 def track(kind: str, obj) -> None:
-    """Register a created object for teardown. Call this immediately after creating it."""
-    _created.append((kind, obj))
+    """Register a created object for teardown. Call this immediately after creating it.
+
+    The name is recorded **now**, while the object is certainly the one that was just
+    created, and checked again before anything is destroyed. A moref is not a durable
+    identity: vCenter reuses `vm-320` after the object that held it is gone, so a reference
+    to something this run already removed can come back pointing at somebody else's
+    machine. See `_teardown`, which is where that cost real objects.
+    """
+    _created.append((kind, obj, _name_now(obj)))
+
+
+def untrack(obj) -> None:
+    """Forget an object this test destroyed itself.
+
+    A test that removes its own object through a *command* — `template unsync`, `vapp rm` —
+    must say so, or teardown holds a reference to something that no longer exists and whose
+    moref vCenter is free to hand to the next thing created.
+    """
+    global _created
+    _created = [item for item in _created if item[1] is not obj]
+
+
+def _name_now(obj) -> str:
+    """The object's name, or `""` if it will not answer. Never raises."""
+    try:
+        if isinstance(obj, tuple):
+            return ""
+        return str(getattr(obj, "name", "") or "")
+    except Exception:  # noqa: BLE001 - an object that will not answer has no name to check
+        return ""
 
 
 def _teardown(session, *, keep: bool, quiet: bool = False) -> None:
@@ -312,11 +342,27 @@ def _teardown(session, *, keep: bool, quiet: bool = False) -> None:
     from zcli_vsphere import ops
 
     while _created:
-        kind, obj = _created.pop()
+        kind, obj, created_as = _created.pop()
         try:
-            name = getattr(obj, "name", "")
-            if name:
-                assert_ours(name)
+            name = _name_now(obj)
+            # Guard 2, and it used to have a hole big enough to lose an estate through:
+            # this read `if name: assert_ours(name)`, so an object that would not give its
+            # name was destroyed **unchecked**. A reference to something already removed is
+            # exactly that object — and vCenter reuses morefs, so by teardown it may be
+            # pointing at a template somebody else created. Two of them were destroyed that
+            # way. Now: no name, no destroy; and a name that is not the one this run
+            # created under is a moref that has moved on.
+            if not name:
+                if not quiet:
+                    print(f"teardown: refusing to remove {kind} {obj} — it will not give a "
+                          f"name, so it cannot be shown to be ours")
+                continue
+            assert_ours(name)
+            if created_as and name != created_as:
+                if not quiet:
+                    print(f"teardown: refusing to remove {kind} {name!r} — this run created "
+                          f"{created_as!r} under that reference, so the moref has moved on")
+                continue
             if kind == "vm":
                 ops.destroy(obj)
             elif kind in ("vapp", "folder", "template"):
