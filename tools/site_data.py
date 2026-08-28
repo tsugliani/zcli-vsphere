@@ -75,6 +75,59 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.8",
+        date="2026-08-28",
+        headline="An export carries what the machine has and leaves out what somebody left "
+                 "in the drive — and the four faults that were only findable by running the "
+                 "whole loop are all fixed.",
+        highlights=(
+            Case(
+                slug="rel-038-no-images",
+                title="What an export packs, and what it leaves in the drive",
+                prose="""An installer left in a CD drive is packed into the archive
+                byte-for-byte and then written out beside every VM deployed from it, as
+                vCenter&#x27;s own <code>_deviceImage-0.iso</code>. One template in the lab
+                was carrying a 918&nbsp;MB appliance OVA that way, mounted once and copied
+                ever since — 47% of every copy of it.<br><br><code>--no-images</code> leaves
+                out <em>what is mounted in a removable drive, and nothing else</em>. Disks
+                and NVRAM always travel: on a UEFI machine that second file is the firmware
+                state, and a VM that arrives without it does not boot. And the flag empties
+                the drive in the <em>descriptor</em> as well, which is the half that is not
+                obvious — a drive still declared as holding an ISO sends the import looking
+                for the source&#x27;s own copy of it.""",
+                cli="vm-export-no-images",
+                tui="template_manager",
+                command="zcli-vsphere vm export zbox-13.6 -o zbox-13.6.ova --no-images",
+                note="`vm export` takes a template as well as a VM now — a golden image is "
+                     "usually what somebody wants an OVA of, and it answered *no object "
+                     "named latest* while the template sat in the same folder.",
+            ),
+            Case(
+                slug="rel-038-roundtrip",
+                title="Four faults, each behind the one in front of it",
+                prose="""Reported as one line — <em>Line 9: Invalid value &#x27;0&#x27; for
+                attribute &#x27;capacity&#x27;</em> — and it took running the whole loop to
+                find the rest. A vApp export still wrote that zero after the single-VM case
+                was fixed, because the lease names a member&#x27;s files
+                <code>/resgroup-v368/vm-370/…</code> rather than <code>/vm-370/…</code>. A
+                failed export left a truncated <code>x.ova</code> wearing a finished name.
+                Mounting a share a host already had, under its own name, was reported as a
+                failure. <br><br>The tests that found them are the story: the live tier now
+                runs export → catalogue → sync → deploy as four commands, and a new suite
+                covers what the transfer does when it goes <em>wrong</em> — the class a
+                recorded estate cannot express, because it never returns a fault and never
+                times out.""",
+                cli="vm-export-plan",
+                tui="template_catalog_pair",
+                keys="Ctrl+T",
+                command="zcli-vsphere --dry-run vm export zbox-13.6 -o zbox-13.6.ova",
+                note="Coverage moved with it: `vapp export` and `vm net set` are proven "
+                     "against a real vCenter for the first time, and both found a bug on "
+                     "their first run.",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.7",
         date="2026-08-28",
         headline="An OVA this tool exports can be imported again — four faults in one loop, "

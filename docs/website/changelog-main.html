@@ -6,7 +6,7 @@
 </head><body>
 <div class="layout">
   <nav class="rail">
-    <div class="brand"><b>zcli-vsphere <em>v0.3.7</em></b>
+    <div class="brand"><b>zcli-vsphere <em>v0.3.8</em></b>
       <span class="tests"></span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
@@ -17,7 +17,7 @@
 <a class="topic" data-page="reference" href="reference.html"><span>Reference</span><em>Conventions, the keymap, exit codes and the object model</em></a>
 <div class="kids" data-of="reference" hidden><a class="child" data-page="search" href="search.html">Finding things</a><a class="child" data-page="objects" href="objects.html">Objects and their pages</a><a class="child" data-page="vm" href="vm.html">Virtual machines</a><a class="child" data-page="hosts" href="hosts.html">Hosts, clusters and pools</a><a class="child" data-page="storage" href="storage.html">Storage</a><a class="child" data-page="vsan" href="vsan.html">vSAN, decoded</a><a class="child" data-page="network" href="network.html">Networking</a><a class="child" data-page="organise" href="organise.html">Folders, vApps and tags</a><a class="child" data-page="templates" href="templates.html">Templates and deployment</a><a class="child" data-page="activity" href="activity.html">Tasks, events and alarms</a><a class="child" data-page="env" href="env.html">Environments and config</a><a class="child" data-page="automate" href="automate.html">Scripting it</a><a class="child" data-page="tui" href="tui.html">The TUI, and making it yours</a></div>
 <a class="topic" data-page="changelog" href="changelog.html"><span>Changelog</span><em>Every release, and what it looks like</em></a>
-<div class="kids" data-of="changelog"><a class="child active" data-page="changelog-main" href="changelog-main.html">Current main branch</a><a class="child" data-page="changelog-0-3-7" href="changelog-0-3-7.html">v0.3.7</a><a class="child" data-page="changelog-0-3-6" href="changelog-0-3-6.html">v0.3.6</a><a class="child" data-page="changelog-0-3-5" href="changelog-0-3-5.html">v0.3.5</a><a class="child" data-page="changelog-0-3-4" href="changelog-0-3-4.html">v0.3.4</a><a class="child" data-page="changelog-0-3-3" href="changelog-0-3-3.html">v0.3.3</a><a class="child" data-page="changelog-0-3-2" href="changelog-0-3-2.html">v0.3.2</a><a class="child" data-page="changelog-0-3-1" href="changelog-0-3-1.html">v0.3.1</a><a class="child" data-page="changelog-0-3-0" href="changelog-0-3-0.html">v0.3.0</a><a class="child" data-page="changelog-0-2-5" href="changelog-0-2-5.html">v0.2.5</a><a class="child" data-page="changelog-0-2-4" href="changelog-0-2-4.html">v0.2.4</a><a class="child" data-page="changelog-0-2-3" href="changelog-0-2-3.html">v0.2.3</a><a class="child" data-page="changelog-0-2-2" href="changelog-0-2-2.html">v0.2.2</a><a class="child" data-page="changelog-0-2-1" href="changelog-0-2-1.html">v0.2.1</a><a class="child" data-page="changelog-0-2-0" href="changelog-0-2-0.html">v0.2.0</a></div>
+<div class="kids" data-of="changelog"><a class="child active" data-page="changelog-main" href="changelog-main.html">Current main branch</a><a class="child" data-page="changelog-0-3-8" href="changelog-0-3-8.html">v0.3.8</a><a class="child" data-page="changelog-0-3-7" href="changelog-0-3-7.html">v0.3.7</a><a class="child" data-page="changelog-0-3-6" href="changelog-0-3-6.html">v0.3.6</a><a class="child" data-page="changelog-0-3-5" href="changelog-0-3-5.html">v0.3.5</a><a class="child" data-page="changelog-0-3-4" href="changelog-0-3-4.html">v0.3.4</a><a class="child" data-page="changelog-0-3-3" href="changelog-0-3-3.html">v0.3.3</a><a class="child" data-page="changelog-0-3-2" href="changelog-0-3-2.html">v0.3.2</a><a class="child" data-page="changelog-0-3-1" href="changelog-0-3-1.html">v0.3.1</a><a class="child" data-page="changelog-0-3-0" href="changelog-0-3-0.html">v0.3.0</a><a class="child" data-page="changelog-0-2-5" href="changelog-0-2-5.html">v0.2.5</a><a class="child" data-page="changelog-0-2-4" href="changelog-0-2-4.html">v0.2.4</a><a class="child" data-page="changelog-0-2-3" href="changelog-0-2-3.html">v0.2.3</a><a class="child" data-page="changelog-0-2-2" href="changelog-0-2-2.html">v0.2.2</a><a class="child" data-page="changelog-0-2-1" href="changelog-0-2-1.html">v0.2.1</a><a class="child" data-page="changelog-0-2-0" href="changelog-0-2-0.html">v0.2.0</a></div>
 <a class="topic" data-page="about" href="about.html"><span>About</span><em>What it is, how it was built, and what it does not promise</em></a>
 <div class="kids" data-of="about" hidden><a class="child" data-page="compare" href="compare.html">How it compares</a><a class="child" data-page="verification" href="verification.html">Verification</a></div>
   </nav>
@@ -242,112 +242,7 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Added</h3>
-<ul>
-<li>
-<p><strong>The website has a page for the export loop</strong>: <a href="https://tsugliani.github.io/zcli-vsphere/website/uc-export.html">A VM out to an OVA, and back
-again</a> — what an export
-carries, what <code>--no-images</code> leaves behind and why emptying the drive is the half that is
-not obvious, and the catalogue on the other side. Both plans are captured from the lab.</p>
-</li>
-<li>
-<p><strong><code>vm export --no-images</code> leaves out what is mounted in a drive, and nothing else</strong> —
-the ISO in a CD-ROM, the image in a floppy. ovftool spells it
-<code>--noImageFiles</code> and govc spells it <code>-i=false</code>, which is its default; here the default is
-ovftool's — what the machine had is what the archive carries — and this is the opt-out.
-A golden image with an installer still in the drive was packing that installer into every
-export, and then into every VM deployed from it: one template in the lab was carrying a
-918 MB appliance OVA in its CD-ROM, materialised beside it as <code>_deviceImage-0.iso</code> on
-each import and packed back in on each export.</p>
-<ul>
-<li>It is more than skipping the download. A drive whose image is missing from the archive
-is exactly what the descriptor calls <code>vmware.cdrom.iso</code> with nothing to point at, and
-vCenter resolves that on import to the <em>source's</em> datastore path — the
-<code>_deviceImage-0.iso was not found</code> this release opens with. So the drive is emptied in
-the descriptor too, and the OVA comes out the shape an appliance one is: disk, <code>.ovf</code>,
-<code>.mf</code>, and a client-device drive.</li>
-<li><strong>NVRAM is never dropped, by this flag or any other.</strong> On a UEFI machine that file is
-the firmware state — boot entries, boot order, Secure Boot keys — and a VM that arrives
-without it does not boot. The rule is written the safe way round: the flag names the
-two suffixes it may leave out, so a disk, an NVRAM, or a file kind the code has never
-seen ends up in the archive rather than missing from it.</li>
-</ul>
-</li>
-<li>
-<p><strong><code>vm export</code> takes a template as well as a VM.</strong> A template on a vCenter is a
-<code>VirtualMachine</code> with a flag set — <code>ExportVm</code> works on one, and a golden image is what
-most people actually want an OVA <em>of</em>. <code>vm export latest</code> answered <em>no object named
-&quot;latest&quot;</em>, and offered the nearest VM name, while the template sat in the same folder.</p>
-<ul>
-<li>Which turned up a third kind of file the export had been dropping: a VM's <strong>NVRAM</strong>.
-It arrives on the lease beside the disks and the ISO, and the descriptor references it
-as <code>&lt;vmw:ExtraConfig vmw:key=&quot;nvram&quot; vmw:value=&quot;ovf:/file/file3&quot;/&gt;</code> — so an EFI VM
-exported before this release named a file the archive did not contain. Every device
-file the lease offers is transferred now, whatever kind it is.</li>
-</ul>
-</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li><strong>A vApp export wrote <code>capacity=&quot;0&quot;</code> for every disk but one.</strong> The single-VM fix did not
-cover the vApp case, because the lease names its files differently:
-<code>/vm-320/ParaVirtualSCSIController0:0</code> for a VM and
-<code>/resgroup-v368/vm-370/VirtualLsiLogicController0:0</code> for a member of a vApp. Reading the
-first segment gave <code>resgroup-v368</code> for every member, matched nothing, and fell back to the
-first member's disks — so the second one, which that member does not have, went out as
-zero. The moref is now looked for <strong>among the members</strong>, last segment first, which is
-right for either shape and for a vApp inside a vApp; a key that matches nothing falls back
-to position <em>and says so in the log</em> rather than quietly sizing a disk wrongly.
-<ul>
-<li>Found by the new live test on its first run — a two-member vApp built with <strong>different</strong>
-disk sizes, so a mapping that is off by one shows up as a swapped pair rather than as
-nothing at all.</li>
-</ul>
-</li>
-<li><strong>Mounting a share a host already has, under its own name, was reported as a failure.</strong>
-vCenter has two faults for it and only one was handled: <code>AlreadyExists</code> for <em>this share
-under another name</em>, which was answered with <code>already mounted</code>, and <code>DuplicateName</code> for
-<em>this name</em>, which fell through to the generic handler and came out as <em>The name 'NFS-05'
-already exists</em> on a host where nothing was wrong. Both now answer <code>already mounted</code> when
-the name belongs to the same server and path — and a name taken by a <strong>different</strong> share
-stays a failure, naming the share that has it, because being told your mount is fine when
-another one is there is worse than being told nothing.</li>
-<li><strong>A failed export no longer leaves a finished-looking OVA.</strong> The archive is opened before
-the first disk is read, so a transfer that died half way left <code>x.ova</code> on disk with a
-truncated archive inside — and <code>template add</code> on one says <em>this archive contains no .ovf
-descriptor</em>, which sends you looking at the wrong thing. What this run created is removed
-on the way out; an OVF <em>directory</em> is left alone, because it can hold files that were
-there first.</li>
-</ul>
-<h3>Testing</h3>
-<ul>
-<li><strong><code>vapp export</code> is proven against a real vCenter</strong>, which nothing had ever done: the live
-tier builds a vApp, puts two VMs with different-sized thin disks in it, exports it and
-reads the capacities back out of the descriptor.</li>
-<li><strong><code>vm net set</code> is proven against a real vCenter.</strong> <code>ops.set_network</code> carries a comment
-saying a backing object of the wrong <em>kind</em> is accepted by vCenter and then does nothing —
-the definition of a silent failure, and one no recorded estate can show. The live test
-moves a NIC between two portgroups and asserts what came back: the backing class, the
-portgroup key or device name inside it, and the network name read through the tool's own
-reader, which is what a listing would print.</li>
-<li><strong><code>datastore mount</code> and <code>datastore rm</code> run against real hosts</strong> for everything this lab
-can prove: the share read off an existing datastore, a share already mounted answered as
-such, the guard that refuses to remove a datastore with VMs on it and names them, and a
-path the NFS server denies — which fails per host, carries the server's own sentence and
-leaves no datastore behind. The one half not covered is a genuinely new mount: it needs an
-export the filer serves and vSphere has not mounted, and this lab has none. The test says
-so in its own docstring rather than implying coverage it does not have.</li>
-<li><strong><code>tests/test_transfer_faults.py</code></strong> — twelve cases for what the export and the import do
-when the transfer goes <em>wrong</em>, which a recorded estate cannot express: a lease that
-errors before a byte moves, a disk that fails mid-transfer, a descriptor vCenter will not
-write, an import spec it rejects, an upload the host answers 405 to, a source that stalls
-(with and without <code>--method auto</code>), a keepalive that has to stop, an abort that must not
-mask the failure that caused it, and a <code>file://</code> template that must never reach an HTTP
-client. What they assert is the part that decides whether an operator is left with a mess:
-the lease goes back, the fault text survives, and nothing half-written keeps a finished
-name.</li>
-</ul>
-</div>
+      <div class="relbody"><p>Nothing yet.</p></div>
     </details></div></main>
 </div>
 <script>window.__zcliBundle=false;</script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
