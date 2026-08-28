@@ -75,6 +75,38 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.10",
+        date="2026-08-28",
+        headline="Cutting a release changes four files on this website instead of ninety — "
+                 "the version and the navigation rail are chrome, and chrome belongs in the "
+                 "assets every page already loads.",
+        highlights=(
+            Case(
+                slug="rel-0310-chrome",
+                title="A diff that touches everything hides the change actually made",
+                prose="""Reported three times. The version was written into every page&#x27;s
+                masthead and the navigation rail into every page&#x27;s markup, so cutting a
+                release rewrote all ninety files by a line or two each — and the one change
+                that mattered was somewhere in the middle of that.<br><br>Both are
+                <em>chrome</em>: identical on every page, and nothing to do with what the
+                page says. The version now lives in <code>assets/site.css</code>, as the test
+                counts beside it already did, and the rail in <code>assets/nav.js</code>,
+                with the browser marking the active entry from <code>&lt;body
+                data-page&gt;</code>. Measured rather than claimed — bump the version, add a
+                changelog section, rebuild, compare hashes: four files, plus
+                <code>nav.js</code> when a page is added.""",
+                cli="template-list",
+                tui="template_catalog_pair",
+                keys="Ctrl+T",
+                command="zcli-vsphere template list",
+                note="Two guards keep it that way: one fails if a page writes the version "
+                     "into its markup, one if a page writes the rail into its markup. The "
+                     "single-file bundle still carries both inline — a published artifact "
+                     "cannot ask for a second file.",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.9",
         date="2026-08-28",
         headline="Snapshots can be taken and removed, and the guard on removing one is "
