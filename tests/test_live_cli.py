@@ -1239,6 +1239,21 @@ def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, 
             "the drive points at nothing, so the import will go looking for the source's "
             "own `_deviceImage-0.iso`")
 
+    if iso:
+        # And the same export with the image left behind, which is what somebody making an
+        # appliance OVA wants: the drive comes back a client device, so nothing on the
+        # import side goes looking for the source's copy.
+        bare = tmp_path / f"{name}-no-images.ova"
+        result, out = cli(monkeypatch, live_session,
+                          ["vm", "export", name, "-o", str(bare), "--no-images"])
+        assert result.exit_code == 0, out[-600:]
+        with tarfile.open(bare) as tar:
+            bare_members = tar.getnames()
+            bare_ovf = tar.extractfile(
+                next(m for m in bare_members if m.endswith(".ovf"))).read().decode()
+        assert not any(m.endswith(".iso") for m in bare_members), bare_members
+        assert "vmware.cdrom.remotepassthrough" in bare_ovf and "cdrom.iso" not in bare_ovf
+
     # ── 2 · catalogue it, the way `vm export` says to ────────────────────────
     # A catalog of this run's own, and the relative path the export prints: an entry that
     # only resolves from the directory it was typed in is one the sync cannot read.

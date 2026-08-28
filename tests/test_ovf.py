@@ -376,3 +376,79 @@ def test_an_export_carries_the_cd_rom_image_it_was_holding(tmp_path, monkeypatch
     written = [entry["name"] for entry in result["files"]]
     assert "zbox-export-test-file1.iso" in written
     assert written[0].endswith(".ovf") and written[-1].endswith(".mf")
+
+
+def test_an_export_can_leave_a_mounted_image_behind(tmp_path, monkeypatch):
+    """`--no-images`, which is ovftool's `--noImageFiles` and govc's `-i=false`.
+
+    The reason it is more than "do not download that one": a drive whose image is missing
+    from the archive is exactly what the descriptor calls `vmware.cdrom.iso` with nothing
+    to point at, and vCenter resolves *that* on import to the source's own datastore path
+    — the `_deviceImage-0.iso was not found` this whole story started with. So the drive is
+    emptied in the descriptor as well, and the OVA comes out the shape an appliance one is.
+
+    An NVRAM file is not an image and stays: it is what an EFI VM boots with, and naming it
+    without carrying it is the same broken archive in the other direction.
+    """
+    from types import SimpleNamespace
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import vapps
+
+    lease = SimpleNamespace(
+        info=SimpleNamespace(
+            totalDiskCapacityInKB=50 * 1024 * 1024,
+            deviceUrl=[
+                SimpleNamespace(disk=True, key="/vm-1/SCSIController0:0",
+                                targetId="disk-0.vmdk", fileSize=None,
+                                url="https://esxi/nfc/x/disk-0.vmdk"),
+                SimpleNamespace(disk=False, key="/vm-1/VirtualIDEController0:0",
+                                targetId=None, fileSize=921600,
+                                url="https://esxi/nfc/x/disk-1.iso"),
+                SimpleNamespace(disk=False, key="/vm-1/nvram", targetId=None,
+                                fileSize=8684, url="https://esxi/nfc/x/disk-2.nvram"),
+            ]),
+        HttpNfcLeaseComplete=lambda: None,
+        HttpNfcLeaseProgress=lambda _pct: None,
+    )
+    disk_device = vim.vm.device.VirtualDisk()
+    disk_device.capacityInBytes = 53687091200
+    entity = SimpleNamespace(
+        _moId="vm-1", name="appliance",
+        runtime=SimpleNamespace(powerState="poweredOff"),
+        config=SimpleNamespace(hardware=SimpleNamespace(device=[disk_device])),
+        ExportVm=lambda: lease,
+    )
+
+    # A descriptor of the shape `CreateDescriptor` returns for a VM with an ISO in the
+    # drive — the two words this option rewrites are in it.
+    descriptor = ("<Envelope><Item><rasd:ResourceSubType>vmware.cdrom.iso"
+                  "</rasd:ResourceSubType></Item></Envelope>")
+    handed: dict = {}
+
+    def create_descriptor(obj, cdp):
+        handed["files"] = list(cdp.ovfFiles)
+        return SimpleNamespace(error=None, ovfDescriptor=descriptor)
+
+    session = SimpleNamespace(content=SimpleNamespace(
+        ovfManager=SimpleNamespace(CreateDescriptor=create_descriptor)))
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch", lambda *_a, **_kw: (1024, "x"))
+
+    result = vapps.export(session, entity, tmp_path / "appliance.ova", images=False)
+
+    assert [f.path for f in handed["files"]] == ["appliance-disk-0.vmdk",
+                                                 "appliance-file2.nvram"], (
+        "the ISO is left out and the NVRAM is not")
+    assert result["images_left_out"] == 1
+
+    import tarfile
+
+    with tarfile.open(tmp_path / "appliance.ova") as tar:
+        members = tar.getnames()
+        written = tar.extractfile("appliance.ovf").read().decode()
+    assert not any(name.endswith(".iso") for name in members), members
+    assert "vmware.cdrom.remotepassthrough" in written and "cdrom.iso" not in written, (
+        "a drive still declared as holding an ISO sends the import looking for the "
+        "source's own copy of it")

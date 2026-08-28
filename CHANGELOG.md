@@ -44,6 +44,22 @@ if it is stale.
 
 ### Added
 
+- **`vm export --no-images` leaves a mounted ISO out of the archive.** ovftool spells it
+  `--noImageFiles` and govc spells it `-i=false`, which is its default; here the default is
+  ovftool's — what the machine had is what the archive carries — and this is the opt-out.
+  A golden image with an installer still in the drive was packing that installer into every
+  export, and then into every VM deployed from it: one template in the lab was carrying a
+  918 MB appliance OVA in its CD-ROM, materialised beside it as `_deviceImage-0.iso` on
+  each import and packed back in on each export.
+  - It is more than skipping the download. A drive whose image is missing from the archive
+    is exactly what the descriptor calls `vmware.cdrom.iso` with nothing to point at, and
+    vCenter resolves that on import to the *source&#x27;s* datastore path — the
+    `_deviceImage-0.iso was not found` this release opens with. So the drive is emptied in
+    the descriptor too, and the OVA comes out the shape an appliance one is: disk, `.ovf`,
+    `.mf`, and a client-device drive.
+  - An **NVRAM** file is not an image and is never dropped: it is what an EFI VM boots
+    with.
+
 - **`vm export` takes a template as well as a VM.** A template on a vCenter is a
   `VirtualMachine` with a flag set — `ExportVm` works on one, and a golden image is what
   most people actually want an OVA *of*. `vm export latest` answered *no object named

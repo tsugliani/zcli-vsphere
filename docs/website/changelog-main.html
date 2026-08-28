@@ -32,10 +32,30 @@
       <summary>Everything in Current main branch</summary>
       <div class="relbody"><h3>Added</h3>
 <ul>
-<li><strong><code>vm export</code> takes a template as well as a VM.</strong> A template on a vCenter is a
+<li>
+<p><strong><code>vm export --no-images</code> leaves a mounted ISO out of the archive.</strong> ovftool spells it
+<code>--noImageFiles</code> and govc spells it <code>-i=false</code>, which is its default; here the default is
+ovftool's — what the machine had is what the archive carries — and this is the opt-out.
+A golden image with an installer still in the drive was packing that installer into every
+export, and then into every VM deployed from it: one template in the lab was carrying a
+918 MB appliance OVA in its CD-ROM, materialised beside it as <code>_deviceImage-0.iso</code> on
+each import and packed back in on each export.</p>
+<ul>
+<li>It is more than skipping the download. A drive whose image is missing from the archive
+is exactly what the descriptor calls <code>vmware.cdrom.iso</code> with nothing to point at, and
+vCenter resolves that on import to the <em>source's</em> datastore path — the
+<code>_deviceImage-0.iso was not found</code> this release opens with. So the drive is emptied in
+the descriptor too, and the OVA comes out the shape an appliance one is: disk, <code>.ovf</code>,
+<code>.mf</code>, and a client-device drive.</li>
+<li>An <strong>NVRAM</strong> file is not an image and is never dropped: it is what an EFI VM boots
+with.</li>
+</ul>
+</li>
+<li>
+<p><strong><code>vm export</code> takes a template as well as a VM.</strong> A template on a vCenter is a
 <code>VirtualMachine</code> with a flag set — <code>ExportVm</code> works on one, and a golden image is what
 most people actually want an OVA <em>of</em>. <code>vm export latest</code> answered <em>no object named
-&quot;latest&quot;</em>, and offered the nearest VM name, while the template sat in the same folder.
+&quot;latest&quot;</em>, and offered the nearest VM name, while the template sat in the same folder.</p>
 <ul>
 <li>Which turned up a third kind of file the export had been dropping: a VM's <strong>NVRAM</strong>.
 It arrives on the lease beside the disks and the ISO, and the descriptor references it

@@ -388,6 +388,9 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             output: Path = typer.Option(..., "-o", "--output",
                                         help="FILE.ova, or a directory for OVF."),
             fmt: str = typer.Option(None, "--format", help="ova or ovf."),
+            no_images: bool = typer.Option(
+                False, "--no-images",
+                help="Leave mounted ISOs out; the drive comes back empty."),
             shutdown: bool = typer.Option(False, "--shutdown", help="Power off first."),
             restore_power: bool = typer.Option(False, "--restore-power",
                                                help="Power back on afterwards."),
@@ -426,6 +429,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                         "name": row.get("name"), "moref": row.get("moref"),
                         "format": fmt or ("ovf" if output.suffix.lower() != ".ova" else "ova"),
                         "output": str(output),
+                        "images": not no_images,
                         "would_shut_down": list(running) if shutdown else []}
                 if state.as_json:
                     render.print_json(plan)
@@ -434,6 +438,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                                   (0, 0, 1, 2)))
                 fields = (("format", plan["format"]),
                           ("output", plan["output"]),
+                          ("mounted images", "packed" if plan["images"] else "left out"),
                           ("shutdown first", ", ".join(running) if shutdown else "—"))
                 width = render.pad_column([label for label, _ in fields], minimum=8)
                 for label, value in fields:
@@ -466,11 +471,17 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                     )
 
                 result = vapps.export(
-                    session, entity, output, is_vapp=is_vapp, fmt=fmt, on_progress=update
+                    session, entity, output, is_vapp=is_vapp, fmt=fmt,
+                    images=not no_images, on_progress=update
                 )
 
             for item in result["files"]:
                 render.step(out, "wrote", item["name"], human_bytes(item["bytes"]))
+            if result.get("images_left_out"):
+                # Named, because the archive is smaller than the machine and a reader
+                # should not have to compare file lists to find that out.
+                render.step(out, "skipped", f"{result['images_left_out']} mounted image(s)",
+                            "--no-images · the drive is empty in the descriptor")
             render.step(out, "manifest", "SHA-256 per file", "verifies on re-import")
 
             if restore_power and stopped:

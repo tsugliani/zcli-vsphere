@@ -298,6 +298,19 @@ def export_guard(session, entity, *, is_vapp: bool) -> list[str]:
     return [entity.name] if entity.runtime.powerState == POWER_ON else []
 
 
+# What counts as an image in a drive rather than as part of the machine. `.nvram` is
+# deliberately not here: it is a device file like the others, it is what an EFI VM boots
+# with, and an OVA that names it without carrying it is broken in the same way one that
+# names an ISO it does not carry is.
+IMAGE_SUFFIXES = (".iso", ".img")
+
+
+def _is_image(device) -> bool:
+    """A file mounted *in* a drive, from the URL the lease gives it."""
+    return (not device.disk
+            and Path(urlparse(device.url).path).suffix.lower() in IMAGE_SUFFIXES)
+
+
 def export(
     session,
     entity,
@@ -305,6 +318,7 @@ def export(
     *,
     is_vapp: bool = False,
     fmt: str | None = None,
+    images: bool = True,
     on_progress: Callable[[ExportProgress], None] | None = None,
 ) -> dict:
     """Export to a single ``.ova`` or an OVF directory.
@@ -312,6 +326,13 @@ def export(
     The form is inferred from ``destination``: a path ending ``.ova`` produces one tar, a
     directory produces ``.ovf`` + disks + ``.mf``. A manifest with SHA-256 per file is
     always written so the artefact verifies on re-import.
+
+    ``images=False`` leaves a mounted ISO out and empties the drive that held it — ovftool
+    spells it ``--noImageFiles`` and govc spells it ``-i=false``, which is its default. It
+    is *not* simply skipping the download: a drive whose image is missing from the archive
+    is what the descriptor calls `vmware.cdrom.iso` with nothing to point at, and vCenter
+    resolves that on import to the source's own datastore path. So the drive comes back
+    as a client device, which is what an appliance OVA ships with anyway.
     """
     import hashlib
 
@@ -362,7 +383,14 @@ def export(
             # Sizes first, in transfer order: the descriptor must record what each stream
             # actually produced, which is only known once it has finished.
             transferred: list[tuple[object, str, int]] = []
+            skipped_images = 0
             for index, device in enumerate(info.deviceUrl):
+                if not images and _is_image(device):
+                    # Not fetched, not declared, and the drive is emptied below. Counted,
+                    # because "918 MB smaller than you asked for" is a thing the result
+                    # should be able to say.
+                    skipped_images += 1
+                    continue
                 if device.disk:
                     filename = f"{name}-{Path(device.targetId or device.key).name}"
                     if not filename.endswith(".vmdk"):
@@ -401,7 +429,7 @@ def export(
                     "CreateDescriptor failed",
                     detail="; ".join(getattr(e, "msg", str(e)) for e in descriptor.error),
                 )
-            ovf_bytes = descriptor.ovfDescriptor.encode()
+            ovf_bytes = _empty_drives(descriptor.ovfDescriptor, skipped_images).encode()
             digest = hashlib.sha256(ovf_bytes).hexdigest()
             _write(f"{name}.ovf", ovf_bytes, destination, tar)
             written.insert(0, (f"{name}.ovf", len(ovf_bytes), digest))
@@ -425,7 +453,24 @@ def export(
         "path": str(destination),
         "files": [{"name": f, "bytes": s} for f, s, _ in written],
         "bytes": sum(s for _f, s, _d in written),
+        "images_left_out": skipped_images,
     }
+
+
+def _empty_drives(xml: str, skipped: int) -> str:
+    """Say the drives are empty, for an export that left their images behind.
+
+    Two words, and they are the whole difference between an OVA that imports and one that
+    does not. `CreateDescriptor` describes the machine it was given, so a VM with an ISO
+    mounted comes out as `vmware.cdrom.iso` whether or not the file is in the archive —
+    and an image the archive does not carry is the fault this option exists beside.
+    `remotepassthrough` is a client device: no file, nothing for an import to resolve, and
+    what an appliance OVA ships with.
+    """
+    if not skipped:
+        return xml
+    return (xml.replace("vmware.cdrom.iso", "vmware.cdrom.remotepassthrough")
+               .replace("vmware.floppy.image", "vmware.floppy.remotedevice"))
 
 
 def _fetch(session, lease, url, filename, destination, tar, progress, on_progress):
