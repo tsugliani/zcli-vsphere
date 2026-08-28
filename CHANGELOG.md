@@ -68,6 +68,12 @@ if it is stale.
   typed is refused when it is *saved* rather than at 3am. `template unsync` runs as a
   command at the end of the export round trip, where the teardown used to destroy the
   object directly.
+- **`vm net set` is driven as the command, not only as the library call.** The live test
+  moved a NIC through `ops.set_network`, and that is a different claim: the argument
+  parsing, the name resolution and the backing chosen from the target's type all sit
+  between what somebody types and what the library does. It runs `vm net add`, `vm net
+  list` and `vm net set` now, and checks that a portgroup this vCenter does not have is a
+  refusal rather than a reconfigure.
 - The six that remain are named and reasoned: five `host service`/`maintenance` verbs that
   act on a machine the suite does not own, and `vm snapshot info`, which needs a snapshot
   this tool deliberately cannot take.

@@ -1471,3 +1471,61 @@ def test_guest_info_says_what_tools_is_doing(monkeypatch, live_session, scratch_
     result, out = cli(monkeypatch, live_session, ["vm", "guest", "info", scratch_vm.name])
     assert result.exit_code == OK, out[-400:]
     assert "tools" in out.lower(), out[-400:]
+
+
+@mutating
+def test_a_nic_moves_between_networks_through_the_command(monkeypatch, live_session,
+                                                          scratch_vm):
+    """`vm net set`, driven as the command rather than through `ops.set_network`.
+
+    The library half is proven in `tests/test_live.py`, and that is not the same claim: the
+    argument parsing, the name resolution and the backing chosen from the *target's* type
+    all sit between what an operator types and what the library does. `ops.set_network`
+    carries a comment saying a backing of the wrong kind is accepted by vCenter and then
+    does nothing — so what this asserts is what came back, not what was printed.
+
+    `vm net add` and `vm net list` come along, because a NIC has to exist before it can be
+    moved and the listing is how anybody checks it landed.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory, ops
+
+    networks = [row for row in inventory.rows_for(live_session, "pg")
+                if row.get("name") and not row.get("_uplink")]
+    if len(networks) < 2:
+        pytest.skip("this lab has fewer than two portgroups to move between")
+    first, second = networks[0], networks[1]
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "net", "add", scratch_vm.name, "--network", first["name"]])
+    assert result.exit_code == OK, out[-400:]
+
+    listed = payload(monkeypatch, live_session, ["vm", "net", "list", scratch_vm.name])
+    assert listed and listed[0]["network"] == first["name"], listed
+    label = listed[0].get("nic") or listed[0].get("name")
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "net", "set", scratch_vm.name, "--nic", label,
+                       "--network", second["name"]])
+    assert result.exit_code == OK, out[-400:]
+
+    device = ops.find_nic(scratch_vm, label)
+    if isinstance(second["obj"], vim.dvs.DistributedVirtualPortgroup):
+        assert isinstance(
+            device.backing,
+            vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo)
+        assert device.backing.port.portgroupKey == second["obj"].key
+    else:
+        assert device.backing.deviceName == second["name"]
+    assert ops.network_name(live_session, device) == second["name"]
+
+    # And a network this vCenter does not have is a refusal, not a reconfigure.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "net", "set", scratch_vm.name, "--nic", label,
+                       "--network", "no-such-portgroup"])
+    assert result.exit_code != OK
+    assert ops.network_name(live_session, ops.find_nic(scratch_vm, label)) == second["name"]
+
+    # The NIC stays: `scratch_vm` is module-scoped and the next test to want one finds it
+    # already there, which is the same shape the fixture hands on for everything else.
