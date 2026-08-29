@@ -53,24 +53,13 @@ def test_every_recorded_payload_is_current():
 # named here still fails, every entry has to be observed or it fails too — a list that
 # outlives the change it describes is a hole — and each one belongs in the changelog's
 # Breaking section on the same commit.
-BREAKING: dict[str, str] = {
-    # The `ovf-properties` section is keyed by the VM's *own* property names, so its keys
-    # move with the estate rather than with the code — zbox-35 in the re-recorded lab no
-    # longer carries the five guestinfo.* properties it carried at 0.3.11. Declared rather
-    # than special-cased, because a script reading one of these still breaks and deserves
-    # the Breaking line; whether estate-keyed maps should be exempt from the key guard is
-    # a decision to take deliberately, not a side effect of a lab that moved.
-    "vm-info:sections.ovf-properties.guestinfo.dns":
-        "estate data: zbox-35 no longer carries this OVF property",
-    "vm-info:sections.ovf-properties.guestinfo.gateway":
-        "estate data: zbox-35 no longer carries this OVF property",
-    "vm-info:sections.ovf-properties.guestinfo.hostname":
-        "estate data: zbox-35 no longer carries this OVF property",
-    "vm-info:sections.ovf-properties.guestinfo.ipaddress":
-        "estate data: zbox-35 no longer carries this OVF property",
-    "vm-info:sections.ovf-properties.guestinfo.password":
-        "estate data: zbox-35 no longer carries this OVF property",
-}
+# Empty between releases: the five `vm-info:sections.ovf-properties.guestinfo.*` breaks
+# that lived here described zbox-35 shedding those OVF properties across 0.3.11→0.3.13, and
+# went stale the moment v0.3.13 became the baseline — the payload no longer breaks that way
+# against it. They stay in the changelog's Breaking section as the record; the guard below
+# is what re-fills this dict, one declared break at a time, the next time a key is meant to
+# move.
+BREAKING: dict[str, str] = {}
 
 
 def test_every_declared_break_is_a_break_that_happened():

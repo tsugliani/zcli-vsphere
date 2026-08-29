@@ -1528,7 +1528,14 @@ class PaletteScreen(ModalScreen[dict]):
                     # chopped mid-bar by this field. The palette states its own width.
                     if column.grow:
                         objects.set_bar_cells(PALETTE_BAR)
-                    body.append(f"{column.get(row):<17.16}", style=theme.MUTED)
+                        cell = PALETTE_BAR + objects.USAGE_SUFFIX
+                    else:
+                        # Each column to its own declared width, not one shared 16: forcing
+                        # GUEST (20) into 16 dropped "Debian GNU/Linux 12" to "Debian
+                        # GNU/Linux" and left the next column's CPU count reading as its
+                        # version — "Debian GNU/Linux 2".
+                        cell = column.width
+                    body.append(f"{column.get(row):<{cell + 1}.{cell}}", style=theme.MUTED)
                 body.append("\n")
                 line += 1
                 index += 1
