@@ -85,6 +85,9 @@ def contents(session, row: dict) -> Contents:
     found = Contents()
     if not wanted:
         return found
+    # One batched read for everything the loop asks for; free when a listing already
+    # primed, and one call instead of one per type when a folder is asked about cold.
+    inventory.prime(session, tuple(inventory.TYPES))
     for tag in inventory.TYPES:
         if tag == "vc":
             continue

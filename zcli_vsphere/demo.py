@@ -1409,6 +1409,15 @@ class DemoSession:
             return 0
         return 1000 * (1 + sum(ord(c) for c in self.env.name) % 9)
 
+    def collect_many(self, wants) -> dict:
+        """The batched spelling of `collect`, one want at a time against the recording.
+
+        `prime` never reaches this — `cached` answers first on a fixture — so what it
+        serves is the contract: the same method surface the real session offers, with
+        `collect`'s own refusal for anything that should be going through ``ROWS``.
+        """
+        return {want: self.collect(want[0], want[1]) for want in wants}
+
     def collect(self, _vim_type, props, *_args, **_kw) -> list[dict]:
         """The unscoped collector, for the one caller that needs every VM's hardware.
 

@@ -244,6 +244,15 @@ def prime(session, tags) -> None:
     """
     from concurrent.futures import ThreadPoolExecutor
 
+    # A session with no SOAP endpoint has nothing to batch: its rows are built from a
+    # recording or a fixture table, not collected, and `rows_for` builds them per tag
+    # the way that session intends. Asking its collector would be asking the one method
+    # such a session keeps deliberately loud. Absent means no: only the real `Session`
+    # declares the wire, and a test's five-line stand-in should not have to know that
+    # priming exists to stay out of its way.
+    if not getattr(session, "supports_updates", False):
+        return
+
     # The synthetic types are built rather than collected — the vCenter from the session,
     # a standard vSwitch from every host's network config — so there is no collector call
     # to overlap. Priming one anyway asked vSphere for `vim.HostSystem` and finished the
@@ -268,11 +277,18 @@ def prime(session, tags) -> None:
     with telemetry.span("inventory.prime") as here:
         here.items = len(wanted)
         raw: dict = {}
-        # Five, not one per type: the SOAP stub pools its connections, and a vCenter is a
-        # shared service that another operator is also using.
-        with ThreadPoolExecutor(max_workers=5, thread_name_prefix="prime") as pool:
-            for call, rows in pool.map(fetch, list(by_call.items())):
-                raw[call[0]] = rows
+        if hasattr(session, "collect_many"):
+            # One multi-type view, one RetrievePropertiesEx. The thread pool this
+            # replaces overlapped nine calls that had nothing to say to each other —
+            # true, and still nine round trips; the collector takes a property spec per
+            # type against one view, so the honest number is one.
+            raw = session.collect_many(list(by_call))
+        else:
+            # A fixture session answers `cached()` before this runs; anything else that
+            # lacks the batched read still gets the overlapped calls.
+            with ThreadPoolExecutor(max_workers=5, thread_name_prefix="prime") as pool:
+                for call, rows in pool.map(fetch, list(by_call.items())):
+                    raw[call[0]] = rows
 
         for (key, tags_for_call) in by_call.items():
             rows = raw.get(key)
@@ -317,7 +333,13 @@ def vcenter_row(session) -> dict:
 
 
 def all_rows(session, tags=None) -> list[dict]:
-    """Rows across several types, for search and ``ls``."""
+    """Rows across several types, for search and ``ls``.
+
+    Primed first: this is the cold path under `resolve` and every tree listing, and it
+    walked the types one collector call at a time — `related` paid its whole 40-round-trip
+    bill here, before the function that carries its name ever ran.
+    """
+    prime(session, tuple(tags or TYPES))
     out: list[dict] = []
     for tag in tags or TYPES:
         out.extend(rows_for(session, tag))
@@ -558,6 +580,10 @@ def search(session, query: str, tags=None) -> dict[str, list[dict]]:
     """Group live results by type. Grouping is the point: a query that hits seven kinds
     of object should show all seven, not bury the network under six VMs."""
     query = query.strip().lower()
+    # Everything the loop below will ask for, fetched as one batched read first — a
+    # search that walked the types one `collect` at a time was 23 collector calls for
+    # one query, and every one of them had the same nothing to say to the others.
+    prime(session, tuple(tags or TYPES))
     grouped: dict[str, list[dict]] = {}
     for tag in tags or TYPES:
         hits = []

@@ -87,6 +87,11 @@ class FixtureSession:
     def collect(self, _vim_type=None, props=(), *_args, **_kw) -> list[dict]:
         raise NotImplementedError(f"the fixture has no collector for {props}")
 
+    def collect_many(self, wants) -> dict:
+        # The batched spelling of `collect`, and the same honest answer: a caller that
+        # reaches the collector against this fixture is a caller `cached` should serve.
+        return {want: self.collect(want[0], want[1]) for want in wants}
+
     def collect_for(self, objs, _props) -> dict[str, dict]:
         return {getattr(obj, "_moId", ""): {} for obj in objs}
 

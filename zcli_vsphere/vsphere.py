@@ -372,7 +372,12 @@ class Session:
         cannot survive is its session, which is why `relogin` clears the cache and
         `renew` exists for the one caller that finds a corpse before `relogin` ran.
         """
-        key = (moid(root) if root is not None else "", vim_type.__name__, recursive)
+        return self._multi_view_for(root, (vim_type,), recursive, renew=renew)
+
+    def _multi_view_for(self, root, vim_types: tuple[type, ...], recursive: bool,
+                        *, renew: bool = False):
+        key = (moid(root) if root is not None else "",
+               tuple(t.__name__ for t in vim_types), recursive)
         with self._view_lock:
             if renew:
                 self._views.pop(key, None)
@@ -380,11 +385,101 @@ class Session:
             if view is None:
                 view = self.retrying(
                     lambda: self.content.viewManager.CreateContainerView(
-                        root or self.content.rootFolder, [vim_type], recursive
+                        root or self.content.rootFolder, list(vim_types), recursive
                     )
                 )
                 self._views[key] = view
         return view
+
+    def collect_many(
+        self, wants: list[tuple[type, tuple[str, ...]]]
+    ) -> dict[tuple[type, tuple[str, ...]], list[dict]]:
+        """Several types' worth of `collect`, in one round trip.
+
+        `prime` used to overlap nine collector calls on a thread pool because they had
+        nothing to say to each other — but the collector itself takes several property
+        specs against one multi-type view, so the honest fix is not nine overlapped
+        calls, it is one call. One view over the union of types (kept for the session
+        like every other view), one `RetrievePropertiesEx` with a spec per type, and the
+        rows dealt back out by which want's type each object answers to.
+
+        Wants whose types collide (one a subclass of another, or the same type twice
+        with different properties) fall back to plain `collect`, because the collector
+        would answer with the union of their properties and nothing here could deal a
+        row's keys back apart.
+        """
+        if not wants:
+            return {}
+        batched: list[tuple[type, tuple[str, ...]]] = []
+        aside: list[tuple[type, tuple[str, ...]]] = []
+        for want in wants:
+            claimed = [b for b in batched
+                       if issubclass(want[0], b[0]) or issubclass(b[0], want[0])]
+            (aside if claimed else batched).append(want)
+
+        out: dict[tuple[type, tuple[str, ...]], list[dict]] = {}
+        for want in aside:
+            out[want] = self.collect(want[0], want[1])
+        if not batched:
+            return out
+        if len(batched) == 1:
+            out[batched[0]] = self.collect(batched[0][0], batched[0][1])
+            return out
+
+        types = tuple(sorted((w[0] for w in batched), key=lambda t: t.__name__))
+        log.trace(f"collect_many: {', '.join(t.__name__ for t in types)}")
+
+        def read(view) -> dict:
+            traversal = vmodl.query.PropertyCollector.TraversalSpec(
+                name="view", path="view", skip=False, type=vim.view.ContainerView
+            )
+            obj_spec = vmodl.query.PropertyCollector.ObjectSpec(
+                obj=view, skip=True, selectSet=[traversal]
+            )
+            filter_spec = vmodl.query.PropertyCollector.FilterSpec(
+                objectSet=[obj_spec],
+                propSet=[vmodl.query.PropertyCollector.PropertySpec(
+                    type=want_type, all=False, pathSet=list(props))
+                    for want_type, props in batched],
+            )
+            options = vmodl.query.PropertyCollector.RetrieveOptions()
+
+            dealt: dict = {want: [] for want in batched}
+            result = self.content.propertyCollector.RetrievePropertiesEx(
+                [filter_spec], options)
+            while result is not None:
+                for obj_content in result.objects:
+                    # The most specific want the object answers to: a StoragePod is a
+                    # Folder as well, and belongs to whoever asked more precisely.
+                    owners = [w for w in batched if isinstance(obj_content.obj, w[0])]
+                    if not owners:
+                        continue
+                    owner = max(owners, key=lambda w: len(w[0].__mro__))
+                    row = {"obj": obj_content.obj, "moref": moid(obj_content.obj)}
+                    for prop in obj_content.propSet or ():
+                        row[prop.name] = prop.val
+                    dealt[owner].append(row)
+                if not result.token:
+                    break
+                result = self.content.propertyCollector.ContinueRetrievePropertiesEx(
+                    result.token)
+            return dealt
+
+        try:
+            try:
+                dealt = read(self._multi_view_for(None, types, True))
+            except vmodl.fault.ManagedObjectNotFound:
+                dealt = read(self._multi_view_for(None, types, True, renew=True))
+        except vmodl.MethodFault as exc:
+            raise TaskFailed(
+                "collecting the inventory failed",
+                detail=getattr(exc, "msg", str(exc)),
+            ) from exc
+        for want, rows in dealt.items():
+            log.debug(f"collect_many {want[0].__name__} props={len(want[1])} "
+                      f"rows={len(rows)}")
+        out.update(dealt)
+        return out
 
     def prefetch(self, obj, props: tuple[str, ...] = ()):
         """A managed object that reads each property once, seeded in a single call.

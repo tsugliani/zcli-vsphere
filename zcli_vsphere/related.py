@@ -117,6 +117,12 @@ def related(session, row: dict) -> list[tuple[str, list[dict]]]:
     Groups rather than one flat list, because "which datastore" and "which network" are
     different questions and a mixed list of twenty rows answers neither quickly.
     """
+    from . import inventory
+
+    # The walk below reads whole types in every direction; one batched read up front is
+    # the difference between one collector call and one per direction per type.
+    inventory.prime(session, tuple(inventory.TYPES))
+
     me = row["moref"]
     tag = row.get("tag", "")
     found: dict[str, dict] = {}
