@@ -904,7 +904,7 @@ def _esxcli_browse(state, session, host_row, path: list[str]) -> None:
 # Fields an esxcli record tends to be identified by, best first. Used as the heading of a
 # per-record block, the way `storage core device list` leads each device with its id.
 _ESXCLI_ID_FIELDS = ("Device", "UID", "Name", "Adapter", "HBAName", "Key", "Interface",
-                     "VMKernelName", "Module", "Path", "Namespace")
+                     "VMKernelName", "Module", "Path", "Namespace", "Id", "Slot")
 
 
 def _esxcli_print(out, data, *, indent: int) -> None:

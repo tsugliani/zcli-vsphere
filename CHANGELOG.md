@@ -56,7 +56,10 @@ if it is stale.
   host's command tree, so a command can be found without knowing it in advance. Output
   follows what fits: a narrow `list` is a table, but a wide one — `storage core device
   list` is forty-four fields — is laid out as a block per record, each led by its id, so
-  nothing is truncated, which is the choice esxcli itself makes. The
+  nothing is truncated, which is the choice esxcli itself makes. When a command fails, the
+  reason shown is the one the host's own esxcli prints — "No BMC Device found", "must be
+  specified by --volume-label" — read from the fault detail rather than the unlocalised
+  `EsxCLI.CLIFault.summary` key vCenter puts in its place. The
   reflection types this pyVmomi wheel does not ship are registered at first use and pinned
   by a live test, and the call is absent from the `--json` and call-budget recordings for
   the reason `host ssh` is — it is a live round trip the recorded estate cannot replay.

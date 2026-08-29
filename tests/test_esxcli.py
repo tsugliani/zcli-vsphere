@@ -165,10 +165,24 @@ def test_run_escapes_a_value_that_carries_xml():
 
 
 def test_a_host_side_fault_becomes_an_esxcli_error():
-    mme = _FakeMME(fault=types.SimpleNamespace(faultMsg="module not found"))
+    mme = _FakeMME(fault=types.SimpleNamespace(faultMsg="module not found", faultDetail=None))
     with pytest.raises(EsxcliError) as caught:
         esxcli.run(_FakeSession(), _FakeHost(mme), ["system", "module"], "get", [])
     assert "module not found" in (caught.value.detail or "")
+
+
+def test_the_fault_reason_is_read_from_the_faultdetail_not_the_useless_key():
+    # `faultMsg` is always the unlocalised `EsxCLI.CLIFault.summary`; the sentence the host
+    # actually gave — the one its own esxcli prints — is an errMsg inside faultDetail.
+    detail = ('<obj xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+              '<fault xsi:type="VimEsxCLICLIFault">'
+              '<errMsg>No BMC Device found</errMsg></fault>'
+              '<localizedMessage>EsxCLI.CLIFault.summary</localizedMessage></obj>')
+    fault = types.SimpleNamespace(faultMsg="EsxCLI.CLIFault.summary", faultDetail=detail)
+    assert esxcli._fault_message(fault) == "No BMC Device found"
+    # With no errMsg to find, the key is the only thing there is.
+    bare = types.SimpleNamespace(faultMsg="a plain reason", faultDetail=None)
+    assert esxcli._fault_message(bare) == "a plain reason"
 
 
 def test_a_refused_call_becomes_an_esxcli_error():

@@ -240,8 +240,27 @@ def run(session, host, namespace: list[str], verb: str,
 
     if result.fault:
         raise EsxcliError(f"esxcli {' '.join([*namespace, verb])} failed on the host",
-                          detail=result.fault.faultMsg or "the host reported a fault")
+                          detail=_fault_message(result.fault))
     return parse_response(result.response or "")
+
+
+def _fault_message(fault) -> str:
+    """The sentence the host actually gave, out of an esxcli fault.
+
+    ``faultMsg`` is always the unlocalised key ``EsxCLI.CLIFault.summary`` — useless to an
+    operator. The real reason — "No BMC Device found", "must be specified by --volume-label"
+    — is an ``errMsg`` inside the ``faultDetail`` XML, which is exactly what the host's own
+    esxcli prints. Read that; fall back to the key only if it is not there.
+    """
+    detail = getattr(fault, "faultDetail", None)
+    if detail:
+        try:
+            for element in ET.fromstring(detail).iter():
+                if element.tag.rsplit("}", 1)[-1] == "errMsg" and (element.text or "").strip():
+                    return element.text.strip()
+        except ET.ParseError:
+            pass
+    return getattr(fault, "faultMsg", None) or "the host reported a fault"
 
 
 # ── parsing the XML result (pure) ────────────────────────────────────────────
