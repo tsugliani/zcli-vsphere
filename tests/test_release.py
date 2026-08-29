@@ -12,7 +12,7 @@
    the section, `.github/workflows/release.yml` runs it when a tag is pushed, and the tests
    here fail if a tag exists that the changelog never described.
 
-3. **The agent skill describes the tool that exists.** `.claude/skills/zcli-vsphere/`
+3. **The agent skill describes the tool that exists.** `SKILL.md` at the repository root
    is generated from the command tree by `tools/agent_skill.py`, for the same reason the
    README's command table is: by 0.2.5 sixteen commands in that hand-written table did not
    exist. A person who types a renamed command gets an error and moves on; an agent that

@@ -28,7 +28,7 @@ weaken one always arrives mid-task, framed as a small simplification:
   `ZCLI_NO_SVG_DRIFT=1` exists for that and is honest about it.
 - Release notes are **read from** `CHANGELOG.md`. Never write them a second time, and never
   let publishing create a tag.
-- The agent skill is **generated**. Never hand-edit `.claude/skills/zcli-vsphere/SKILL.md`;
+- The agent skill is **generated**. Never hand-edit `SKILL.md` at the repository root;
   change `tools/agent_skill.py` and re-run it.
 - The `--json` payloads in `tests/__json__/` are **recorded**, not written. Change what a
   command prints and `tools/json_shots.py` rewrites them; the diff is the review. A key

@@ -26,7 +26,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / ".claude/skills/zcli-vsphere/SKILL.md"
+# At the repository root, beside AGENTS.md, not under `.claude/`: the two are a pair —
+# AGENTS.md for an agent working *on* this repo, SKILL.md for one *using* the CLI — and a
+# skill that helps any agent drive the tool has no business hidden in one vendor's folder.
+SKILL = ROOT / "SKILL.md"
 
 # Commands that only read. Everything absent from this set is treated as a change, which
 # is the safe direction to be wrong in: a new read-only command misfiled as a mutation

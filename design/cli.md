@@ -245,7 +245,7 @@ command lines under a sentence ending in a colon. `--help` on any command, and t
 text on the website's reference page and in the agent skill, because all three read the
 docstring.
 
-**Displayed** — `-h` / `--help`, and generated into `docs/` and `.claude/skills/`.
+**Displayed** — `-h` / `--help`, and generated into `docs/` and `SKILL.md`.
 
 **Constraints** —
 
