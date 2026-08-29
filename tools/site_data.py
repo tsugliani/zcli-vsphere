@@ -140,10 +140,10 @@ RELEASES: tuple[Release, ...] = (
                 <code>ls</code> the same, <code>vm info</code> <strong>38 → 16</strong>,
                 every listing roughly halved — with the payloads, the pictures and the
                 recorded budgets byte-identical at every step.""",
-                cli="find",
+                cli="find-ip",
                 tui="palette_finds_an_ip_address",
                 keys="Ctrl+K",
-                command="zcli-vsphere find cloud",
+                command="zcli-vsphere find 10.60.59.35",
                 note="What keeps it this way: every test run now compares each command's "
                      "recorded question count with the last release, beside the screenshot "
                      "and payload drift — and a command that quietly starts asking more "
@@ -1309,20 +1309,23 @@ RELEASES: tuple[Release, ...] = (
 # the settings pane is not a command — the entry says so with an empty string rather than
 # being left out, so the guard can tell "nothing to show" from "nobody looked".
 PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
-    "find-explorer": ("explorer_hosts_and_clusters", "ls", "zcli-vsphere ls /"),
+    # The explorer draws a tree, so the command beside it draws one too — `ls / --tree`,
+    # not the flat `ls /` that used to sit here against the same picture.
+    "find-explorer": ("explorer_hosts_and_clusters", "ls-tree", "zcli-vsphere ls / --tree"),
     "find-lenses": ("explorer_storage", "ds-list", "zcli-vsphere datastore list"),
     "find-lists": ("network_list", "net-list", "zcli-vsphere network list"),
     "find-palette": ("palette_groups_every_type", "find", "zcli-vsphere find zbox"),
-    # The capture is a name search; the page is about addresses. Retaking it needs the
-    # lab, which was unreachable when this was written — so the page states what the
-    # picture actually shows, and the prose above it carries the address example.
-    "find-address": ("palette_finds_an_ip_address", "find", "zcli-vsphere find zbox"),
+    # Both halves search the same address now — the palette and `find`, the IP off a
+    # firewall log — rather than a picture of an IP search beside a capture of a name one.
+    "find-address": ("palette_finds_an_ip_address", "find-ip", "zcli-vsphere find 10.60.59.35"),
     "find-nothing": ("palette_no_matches", "refused",
                      "zcli-vsphere vm info zbox-35 --section nope"),
     "find-advanced": ("search_view_options", "find-fields",
                       'zcli-vsphere find esxi --type h --fields "name,ver,cpu,mem"'),
-    "find-across": ("explorer_with_two_vcenters", "find-all-envs",
-                    "zcli-vsphere --all-envs find zbox"),
+    # The same address asked of every vCenter, both surfaces: the palette grouping the
+    # answer by environment, and `--all-envs find` doing the same on the command line.
+    "find-across": ("palette_finds_across_two_vcenters", "find-ip-all",
+                    "zcli-vsphere --all-envs find 10.60.59.35"),
     # The index the page above reads from, and what refreshing every one of them prints.
     "find-index": ("palette_groups_every_type", "index", "zcli-vsphere index list"),
     "find-cli": ("search_pane", "find-sections",
@@ -2470,10 +2473,10 @@ ABOUT_PAGES: tuple[Page, ...] = (
                 prose="""What the comparison below is about: an address off a firewall log,
                 answered in a pane you can walk and in a line you can pipe — across every
                 registered vCenter in one command.""",
-                tui="palette_finds_an_ip_address",
-                cli="find-all-envs",
+                tui="palette_finds_across_two_vcenters",
+                cli="find-ip-all",
                 keys="Ctrl+K",
-                command="zcli-vsphere --all-envs find zbox",
+                command="zcli-vsphere --all-envs find 10.60.59.35",
             ),
         ),
         extra=_reference("compare"),
@@ -2522,20 +2525,22 @@ USE_CASE_PAGES: tuple[Page, ...] = (
                 its type and its path, so you know which vCenter and which folder before you
                 open anything.""",
                 tui="palette_finds_an_ip_address",
-                cli="find",
+                cli="find-ip",
                 keys="Ctrl+K",
-                command="zcli-vsphere find zbox",
+                command="zcli-vsphere find 10.60.59.35",
             ),
             Case(
                 slug="across",
                 title="Or ask every vCenter at once",
                 prose="""<code>--all-envs</code> runs the same search against every
-                registered environment and prints which one answered. One command, one
-                table, and an environment that is down says so rather than failing the
-                run.""",
-                tui="explorer_with_two_vcenters",
-                cli="find-all-envs",
-                command="zcli-vsphere --all-envs find zbox",
+                registered environment and prints which one answered — and the palette does
+                the same, grouping the address's matches by the vCenter they came from. One
+                command, one table, and an environment that is down says so rather than
+                failing the run.""",
+                tui="palette_finds_across_two_vcenters",
+                cli="find-ip-all",
+                keys="Ctrl+K",
+                command="zcli-vsphere --all-envs find 10.60.59.35",
             ),
         ),
         extra="""<div class="prose"><p><strong>What it saved.</strong> Four

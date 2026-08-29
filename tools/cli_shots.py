@@ -148,6 +148,11 @@ SHOTS: list[tuple] = [
                      "--", "network", "ip", "interface", "ipv4", "get"]),
     ("esxcli-ntp", ["host", "esxcli", "mgmt-domain-cl01", "--", "system", "ntp", "get"]),
     ("esxcli-browse", ["host", "esxcli", "esxi11.zcli-qa.zpod.io", "--", "network"]),
+    # Searching by the thing off a firewall log — an address — so the website can pair it
+    # with the palette doing the same search rather than a different one. zbox-35's IP is in
+    # both the recorded estate the TUI draws and the live lab this runs against.
+    ("find-ip", ["find", "10.60.59.35"]),
+    ("find-ip-all", ["--all-envs", "find", "10.60.59.35"]),
     # The cluster with its hosts under it, and which one HA elected — the question this
     # listing was grown for, and one nothing else in the tool answers in a line.
     ("cluster-tree", ["cluster", "list", "--tree"]),

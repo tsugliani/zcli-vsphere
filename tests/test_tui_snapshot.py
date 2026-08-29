@@ -323,8 +323,27 @@ def test_palette_finds_a_mac_address(snap_compare):
 
 
 def test_palette_finds_an_ip_address(snap_compare):
-    """The other thing you have in your hand — from a firewall log or a ping that answered."""
-    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+k", *"10.60.20.4"))
+    """The other thing you have in your hand — from a firewall log or a ping that answered.
+
+    The address is one the recorded estate and the live lab both carry — zbox-35's — so the
+    website can pair this with a CLI capture of the same search rather than a different one."""
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+k", *"10.60.59.35"))
+
+
+def test_palette_finds_across_two_vcenters(snap_compare):
+    """The same address, asked of every connected vCenter at once — the palette groups the
+    answer by environment, which is what `--all-envs find` is on the command line."""
+    async def run(pilot):
+        other = DemoSession()
+        other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
+        pilot.app.sessions["lab"] = other
+        await settle(pilot)
+        await pilot.press("ctrl+k")
+        for key in "10.60.59.35":
+            await pilot.press(key)
+        await settle(pilot)
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_palette_finds_a_guest_hostname(snap_compare):
