@@ -897,9 +897,9 @@ RELEASES: tuple[Release, ...] = (
                 asked about every candidate before the list settles, and the relocate is
                 followed with a real progress bar.""",
                 tui="svmotion_pane_shows_what_the_move_would_cost",
-                cli="tasks-filtered",
+                cli="",
                 keys="x, then S",
-                command="zcli-vsphere task --name relocate",
+                command="zcli-vsphere --dry-run vm move zbox-35 --datastore NFS-01",
                 note="""Driven against a lab until it was true: 3.2 GB moved between two
                 NFS datastores in 2m 12s, with the bar tracking it.""",
             ),
@@ -1011,9 +1011,10 @@ RELEASES: tuple[Release, ...] = (
                 adapter on the storage subnet mounts, and bound to one on the wrong subnet
                 answers <em>unable to connect to NFS server</em>.""",
                 tui="add_datastore_wizard_reads_the_plan_back",
-                cli="vmknics",
+                cli="ds-mount-plan",
                 keys="x, then +",
-                command="zcli-vsphere host vmknics",
+                command="zcli-vsphere --dry-run datastore add NFS-06 "
+                        "--server zcore.zcli-qa.zpod.io --folder /FILER/STORAGE01/NFS-06",
             ),
             Case(
                 slug="rel-024-faults",
@@ -1224,9 +1225,9 @@ RELEASES: tuple[Release, ...] = (
                 the guest belongs to somebody else. It prompts first, prefilled with
                 <code>root</code> for a host and left blank for a VM.""",
                 tui="every_pane_has_a_picture[detail.PromptScreen]",
-                cli="host-info",
+                cli="",
                 keys="h",
-                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s state, hardware, load",
+                command="zcli-vsphere host ssh esxi11.zcli-qa.zpod.io --user root",
             ),
         ),
     ),
