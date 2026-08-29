@@ -36,3 +36,4 @@ snapshot_report.html
 # tools/svg_drift.py writes this whenever a picture has moved since the last
 # release — ten megabytes of inlined captures, regenerated on every run
 svg_drift_report.html
+perf-probe-*.json
