@@ -3308,6 +3308,22 @@ $ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset li
                      "actually owns it — not guessed from the datastore default, which a disk "
                      "may have been moved off.",
             ),
+            Case(
+                slug="on-the-page",
+                title="And the maximum that follows from it",
+                prose="""The same VM from its detail page: each disk names its policy in a
+                column of its own, and the <code>maximum</code> is summed from them rather
+                than from one whole-VM factor. The <code>FTT=0</code> disk keeps one copy, so
+                it is counted once — <code>8&nbsp;GB × 2 + 8&nbsp;GB × 1 = 24&nbsp;GB</code>,
+                read as <code>mixed policies</code> — where charging both at the home policy's
+                mirror would have projected 32&nbsp;GB. The measured figures were always
+                right; it was the projection that used to over-count the disk with no
+                redundancy.""",
+                cli="vm-storage-policies",
+                command="zcli-vsphere vm info zbox-policy-demo -s storage",
+                note="Both surfaces read the policies from one SPBM call, cached per VM for "
+                     "the page — the disk list and the maximum do not each pay for their own.",
+            ),
         ),
         extra="""<div class="prose">
         <h3>Every VM on the datastore, at a glance</h3>
