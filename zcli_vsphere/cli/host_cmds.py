@@ -901,31 +901,88 @@ def _esxcli_browse(state, session, host_row, path: list[str]) -> None:
                            f"-- {example}", style="muted"), (1, 0, 1, 2)))
 
 
-def _esxcli_print(out, data, *, indent: int) -> None:
-    """An esxcli result on the terminal: a table of rows, a block of fields, or a line.
+# Fields an esxcli record tends to be identified by, best first. Used as the heading of a
+# per-record block, the way `storage core device list` leads each device with its id.
+_ESXCLI_ID_FIELDS = ("Device", "UID", "Name", "Adapter", "HBAName", "Key", "Interface",
+                     "VMKernelName", "Module", "Path", "Namespace")
 
-    The shape follows the data rather than the command: a `list` verb is rows and gets a
-    table, a `get` is one structure and gets aligned `field  value` lines, and a bare
-    string — a version, a boolean — is just itself. `--json` carries the same three shapes
-    without this dressing.
+
+def _esxcli_print(out, data, *, indent: int) -> None:
+    """An esxcli result on the terminal, laid out the way esxcli itself would.
+
+    The shape follows the data, and the layout follows what fits. One structure — a `get`,
+    or a single-row `list` — is a block of aligned `field  value` lines. Several rows are a
+    table *only while the table fits the terminal*; the moment it would not, each row
+    becomes its own block instead, because `storage core device list` is forty-four fields
+    wide and a table of it is a wall of `…`. That is the choice esxcli makes too: a wide
+    record is listed down the page, a narrow one across it. `--json` carries the data
+    without any of this.
     """
     if isinstance(data, list) and data and all(isinstance(item, dict) for item in data):
-        keys: list[str] = []
-        for item in data:
-            keys.extend(key for key in item if key not in keys)
-        table = render.grid(padding=(0, 2))
-        for key in keys:
-            table.add_column(Text(key, style="muted"), no_wrap=True, overflow="ellipsis")
-        for item in data:
-            table.add_row(*[Text(_one_line(item.get(key, theme.DASH)), style="ink")
-                            for key in keys])
-        out.print(Padding(table, (0, 0, 0, indent)))
+        if len(data) == 1:
+            _esxcli_fields(out, data[0], indent)
+            return
+        keys = _esxcli_columns(data)
+        if _esxcli_table_fits(out, data, keys, indent):
+            _esxcli_table(out, data, keys, indent)
+        else:
+            _esxcli_records(out, data, indent)
     elif isinstance(data, dict):
-        width = render.pad_column(list(data), minimum=8)
-        for key, value in data.items():
-            line = Text(f"{key:<{width}}", style="muted")
-            line.append(_one_line(value) if value not in (None, "") else theme.DASH, style="ink")
-            out.print(Padding(line, (0, 0, 0, indent)))
+        _esxcli_fields(out, data, indent)
+    elif isinstance(data, list) and data:
+        for item in data:
+            out.print(Padding(Text(_one_line(item), style="ink"), (0, 0, 0, indent)))
     else:
         shown = theme.DASH if data in (None, "") else _one_line(data)
         out.print(Padding(Text(shown, style="ink"), (0, 0, 0, indent)))
+
+
+def _esxcli_columns(data: list[dict]) -> list[str]:
+    """Every field the rows carry, in first-seen order."""
+    keys: list[str] = []
+    for item in data:
+        keys.extend(key for key in item if key not in keys)
+    return keys
+
+
+def _esxcli_table_fits(out, data: list[dict], keys: list[str], indent: int) -> bool:
+    """Whether the untruncated table is narrower than the terminal — the one question that
+    decides table against blocks, measured rather than guessed."""
+    total = indent
+    for key in keys:
+        cells = (len(_one_line(item.get(key, ""))) for item in data)
+        total += max(len(key), max(cells, default=0)) + 2
+    return total <= out.width
+
+
+def _esxcli_table(out, data: list[dict], keys: list[str], indent: int) -> None:
+    table = render.grid(padding=(0, 2))
+    for key in keys:
+        table.add_column(Text(key, style="muted"), no_wrap=True, overflow="ellipsis")
+    for item in data:
+        table.add_row(*[Text(_one_line(item.get(key, theme.DASH)), style="ink")
+                        for key in keys])
+    out.print(Padding(table, (0, 0, 0, indent)))
+
+
+def _esxcli_fields(out, row: dict, indent: int) -> None:
+    """One record as aligned `field  value` lines. The value column folds rather than
+    truncates, so nothing is lost to the width — the whole point of dropping the table."""
+    grid = render.grid(padding=(0, 2))
+    grid.add_column(no_wrap=True, style="muted")
+    grid.add_column(overflow="fold")
+    for key, value in row.items():
+        shown = _one_line(value) if value not in (None, "") else theme.DASH
+        grid.add_row(key, Text(shown, style="ink"))
+    out.print(Padding(grid, (0, 0, 0, indent)))
+
+
+def _esxcli_records(out, data: list[dict], indent: int) -> None:
+    """Each row as its own block, led by whatever field identifies it — the layout esxcli
+    falls back to when a record is too wide to be a line."""
+    for index, row in enumerate(data):
+        head_key = next((key for key in _ESXCLI_ID_FIELDS if row.get(key)), None)
+        header = str(row[head_key]) if head_key else f"#{index + 1}"
+        out.print(Padding(Text(header, style="ink"), (0 if index == 0 else 1, 0, 0, indent)))
+        body = {key: value for key, value in row.items() if key != head_key}
+        _esxcli_fields(out, body, indent + 3)

@@ -261,25 +261,42 @@ def test_a_typo_shows_the_commands_beside_it(monkeypatch):
     assert "no such command" in out and "get" in out
 
 
-def test_a_read_renders_a_table_and_json(monkeypatch):
+def test_a_narrow_read_renders_a_table_and_json(monkeypatch):
     from tests.clirun import invoke
 
-    monkeypatch.setattr(esxcli, "run",
-                        lambda *a, **k: [{"Name": "vmk0", "IPv4Address": "10.0.0.1"}])
-    result, out = invoke(monkeypatch,
-                         ["host", "esxcli", "esxi11", "--", "network", "ip", "interface", "ipv4", "get"],
-                         session=_demo())
+    rows = [{"Name": "vmk0", "IPv4Address": "10.0.0.1"},
+            {"Name": "vmk1", "IPv4Address": "10.0.0.2"}]
+    monkeypatch.setattr(esxcli, "run", lambda *a, **k: rows)
+    argv = ["host", "esxcli", "esxi11", "--", "network", "ip", "interface", "ipv4", "get"]
+    result, out = invoke(monkeypatch, argv, session=_demo())
     assert result.exit_code == 0, out
-    assert "vmk0" in out and "IPv4Address" in out
+    # A table: the two column names share the header row, and both rows are present.
+    assert any("Name" in line and "IPv4Address" in line for line in out.splitlines())
+    assert "vmk0" in out and "vmk1" in out
 
     import json
-    result, out = invoke(monkeypatch,
-                         ["--json", "host", "esxcli", "esxi11", "--", "network", "ip",
-                          "interface", "ipv4", "get"],
-                         session=_demo())
+    result, out = invoke(monkeypatch, ["--json", *argv], session=_demo())
     payload = json.loads(out)
-    assert payload["result"] == [{"Name": "vmk0", "IPv4Address": "10.0.0.1"}]
+    assert payload["result"] == rows
     assert payload["command"] == "network ip interface ipv4 get"
+
+
+def test_a_wide_list_is_blocks_not_a_truncated_table(monkeypatch):
+    from tests.clirun import invoke
+
+    # Two records far too wide for any terminal — twenty thirty-character fields — so the
+    # table would be a wall of ellipses. Each becomes its own block instead, led by its id,
+    # and nothing is cut.
+    rows = [{"Device": name, **{f"Field{i}": "x" * 30 for i in range(20)}}
+            for name in ("dev-A", "dev-B")]
+    monkeypatch.setattr(esxcli, "run", lambda *a, **k: rows)
+    result, out = invoke(monkeypatch,
+                         ["host", "esxcli", "esxi11", "--", "storage", "core", "device", "list"],
+                         session=_demo())
+    assert result.exit_code == 0, out
+    assert "…" not in out, "a block layout truncates nothing"
+    assert "dev-A" in out and "dev-B" in out, "each record is led by its id"
+    assert "Field0" in out and "Field19" in out, "every field is shown, not just the ones that fit"
 
 
 def test_a_declined_change_runs_nothing(monkeypatch):

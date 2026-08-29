@@ -53,7 +53,10 @@ if it is stale.
   change the host, so it names exactly one, is confirmed first, and takes `--dry-run`.
   Stopping short of a command — `host esxcli esxi11`, or `… -- network` — lists the
   namespaces and commands under it the way the shell's own esxcli does, read from the
-  host's command tree, so a command can be found without knowing it in advance. The
+  host's command tree, so a command can be found without knowing it in advance. Output
+  follows what fits: a narrow `list` is a table, but a wide one — `storage core device
+  list` is forty-four fields — is laid out as a block per record, each led by its id, so
+  nothing is truncated, which is the choice esxcli itself makes. The
   reflection types this pyVmomi wheel does not ship are registered at first use and pinned
   by a live test, and the call is absent from the `--json` and call-budget recordings for
   the reason `host ssh` is — it is a live round trip the recorded estate cannot replay.
