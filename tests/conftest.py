@@ -66,6 +66,14 @@ def isolated_config(request, tmp_path, monkeypatch):
     Live tests are exempt: they need the registered environment, and their own guards
     (allow-list plus name prefix) are what keeps them safe.
     """
+    # The terminal's opinions stay outside for every tier. FORCE_COLOR reaches Rich ahead
+    # of its tty check, so a shell profile that exports it laces every captured output
+    # with ANSI — fourteen substring assertions failed as "the command broke" when the
+    # command was fine and the colour was new. COLUMNS is read even when stdout is a
+    # pipe, so an inherited width (or a shell that exports 0) rewraps what a test reads.
+    for var in ("FORCE_COLOR", "NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE",
+                "COLUMNS", "LINES"):
+        monkeypatch.delenv(var, raising=False)
     if request.node.get_closest_marker("live"):
         yield
         return
