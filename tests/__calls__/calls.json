@@ -1,0 +1,299 @@
+{
+ "alarm-list": {
+  "cached": {},
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "cluster-info": {
+  "cached": {
+   "cl": 1,
+   "h": 4,
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "cluster-list": {
+  "cached": {
+   "cl": 1,
+   "h": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "datastore-cluster-info": {
+  "cached": {
+   "ds": 1,
+   "pod": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "datastore-cluster-list": {
+  "cached": {
+   "pod": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "datastore-files-list": {
+  "cached": {
+   "ds": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "datastore-files-tree": {
+  "cached": {
+   "ds": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "datastore-info": {
+  "cached": {
+   "cl": 1,
+   "ds": 1,
+   "h": 2
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "datastore-list": {
+  "cached": {
+   "ds": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "event": {
+  "cached": {
+   "cl": 1,
+   "dc": 1,
+   "ds": 1,
+   "f": 1,
+   "h": 1,
+   "pg": 1,
+   "pod": 1,
+   "rp": 1,
+   "tpl": 1,
+   "va": 1,
+   "vds": 1,
+   "vm": 1,
+   "vss": 1
+  },
+  "collect": 1,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "find": {
+  "cached": {
+   "cl": 1,
+   "dc": 1,
+   "ds": 1,
+   "f": 1,
+   "h": 1,
+   "pg": 1,
+   "pod": 1,
+   "rp": 1,
+   "tpl": 1,
+   "va": 1,
+   "vds": 1,
+   "vm": 1,
+   "vss": 1
+  },
+  "collect": 1,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "host-info": {
+  "cached": {
+   "cl": 1,
+   "h": 2,
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 1,
+  "collect_for_objs": 4,
+  "prefetch": 0
+ },
+ "host-list": {
+  "cached": {
+   "h": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "ls": {
+  "cached": {
+   "cl": 1,
+   "dc": 1,
+   "ds": 1,
+   "f": 1,
+   "h": 1,
+   "pg": 1,
+   "pod": 1,
+   "rp": 1,
+   "tpl": 1,
+   "va": 1,
+   "vds": 1,
+   "vm": 1,
+   "vss": 1
+  },
+  "collect": 1,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "ls-tree": {
+  "cached": {
+   "cl": 25,
+   "dc": 25,
+   "ds": 25,
+   "f": 25,
+   "h": 25,
+   "pg": 29,
+   "pod": 25,
+   "rp": 25,
+   "tpl": 27,
+   "va": 37,
+   "vds": 25,
+   "vm": 27,
+   "vss": 25
+  },
+  "collect": 25,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "network-info": {
+  "cached": {
+   "pg": 1,
+   "tpl": 1,
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "network-list": {
+  "cached": {
+   "pg": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "pool-info": {
+  "cached": {
+   "rp": 2,
+   "va": 1,
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "pool-list": {
+  "cached": {
+   "rp": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "related": {
+  "cached": {
+   "cl": 3,
+   "dc": 2,
+   "ds": 2,
+   "f": 2,
+   "h": 4,
+   "pg": 2,
+   "pod": 2,
+   "rp": 4,
+   "tpl": 1,
+   "va": 4,
+   "vds": 2,
+   "vm": 1,
+   "vss": 1
+  },
+  "collect": 1,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "vapp-info": {
+  "cached": {
+   "va": 1,
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "vapp-list": {
+  "cached": {
+   "va": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "vm-info": {
+  "cached": {
+   "h": 1,
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "vm-list": {
+  "cached": {
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "vm-template-list": {
+  "cached": {
+   "tpl": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ }
+}

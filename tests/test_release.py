@@ -63,6 +63,10 @@ def test_the_drift_check_runs_after_every_session():
     plugin = (ROOT / "tests/svg_drift_plugin.py").read_text()
     assert "def pytest_terminal_summary" in plugin, (
         "the plugin no longer implements the hook that makes it run")
+    assert "_calls_drift" in plugin and "call_drift" in plugin, (
+        "the call-budget drift is no longer reported beside the pictures and the "
+        "payloads — tests/test_call_budget.py fails on a rise, and this report is "
+        "the sentence that explains one before the failure does")
 
 
 def test_every_surface_that_ships_a_picture_still_points_at_pictures():

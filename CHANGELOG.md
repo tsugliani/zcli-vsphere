@@ -40,6 +40,23 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Added
+
+- **The key rules have a design file, and the bindings stopped being writable by hand.**
+  `design/keys.md` is the fourth design file: the four kinds of key, the context
+  exceptions each with its reason, and no binding tables — `tools/keymap.py` walks every
+  binding out of the code, and a guard fails when the exceptions in the doc and the code
+  disagree. The hand-written shortcuts document it replaces claimed to be checked against
+  the code and did not mention the `Q` that quits the app.
+- **What every command costs is now recorded, and asking more fails the build.**
+  `tools/call_shots.py` counts the questions each read-only command asks of the inventory
+  layer against the recorded estate, committed to `tests/__calls__/` the way the `--json`
+  payloads are; `tools/call_drift.py` reports beside the pictures and payloads on every
+  run, and an undeclared rise since the last release fails the suite. The first recording
+  already named a finding: `ls --tree` asks 370 questions for one tree.
+
 ## [0.3.10] — 2026-08-28
 
 ### Changed

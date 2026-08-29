@@ -18,7 +18,7 @@ from the same few modules.
 Whatever you navigate with — ordinary search is fine — say which you used, rather than
 implying an index that was not consulted.
 
-## The four release-time rules are not yours to relax
+## The five release-time rules are not yours to relax
 
 They are described in [AGENTS.md §4](AGENTS.md). Restated here only because the pressure to
 weaken one always arrives mid-task, framed as a small simplification:
@@ -34,6 +34,10 @@ weaken one always arrives mid-task, framed as a small simplification:
   command prints and `tools/json_shots.py` rewrites them; the diff is the review. A key
   that disappears or changes type fails the suite against the last release, and the fix is
   the change, not the recording.
+- The call budget in `tests/__calls__/` is **recorded** the same way, by
+  `tools/call_shots.py`. A command that asks more questions than at the last release
+  fails the suite unless the rise is declared with a reason in
+  `tests/test_call_budget.py` — never silence the failure by editing the recording.
 
 `tests/test_release.py` fails if any of that wiring is removed. If a change of yours makes
 one of those tests fail, fix the change.

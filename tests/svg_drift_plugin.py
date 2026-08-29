@@ -46,6 +46,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:
     if not drift.moved:
         write(lines[0], green=True)
         _payload_drift(write, terminalreporter)
+        _calls_drift(write)
         return
 
     terminalreporter.section("screenshot drift", sep="─")
@@ -56,6 +57,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:
     write(f"  side by side → {where.relative_to(ROOT)}", cyan=True)
 
     _payload_drift(write, terminalreporter)
+    _calls_drift(write)
 
 
 def _payload_drift(write, terminalreporter) -> None:
@@ -75,5 +77,27 @@ def _payload_drift(write, terminalreporter) -> None:
         return
     lines = json_drift.summary_lines(drift)
     write(lines[0], red=bool(drift.breaking), yellow=not drift.breaking)
+    for line in lines[1:]:
+        write(line)
+
+
+def _calls_drift(write) -> None:
+    """And the third committed artifact: what every command *costs*.
+
+    The counts are questions asked of the inventory layer, recorded by
+    `tools/call_shots.py`. A command asking more than it did at the last release is the
+    regression nobody sees on a small estate — the budget test fails on an undeclared
+    rise, so this is the sentence that says why before the failure does.
+    """
+    try:
+        import call_drift
+
+        drift = call_drift.compare()
+    except Exception as failure:                     # noqa: BLE001 — never break a run
+        write(f"call budget: drift check skipped ({failure.__class__.__name__})",
+              yellow=True)
+        return
+    lines = call_drift.summary_lines(drift)
+    write(lines[0], red=bool(drift.rose), yellow=not drift.rose)
     for line in lines[1:]:
         write(line)

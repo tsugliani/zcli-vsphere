@@ -37,6 +37,7 @@ often invalidates three files you did not touch.**
 | the lab estate itself | `tools/record_estate.py <env>`, then everything for a TUI screen |
 | a CLI capture (needs a live vCenter) | `tools/cli_shots.py <env>`, then `tools/readme_shots.py` |
 | anything a command *prints as JSON* | `tools/json_shots.py` — no vCenter; it reads the recorded estate |
+| how many questions a command asks on its way to an answer | `tools/call_shots.py` — same estate, and the diff is the review |
 | a rule in `design/` | `tools/design_guide.py` — the numbered one-page view of all three files |
 | `zcli_vsphere/__init__.py` (the version) | all of the above |
 
@@ -109,7 +110,7 @@ Two things stop it now, and neither is yours to relax:
 If you need a config to exist for something you are running by hand, point
 `ZCLI_VSPHERE_CONFIG_DIR` at a temporary directory. Never at the real one.
 
-## 4 · The four release-time rules
+## 4 · The five release-time rules
 
 Each was added because the thing it checks had already gone wrong silently. Do not weaken
 any of them; if your change makes one fail, the change is what needs looking at.
@@ -141,6 +142,14 @@ any of them; if your change makes one fail, the change is what needs looking at.
    who types a renamed command gets an error and moves on; an agent that reads `net list`
    from a stale file picks something else that runs, and the wrong thing running is a worse
    ending.
+5. **The questions a command asks are recorded and compared against the last release.**
+   `tools/call_shots.py` counts what every read-only command asks of the inventory layer
+   against the deterministic estate, and `tools/call_drift.py` — reported beside the
+   pictures and the payloads on every run — says what moved since the last tag. A command
+   asking *more* fails the suite unless the rise is declared with a reason in
+   `tests/test_call_budget.py`, because an extra question is wire an operator pays for on
+   a vCenter big enough to make it cost, and nothing else here was watching. A command
+   asking less is ordinary work whose diff is the review.
 
 The full procedure for cutting a release is at the top of `CHANGELOG.md`.
 
