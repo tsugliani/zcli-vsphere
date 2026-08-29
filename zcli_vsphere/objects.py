@@ -72,6 +72,12 @@ class ObjectType:
     props: tuple[str, ...]  # exactly what the collector fetches
     columns: tuple[Column, ...]
     search_fields: tuple[str, ...] = ("name",)
+    # Which columns the Ctrl+K palette shows beside a match, by header. Empty means the
+    # default — the three after the name — which is right for most types. A type sets it
+    # where one of those three is noise in a *find* pane (a VM's CPU count says nothing
+    # about which VM this is) or a better column sits further along (its IP address, which
+    # is the thing a search off a firewall log actually matches).
+    palette_preview: tuple[str, ...] = ()
     detail: Callable[[dict, Any], list[tuple[str, list[tuple[str, str]]]]] | None = None
     container: bool = False  # can hold children in the explorer
     # Title-case of the plural is right for every type but the intercapped ones:
@@ -92,6 +98,15 @@ class ObjectType:
     def title(self) -> str:
         """Heading for a pane showing many of these."""
         return self.heading or self.plural.title()
+
+    @property
+    def preview_columns(self) -> tuple[Column, ...]:
+        """The columns the command palette draws beside a match — `palette_preview`
+        resolved to the real columns, or the three after the name when it is unset."""
+        if not self.palette_preview:
+            return self.columns[1:4]
+        by_header = {column.header: column for column in self.columns}
+        return tuple(by_header[header] for header in self.palette_preview)
 
 
 # vSphere's four inventory root folders. vCenter does not show them and neither do we —
@@ -518,6 +533,9 @@ VM = ObjectType(
     vim_type=vim.VirtualMachine,
     props=VM_PROPS,
     search_fields=("name", "guest.ipAddress", "guest.hostName"),
+    # No CPU count in Ctrl+K — it does not say which VM this is. Power, guest OS and the
+    # IP address do, and the IP is what a search off a firewall log matched to get here.
+    palette_preview=("PWR", "GUEST", "IP ADDRESS"),
     columns=(
         Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
         Column("PWR", 5, power_cell, style=power_style,
@@ -543,6 +561,8 @@ TEMPLATE = ObjectType(
     plural="TEMPLATES",
     vim_type=vim.VirtualMachine,
     props=VM_PROPS,
+    # Same reason as the VM: a template's vCPU count is not how you pick it out of a list.
+    palette_preview=("GUEST", "MEM", "SIZE"),
     columns=(
         Column("NAME", 26, lambda r: _g(r, "name", "?"), fit=True),
         Column("GUEST", 24, short_guest, raw=lambda r: _g(r, "config.guestFullName")),

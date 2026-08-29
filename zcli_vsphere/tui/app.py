@@ -1522,7 +1522,7 @@ class PaletteScreen(ModalScreen[dict]):
                     line += 1
                     index += 1
                     continue
-                for column in spec.columns[1:4]:
+                for column in spec.preview_columns:
                     # A bar reads its width from a module global that whichever table drew
                     # last owns, so a datastore hit came out sized for the Storage view and
                     # chopped mid-bar by this field. The palette states its own width.
