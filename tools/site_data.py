@@ -1356,16 +1356,24 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
                        "zcli-vsphere vm info zbox-35 -s storage"),
     "storage-snapshots": ("detail_screen_vm", "snapshot-tree",
                           "zcli-vsphere -e vcf910400 vm snapshot tree"),
-    "storage-balance": ("detail_screen_vsan_datastore", "ds-list", "zcli-vsphere datastore list"),
+    # Disk balance is the vSAN section's own figure, per device — the flat datastore list
+    # does not carry it, so this reads it from the same place the pane does.
+    "storage-balance": ("detail_screen_vsan_datastore", "ds-vsan",
+                        "zcli-vsphere datastore info mgmt-domain-cl01-ds-vsan01 -s vsan"),
     "storage-host": ("detail_screen_host_maintenance", "host-storage",
                      "zcli-vsphere host info esxi11.zcli-qa.zpod.io -s storage-devices"),
-    "net-standard": ("network_list", "net-info", "zcli-vsphere network info mgmt-domain-cl01-vds01-pg-vm-mgmt"),
+    # The VLAN column this subsection is about is on the *list*, filled from the hosts'
+    # configuration — `mixed` where they disagree — so the command beside the list is the
+    # list, not one portgroup's page.
+    "net-standard": ("network_list", "net-list", "zcli-vsphere network list"),
     "net-topology": ("detail_screen_host_maintenance", "host-network",
                      'zcli-vsphere host info esxi11.zcli-qa.zpod.io -s "network-topology, vmkernel-ports"'),
     "net-vm": ("every_pane_has_a_picture[nics.NicScreen]", "vm-network",
                "zcli-vsphere vm info zbox-35 -s network"),
-    "op-actions": ("every_pane_has_a_picture[detail.ActionScreen]", "vm-info",
-                   "zcli-vsphere vm info zbox-35"),
+    # The actions pane is a menu, and its items are the commands the subsections below
+    # picture one at a time — there is no single command that is "the menu", so this is
+    # honestly TUI-only rather than paired with an unrelated read.
+    "op-actions": ("every_pane_has_a_picture[detail.ActionScreen]", "", ""),
     "op-nics": ("every_pane_has_a_picture[nics.NicScreen]", "nic-targets",
                 "zcli-vsphere vm net targets zbox-35"),
     # The CLI half is the Tools block, not a power command: whether a guest operation can
@@ -1418,8 +1426,10 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
                    "zcli-vsphere vm list --limit 8"),
     "auto-fields": ("search_view_options", "find-fields",
                     'zcli-vsphere find esxi --type h --fields "name,ver,cpu,mem" --sort -cpu'),
-    "auto-envs": ("explorer_with_two_vcenters", "find-all-envs",
-                  "zcli-vsphere --all-envs find zbox"),
+    # The same reading command asked of every registered vCenter, both surfaces: the palette
+    # grouping an address's matches by environment, and `--all-envs find` doing the same.
+    "auto-envs": ("palette_finds_across_two_vcenters", "find-ip-all",
+                  "zcli-vsphere --all-envs find 10.60.59.35"),
     "auto-across": ("explorer_with_two_vcenters", "updates-two",
                     'zcli-vsphere -e "zcli-qa, cloud" env version'),
     "auto-activity": ("task_pane", "tasks-filtered",
