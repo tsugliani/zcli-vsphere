@@ -790,7 +790,10 @@ of the tool uses, so it answers on a host with ssh disabled and reads every host
 cluster in one line: <code>host esxcli mgmt-domain-cl01 -- network ip interface ipv4 get</code>.
 The command after <code>--</code> is handed to esxcli verbatim, its own <code>--options</code> included. A
 <code>get</code>/<code>list</code> fans out over a host, a cluster, a glob or a comma-list; any other verb may
-change the host, so it names exactly one, is confirmed first, and takes <code>--dry-run</code>. The
+change the host, so it names exactly one, is confirmed first, and takes <code>--dry-run</code>.
+Stopping short of a command — <code>host esxcli esxi11</code>, or <code>… -- network</code> — lists the
+namespaces and commands under it the way the shell's own esxcli does, read from the
+host's command tree, so a command can be found without knowing it in advance. The
 reflection types this pyVmomi wheel does not ship are registered at first use and pinned
 by a live test, and the call is absent from the <code>--json</code> and call-budget recordings for
 the reason <code>host ssh</code> is — it is a live round trip the recorded estate cannot replay.</li>

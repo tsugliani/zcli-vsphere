@@ -27,6 +27,7 @@ recordings, which replay a vCenter that has no esxcli handler.
 
 from __future__ import annotations
 
+import contextlib
 import threading
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -51,10 +52,19 @@ _lock = threading.Lock()
 
 
 class EsxcliError(ZcliError):
-    """An esxcli call the host or vCenter refused. `detail` carries the fault text."""
+    """An esxcli call the host or vCenter refused. `detail` carries the fault text.
+
+    ``unknown`` is set when the host refused because the moid or method did not exist —
+    the shape a namespace typed as a command, or a mistyped verb, takes on the wire. The
+    command reads it to offer the listing of what *is* there rather than a bare error.
+    """
 
     exit_code = 5
     label = "esxcli"
+
+    def __init__(self, *args, unknown: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.unknown = unknown
 
 
 # ── the reflection bindings this wheel does not ship ─────────────────────────
@@ -220,8 +230,12 @@ def run(session, host, namespace: list[str], verb: str,
     try:
         result = session.retrying(call)
     except Exception as exc:  # noqa: BLE001 - a malformed command is a vmodl fault, reported clean
+        # `moid` or `method` invalid is the host saying "no such command" — a namespace
+        # given where a command goes, or a mistyped verb. The command turns that into a
+        # listing of what is there; any other fault is the operator's to read.
+        unknown = getattr(exc, "invalidProperty", None) in ("moid", "method")
         raise EsxcliError(f"esxcli {' '.join([*namespace, verb])} was refused",
-                          detail=fault_text(exc),
+                          detail=fault_text(exc), unknown=unknown,
                           hint="check the command against `esxcli … --help` on the host") from exc
 
     if result.fault:
@@ -263,3 +277,75 @@ def _convert(element: ET.Element) -> Any:
         else:
             out[name] = value
     return out
+
+
+# ── discovery: what is under a namespace ─────────────────────────────────────
+#
+# A host shell is unusable if it only answers commands you already know. Real esxcli lists
+# what is under a namespace when you stop short of a command, and it can describe itself
+# over the same path: `esxcli esxcli command list` returns every command as
+# ``{Namespace, Command, Description}``, the namespace a dotted path. The whole tree comes
+# in one call, cached for the session, and the browse is derived from it — so `network`
+# lists its child namespaces and `system syslog` lists both its children and its commands.
+
+
+def command_tree(session, host) -> list[dict]:
+    """Every esxcli command on the host, as the host describes itself. Cached per session."""
+    cached = getattr(session, "_esxcli_tree", None)
+    if cached is not None:
+        return cached
+    tree = run(session, host, ["esxcli", "command"], "list", [])
+    tree = tree if isinstance(tree, list) else []
+    with contextlib.suppress(Exception):  # a session that refuses the attribute still works
+        session._esxcli_tree = tree
+    return tree
+
+
+def _parts(row: dict) -> list[str]:
+    namespace = row.get("Namespace") or ""
+    return namespace.split(".") if namespace else []
+
+
+def is_command(tree: list[dict], tokens: list[str]) -> bool:
+    """Whether these tokens name an exact esxcli command — a namespace path and a verb."""
+    if len(tokens) < 2:
+        return False
+    namespace, command = ".".join(tokens[:-1]), tokens[-1]
+    return any((row.get("Namespace") or "") == namespace
+               and (row.get("Command") or "") == command for row in tree)
+
+
+def is_namespace(tree: list[dict], prefix: list[str]) -> bool:
+    """Whether anything lives under this namespace prefix. An empty prefix is the root."""
+    depth = len(prefix)
+    return any(_parts(row)[:depth] == prefix for row in tree)
+
+
+def longest_known_prefix(tree: list[dict], prefix: list[str]) -> list[str]:
+    """The deepest ancestor of ``prefix`` that names a real namespace — ``prefix`` itself
+    when it is one, and shorter when a trailing token was a typo or a command."""
+    while prefix and not is_namespace(tree, prefix):
+        prefix = prefix[:-1]
+    return prefix
+
+
+def browse(tree: list[dict], prefix: list[str]) -> tuple[list[str], list[tuple[str, str]]]:
+    """What is directly under a namespace: ``(child namespaces, (command, description)…)``.
+
+    Both sorted. A command sits at the prefix's own depth; anything deeper is a child
+    namespace, named once by its next path segment.
+    """
+    depth = len(prefix)
+    namespaces: list[str] = []
+    commands: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for row in tree:
+        parts = _parts(row)
+        if parts[:depth] != prefix:
+            continue
+        if len(parts) == depth:
+            commands.append((row.get("Command") or "", row.get("Description") or ""))
+        elif parts[depth] not in seen:
+            seen.add(parts[depth])
+            namespaces.append(parts[depth])
+    return sorted(namespaces), sorted(commands)

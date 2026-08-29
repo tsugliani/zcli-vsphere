@@ -903,6 +903,21 @@ def test_esxcli_reads_a_host_without_an_ssh_session(monkeypatch, live_session):
     assert all("IPv4Address" in row for row in adapters["result"])
 
 
+def test_esxcli_lists_what_is_under_a_namespace(monkeypatch, live_session):
+    """Discovery, live: stopping short of a command lists the namespaces and commands the
+    host actually has — the reason the browse exists is that you cannot record it."""
+    host = _a_host(live_session)
+    top = payload(monkeypatch, live_session, ["host", "esxcli", host])
+    assert {"network", "system", "storage"} <= set(top["namespaces"]), top["namespaces"]
+
+    net = payload(monkeypatch, live_session, ["host", "esxcli", host, "--", "network"])
+    assert {"ip", "firewall", "nic"} <= set(net["namespaces"]), net["namespaces"]
+
+    version = payload(monkeypatch, live_session, ["host", "esxcli", host, "--", "system", "version"])
+    assert any(item["name"] == "get" for item in version["commands"])
+    assert all(item["description"] for item in version["commands"]), "commands carry esxcli's own text"
+
+
 def test_esxcli_reads_every_host_in_a_cluster(monkeypatch, live_session, live_config):
     """A get fans out: the same command across a cluster, one result block per host."""
     cluster = live_config["target"]["cluster"]

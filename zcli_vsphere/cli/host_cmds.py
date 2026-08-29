@@ -699,9 +699,10 @@ def host_esxcli(
     ref: str = typer.Argument(..., help="A host, a cluster — every host in it — a glob, "
                                         "or a comma-separated list. A change (any verb but "
                                         "get/list) must name exactly one host."),
-    command: list[str] = typer.Argument(..., help="The esxcli command. Put it after `--` so "
-                                                  "its own flags are passed through: "
-                                                  "`-- system version get`."),
+    command: list[str] = typer.Argument(None, help="The esxcli command. Put it after `--` so "
+                                                   "its own flags are passed through: "
+                                                   "`-- system version get`. Stop at a "
+                                                   "namespace to see what is under it."),
 ) -> None:
     """Run a host's esxcli, over the SOAP API, without opening an ssh session.
 
@@ -714,71 +715,109 @@ def host_esxcli(
         zcli-vsphere host esxcli mgmt-domain-cl01 -- network ip interface ipv4 get
         zcli-vsphere --json host esxcli esxi11 -- storage core adapter list | jq '.[].Device'
 
+    Stop short of a command and it lists what is under that namespace, the way the shell's
+    own esxcli does — so you can find a command without knowing it in advance:
+
+        zcli-vsphere host esxcli esxi11                 # the top-level namespaces
+        zcli-vsphere host esxcli esxi11 -- network      # what network holds
+
     Put the command after `--`: everything past it is handed to esxcli verbatim, its own
     `--options` included (`… -- system module parameters list --module vmkusb`), rather
     than parsed as flags to this tool.
 
     A verb other than `get` or `list` may change the host, so it is confirmed first and it
     may name only one host — `--dry-run` resolves and prints the call without sending it.
-    esxcli's own errors (an unknown command, a bad option) come back as the fault the host
-    gave, not a stack trace.
+    esxcli's own errors (a bad option) come back as the fault the host gave, not a stack
+    trace.
     """
     from .. import esxcli
-    from ..errors import Partial, UsageError, fault_text
+    from ..errors import Partial, UsageError
     from . import state_of
     from .ops_cmds import _confirm
 
     state = state_of(ctx)
     session = state.session()
+    hosts = _hosts_named(session, ref)
+    several = len(hosts) > 1
 
-    namespace, verb, options = esxcli.split_command(list(command))
+    tokens = list(command or [])
+    path = []
+    for token in tokens:
+        if token.startswith("-"):
+            break
+        path.append(token)
+
+    # Nothing, or a namespace with no verb: there is nothing to run, so show what is there.
+    # The tree is the same on every host, so one host answers for the browse.
+    if len(path) < 2:
+        _esxcli_browse(state, session, hosts[0], path)
+        return
+
+    namespace, verb, options = esxcli.split_command(tokens)
     read = esxcli.is_read(verb)
     line = _esxcli_line(namespace, verb, options)
 
-    hosts = _hosts_named(session, ref)
-    several = len(hosts) > 1
-    if not read and several:
-        raise UsageError(f"{verb!r} may change the host — name one, not {len(hosts)}",
-                         hint="a get/list may target a cluster; a change may not")
-
-    out = render.console()
-
-    if state.dry_run:
-        if state.as_json:
-            render.print_json({"command": line, "method": esxcli.method_for(namespace, verb),
-                               "moid": esxcli.moid_for(namespace),
-                               "hosts": [row.get("name") for row in hosts], "dry_run": True})
-            return
-        out.print()
-        out.print(Padding(Text(f"would run  esxcli {line}", style="ink"), (0, 0, 0, 2)))
-        for row in hosts:
-            out.print(Padding(Text(row.get("name") or "?", style="muted"), (0, 0, 0, 4)))
-        out.print(Padding(Text("nothing was run", style="muted"), (1, 0, 1, 2)))
-        return
-
     if not read:
+        # A change is confirmed and may name only one host — but `network ip` is a
+        # namespace, not a change, and telling the two apart needs the host's own command
+        # tree. A dry run stops before that, printing the call it would send.
+        if state.dry_run:
+            _esxcli_dry_run(state, line, hosts)
+            return
+        tree = esxcli.command_tree(session, hosts[0]["obj"])
+        if not esxcli.is_command(tree, path):
+            _esxcli_browse(state, session, hosts[0], path)
+            return
+        if several:
+            raise UsageError(f"{verb!r} may change the host — name one, not {len(hosts)}",
+                             hint="a get/list may target a cluster; a change may not")
         _confirm(state, f"RUN — esxcli {line} changes {hosts[0].get('name')}",
                  [{"name": hosts[0].get("name", "?"), "path": f"esxcli {line}"}])
+        data = esxcli.run(session, hosts[0]["obj"], namespace, verb, options)
+        _esxcli_emit(state, [{"host": hosts[0].get("name"), "result": data}], line, several=False)
+        return
 
-    # One host lets its failure propagate — the top level reports it once, with the esxcli
-    # exit code. Several hosts collect instead, because a failure on the second is not a
-    # reason to hide the answer from the first; the tally is raised at the end.
+    # A read fans out. The first host doubles as the discovery probe: a get/list of a
+    # namespace that does not exist comes back "unknown", and the listing is more use than
+    # the error. One host lets its failure propagate — reported once, with the esxcli exit
+    # code; several collect, because a failure on the second must not hide the first.
     results, failed = [], []
-    for row in hosts:
-        if not several:
-            results.append({"host": row.get("name"),
-                            "result": esxcli.run(session, row["obj"], namespace, verb, options)})
-            continue
+    for index, row in enumerate(hosts):
         try:
             data = esxcli.run(session, row["obj"], namespace, verb, options)
-        except Exception as exc:  # noqa: BLE001 - one unreachable host is not the answer
+        except esxcli.EsxcliError as exc:
+            if exc.unknown and index == 0:
+                _esxcli_browse(state, session, hosts[0], path)
+                return
+            if not several:
+                raise
             failed.append(row.get("name"))
-            results.append({"host": row.get("name"),
-                            "error": getattr(exc, "detail", None)
-                            or getattr(exc, "message", None) or fault_text(exc)})
+            results.append({"host": row.get("name"), "error": exc.detail or exc.message})
             continue
         results.append({"host": row.get("name"), "result": data})
 
+    _esxcli_emit(state, results, line, several=several)
+    if failed:
+        raise Partial(f"{len(failed)} of {len(hosts)} hosts did not answer",
+                      detail=", ".join(name or "?" for name in failed))
+
+
+def _esxcli_dry_run(state, line: str, hosts) -> None:
+    """`--dry-run`: the wire call this would send, and the hosts, changing nothing."""
+    if state.as_json:
+        render.print_json({"command": line, "hosts": [row.get("name") for row in hosts],
+                           "dry_run": True})
+        return
+    out = render.console()
+    out.print()
+    out.print(Padding(Text(f"would run  esxcli {line}", style="ink"), (0, 0, 0, 2)))
+    for row in hosts:
+        out.print(Padding(Text(row.get("name") or "?", style="muted"), (0, 0, 0, 4)))
+    out.print(Padding(Text("nothing was run", style="muted"), (1, 0, 1, 2)))
+
+
+def _esxcli_emit(state, results, line: str, *, several: bool) -> None:
+    """The results of a run — a table or fields per host, or the same shape as JSON."""
     if state.as_json:
         payload = []
         for item in results:
@@ -786,21 +825,80 @@ def host_esxcli(
             entry["error" if "error" in item else "result"] = item.get("error", item.get("result"))
             payload.append(entry)
         render.print_json(payload if several else payload[0])
-    else:
-        out.print()
-        for item in results:
-            if several:
-                out.print(Padding(Text(item["host"] or "?", style="ink"), (0, 0, 0, 2)))
-            if item.get("error"):
-                out.print(Padding(Text(f"{theme.FAIL} {item['error']}", style="crit"),
-                                  (0, 0, 0, 4 if several else 2)))
-            else:
-                _esxcli_print(out, item["result"], indent=4 if several else 2)
-        out.print()
+        return
+    out = render.console()
+    out.print()
+    for item in results:
+        if several:
+            out.print(Padding(Text(item["host"] or "?", style="ink"), (0, 0, 0, 2)))
+        if item.get("error"):
+            out.print(Padding(Text(f"{theme.FAIL} {item['error']}", style="crit"),
+                              (0, 0, 0, 4 if several else 2)))
+        else:
+            _esxcli_print(out, item["result"], indent=4 if several else 2)
+    out.print()
 
-    if failed:
-        raise Partial(f"{len(failed)} of {len(hosts)} hosts did not answer",
-                      detail=", ".join(name or "?" for name in failed))
+
+def _esxcli_browse(state, session, host_row, path: list[str]) -> None:
+    """What is under a namespace, the way the shell's esxcli lists it when you stop short.
+
+    The tree comes from the host itself, so a token that names nothing is walked back to
+    the deepest namespace that does — a mistyped verb still shows the commands beside it
+    rather than an error with nothing in it.
+    """
+    from .. import esxcli
+
+    tree = esxcli.command_tree(session, host_row["obj"])
+    known = esxcli.longest_known_prefix(tree, path)
+    missing = path[len(known):]
+    namespaces, commands = esxcli.browse(tree, known)
+
+    if state.as_json:
+        payload = {"host": host_row.get("name"), "namespace": " ".join(known),
+                   "namespaces": namespaces,
+                   "commands": [{"name": name, "description": desc} for name, desc in commands]}
+        if missing:
+            payload["unknown"] = " ".join(path)
+        render.print_json(payload)
+        return
+
+    out = render.console()
+    out.print()
+    where = " ".join(known) or "(top level)"
+    out.print(Padding(Text(f"esxcli {where}  ·  {host_row.get('name')}", style="ink"), (0, 0, 0, 2)))
+    if missing:
+        out.print(Padding(Text(f"{theme.WARN} no such command: {' '.join(path)}", style="warn"),
+                          (0, 0, 0, 2)))
+    if namespaces:
+        out.print(Padding(Text("NAMESPACES", style="sect"), (1, 0, 0, 2)))
+        width = max(len(name) for name in namespaces) + 2
+        per_row = max(1, (render.console().width - 6) // width)
+        grid = render.grid(padding=(0, 2))
+        for _ in range(per_row):
+            grid.add_column(no_wrap=True)
+        for start in range(0, len(namespaces), per_row):
+            chunk = namespaces[start:start + per_row]
+            grid.add_row(*[Text(name, style="ink") for name in chunk]
+                         + [Text("")] * (per_row - len(chunk)))
+        out.print(Padding(grid, (0, 0, 0, 4)))
+    if commands:
+        out.print(Padding(Text("COMMANDS", style="sect"), (1, 0, 0, 2)))
+        grid = render.grid(padding=(0, 2))
+        grid.add_column(no_wrap=True)
+        grid.add_column(overflow="ellipsis")
+        for name, desc in commands:
+            grid.add_row(Text(name, style="ink"), Text(desc or theme.DASH, style="muted"))
+        out.print(Padding(grid, (0, 0, 0, 4)))
+    if not namespaces and not commands:
+        out.print(Padding(Text("nothing here", style="muted"), (1, 0, 0, 2)))
+    if commands:
+        example = " ".join([*known, commands[0][0]])
+    elif namespaces:
+        example = " ".join([*known, namespaces[0], "…"])
+    else:
+        example = " ".join(known)
+    out.print(Padding(Text(f"run one:  zcli-vsphere host esxcli {host_row.get('name')} "
+                           f"-- {example}", style="muted"), (1, 0, 1, 2)))
 
 
 def _esxcli_print(out, data, *, indent: int) -> None:

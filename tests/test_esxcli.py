@@ -177,6 +177,42 @@ def test_a_refused_call_becomes_an_esxcli_error():
         esxcli.run(_FakeSession(), _FakeHost(mme), ["system", "bogus"], "get", [])
 
 
+# ── discovery: browsing the command tree ─────────────────────────────────────
+_TREE = [
+    {"Namespace": "network.ip.interface", "Command": "list", "Description": "list vmknics"},
+    {"Namespace": "network.ip.interface.ipv4", "Command": "get", "Description": "ipv4 get"},
+    {"Namespace": "network.firewall", "Command": "get", "Description": "firewall get"},
+    {"Namespace": "system.version", "Command": "get", "Description": "the build"},
+    {"Namespace": "system.syslog.config", "Command": "set", "Description": "set the loghost"},
+]
+
+
+def test_browse_lists_child_namespaces_and_direct_commands():
+    namespaces, commands = esxcli.browse(_TREE, ["network"])
+    assert namespaces == ["firewall", "ip"]
+    assert commands == []
+    namespaces, commands = esxcli.browse(_TREE, ["system", "version"])
+    assert namespaces == []
+    assert commands == [("get", "the build")]
+
+
+def test_browse_at_the_root_lists_the_top_level_namespaces():
+    namespaces, _commands = esxcli.browse(_TREE, [])
+    assert namespaces == ["network", "system"]
+
+
+def test_is_command_and_is_namespace_tell_a_leaf_from_a_prefix():
+    assert esxcli.is_command(_TREE, ["system", "version", "get"])
+    assert not esxcli.is_command(_TREE, ["system", "version"])
+    assert esxcli.is_namespace(_TREE, ["network", "ip"])
+    assert not esxcli.is_namespace(_TREE, ["network", "bogus"])
+
+
+def test_longest_known_prefix_walks_back_past_a_typo():
+    assert esxcli.longest_known_prefix(_TREE, ["system", "version", "got"]) == ["system", "version"]
+    assert esxcli.longest_known_prefix(_TREE, ["nope"]) == []
+
+
 # ── the command's own decisions ──────────────────────────────────────────────
 def _demo():
     from tests.clirun import demo_session
@@ -187,12 +223,42 @@ def _demo():
 def test_a_change_may_not_fan_out_over_a_cluster(monkeypatch):
     from tests.clirun import invoke
 
+    # The tree tells the command this is a real change and not a namespace; the fixture has
+    # no host to answer that, so it is stubbed here.
+    monkeypatch.setattr(esxcli, "command_tree", lambda *a, **k: _TREE)
     result, out = invoke(
         monkeypatch,
         ["host", "esxcli", "mgmt-domain-cl01", "--", "system", "syslog", "config",
          "set", "--loghost", "udp://x"],
         session=_demo())
     assert result.exit_code == 2, out
+
+
+def test_an_incomplete_command_lists_what_is_under_it(monkeypatch):
+    import json
+
+    from tests.clirun import invoke
+
+    monkeypatch.setattr(esxcli, "command_tree", lambda *a, **k: _TREE)
+    result, out = invoke(monkeypatch, ["host", "esxcli", "esxi11", "--", "network"],
+                         session=_demo())
+    assert result.exit_code == 0, out
+    assert "firewall" in out and "ip" in out and "NAMESPACES" in out
+
+    result, out = invoke(monkeypatch, ["--json", "host", "esxcli", "esxi11"], session=_demo())
+    payload = json.loads(out)
+    assert payload["namespaces"] == ["network", "system"]
+
+
+def test_a_typo_shows_the_commands_beside_it(monkeypatch):
+    from tests.clirun import invoke
+
+    monkeypatch.setattr(esxcli, "command_tree", lambda *a, **k: _TREE)
+    result, out = invoke(monkeypatch,
+                         ["host", "esxcli", "esxi11", "--", "system", "version", "got"],
+                         session=_demo())
+    assert result.exit_code == 0, out
+    assert "no such command" in out and "get" in out
 
 
 def test_a_read_renders_a_table_and_json(monkeypatch):
@@ -222,6 +288,7 @@ def test_a_declined_change_runs_nothing(monkeypatch):
     def refuse(*_a, **_kw):
         raise AssertionError("esxcli.run was called after the confirmation was declined")
 
+    monkeypatch.setattr(esxcli, "command_tree", lambda *a, **k: _TREE)
     monkeypatch.setattr(esxcli, "run", refuse)
     result, _out = invoke(
         monkeypatch,
