@@ -42,6 +42,8 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.13] — 2026-08-29
+
 ### Fixed
 
 - **A VM's storage maximum counted every disk at the home policy's replica factor.** A VM

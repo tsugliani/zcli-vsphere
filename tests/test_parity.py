@@ -1162,6 +1162,8 @@ ONE_SURFACE_ONLY = {
     # 0.3.12 is the esxcli release, and esxcli has no TUI pane by decision — so its
     # highlights are CLI captures of real esxcli output, with no TUI surface to pair them.
     "changelog-0-3-12": "the esxcli release — a CLI-only feature, so CLI-only highlights",
+    "changelog-0-3-13": "storage policies on the file listing and the VM page — CLI-only, "
+                        "so CLI-only highlights",
     # The changelog door mirrors the latest release's highlights, so it carries whatever
     # surfaces that release has — both when the release has both, one when the release is a
     # CLI-only feature like 0.3.12. A door that loses *both* surfaces still fails the bare

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>v0.3.13 · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css">
+</head><body data-page="changelog-0-3-13">
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em class="version"></em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">Released 2026-08-29</p>
+      <h1>v0.3.13</h1>
+      <div class="prose">The storage policy behind every file on a vSAN datastore, joined onto the listing and named per disk on a VM&#x27;s page — and a maximum that counts a disk with no redundancy once, not at the home policy&#x27;s mirror.</div>
+    </header>
+    <article class="case" id="rel-0313-files" data-surface="cli">
+      <h3>The policy behind each file, and each disk</h3>
+      <div class="prose">On vSAN the policy is the point of a folder: two disks of one VM can
+                be mirrored and left with no redundancy, and a file browser shows them
+                identically. <code>datastore files list</code> joins the SPBM policy on as
+                the last column — one read of the datastore, one call to SPBM — and a VM's
+                detail page names each disk's policy in a column of its own. It is a field in
+                <code>--json</code>, so "every disk on a policy it should not be" is a
+                <code>jq</code> filter rather than a per-disk walk of the client.<br><br>
+                Best-effort throughout: a vCenter without SPBM, or an account without the
+                privilege, leaves the column off rather than failing a listing.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa datastore files list mgmt-domain-cl01-ds-vsan01:zbox-policy-demo</span>
+
+  <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">mgmt-domain-cl01-ds-vsan01:/zbox-policy-demo</span>                                                
+                                                                                              
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">NAME                            KIND     SIZE  MODIFIED          POLICY                     </span>
+  <span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">.sdd.sf/</span>                        <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">folder</span>         <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2026-08-29 18:01</span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—                          </span>
+  <span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">.vde.sf/</span>                        <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">folder</span>         <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2026-08-29 18:10</span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—                          </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-policy-demo-355b4c07.hlog</span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">file  </span>  303 B  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2026-08-29 18:01</span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—                          </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-policy-demo.vmdk</span>           <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">disk  </span>   1 MB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2026-08-29 18:01</span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN Default Storage Policy</span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-policy-demo.vmsd</span>           <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">file  </span>    0 B  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2026-08-29 18:01</span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—                          </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-policy-demo.vmx</span>            <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmx   </span>   1 KB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2026-08-29 18:01</span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—                          </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-policy-demo_1.vmdk</span>         <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">disk  </span>   1 MB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2026-08-29 18:01</span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Lab-wedontcare-FTT=0       </span>
+                                                                                              
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">5 file(s) · 2 folder(s) · 3 MB</span>                                                            
+                                                                                              
+</pre></div></div>
+      <p class="note">Joined by VM and disk through SPBM, the service that owns the policy — not guessed from the datastore default, which a disk may have moved off.</p>
+    </article><article class="case" id="rel-0313-maximum" data-surface="cli">
+      <h3>A maximum that does not charge FTT=0 for a mirror</h3>
+      <div class="prose">The same VM's storage maximum used to apply the home policy's replica
+                factor to the whole VM — so a disk on <code>FTT=0</code>, which keeps one
+                copy, was charged for a second it does not have. It is summed per disk now,
+                from each disk's own policy: <code>8&nbsp;GB × 2 + 8&nbsp;GB × 1 =
+                24&nbsp;GB</code>, read as <code>mixed policies</code>, where charging both at
+                the mirror projected 32&nbsp;GB.<br><br>The measured figures were always right
+                — vCenter reports real per-object consumption — it was the projection that
+                over-counted the disk with no redundancy.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm info zbox-policy-demo -s storage</span>
+
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> zbox-policy-demo </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">○ powered off        /mgmt-domain-dc01/vm/zbox-policy-demo</span>                                                                                           <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
+                                                                                                                                                          
+  <span style="color: var(--c-5fb6b6); font-weight: bold">STORAGE</span>                                                                                                                                                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">allocated     </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">16.0 GB</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   across 2 disks, all thin</span>                                                                                                      
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">written       </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░</span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)"> 2 MB of 16.0 GB</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  0%</span>                                                                            
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">maximum       </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">24.0 GB disks (mixed policies)</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  +  </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">2.7 GB other objects</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  =  </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">26.7 GB</span>                                                                     
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">policy        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN Default Storage Policy</span>                                                                                                             
+                  <span style="color: var(--c-f0c24b); background-color: var(--c-2b333f)"> FTT=1 </span> <span style="color: var(--c-6ea9dc); background-color: var(--c-2b333f)"> RAID-1 · 2 copies </span> <span style="color: var(--c-737e8c); background-color: var(--c-2b333f)"> thin </span>                                                                                                      
+                                                                                                                                                          
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">disk1         </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">      8 GB  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">thin   </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN Default Storage Policy  </span><span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">mgmt-domain-cl01-ds-vsan01  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">851e936a-56ba-43a0-640b-0050569151c9/zbox-policy-demo.vmdk</span>  
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">disk2         </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">      8 GB  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">thin   </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Lab-wedontcare-FTT=0         </span><span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">mgmt-domain-cl01-ds-vsan01  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">851e936a-56ba-43a0-640b-0050569151c9/zbox-policy-demo_1.vmdk</span>
+
+</pre></div></div>
+      <p class="note">The disk list and the maximum read the policies from one SPBM call, cached per VM for the page.</p>
+    </article>
+    
+    <details class="relrest">
+      <summary>Everything in v0.3.13</summary>
+      <div class="relbody"><h3>Fixed</h3>
+<ul>
+<li><strong>A VM's storage maximum counted every disk at the home policy's replica factor.</strong> A VM
+whose home policy mirrors (FTT=1, ×2) but that carries a disk on FTT=0 had that
+un-mirrored disk charged for a second copy it does not keep — the projected maximum read
+<code>16 GB × 2 copies</code> where it should have been <code>8 GB × 2 + 8 GB × 1</code>. The maximum is summed
+per disk now, from each disk's own SPBM policy, and reads <code>mixed policies</code> where they
+differ; the measured figures were always right, it was only the projection that was not.
+The disk list on the same page names each disk's policy in its own column, so <code>mixed policies</code> points at something a reader can see — which disk is on which.</li>
+</ul>
+<h3>Added</h3>
+<ul>
+<li><strong><code>datastore files list</code> shows the storage policy behind each file.</strong> On vSAN the
+policy is the whole point of a folder — two disks of one VM can be mirrored and left
+with no redundancy, and a file browser shows them identically. The SPBM policy is joined
+on as the last column: one read of the datastore, one call to SPBM, and every disk (and,
+at the root, every VM home) carries the policy behind it. It is a field in <code>--json</code>
+(<code>storage_policy</code>, <code>null</code> where none is known), so &quot;every disk on a policy it should not
+be&quot; is a <code>jq</code> filter. Best-effort by design — a vCenter without SPBM, or an account
+without the privilege, leaves the column off rather than failing the listing.</li>
+</ul>
+</div>
+    </details></div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
+</body></html>

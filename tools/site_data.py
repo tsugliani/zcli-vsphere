@@ -75,6 +75,48 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.13",
+        date="2026-08-29",
+        headline="The storage policy behind every file on a vSAN datastore, joined onto the "
+                 "listing and named per disk on a VM's page — and a maximum that counts a "
+                 "disk with no redundancy once, not at the home policy's mirror.",
+        highlights=(
+            Case(
+                slug="rel-0313-files",
+                title="The policy behind each file, and each disk",
+                prose="""On vSAN the policy is the point of a folder: two disks of one VM can
+                be mirrored and left with no redundancy, and a file browser shows them
+                identically. <code>datastore files list</code> joins the SPBM policy on as
+                the last column — one read of the datastore, one call to SPBM — and a VM's
+                detail page names each disk's policy in a column of its own. It is a field in
+                <code>--json</code>, so "every disk on a policy it should not be" is a
+                <code>jq</code> filter rather than a per-disk walk of the client.<br><br>
+                Best-effort throughout: a vCenter without SPBM, or an account without the
+                privilege, leaves the column off rather than failing a listing.""",
+                cli="ds-files-policies",
+                command="zcli-vsphere datastore files list mgmt-domain-cl01-ds-vsan01:zbox-policy-demo",
+                note="Joined by VM and disk through SPBM, the service that owns the policy — "
+                     "not guessed from the datastore default, which a disk may have moved off.",
+            ),
+            Case(
+                slug="rel-0313-maximum",
+                title="A maximum that does not charge FTT=0 for a mirror",
+                prose="""The same VM's storage maximum used to apply the home policy's replica
+                factor to the whole VM — so a disk on <code>FTT=0</code>, which keeps one
+                copy, was charged for a second it does not have. It is summed per disk now,
+                from each disk's own policy: <code>8&nbsp;GB × 2 + 8&nbsp;GB × 1 =
+                24&nbsp;GB</code>, read as <code>mixed policies</code>, where charging both at
+                the mirror projected 32&nbsp;GB.<br><br>The measured figures were always right
+                — vCenter reports real per-object consumption — it was the projection that
+                over-counted the disk with no redundancy.""",
+                cli="vm-storage-policies",
+                command="zcli-vsphere vm info zbox-policy-demo -s storage",
+                note="The disk list and the maximum read the policies from one SPBM call, "
+                     "cached per VM for the page.",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.12",
         date="2026-08-29",
         headline="A host's esxcli, run over the SOAP API without an ssh session — one host "
