@@ -22,6 +22,29 @@ session — because it was the one reference with no test underneath it.
 
 ---
 
+> **Progress trace** (branch `fable-plan-implementation`, updated as workstreams land):
+> - **A — landed** in `adf97bf2`. `design/keys.md` written; deriver at `tools/keymap.py`
+>   (the conflict guard's gesture map and exception list moved there, one source);
+>   `test_context_keys_are_written_down_in_both_places` holds doc and code together;
+>   design guide numbers the file as K-nn. Decision: the guard keeps its screens-only
+>   scope — the app's own bindings are toggles (`?`, `F10`, `F12` close what they open),
+>   one idea wearing two action names.
+> - **B — landed** in `460456c8`. `docs/website/keys.html` generated from the deriver;
+>   parity test `test_the_keys_page_lists_exactly_what_the_app_binds`. Decision: the page
+>   is in ONE_SURFACE_ONLY — the keyboard is the TUI's subject; no CLI help capture was
+>   invented for symmetry.
+> - **C — landed** in `3fc29bb5`. `tools/rules.py` → `docs/rules.html`;
+>   `tests/test_rules.py` holds both directions; fifteen guards got `Holds:` lines.
+>   Decision: design/README's table stays hand-written source with a parity check,
+>   rather than becoming generated output.
+> - **G1–G2 — landed** in `423c6ae3`. `tools/call_shots.py` → `tests/__calls__/`,
+>   `tools/call_drift.py` reported on every run, rise fails via
+>   `tests/test_call_budget.py`. Decision: the recorder counts the funnels both session
+>   types share (`cached` / `collect` / `collect_for` / `prefetch`) — the demo serves
+>   cached rows without a wire, so wire-level truth including direct attribute reads is
+>   the live probe's half, and the docstrings say so. First finding: `ls --tree` asks
+>   370 questions.
+
 ## A · The key model gets its catalogue — `design/keys.md`
 
 The four-kinds model (navigation / global / catalog CRUD / operations behind `x`) survives
