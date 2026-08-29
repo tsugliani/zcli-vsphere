@@ -298,7 +298,7 @@ class SearchScreen(RowActions, Screen):
         Binding("tab", "app.next_view", "next view", show=False),
         Binding("shift+tab", "app.previous_view", "previous view", show=False),
         # Every plain letter goes into the filter, and Input claims most of the control
-        # keys as well — see docs/shortcuts.md §5 — which is why all three controls sit
+        # keys as well, which is why all three controls sit
         # behind one key rather than one key each. That key is a function key: Ctrl+F now
         # means find on every screen that has a filter box to focus, and this screen's
         # filter is always focused, so it is the one screen where the key would have to

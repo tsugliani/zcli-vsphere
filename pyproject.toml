@@ -134,7 +134,8 @@ ignore = [
 # The exempt files are the `register()` closures: a single function holding twenty nested
 # command definitions, whose complexity is the sum of all of them. That is a property of
 # the pattern rather than of any code inside it, and splitting them is a separate change
-# with a separate argument (§6.3 of docs/opus-xhigh-report.md).
+# with a separate argument — a `cli/groups.py` owning the Typer apps, so command modules
+# decorate at module scope and `register()` disappears.
 [tool.ruff.lint.mccabe]
 max-complexity = 40
 

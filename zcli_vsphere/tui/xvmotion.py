@@ -376,8 +376,8 @@ class XvMotionWizard(ModalScreen[None]):
         Not `_render`. That is Textual's own — the internal that turns a widget into its
         visual — and a screen that defines one returns None from it, so the whole screen
         fails to draw with `'NoneType' object has no attribute 'render_strips'`. The name
-        looked like the obvious one and belongs to the framework; `docs/shortcuts.md`
-        records the same lesson about `action_back`.
+        looked like the obvious one and belongs to the framework — the same trap as
+        `action_back`, which Textual also owns.
         """
         self.query_one("#xvm-phases", Static).update(phase_bar(self.phase))
         self.query_one("#xvm-hints", Static).update(pane_hints(*self._hints()))
