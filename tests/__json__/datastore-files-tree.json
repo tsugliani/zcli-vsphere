@@ -7,7 +7,8 @@
     "modified": "2026-08-26T18:00:58+00:00",
     "name": "ISOS",
     "path": "NFS-05:/ISOS",
-    "size": 4096
+    "size": 4096,
+    "storage_policy": null
   },
   {
     "datastore_path": "[NFS-05] ISOS/zcli-demo.iso",
@@ -17,7 +18,8 @@
     "modified": "2026-08-26T18:09:58+00:00",
     "name": "zcli-demo.iso",
     "path": "NFS-05:/ISOS/zcli-demo.iso",
-    "size": 921600
+    "size": 921600,
+    "storage_policy": null
   },
   {
     "datastore_path": "[NFS-05] SPECIAL2",
@@ -27,7 +29,8 @@
     "modified": "2026-08-26T17:51:22+00:00",
     "name": "SPECIAL2",
     "path": "NFS-05:/SPECIAL2",
-    "size": 4096
+    "size": 4096,
+    "storage_policy": null
   },
   {
     "datastore_path": "[NFS-05] SPECIAL2/plop.iso",
@@ -37,7 +40,8 @@
     "modified": "2026-08-26T17:51:43+00:00",
     "name": "plop.iso",
     "path": "NFS-05:/SPECIAL2/plop.iso",
-    "size": 1051427840
+    "size": 1051427840,
+    "storage_policy": null
   },
   {
     "datastore_path": "[NFS-05] SPECIAL2/zbox-13.6.ova",
@@ -47,7 +51,8 @@
     "modified": "2026-08-26T17:49:35+00:00",
     "name": "zbox-13.6.ova",
     "path": "NFS-05:/SPECIAL2/zbox-13.6.ova",
-    "size": 1051427840
+    "size": 1051427840,
+    "storage_policy": null
   },
   {
     "datastore_path": "[NFS-05] zcli-vsphere-test-1feaf8ec",
@@ -57,7 +62,8 @@
     "modified": "2026-08-26T18:59:02+00:00",
     "name": "zcli-vsphere-test-1feaf8ec",
     "path": "NFS-05:/zcli-vsphere-test-1feaf8ec",
-    "size": 4096
+    "size": 4096,
+    "storage_policy": null
   },
   {
     "datastore_path": "[NFS-05] zcli-vsphere-test-1feaf8ec/rm",
@@ -67,7 +73,8 @@
     "modified": "2026-08-26T18:59:02+00:00",
     "name": "rm",
     "path": "NFS-05:/zcli-vsphere-test-1feaf8ec/rm",
-    "size": 1472
+    "size": 1472,
+    "storage_policy": null
   },
   {
     "datastore_path": "[NFS-05] zcli-vsphere-test-4bff9d32",
@@ -77,7 +84,8 @@
     "modified": "2026-08-26T18:59:12+00:00",
     "name": "zcli-vsphere-test-4bff9d32",
     "path": "NFS-05:/zcli-vsphere-test-4bff9d32",
-    "size": 4096
+    "size": 4096,
+    "storage_policy": null
   },
   {
     "datastore_path": "[NFS-05] zcli-vsphere-test-4bff9d32/rm",
@@ -87,6 +95,7 @@
     "modified": "2026-08-26T18:59:12+00:00",
     "name": "rm",
     "path": "NFS-05:/zcli-vsphere-test-4bff9d32/rm",
-    "size": 1472
+    "size": 1472,
+    "storage_policy": null
   }
 ]

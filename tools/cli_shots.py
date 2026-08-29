@@ -153,6 +153,10 @@ SHOTS: list[tuple] = [
     # both the recorded estate the TUI draws and the live lab this runs against.
     ("find-ip", ["find", "10.60.59.35"]),
     ("find-ip-all", ["--all-envs", "find", "10.60.59.35"]),
+    # A VM's folder on the vSAN datastore, with the SPBM policy behind each file joined on
+    # as the last column — two disks in one folder on two different policies.
+    ("ds-files-policies", ["datastore", "files", "list",
+                           "mgmt-domain-cl01-ds-vsan01:zbox-policy-demo"]),
     # The cluster with its hosts under it, and which one HA elected — the question this
     # listing was grown for, and one nothing else in the tool answers in a line.
     ("cluster-tree", ["cluster", "list", "--tree"]),

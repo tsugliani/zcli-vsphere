@@ -42,6 +42,17 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **`datastore files list` shows the storage policy behind each file.** On vSAN the
+  policy is the whole point of a folder — two disks of one VM can be mirrored and left
+  with no redundancy, and a file browser shows them identically. The SPBM policy is joined
+  on as the last column: one read of the datastore, one call to SPBM, and every disk (and,
+  at the root, every VM home) carries the policy behind it. It is a field in `--json`
+  (`storage_policy`, `null` where none is known), so "every disk on a policy it should not
+  be" is a `jq` filter. Best-effort by design — a vCenter without SPBM, or an account
+  without the privilege, leaves the column off rather than failing the listing.
+
 ## [0.3.12] — 2026-08-29
 
 ### Added

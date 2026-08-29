@@ -199,6 +199,33 @@ def test_a_vsan_datastore_lists_by_the_names_a_person_knows(monkeypatch, live_se
         assert row.name.count("-") == 4, f"{row.name} is not an object UUID"
 
 
+def test_storage_policies_join_onto_a_vsan_listing(monkeypatch, live_session):
+    """Each vSAN object's SPBM policy, joined onto the file listing by VM and disk — the
+    column the datastore browser cannot fill. Live because a recorded estate has no PBM
+    endpoint to answer it."""
+    from zcli_vsphere import inventory, policies
+
+    vsan = next((row for row in inventory.rows_for(live_session, "ds")
+                 if (row.get("summary.type") or "").lower() == "vsan"), None)
+    if vsan is None:
+        pytest.skip("this lab has no vSAN datastore")
+
+    policy_map = policies.for_datastore(live_session, vsan["obj"], vsan["name"])
+    assert policy_map, "SPBM returned no policy for anything on the vSAN datastore"
+    assert any("Policy" in name or "policy" in name for name in policy_map.values())
+
+    # The demo VM, if the lab still carries it: two disks, two different policies in one
+    # folder — the case the feature exists for. A --json listing carries the key on every row.
+    listed = cli(monkeypatch, live_session,
+                 ["--json", "datastore", "files", "list", f"{vsan['name']}:zbox-policy-demo"])
+    if listed[0].exit_code == 0:
+        rows = json.loads(listed[1])
+        disks = [row for row in rows if row["name"].endswith(".vmdk")]
+        if len(disks) >= 2:
+            assert len({row["storage_policy"] for row in disks}) >= 2, (
+                "the demo VM's two disks should carry two different policies")
+
+
 def test_a_walk_of_a_real_datastore_is_bounded_and_reports_progress(monkeypatch,
                                                                     live_session,
                                                                     live_config):

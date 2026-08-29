@@ -20,7 +20,7 @@ from rich.padding import Padding
 from rich.progress import BarColumn, Progress, TextColumn
 from rich.text import Text
 
-from .. import files, inventory, objects, render, theme
+from .. import files, inventory, objects, policies, render, theme
 from ..objects import file_size, human_bytes
 from .apps import ds_app
 
@@ -87,6 +87,11 @@ def files_list(
     `--tree` walks a level at a time, two deep by default: a datastore holding twenty VMs is
     thousands of files, and the version of this that asked vCenter for the whole subtree in
     one call took minutes and printed nothing while it did.
+
+    On a datastore with storage policies — a vSAN datastore especially — a `POLICY` column
+    is joined on last, from SPBM: the policy behind each disk, and each VM home at the root.
+    It carries into `--json` as `storage_policy`. Best-effort — a vCenter or account that
+    cannot answer SPBM leaves the column off rather than failing the listing.
     """
     from . import state_of
 
@@ -110,8 +115,18 @@ def files_list(
             rows = files.browse(session, row["obj"], where)
         walked = [(0, entry) for entry in rows]
 
+    # The storage policy behind each file, joined from SPBM — the thing the datastore
+    # browser cannot see and the reason to look at a vSAN folder at all. Best-effort: a
+    # vCenter without it, or an account without the privilege, leaves the map empty and the
+    # column simply does not appear.
+    policy_map = policies.for_datastore(session, row["obj"], row["name"])
+
+    def policy_of(entry) -> str:
+        return policies.of(policy_map, entry)
+
     if state.as_json:
-        render.print_json([entry.as_json() for entry in rows])
+        render.print_json([{**entry.as_json(), "storage_policy": policy_of(entry) or None}
+                           for entry in rows])
         return
 
     out = render.console()
@@ -128,11 +143,18 @@ def files_list(
     # Only where there is something to put in it: a VMFS or NFS listing has no friendly
     # names, and an empty column of hyphens is worse than no column.
     renamed = any(entry.friendly and entry.friendly != entry.name for _d, entry in walked)
+    # The last column, and only where there is a policy to put in it: a datastore without
+    # SPBM, or a folder of files that carry none, gets no empty column of dashes. Capped so
+    # a long policy name — `mgmt-domain-cl01 - Optimal Datastore Default Policy - AutoRAID` —
+    # does not push the name off the row; the name is the identity and wins the width.
+    policy_w = max((len(policy_of(entry)) for _d, entry in walked), default=0)
+    policy_col = min(max(len("POLICY"), policy_w), 44) if policy_w else 0
     # The name column is capped against the terminal rather than sized on the longest name,
     # because on vSAN both are long: a 49-character template name beside a 36-character
     # object UUID is wider than any terminal, and the column that lost the argument was
     # SIZE, which printed as `SI…`.
-    room = render.console().width - (OTHER_COLUMNS + (len("OBJECT") + 32 if renamed else 0))
+    room = render.console().width - (OTHER_COLUMNS + (len("OBJECT") + 32 if renamed else 0)
+                                     + (policy_col + 2 if policy_col else 0))
     first = render.tree_column(prefixes, names, minimum=len("NAME"),
                                maximum=max(18, room))
 
@@ -146,6 +168,8 @@ def files_list(
     grid.add_column("MODIFIED", width=len("MODIFIED"))
     if renamed:
         grid.add_column("OBJECT", width=len("OBJECT"))
+    if policy_col:
+        grid.add_column("POLICY", width=policy_col, no_wrap=True, overflow="ellipsis")
     for prefix, (_depth, entry) in zip(prefixes, walked, strict=True):
         cells = [_name_text(entry, prefix=prefix),
                  Text(entry.kind, style="muted"),
@@ -155,6 +179,9 @@ def files_list(
             # The UUID, which is what the path is actually made of — and what an operator
             # over SSH is looking at.
             cells.append(Text(entry.name if entry.friendly else "", style="muted"))
+        if policy_col:
+            policy = policy_of(entry)
+            cells.append(Text(policy or theme.DASH, style="ink" if policy else "muted"))
         grid.add_row(*cells)
     out.print(Padding(grid, (0, 0, 0, 2)))
 

@@ -3276,6 +3276,76 @@ $ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset li
         with one line.</p>
         </div>""",
     ),
+    Page(
+        slug="uc-policy",
+        title="A disk that is not as protected as its neighbours",
+        blurb="The SPBM storage policy behind every file on a vSAN datastore, joined onto the "
+              "listing",
+        intro="""<p>Two disks in one VM's folder look identical in any file browser — same
+        size, same kind, same folder. On vSAN they need not be: one can be mirrored and one
+        left with no redundancy at all, and the difference is the <em>storage policy</em>,
+        which lives in SPBM and not in the file. A datastore browser cannot see it, the
+        vSphere client shows it one disk at a time behind a few clicks, and the moment you
+        want it is the moment something is wrong — a VM at risk, a datastore filling up,
+        an audit of what is actually protected.</p>
+        <p><code>datastore files list</code> joins it on as the last column. One read of the
+        datastore, one call to SPBM, and every disk carries the policy behind it — so a disk
+        on <code>FTT=0</code> in a folder of mirrored ones is a value you can see rather than
+        a thing you go looking for.</p>""",
+        cases=(
+            Case(
+                slug="per-disk",
+                title="The policy behind each disk, in one listing",
+                prose="""Here the two disks of one VM sit on two policies: the data disk on
+                the vSAN default, and a second disk on <code>Lab-wedontcare-FTT=0</code> —
+                no data redundancy, which is fine for scratch and a problem for anything
+                else. The column is only there when there is a policy to show, so a VMFS or
+                NFS listing is unchanged, and a vCenter without SPBM (or an account without
+                the privilege) simply does not grow the column.""",
+                cli="ds-files-policies",
+                command="zcli-vsphere datastore files list mgmt-domain-cl01-ds-vsan01:zbox-policy-demo",
+                note="The policy is joined by VM and disk through SPBM, the service that "
+                     "actually owns it — not guessed from the datastore default, which a disk "
+                     "may have been moved off.",
+            ),
+        ),
+        extra="""<div class="prose">
+        <h3>Every VM on the datastore, at a glance</h3>
+        <p>At the root, each VM's folder carries its home policy — so a sweep of the whole
+        vSAN datastore is one screen, and the folder whose policy is not the one you expect
+        is one row:</p>
+        <pre class="term">$ zcli-vsphere datastore files list mgmt-domain-cl01-ds-vsan01
+  NAME               KIND    …  OBJECT                                POLICY
+  SPECIAL/           folder  …  e92a8f6a-4059-b1af-d4ae-005056915…    <span class="m">—</span>
+  testtimo/          folder  …  0677906a-de5e-060a-700f-005056915…    Optimal Datastore Default Policy - AutoRAID
+  zbox-policy-demo/  folder  …  851e936a-56ba-43a0-640b-005056915…    vSAN Default Storage Policy
+  <span class="m">… one row per VM, and a blank where an object carries no policy</span></pre>
+        <h3>Monitoring: which disks are on a policy they should not be</h3>
+        <p>The column is a field in <code>--json</code>, so &quot;every disk with no
+        redundancy&quot; is a <code>jq</code> filter rather than a click through the client
+        per VM — the shape a check that runs on a schedule needs:</p>
+        <pre class="term">$ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01:zbox-policy-demo \\
+    | jq -r '.[] | select(.storage_policy) | "\\(.storage_policy)  \\(.name)"'
+
+  vSAN Default Storage Policy  zbox-policy-demo.vmdk
+  Lab-wedontcare-FTT=0         zbox-policy-demo_1.vmdk
+
+<span class="m"># or, across a whole datastore, everything on the risky one:</span>
+$ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
+    | jq -r '.[] | select(.storage_policy == "Lab-wedontcare-FTT=0") | .path'</pre>
+        <p class="aside">Best-effort by design: the join is a side call to SPBM, and a fault,
+        a missing endpoint or a privilege the account lacks leaves the column off rather than
+        failing a listing that was answered fine. <code>storage_policy</code> is
+        <code>null</code> in the payload wherever no policy is known, so a script can rely on
+        the key being there.</p>
+        <h3>What it saved</h3>
+        <p><strong>The disk you did not know was exposed.</strong> A VM restored onto scratch
+        storage, a template cloned with a disk left on <code>FTT=0</code>, a policy someone
+        changed on one object and not its siblings — all of them are a column now, on the
+        command you already run to see what is on a datastore, rather than a per-disk walk of
+        the client nobody does until after the rebuild.</p>
+        </div>""",
+    ),
 )
 
 

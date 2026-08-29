@@ -1143,6 +1143,7 @@ ONE_SURFACE_ONLY = {
     # is a design decision to take deliberately rather than a side effect of shipping the
     # commands. Until then this page is CLI only and honest about it.
     "uc-iso": "the datastore file commands have no TUI pane yet — see design/tui.md",
+    "uc-policy": "datastore file listings have no TUI pane yet — see design/tui.md",
     # Snapshots are read on the VM's detail page and taken from the command line. A pane
     # that takes and removes them is a fourth kind of thing to design — what it lists, what
     # it asks before removing a subtree, how it shows two nodes of the same name — and
