@@ -466,63 +466,7 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Changed</h3>
-<ul>
-<li>
-<p><strong>Every batched read stops paying the container-view tax.</strong> A <code>collect</code> spent three
-round trips where one carried the answer — create a view, retrieve, destroy it — and
-against the lab that trio was 69 of <code>find</code>'s 73 round trips. Views are now created
-once per scope and kept for the session (they track membership on the server, so a
-reused view answers with today's objects), cleared on relogin because they die with
-the login that made them. Measured on <code>zcli-qa</code>: <code>find</code> 73 → 40 round trips and
-1314 → 758 ms on the wire, <code>ls /</code> and <code>related</code> the same, <code>host info</code> 40 → 27,
-every listing down a third — with the payloads, the pictures and the call budget
-byte-identical.</p>
-</li>
-<li>
-<p><strong>The <code>info</code> pages read each property once, on both surfaces.</strong> The detail pane has
-seeded a read-once wrapper since it was built; <code>vm info</code> never did, and fetched
-<code>VirtualMachine.config</code> eight separate times over the wire for one render. The
-prefetch table moved to <code>pageview.py</code> — one table, both surfaces — and every CLI
-<code>info</code> command now seeds it. Measured: <code>vm info</code> 30 → 16 round trips, 696 → 443 ms.</p>
-</li>
-<li>
-<p><strong>A run's goodbye stopped re-asking who it was saying goodbye to.</strong> pyVim's
-<code>Disconnect</code> fetches the vCenter's content in order to find the session manager — a
-round trip spent retrieving a pointer the process had held since connect. A session
-now logs out through the content in hand: one round trip less on every single command.</p>
-</li>
-<li>
-<p><strong>The whole-inventory walks ask once, not once per type.</strong> <code>find</code>, <code>ls</code> and <code>related</code>
-each walked the types one collector call at a time — <code>related</code> paid its whole bill
-inside name resolution before its own code ran. One multi-type view and one
-<code>RetrievePropertiesEx</code> now carry the prime. Against the lab, with everything above:
-<code>find</code> 73 → 27 round trips and 1314 → 610 ms on the wire, <code>related</code> 73 → 27 and
-1468 → 565 ms, <code>vm info</code> 38 → 16 and 822 → 443 ms, every listing roughly halved —
-payloads, pictures and recorded budgets identical throughout.</p>
-</li>
-</ul>
-<h3>Added</h3>
-<ul>
-<li><strong>The key rules have a design file, and the bindings stopped being writable by hand.</strong>
-<code>design/keys.md</code> is the fourth design file: the four kinds of key, the context
-exceptions each with its reason, and no binding tables — <code>tools/keymap.py</code> walks every
-binding out of the code, and a guard fails when the exceptions in the doc and the code
-disagree. The hand-written shortcuts document it replaces claimed to be checked against
-the code and did not mention the <code>Q</code> that quits the app.</li>
-<li><strong>The website has a keyboard page, and it cannot fall behind the app.</strong> Every binding
-on it is walked out of the code by <code>tools/keymap.py</code> at build time — the global keys,
-the navigation gestures, the context exceptions and everything behind <code>x</code> — and a
-parity test fails when the page stops matching what the app binds. The rules the
-tables obey live in <code>design/keys.md</code>.</li>
-<li><strong>What every command costs is now recorded, and asking more fails the build.</strong>
-<code>tools/call_shots.py</code> counts the questions each read-only command asks of the inventory
-layer against the recorded estate, committed to <code>tests/__calls__/</code> the way the <code>--json</code>
-payloads are; <code>tools/call_drift.py</code> reports beside the pictures and payloads on every
-run, and an undeclared rise since the last release fails the suite. The first recording
-already named a finding: <code>ls --tree</code> asks 370 questions for one tree.</li>
-</ul>
-</div>
+      <div class="relbody"><p>Nothing yet.</p></div>
     </details></div></main>
 </div>
 <script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>

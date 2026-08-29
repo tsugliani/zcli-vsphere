@@ -75,6 +75,54 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.11",
+        date="2026-08-29",
+        headline="The same answers in a third of the round trips, a keyboard page that "
+                 "cannot fall behind the app, and every guardrail naming the test that "
+                 "holds it.",
+        highlights=(
+            Case(
+                slug="rel-0311-roundtrips",
+                title="The same answers, a third of the questions",
+                prose="""Every batched read paid a three-round-trip tax — create a view,
+                retrieve, destroy it — and <code>find</code> spent 69 of its 73 round trips
+                on exactly that. Views now live as long as the login does, the
+                whole-inventory walks prime through one multi-type call instead of one per
+                type, and the <code>info</code> pages seed the same read-once wrapper the
+                TUI pane always had — <code>vm info</code> really was fetching
+                <code>config</code> eight times for one render.<br><br>Measured against the
+                lab, before and after: <code>find</code> <strong>73 → 27</strong> round
+                trips and 1314 → 610 ms on the wire, <code>related</code> and
+                <code>ls</code> the same, <code>vm info</code> <strong>38 → 16</strong>,
+                every listing roughly halved — with the payloads, the pictures and the
+                recorded budgets byte-identical at every step.""",
+                cli="find",
+                tui="palette_finds_an_ip_address",
+                keys="Ctrl+K",
+                command="zcli-vsphere find cloud",
+                note="What keeps it this way: every test run now compares each command's "
+                     "recorded question count with the last release, beside the screenshot "
+                     "and payload drift — and a command that quietly starts asking more "
+                     "fails the build unless the rise is declared with a reason.",
+            ),
+            Case(
+                slug="rel-0311-keys",
+                title="Every key, derived from the code",
+                prose="""A hand-written shortcuts reference existed once, opened with
+                &quot;checked against the code&quot;, and did not mention the
+                <code>Q</code> that quits the app. The rules now live in
+                <code>design/keys.md</code> — the four kinds of key, and the context
+                exceptions each with its reason — and the bindings themselves are walked
+                out of the classes that own them, printed on this site&#x27;s new
+                <a href="keys.html">keyboard page</a> at build time. A parity test fails
+                the moment the page stops matching what the app binds, which is the claim
+                the old document could only make in its opening line.""",
+                tui="help_overlay",
+                keys="?",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.10",
         date="2026-08-28",
         headline="Cutting a release changes four files on this website instead of ninety — "
