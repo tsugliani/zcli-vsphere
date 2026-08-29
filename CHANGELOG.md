@@ -47,13 +47,15 @@ if it is stale.
 - **A `Dockerfile`.** A two-stage build installs the tool into a venv and copies it onto a
   small, non-root Alpine runtime — a ~93 MB image whose entrypoint is the CLI. It reads the
   one mount that matters, the configuration: `ZCLI_VSPHERE_CONFIG_DIR` points at `/config`,
-  so `-v "$HOME/.config/zcli-vsphere:/config"` (or the `Application Support` path on macOS)
-  brings every registered vCenter with it — the encrypted store and its key travel
+  so `-v <your config dir>:/config` brings every registered vCenter with it. `config path`
+  prints where the store actually is — `XDG_CONFIG_HOME` moves it off the platform default,
+  macOS included — and the encrypted store and its key travel
   together. Mount it read-only to browse, writable to let `env add` persist. Kept small on
   purpose: a musl base rather than Debian, build tools confined to the builder stage, and
   the venv built with `uv` — the tool the project uses everywhere else — which leaves no
-  pip in it and no cached bytecode. A `.dockerignore` keeps the history and the generated
-  site out of the build context.
+  pip in it and no cached bytecode. It declares `COLORTERM=truecolor` so the theme renders
+  in full colour rather than the sixteen an unset one under `docker -t` quantises it to. A
+  `.dockerignore` keeps the history and the generated site out of the build context.
 
 ### Changed
 

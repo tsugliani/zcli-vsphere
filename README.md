@@ -234,20 +234,36 @@ the image points `ZCLI_VSPHERE_CONFIG_DIR` at `/config`, so bind-mount your own 
 every vCenter you have registered comes with it (the encrypted store and its key live side
 by side in that directory).
 
+Mount the directory that actually holds `config.enc` — and it is not always the OS default:
+if you have `XDG_CONFIG_HOME` set (common on customized macOS setups) it wins, so the store
+is at `$XDG_CONFIG_HOME/zcli-vsphere`, not under `~/Library/Application Support`. Ask the
+tool rather than guess — `zcli-vsphere config path` prints every location and which exist —
+and mount the folder shown on the `config` line (the one holding `config.enc` and `key`):
+
 ```sh
 docker build -t zcli-vsphere .
 
-# macOS host — mount your config; :ro to browse, drop it to let `env add` persist
-docker run --rm -it -v "$HOME/Library/Application Support/zcli-vsphere:/config" zcli-vsphere ls /
-# Linux host
-docker run --rm -it -v "$HOME/.config/zcli-vsphere:/config" zcli-vsphere vm list
+zcli-vsphere config path          # find your config dir — mount the folder holding config.enc
+
+# it is $ZCLI_VSPHERE_CONFIG_DIR if set, else $XDG_CONFIG_HOME/zcli-vsphere if that is set,
+# else the platform default (~/.config/zcli-vsphere on Linux, ~/Library/Application
+# Support/zcli-vsphere on macOS). For a typical XDG setup:
+CFG="${ZCLI_VSPHERE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/zcli-vsphere}"
+
+# mount it; :ro to browse, drop :ro to let `env add` persist back to the host
+docker run --rm -it -v "$CFG:/config" zcli-vsphere ls /
+docker run --rm -it -v "$CFG:/config" zcli-vsphere vm list
 # the TUI needs a TTY — that is what -it gives it
-docker run --rm -it -v "$HOME/.config/zcli-vsphere:/config" zcli-vsphere tui
+docker run --rm -it -v "$CFG:/config" zcli-vsphere tui
 ```
 
 No config yet? Run `env add` once with a **writable** mount to create the store, and later
 runs reuse it. The container must be able to reach your vCenter over the network — the
 default bridge usually can; use `--network host` if it is only routable from the host.
+
+Colours work out of the box: the image declares `COLORTERM=truecolor`, because otherwise
+`docker -t` leaves it unset and the theme is quantised to sixteen colours that look nothing
+like it. Override with `-e COLORTERM=` or `NO_COLOR=1` if your terminal is not true-colour.
 
 Requires Python ≥ 3.13 — and `uv` will fetch a suitable interpreter itself if you do not have one.
 

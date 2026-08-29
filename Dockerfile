@@ -75,7 +75,12 @@ COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH" \
     ZCLI_VSPHERE_CONFIG_DIR=/config \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    # `docker -t` sets TERM=xterm and nothing sets COLORTERM, so Rich would see only a
+    # 16-colour terminal and quantise this app's true-colour theme to something that does
+    # not resemble it. Declare true colour — every modern terminal handles it, output that
+    # is not a TTY gets no colour anyway, and `-e COLORTERM=` or NO_COLOR=1 overrides it.
+    COLORTERM=truecolor
 
 VOLUME ["/config"]
 USER zcli

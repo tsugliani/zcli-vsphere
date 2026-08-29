@@ -685,13 +685,15 @@
 <li><strong>A <code>Dockerfile</code>.</strong> A two-stage build installs the tool into a venv and copies it onto a
 small, non-root Alpine runtime — a ~93 MB image whose entrypoint is the CLI. It reads the
 one mount that matters, the configuration: <code>ZCLI_VSPHERE_CONFIG_DIR</code> points at <code>/config</code>,
-so <code>-v &quot;$HOME/.config/zcli-vsphere:/config&quot;</code> (or the <code>Application Support</code> path on macOS)
-brings every registered vCenter with it — the encrypted store and its key travel
+so <code>-v &lt;your config dir&gt;:/config</code> brings every registered vCenter with it. <code>config path</code>
+prints where the store actually is — <code>XDG_CONFIG_HOME</code> moves it off the platform default,
+macOS included — and the encrypted store and its key travel
 together. Mount it read-only to browse, writable to let <code>env add</code> persist. Kept small on
 purpose: a musl base rather than Debian, build tools confined to the builder stage, and
 the venv built with <code>uv</code> — the tool the project uses everywhere else — which leaves no
-pip in it and no cached bytecode. A <code>.dockerignore</code> keeps the history and the generated
-site out of the build context.</li>
+pip in it and no cached bytecode. It declares <code>COLORTERM=truecolor</code> so the theme renders
+in full colour rather than the sixteen an unset one under <code>docker -t</code> quantises it to. A
+<code>.dockerignore</code> keeps the history and the generated site out of the build context.</li>
 </ul>
 <h3>Changed</h3>
 <ul>
