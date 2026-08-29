@@ -40,7 +40,7 @@ and this file says what right looks like.
 
 ---
 
-## The two catalogues
+## The three catalogues
 
 Every part of the UI has a name, a wireframe, and a section saying what it is for, when it
 is shown, what it must never do, and what breaks when it is built differently. **Use these
@@ -53,6 +53,9 @@ names** — "the box at the top" and "the right-hand thing" cost a round trip ev
 - **[`design/cli.md`](cli.md)** — `zcli_env_head`, `zcli_table`, `zcli_columns`,
   `zcli_count`, `zcli_progress`, `zcli_plan`, `zcli_help`, `zcli_prompt`, `zcli_error`,
   `zcli_json`, `zcli_log`.
+- **[`design/keys.md`](keys.md)** — the four kinds of key and the rules each obeys. Rules
+  only: the bindings are derived from the code by `tools/keymap.py` and printed on the
+  website's shortcuts page, never written into a document by hand.
 
 Four names appear in both, and they are one thing rather than two: `zcli_section`,
 `zcli_row`, `zcli_bar` and `zcli_chip` are drawn from `pageview.py` for both surfaces. That
@@ -172,12 +175,15 @@ This is the project's whole argument. A feature that lands on one surface is not
 
 ## Keys
 
+The rules live in [`design/keys.md`](keys.md) — the four kinds of key, the context-key
+exceptions with their reasons, and what holds each rule up. The short form, for reading
+in passing:
+
 - **Global and navigation keys mean one thing everywhere.** `x` actions, `g` related, `r`
   refresh, `q`/`esc` back, `⏎`/`→` forward, `^K` search, `^F` filter, `?` help. A guard
   fails the build if one of them picks up a second meaning.
-- **Context keys inside a pane may reuse a letter.** There are not enough letters otherwise,
-  and a pane whose subject is one VM's NICs can spend `c` and `d` on connect and disconnect.
-  Add the pair to that guard's exception list with the reason.
+- **Context keys inside a pane may reuse a letter**, with the pair and its reason written
+  in `keys.md` *and* `tools/keymap.py` — a test fails when the two disagree.
 - **Nothing irreversible is on a bare letter** outside the actions pane.
 - **The footer says what the key will do now** — `c disconnect` over a connected NIC, not
   `c toggle`.

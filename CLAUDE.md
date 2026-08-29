@@ -40,11 +40,11 @@ one of those tests fail, fix the change.
 
 ## The look and feel is not yours to redesign
 
-[`design/README.md`](design/README.md) is the spec, with [`design/tui.md`](design/tui.md)
-and [`design/cli.md`](design/cli.md) naming every part of the UI — a wireframe each,
-and a section on structure, when it is shown, its constraints and its impact. Read them
-before adding a pane, a widget, a CLI section or a colour, and use those names when you
-describe what you changed.
+[`design/README.md`](design/README.md) is the spec, with [`design/tui.md`](design/tui.md),
+[`design/cli.md`](design/cli.md) and [`design/keys.md`](design/keys.md) naming every part
+of the UI — a wireframe each, and a section on structure, when it is shown, its
+constraints and its impact. Read them before adding a pane, a widget, a CLI section, a
+key or a colour, and use those names when you describe what you changed.
 
 The failure mode is not somebody deciding to redesign the app. It is reaching for a
 `Checkbox` mid-task, not styling it because the task was about something else, and shipping

@@ -1974,7 +1974,7 @@ def test_no_page_links_to_a_page_the_site_does_not_have():
 
 
 def test_the_design_guide_page_numbers_every_rule_once():
-    """`design/` is three files and fourteen hundred lines — the right shape to read beside
+    """`design/` is four files and near two thousand lines — the right shape to read beside
     the code, the wrong one to *point at*. The generated page gives every rule an identifier
     so a change can be proposed as `C-14` rather than "the bit about widths".
 
@@ -1992,15 +1992,18 @@ def test_the_design_guide_page_numbers_every_rule_once():
     page = build()
     # Not `\bid=`: `data-id="C-14"` on the copy chip ends in the same three characters,
     # and counting both made every rule look like a duplicate of itself.
-    ids = re.findall(r'(?<![-\w])id="([GCT]-\d+)"', page)
+    ids = re.findall(r'(?<![-\w])id="([GCTK]-\d+)"', page)
 
     assert len(ids) == len(set(ids)), "two rules share an identifier"
     assert len(ids) > 200, f"only {len(ids)} rules numbered — is the parser working?"
 
-    # Every file contributes, and each is numbered from one under its own prefix.
+    # Every file contributes, and each is numbered from one under its own prefix. The
+    # floor is a parser check, not a quota — keys.md is a rules file rather than a
+    # catalogue of elements, so its honest count is a dozen and not fifty.
+    floors = {"keys.md": 10}
     for prefix, _title, filename, _blurb in SOURCES:
         doc = convert((root / "design" / filename).read_text(), prefix)
-        assert doc.count > 20, f"{filename} produced {doc.count} rules"
+        assert doc.count > floors.get(filename, 20), f"{filename} produced {doc.count} rules"
         assert f'id="{prefix}-01"' in page
 
     # A rule is a bullet or a paragraph that opens in bold. The prose between them explains

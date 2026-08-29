@@ -5003,100 +5003,60 @@ def test_no_key_means_two_different_things():
     *reset a VM*, `d` was delete-a-catalog-entry and also *destroy a VM*. Screens are
     allowed to reuse a key for the same idea (`r` refresh, `esc` back); they may not reuse
     one for different ideas.
+
+    The gesture map, the exception list and the walk all live in `tools/keymap.py` now —
+    the shortcuts page and the design guide read the same tables, so a key cannot mean one
+    thing to this guard and another to the website. The app's own bindings stay out of the
+    comparison: a global key's screen-side twin is the toggle that closes what it opened
+    (`?` on the help pane, `F10` on settings, `F12` on logs), which is one idea wearing
+    two action names, not a conflict.
+
+    Holds: design/keys.md §One meaning everywhere
     """
     import collections
 
-    from textual.screen import Screen
-
-
-    # One idea, spelled differently per screen. Grouped by the gesture rather than by the
-    # verb, because the verb is each pane's own business and the gesture is what a reader
-    # carries between panes.
-    SAME = {
-        # Forward: `enter`, `→`, `>` and Tab all go *into* the thing under the cursor —
-        # into the object, into a setting's values, into the next step of a wizard, into
-        # the next section of a page, into a tree node. Nineteen verbs, one direction.
-        "open_object": "forward", "connect": "forward", "select_cursor": "forward",
-        "run": "forward", "yes": "forward", "submit": "forward", "pick": "forward",
-        "choose": "forward", "open": "forward", "edit": "forward", "zoom": "forward",
-        "advance": "forward", "confirm": "forward", "go": "forward", "migrate": "forward",
-        # `remove` sits here for the same reason `mount` does: on both panes `enter`
-        # commits the operation the pane was opened for. It is guarded by a confirmation
-        # rather than by being hard to press, which is the pane's business and not the
-        # keymap's.
-        "mount": "forward", "remove": "forward", "open_browser": "forward",
-        "expand": "forward",
-        "next_section": "forward", "next_tab": "forward", "next_view": "forward",
-        # Back: `esc`, `q`, `←` and `<` come back out — out of the pane, out of the step,
-        # out of the section, out of the tree node.
-        "leave": "back", "close": "back", "cancel": "back", "no": "back",
-        "previous_section": "back", "previous_tab": "back", "previous_view": "back",
-        # Moving the cursor without committing to anything.
-        "next": "move", "prev": "move", "up": "move", "down": "move",
-        # The rest: same idea, different pane vocabulary.
-        "reload": "refresh", "refresh_view": "refresh", "preflight": "refresh",
-        "toggle_select": "select", "toggle_value": "select", "toggle": "select",
-        "operations": "actions",
-        "copy_menu": "identifiers", "copy_web": "identifiers", "copy": "identifiers",
-        "yank_path": "identifiers",
-        "select_all": "all",
-    }
-
-    # Two keys that genuinely differ by pane, each because the pane has no other reading
-    # for them. Named here rather than left to drift:
-    #
-    # * `left` / `right` adjust the value under the cursor in the settings pane. Everywhere
-    #   else `left` is back — but a control drawn `‹ 200 ›` is asking for the arrows, and
-    #   the pane has Tab for its sections and `esc` for leaving.
-    # * `v` opens the events pane from a detail page and the VMRC link from the console
-    #   pane, which has no events and says `vmrc url` on its own footer.
-    # * `c` connect and `d` disconnect in the NIC pane. These are *context* shortcuts:
-    #   the pane's whole subject is one VM's legs, and its footer names both. The rule
-    #   this guard holds is for the keys pressed without looking — the global and
-    #   navigation ones — and there are not enough letters to hold every pane to it as
-    #   well. `d` is the one worth noting, since it is `destroy` on the actions pane:
-    #   here it unplugs a virtual cable and leaves the portgroup recorded, so the worst
-    #   outcome of a misfire is pressing `c`.
-    EXCEPTIONS = {("left", "settings"), ("right", "settings"), ("v", "detail"),
-                  ("c", "nics"), ("d", "nics")}
-
-    # Every module in the package, discovered rather than listed. The list this used to
-    # hold named nine of the package's twenty-two, and the four conflicts it missed — `u`
-    # meaning both "available updates" and "suspend", `x` opening the actions pane and
-    # exiting maintenance, `r` refreshing and restarting on one screen, `a` adding on two
-    # screens and selecting-all on a third — were every one of them in a module it did not
-    # walk.
-    # A guard with a hand-written scope is a guard that protects the code somebody
-    # remembered to add to it.
-    import importlib
-    import pkgutil
-
-    import zcli_vsphere.tui as tui_package
-
-    modules = [importlib.import_module(f"zcli_vsphere.tui.{found.name}")
-               for found in pkgutil.iter_modules(tui_package.__path__)]
+    from tools.keymap import EXCEPTIONS, screen_bindings
 
     meanings = collections.defaultdict(set)
-    for module in modules:
-        for name in dir(module):
-            obj = getattr(module, name)
-            if not isinstance(obj, type) or not issubclass(obj, Screen):
-                continue
-            # Textual's own Screen is imported into these modules; its bindings are the
-            # framework's business, not ours.
-            if not obj.__module__.startswith("zcli_vsphere"):
-                continue
-            where = obj.__module__.rsplit(".", 1)[-1]
-            for binding in obj.__dict__.get("BINDINGS", []):
-                for key in str(binding.key).split(","):
-                    if (key.strip(), where) in EXCEPTIONS:
-                        continue
-                    action = binding.action.split("(")[0].replace("app.", "")
-                    meanings[key.strip()].add(SAME.get(action, action))
+    for row in screen_bindings():
+        if row["screen"] == "ZcliApp":
+            continue
+        if (row["key"], row["surface"]) in EXCEPTIONS:
+            continue
+        meanings[row["key"]].add(row["gesture"])
 
     clashing = {key: sorted(actions) for key, actions in meanings.items()
                 if len(actions) > 1}
-    assert not clashing, f"keys with more than one meaning: {clashing}"
+    assert not clashing, (
+        f"keys with more than one meaning: {clashing} — a screen may reuse a key only "
+        f"for the same gesture (design/keys.md §One meaning everywhere); a genuine "
+        f"context key goes in tools/keymap.py EXCEPTIONS *and* design/keys.md §Context "
+        f"keys, with its reason")
+
+
+def test_context_keys_are_written_down_in_both_places():
+    """An exception cannot arrive without a written reason.
+
+    `tools/keymap.py` holds the pairs the conflict guard exempts; `design/keys.md
+    §Context keys` holds the reasons. Either list gaining an entry the other lacks is
+    how an exception drifts into folklore — the pair everybody knows about and nobody
+    can say why.
+
+    Holds: design/keys.md §Context keys
+    """
+    import re
+    from pathlib import Path
+
+    from tools.keymap import EXCEPTIONS
+
+    text = Path("design/keys.md").read_text()
+    section = text.split("## Context keys")[1].split("\n## ")[0]
+    documented = set(re.findall(r"`([a-z+]+)` on `([a-z]+)`", section))
+
+    assert documented == EXCEPTIONS, (
+        f"design/keys.md §Context keys and tools/keymap.py EXCEPTIONS disagree — "
+        f"only in the doc: {sorted(documented - EXCEPTIONS)}, "
+        f"only in the code: {sorted(EXCEPTIONS - documented)}")
 
 
 def test_no_operation_can_be_run_by_a_single_letter():

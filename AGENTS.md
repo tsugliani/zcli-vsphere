@@ -148,13 +148,15 @@ The full procedure for cutting a release is at the top of `CHANGELOG.md`.
 
 **Read [`design/`](design/README.md) before drawing anything** — before adding a pane,
 a widget, a CLI section or a colour. It carries the two rules below, the palette, the glyph
-set and the key rules, and points at two catalogues that name every part of the UI with a
+set and the key rules, and points at three catalogues that name every part of the UI with a
 wireframe and a section each on structure, when it is shown, its constraints and what breaks
 when it is built differently: [`design/tui.md`](design/tui.md) (`zcli_app`,
 `zcli_header`, `zcli_content`, `zcli_panel` and its title/body/hints, `zcli_list`,
-`zcli_page`, `zcli_actions`, `zcli_modal`, `zcli_field`, `zcli_filter`, …) and
+`zcli_page`, `zcli_actions`, `zcli_modal`, `zcli_field`, `zcli_filter`, …),
 [`design/cli.md`](design/cli.md) (`zcli_env_head`, `zcli_table`, `zcli_count`,
-`zcli_plan`, `zcli_error`, `zcli_json`, …).
+`zcli_plan`, `zcli_error`, `zcli_json`, …) and [`design/keys.md`](design/keys.md) (the
+four kinds of key; the bindings themselves are derived by `tools/keymap.py`, never
+written by hand).
 
 **Use those names.** "The box at the top" and "the right-hand thing" cost a round trip every
 time. Four of them — `zcli_section`, `zcli_row`, `zcli_bar`, `zcli_chip` — are one thing
@@ -255,9 +257,9 @@ Someone will eventually try to "improve" each of these. They were argued once al
 
 ## 9 · Where the reasoning lives
 
-- `design/` — the look and feel: `README.md` for the rules and the palette, `tui.md` and
-  `cli.md` naming every part of each surface. Hand-written source, unlike `docs/`. Read it
-  before drawing anything.
+- `design/` — the look and feel: `README.md` for the rules and the palette, `tui.md`,
+  `cli.md` and `keys.md` naming every part of each surface and every rule a key obeys.
+  Hand-written source, unlike `docs/`. Read it before drawing anything.
 - `docs/screens.html` — the build book: for each change, the symptom, the wrong diagnosis,
   the fix that was rejected and why. Read it before re-litigating a decision.
 - `CHANGELOG.md` — what shipped, and the release procedure at the top.
