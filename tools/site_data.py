@@ -1373,12 +1373,17 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     # it. There was a captured `vm shutdown` here — see the note in tools/cli_shots.py.
     "op-hardware": ("the_hardware_upgrade_is_offered_on_a_powered_off_vm", "vm-hw-upgrade",
                     "zcli-vsphere vm hw upgrade zbox-03 -y"),
+    # The confirm pane and the command that raises it: a power change, on both surfaces,
+    # not a confirm beside an unrelated read. The command carries `--dry-run` so the page
+    # shows the plan-and-stop the confirm is the pane's version of.
     "op-power": ("every_pane_has_a_picture[detail.ConfirmActionScreen]",
-                 "vm-info", "zcli-vsphere vm info zbox-35 -s identity, utilisation, vmware-tools"),
+                 "", "zcli-vsphere --dry-run vm off zbox-35"),
     "op-maint": ("detail_screen_host_maintenance", "host-evacuation",
                  "zcli-vsphere host info esxi11.zcli-qa.zpod.io -s evacuation"),
-    "op-svmotion": ("svmotion_pane_shows_what_the_move_would_cost", "tasks-filtered",
-                    "zcli-vsphere task --name relocate"),
+    # The pane costs the move; `vm move --dry-run` costs the same move — the plan, not a
+    # search of task history for one that already ran.
+    "op-svmotion": ("svmotion_pane_shows_what_the_move_would_cost", "",
+                    "zcli-vsphere --dry-run vm move zbox-35 --datastore NFS-01"),
     "op-console": ("every_pane_has_a_picture[detail.ConsoleScreen]", "", ""),
     # No TUI half: data sets are a CLI feature so far, and an empty string is how this
     # table says "nothing to show" rather than "nobody looked".
@@ -1390,11 +1395,18 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "op-datasets-guest": ("", "guest-beacon",
                           "zcli-vsphere vm guest get-all zbox-35 -d com.zpod.beacon"),
     "op-tasks": ("task_pane", "tasks", "zcli-vsphere task -n 8"),
-    "op-xvmotion": ("every_pane_has_a_picture[xvmotion.XvMotionWizard]", "host-list",
-                    "zcli-vsphere host list"),
+    # The cross-vCenter move wizard, and the command that is that move — not a host
+    # listing. It names a second environment, so it is covered live rather than run here.
+    "op-xvmotion": ("every_pane_has_a_picture[xvmotion.XvMotionWizard]", "",
+                    "zcli-vsphere vm xvmotion zbox-35 --to cloud --datastore NFS-01"),
     "deploy-catalog": ("template_manager", "template-list", "zcli-vsphere template list"),
-    "deploy-sync": ("sync_in_progress", "template-list", "zcli-vsphere template list"),
-    "deploy-deploy": ("deploy_wizard", "vm-list", "zcli-vsphere vm list --limit 8"),
+    # The sync pane and the sync command are the same push of a template to a datastore;
+    # the deploy wizard and `vm deploy` are the same clone — not a template listing beside
+    # either. Both need a catalogued OVA and a real placement, so both are covered live.
+    "deploy-sync": ("sync_in_progress", "",
+                    "zcli-vsphere template sync zbox-13.6 --datastore NFS-04"),
+    "deploy-deploy": ("deploy_wizard", "",
+                      "zcli-vsphere vm deploy --template zbox-13.6 --name zbox-99"),
     "deploy-placement": ("compute_picker", "ds-list", "zcli-vsphere datastore list"),
     "deploy-properties": ("template_property_sheet", "vm-info",
                           "zcli-vsphere vm info zbox-35"),
@@ -1420,12 +1432,18 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
                   "zcli-vsphere vm info zbox-35 --section nope"),
     "auto-playbooks": ("", "find-all-envs", "zcli-vsphere --all-envs find zbox"),
     "connect-manage": ("env_manager", "env-list", "zcli-vsphere env list"),
-    "connect-add": ("every_pane_has_a_picture[envs.EnvFormScreen]", "env-list",
-                    "zcli-vsphere env list"),
+    # The add form and the add command register the same vCenter; `env list` is the result,
+    # which is its own subsection below. The command prompts for the password, so it is not
+    # run here.
+    "connect-add": ("every_pane_has_a_picture[envs.EnvFormScreen]", "",
+                    "zcli-vsphere env add cloud --host vcsa.cloud.zpod.io "
+                    "--user administrator@cloud.zpod.io --insecure --default"),
     # No TUI shot: the sync method is a field on the form `connect-add` already pictures,
     # and this page is about what the three values *do*, which no screenshot shows.
     "connect-sync": ("", "env-list", "zcli-vsphere env list"),
-    "connect-probe": ("env_probe", "env-list", "zcli-vsphere env list"),
+    # The probe pane tests a connection step by step; `env test` is that same probe on the
+    # command line — TCP, TLS, login, privileges — not a listing of what is registered.
+    "connect-probe": ("env_probe", "", "zcli-vsphere env test cloud"),
     "connect-first": ("env_manager_first_run", "env-list", "zcli-vsphere env list"),
     "connect-session": ("env_manager_shows_what_is_in_the_tree", "env-list",
                         "zcli-vsphere env list"),
