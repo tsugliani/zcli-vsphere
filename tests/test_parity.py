@@ -1942,6 +1942,43 @@ def test_a_capture_opened_on_its_own_can_draw_itself():
             f"{svg_path.name} embeds something too small to be a font")
 
 
+def test_every_command_appears_on_its_chapter_page():
+    """A feature nobody can find is a feature nobody has — per command, not per group.
+
+    The group test below says every *group* has a home; this says every leaf inside one
+    is actually written on that home page. It was already true when the guard arrived —
+    the documented-commands sweep forced it — and the guard is what keeps the next
+    command from being the first exception.
+
+    Holds: design/README.md §Adding something
+    """
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from site_data import CHAPTERS
+
+    from tests.commands import leaf_commands
+
+    chapter_for = {group: slug for slug, _ucs, groups in CHAPTERS for group in groups}
+    pages = {slug: (root / "docs" / "website" / f"{slug}.html").read_text()
+             for slug, _ucs, _groups in CHAPTERS}
+
+    missing = []
+    for path, _cmd in leaf_commands():
+        slug = chapter_for.get(path[0])
+        if slug is None:
+            missing.append(f"{' '.join(path)} (group `{path[0]}` has no chapter)")
+        elif " ".join(path) not in pages[slug]:
+            missing.append(f"{' '.join(path)} (not on {slug}.html)")
+
+    assert not missing, (
+        "commands with no written home:\n  " + "\n  ".join(missing)
+        + "\n— a feature is not finished until its page says so "
+          "(design/README.md §Adding something)")
+
+
 def test_every_command_group_is_documented_on_exactly_one_reference_page():
     """The reference is one page per part of the command tree, and the table saying which
     is written by hand.
