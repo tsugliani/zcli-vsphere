@@ -1,4 +1,4 @@
-# zcli-vsphere — a CLI and TUI over vSphere, in a container.
+# zcli-vsphere — a CLI and TUI over vSphere, in a small container (~93 MB).
 #
 # Build:
 #   docker build -t zcli-vsphere .
@@ -27,12 +27,17 @@
 # the secret it is. The container must be able to reach your vCenter over the network
 # (default bridge is usually fine; use `--network host` if vCenter is only routable from
 # the host).
+#
+# Small by construction: an Alpine (musl) base rather than Debian, the build tools left in
+# the builder stage, no pip in the runtime venv, and no cached bytecode.
 
 # ── build: install the project and its dependencies into an isolated venv ──────────────
-FROM python:3.13-slim AS builder
+FROM python:3.13-alpine AS builder
 
-ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PIP_NO_CACHE_DIR=1
+# Build tooling lives only in this stage. Every compiled dependency (cryptography,
+# pydantic-core, cffi) ships a musllinux wheel; PyYAML does not, so a compiler has to be
+# here for the one that falls back to building from source.
+RUN apk add --no-cache build-base libffi-dev
 
 # A venv rather than the system site-packages, so the runtime stage copies one directory
 # and inherits nothing else the builder installed.
@@ -41,26 +46,33 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /src
 # Only what the wheel build reads: the metadata, the readme it names, and the package. The
-# version comes from zcli_vsphere/__init__.py, so no .git is needed. Every dependency
-# (cryptography, pyvmomi, textual …) ships a cp313 wheel, so slim needs no compiler.
+# version comes from zcli_vsphere/__init__.py, so no .git is needed.
 COPY pyproject.toml README.md ./
 COPY zcli_vsphere ./zcli_vsphere
-RUN pip install .
+RUN pip install --no-cache-dir . \
+    # Nothing runs pip at runtime, and the venv never rebuilds itself — that is ~12 MB.
+    && pip uninstall -y pip setuptools wheel 2>/dev/null || true
+# Bytecode and packaging debris the app never reads.
+RUN find /opt/venv -name '__pycache__' -type d -prune -exec rm -rf {} + \
+    && find /opt/venv -name '*.pyc' -delete
 
 # ── runtime: the venv, a non-root user, and the config directory to mount over ─────────
-FROM python:3.13-slim
+FROM python:3.13-alpine
 
-# Runs as an unprivileged user. A host directory bind-mounted at /config must be readable
-# by this uid, and writable too if you want `env add` in the container to persist.
-RUN useradd --create-home --uid 1000 zcli \
-    && mkdir -p /config \
-    && chown zcli:zcli /config
+# libffi is the one shared library the wheels link at runtime (cffi, under cryptography);
+# the cryptography wheel bundles its own OpenSSL, so nothing else is needed. Then an
+# unprivileged user: a host directory bind-mounted at /config must be readable by this uid,
+# and writable too if you want `env add` in the container to persist.
+RUN apk add --no-cache libffi \
+    && adduser -D -u 1000 zcli \
+    && mkdir -p /config && chown zcli /config
 
 COPY --from=builder /opt/venv /opt/venv
 
 ENV PATH="/opt/venv/bin:$PATH" \
     ZCLI_VSPHERE_CONFIG_DIR=/config \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
 
 VOLUME ["/config"]
 USER zcli

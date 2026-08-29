@@ -683,12 +683,14 @@
       <div class="relbody"><h3>Added</h3>
 <ul>
 <li><strong>A <code>Dockerfile</code>.</strong> A two-stage build installs the tool into a venv and copies it onto a
-slim, non-root runtime — a ~220 MB image whose entrypoint is the CLI. It reads the one
-mount that matters, the configuration: <code>ZCLI_VSPHERE_CONFIG_DIR</code> points at <code>/config</code>, so
-<code>-v &quot;$HOME/.config/zcli-vsphere:/config&quot;</code> (or the <code>Application Support</code> path on macOS)
+small, non-root Alpine runtime — a ~93 MB image whose entrypoint is the CLI. It reads the
+one mount that matters, the configuration: <code>ZCLI_VSPHERE_CONFIG_DIR</code> points at <code>/config</code>,
+so <code>-v &quot;$HOME/.config/zcli-vsphere:/config&quot;</code> (or the <code>Application Support</code> path on macOS)
 brings every registered vCenter with it — the encrypted store and its key travel
-together. Mount it read-only to browse, writable to let <code>env add</code> persist. A
-<code>.dockerignore</code> keeps the history and the generated site out of the build context.</li>
+together. Mount it read-only to browse, writable to let <code>env add</code> persist. Kept small on
+purpose: a musl base rather than Debian, build tools confined to the builder stage, no
+pip in the runtime venv, no cached bytecode. A <code>.dockerignore</code> keeps the history and the
+generated site out of the build context.</li>
 </ul>
 <h3>Changed</h3>
 <ul>

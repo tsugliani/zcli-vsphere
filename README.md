@@ -228,11 +228,11 @@ uvx --from . zcli-vsphere        # from a clone, packaged
 ./zcli-vsphere.py vm list        # from a clone, zero packaging — PEP 723 inline deps
 ```
 
-**In Docker** — the [`Dockerfile`](Dockerfile) builds a ~220 MB image that runs as a
-non-root user. The one mount that matters is your **configuration directory**: the image
-points `ZCLI_VSPHERE_CONFIG_DIR` at `/config`, so bind-mount your own there and every
-vCenter you have registered comes with it (the encrypted store and its key live side by
-side in that directory).
+**In Docker** — the [`Dockerfile`](Dockerfile) builds a small (~93 MB, Alpine) image that
+runs as a non-root user. The one mount that matters is your **configuration directory**:
+the image points `ZCLI_VSPHERE_CONFIG_DIR` at `/config`, so bind-mount your own there and
+every vCenter you have registered comes with it (the encrypted store and its key live side
+by side in that directory).
 
 ```sh
 docker build -t zcli-vsphere .
