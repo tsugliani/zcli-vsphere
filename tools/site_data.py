@@ -1558,7 +1558,7 @@ TOPICS: tuple[Page, ...] = (
           can walk at 2am, or a command you can pipe into <code>jq</code> at nine the next
           morning. Same codebase, same answers, <code>--json</code> on all of it.</p>
           <div class="hero-cmd"><span>$</span><code>uvx zcli-vsphere tui</code>
-            <em>nothing installed</em></div>
+            <em>no install needed</em></div>
           <p class="hero-note">New to <a href="https://docs.astral.sh/uv/"
             rel="noopener">uv</a>? It is a Python package manager that fetches the
             interpreter too, so that line works on a machine with no Python on it.
@@ -1627,22 +1627,33 @@ TOPICS: tuple[Page, ...] = (
         slug="quickstart",
         title="Quickstart",
         blurb="Installed, connected and looking at your estate in two minutes",
-        intro="""<p>Three commands. One to install it, one to point it at a vCenter, one to
-        look. Nothing is written to your estate by any of them.</p>""",
+        intro="""<p>A few commands to a working tool: install it, point it at a vCenter —
+        which tests the connection before it saves — and look. Nothing is written to your
+        estate by any of them.</p>""",
         cases=(
             Case(
                 slug="connect",
                 title="Point it at a vCenter",
                 prose="""<code>env add</code> takes the connection and <em>tests it before
                 saving</em> — there is no way to store an environment that has never
-                connected. The password is read from the keyring, an environment variable or
-                a prompt, in that order, and is never written to the config file. Several
-                vCenters can be registered and given a default; every command takes
-                <code>-e</code> to pick one and <code>--all-envs</code> to ask all of
-                them.""",
+                connected. On the command line it is one line with the host and account; in
+                the TUI it is the same fields in a form. The password is read from the
+                keyring, an environment variable or a prompt, in that order, and is never
+                written to the config file.""",
                 tui="env_add_form_filled",
-                cli="env-list",
                 keys="Ctrl+E",
+                command="zcli-vsphere env add cloud --host vcsa.cloud.zpod.io "
+                        "--user administrator@cloud.zpod.io --insecure --default",
+            ),
+            Case(
+                slug="registered",
+                title="Registered, and the default marked",
+                prose="""It connected, so it saved. <code>env list</code> shows every vCenter
+                you have registered and which one is the default — the one a command uses when
+                no <code>-e</code> names another. Several can be registered; every command
+                takes <code>-e</code> to pick one and <code>--all-envs</code> to ask all of
+                them at once.""",
+                cli="env-list",
                 command="zcli-vsphere env list",
             ),
             Case(
@@ -1650,13 +1661,13 @@ TOPICS: tuple[Page, ...] = (
                 title="Look at it",
                 prose="""<code>tui</code> opens the explorer: four hierarchies over the same
                 inventory, a detail page on <kbd>Enter</kbd>, and every action behind
-                <kbd>x</kbd>. The command line answers the same questions in a shape you can
-                pipe — the two are one codebase, and the pages in the reference show them
-                side by side.""",
+                <kbd>x</kbd>. The command line answers the same question in a shape you can
+                pipe — <code>ls / --tree</code> draws the very tree the explorer walks, so
+                the two are one inventory seen two ways.""",
                 tui="explorer_hosts_and_clusters",
-                cli="ls",
+                cli="ls-tree",
                 keys="tui",
-                command="zcli-vsphere ls /",
+                command="zcli-vsphere ls / --tree",
             ),
         ),
         lead=_reference("install"),
