@@ -1515,8 +1515,8 @@ def vm_nic_rows(session, vm) -> list:
 DISK_HEAD = 7 + len(" GB  ") + 7
 
 
-def vm_disk_rows(vm, row_width: int = 0) -> list:
-    """One row per virtual disk: how big, how provisioned, and where it lives.
+def vm_disk_rows(vm, row_width: int = 0, disk_policies: dict | None = None) -> list:
+    """One row per virtual disk: how big, how provisioned, its policy, and where it lives.
 
     The datastore matters because one VM's disks can live on several, and that is
     invisible from a single "committed" figure — which is all the command line had.
@@ -1543,16 +1543,30 @@ def vm_disk_rows(vm, row_width: int = 0) -> list:
         store = filename.split("]")[0].lstrip("[") if "]" in filename else theme.DASH
         return store, (filename.split("] ")[-1] if "] " in filename else "")
 
+    # The policy column, and only where SPBM answered for a disk: a datastore with no
+    # policies, or an account that cannot reach SPBM, leaves the disks exactly as they were.
+    # It sits before the datastore because it is the thing "mixed policies" in the maximum
+    # above is pointing at, and the path — which gives way anyway — is furthest right.
+    disk_policies = disk_policies or {}
+    show_policy = any(disk_policies.get(device.key) for device in disks)
+    policy_col = (min(max((len(disk_policies[device.key].name) for device in disks
+                          if disk_policies.get(device.key)), default=0), 30) + 2) \
+        if show_policy else 0
+
     room = row_width or 96
     named = [parts(device) for device in disks]
     store_col = min(max((len(store) for store, _path in named), default=0), 26) + 2
-    path_col = max(20, room - DISK_HEAD - store_col)
+    path_col = max(20, room - DISK_HEAD - store_col - policy_col)
 
     out = []
     for device, (store, path) in zip(disks, named, strict=True):
         thin = getattr(device.backing, "thinProvisioned", False)
         line = Text(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ", style=theme.DISK)
         line.append(f"{'thin' if thin else 'thick':<7}", style=theme.MUTED)
+        if show_policy:
+            policy = disk_policies.get(device.key)
+            line.append(f"{theme.elide(policy.name if policy else theme.DASH, policy_col - 2):<{policy_col}}",
+                        style=theme.INK if policy else theme.MUTED)
         line.append(f"{theme.elide(store, store_col - 2):<{store_col}}",
                     style=theme.DATASTORE_NAME)
         line.append(theme.elide_left(path, path_col), style=theme.MUTED)
@@ -1810,7 +1824,11 @@ def vm_blocks(session, row: dict, *, vm, read, layout: VmLayout) -> list:
         ("annotation", (row.get("config.annotation") or "").split("\n")[0], None),
     ]
 
-    disks = vm_disk_rows(vm, layout.row_width)
+    disk_policies: dict = {}
+    if vm is not None:
+        from . import storage
+        _home, disk_policies = storage.vm_and_disk_policies(session, vm)
+    disks = vm_disk_rows(vm, layout.row_width, disk_policies)
     (_utilisation, utilisation), = vm_utilisation(session, row, vm=vm,
                                                   layout=layout.utilisation)
     return [

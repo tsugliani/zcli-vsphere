@@ -50,6 +50,8 @@ if it is stale.
   `16 GB × 2 copies` where it should have been `8 GB × 2 + 8 GB × 1`. The maximum is summed
   per disk now, from each disk's own SPBM policy, and reads `mixed policies` where they
   differ; the measured figures were always right, it was only the projection that was not.
+  The disk list on the same page names each disk's policy in its own column, so `mixed
+  policies` points at something a reader can see — which disk is on which.
 
 ### Added
 

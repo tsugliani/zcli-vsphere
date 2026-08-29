@@ -17,6 +17,7 @@ never an error: plenty of accounts cannot reach it.
 
 from __future__ import annotations
 
+import contextlib
 import http.cookies
 import ssl
 import threading
@@ -803,9 +804,21 @@ def vm_and_disk_policies(session, vm) -> tuple[Policy | None, dict[int, Policy]]
     maximum honest — a VM whose home mirrors can still carry a disk on FTT=0, and counting
     that disk twice is exactly the overcount this exists to remove. Empty on any failure,
     which drops back to the single-policy behaviour rather than an error.
+
+    Cached on the session by VM: a detail page reads it once for the storage summary and
+    once for the disk list, and one SPBM round trip answers both.
     """
+    cache = getattr(session, "_vm_policies", None)
+    if cache is None:
+        cache = {}
+        with contextlib.suppress(Exception):
+            session._vm_policies = cache
+    if vm._moId in cache:
+        return cache[vm._moId]
+
     content = _pbm(session)
     if content is None:
+        cache[vm._moId] = (None, {})
         return None, {}
     try:
         from pyVmomi import pbm, vim
@@ -848,9 +861,11 @@ def vm_and_disk_policies(session, vm) -> tuple[Policy | None, dict[int, Policy]]
                 home = policy
             elif assoc.object.objectType == "virtualDiskId" and assoc.object.key in disk_key:
                 disks[disk_key[assoc.object.key]] = policy
+        cache[vm._moId] = (home, disks)
         return home, disks
     except Exception as exc:  # noqa: BLE001 - the per-disk figure is a bonus, never a blocker
         log.debug(f"per-disk policy lookup failed: {exc}")
+        cache[vm._moId] = (None, {})
         return None, {}
 
 
