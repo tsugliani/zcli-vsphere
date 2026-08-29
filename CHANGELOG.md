@@ -42,6 +42,16 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **A `Dockerfile`.** A two-stage build installs the tool into a venv and copies it onto a
+  slim, non-root runtime — a ~220 MB image whose entrypoint is the CLI. It reads the one
+  mount that matters, the configuration: `ZCLI_VSPHERE_CONFIG_DIR` points at `/config`, so
+  `-v "$HOME/.config/zcli-vsphere:/config"` (or the `Application Support` path on macOS)
+  brings every registered vCenter with it — the encrypted store and its key travel
+  together. Mount it read-only to browse, writable to let `env add` persist. A
+  `.dockerignore` keeps the history and the generated site out of the build context.
+
 ### Changed
 
 - **The agent skill moved to `SKILL.md` at the repository root**, out of

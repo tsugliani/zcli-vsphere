@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1860%20unit%20%C2%B7%20104%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1861%20unit%20%C2%B7%20104%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -227,6 +227,27 @@ uvx --from git+https://github.com/tsugliani/zcli-vsphere zcli-vsphere
 uvx --from . zcli-vsphere        # from a clone, packaged
 ./zcli-vsphere.py vm list        # from a clone, zero packaging — PEP 723 inline deps
 ```
+
+**In Docker** — the [`Dockerfile`](Dockerfile) builds a ~220 MB image that runs as a
+non-root user. The one mount that matters is your **configuration directory**: the image
+points `ZCLI_VSPHERE_CONFIG_DIR` at `/config`, so bind-mount your own there and every
+vCenter you have registered comes with it (the encrypted store and its key live side by
+side in that directory).
+
+```sh
+docker build -t zcli-vsphere .
+
+# macOS host — mount your config; :ro to browse, drop it to let `env add` persist
+docker run --rm -it -v "$HOME/Library/Application Support/zcli-vsphere:/config" zcli-vsphere ls /
+# Linux host
+docker run --rm -it -v "$HOME/.config/zcli-vsphere:/config" zcli-vsphere vm list
+# the TUI needs a TTY — that is what -it gives it
+docker run --rm -it -v "$HOME/.config/zcli-vsphere:/config" zcli-vsphere tui
+```
+
+No config yet? Run `env add` once with a **writable** mount to create the store, and later
+runs reuse it. The container must be able to reach your vCenter over the network — the
+default bridge usually can; use `--network host` if it is only routable from the host.
 
 Requires Python ≥ 3.13 — and `uv` will fetch a suitable interpreter itself if you do not have one.
 

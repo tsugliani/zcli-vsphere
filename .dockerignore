@@ -1,0 +1,32 @@
+# Keep the build context small and the image clean. The Dockerfile copies only
+# pyproject.toml, README.md and zcli_vsphere/, but a broad ignore keeps the ~200 MB of
+# history and generated artifacts out of the context that is sent to the daemon.
+.git
+.github
+.venv
+.claude
+
+# Generated websites and build book — ten megabytes of inlined SVG nobody installing needs.
+docs
+
+# Not needed to build or run the tool.
+tests
+tools
+design
+estates-cache
+
+# Python and tooling debris.
+__pycache__
+**/__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.pytest_cache
+.ruff_cache
+dist
+build
+
+# Local noise.
+.DS_Store
+svg_drift_report.html
+uv.lock
