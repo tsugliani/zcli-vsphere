@@ -42,6 +42,8 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.12] — 2026-08-29
+
 ### Added
 
 - **`host esxcli` — a host's esxcli, over the SOAP API, without an ssh session.** Every

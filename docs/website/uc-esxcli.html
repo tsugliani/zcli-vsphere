@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A host misbehaving, and ssh turned off · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css">
+</head><body data-page="uc-esxcli">
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em class="version"></em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">The esxcli you would have typed on the host, run over the API — one host or the whole cluster</p>
+      <h1>A host misbehaving, and ssh turned off</h1>
+      <p>Something is wrong with a host and the reflex is muscle memory: enable
+        the ESXi Shell, ssh in, run <code>esxcli</code>. But the shell and ssh are off by
+        default because leaving them on is a finding a security review writes up, so the
+        first thing the reflex asks for is to make the host <em>less</em> safe while you
+        look at it. And even with them on it is one host at a time, over a second
+        credential, on a port somebody had to open.</p>
+        <p><code>host esxcli</code> runs the same commands over the SOAP API the rest of the
+        tool is already logged in to. The command after <code>--</code> is the esxcli line
+        unchanged, so nothing new is learned; what changes is that it answers on a host with
+        ssh disabled, reads every host in a cluster in one line, and comes back as a payload
+        when you want one.</p>
+    </header>
+    
+    <article class="case" id="same-command" data-surface="cli">
+      <h3>The command you would have typed, typed the same way</h3>
+      <div class="prose">Which vmkernel sits on which subnet — the question a network
+                incident starts with — is <code>esxcli network ip interface ipv4 get</code>
+                on the host. Here it is the same line after <code>--</code>, against a host
+                you never opened a shell on. Everything past <code>--</code> is handed to
+                esxcli verbatim, its own <code>--options</code> included, so a command copied
+                from a VMware KB runs as written.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host esxcli esxi11.zcli-qa.zpod.io -- network ip interface ipv4 get</span>
+
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">AddressType    DHCPDNS    Gateway        IPv4Address     IPv4Broadcast      IPv4Netmask        Name </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">STATIC     </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">false  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.20.1</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.20.11</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.20.255  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">255.255.255.0  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vmk2 </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">STATIC     </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">false  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">10.60.59.1 </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">10.60.59.11 </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">10.60.59.63    </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">255.255.255.192</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vmk0 </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">STATIC     </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">false  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.10.1</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.10.11</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.10.255  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">255.255.255.0  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vmk1 </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">STATIC     </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">false  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.30.1</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.30.11</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.30.255  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">255.255.255.0  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vmk10</span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">STATIC     </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">false  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.30.1</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.30.13</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.30.255  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">255.255.255.0  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vmk11</span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">STATIC     </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">false  </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">0.0.0.0    </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">169.254.1.1 </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">169.254.255.255</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">255.255.0.0    </span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vmk50</span>
+
+</pre></div></div>
+      <p class="note">A narrow result stays a table; a wide record esxcli would list down the page is listed down the page here too — the layout follows the data, the way the host&#x27;s own esxcli does.</p>
+    </article>
+<article class="case" id="cluster" data-surface="cli">
+      <h3>Every host at once, and the one that is wrong</h3>
+      <div class="prose">&quot;Is the clock the same on every host&quot; is the question a
+                <code>get</code> against a <strong>cluster</strong> answers: it runs on every
+                host in it and prints a block each. The value you came for is one line in the
+                middle of rows that agree — <code>esxi13</code> points at the same NTP server
+                as its neighbours and is the only one not synchronised to it.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host esxcli mgmt-domain-cl01 -- system ntp get</span>
+
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi11.zcli-qa.zpod.io</span>                                                
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">                                                   </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Enabled                     </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">true                 </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Loglevel                    </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">warning              </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">PID                         </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">2099058              </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">RuntimeSeconds              </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">788384               </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Servers                     </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.42.12         </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">ServiceProvidingKernelTime  </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Network Time Protocol</span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">TimeServiceEnabled          </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">true                 </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">TimeSynchronized            </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">true                 </span>                 
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi12.zcli-qa.zpod.io</span>                                                
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">                                                   </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Enabled                     </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">true                 </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Loglevel                    </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">warning              </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">PID                         </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">2099055              </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">RuntimeSeconds              </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">788385               </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Servers                     </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.42.12         </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">ServiceProvidingKernelTime  </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Network Time Protocol</span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">TimeServiceEnabled          </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">true                 </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">TimeSynchronized            </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">true                 </span>                 
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi13.zcli-qa.zpod.io</span>                                                
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">                                                   </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Enabled                     </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">true                 </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Loglevel                    </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">warning              </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">PID                         </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">2099052              </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">RuntimeSeconds              </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">788778               </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Servers                     </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">172.16.42.12         </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">ServiceProvidingKernelTime  </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Network Time Protocol</span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">TimeServiceEnabled          </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">true                 </span>                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">TimeSynchronized            </span>  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">false                </span>                 
+
+</pre></div></div>
+      <p class="note">A change — any verb but get/list — may name only one host and is confirmed first; a read fans out. A firewall rule set on two hosts of three is the split-brain the one-host rule exists to prevent.</p>
+    </article>
+<article class="case" id="discover" data-surface="cli">
+      <h3>When you do not remember the command</h3>
+      <div class="prose">Nobody types <code>esxcli storage core device list</code> from
+                memory the first time. Stop at a namespace and it lists what is under it, the
+                way the shell&#x27;s own esxcli does when you stop short — the child
+                namespaces and the commands, read from the host&#x27;s command tree, so the
+                command is found rather than looked up.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host esxcli esxi11.zcli-qa.zpod.io -- network</span>
+
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxcli network  ·  esxi11.zcli-qa.zpod.io</span>                                                                       
+                                                                                                                  
+  <span style="color: var(--c-5fb6b6); font-weight: bold">NAMESPACES</span>                                                                                                      
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">                                                                                                              </span>
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">diag</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">ens</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">firewall</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">ip</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">multicast</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">nic</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">port</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">sriovnic</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vm</span>    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vswitch</span>                        
+                                                                                                                  
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">run one:  zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network diag …</span>                                     
+                                                                                                                  
+</pre></div></div>
+      <p class="note">A mistyped verb is walked back to the deepest namespace that exists and shows the commands beside it, rather than an error with nothing in it.</p>
+    </article>
+    <div class="prose">
+        <h3>The same answer the host would give</h3>
+        <p>Side by side, the esxcli you would have run on the host and the line that runs it
+        over the API. Same columns, same values — the second one just did not need a shell:</p>
+        <pre class="term"><span class="m">[root@esxi11:~]</span> esxcli network nic list
+Name    PCI Device    Driver        Admin Status  Link Status  Speed  Duplex  MAC Address         MTU
+------  ------------  ------------  ------------  -----------  -----  ------  -----------------  ----
+vmnic0  0000:03:00.0  nvmxnet3_ens  Up            Up           10000  Full    00:50:56:91:57:9b  8000
+vmnic1  0000:0b:00.0  nvmxnet3_ens  Up            Up           10000  Full    00:50:56:91:72:65  8000
+vmnic2  0000:13:00.0  nvmxnet3      Up            Up           10000  Full    00:50:56:91:13:4e  1500
+
+$ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset list
+  Name          Enabled  Enable/Disable configurable  Allowed IP configurable
+  sshServer     true     true                         true
+  sshClient     false    true                         true
+  nfsClient     true     false                        false
+  <span class="m">… narrow enough to stay a table, and the whole ruleset in one read</span></pre>
+        <h3>As a payload</h3>
+        <p>Every field is a key, so the question becomes a filter rather than a column to
+        read across. &quot;Which uplinks are not at 10&nbsp;Gb&quot; is one line, and it
+        would be the same line piped from a host with forty devices:</p>
+        <pre class="term">$ zcli-vsphere --json host esxcli esxi11.zcli-qa.zpod.io -- network nic list \
+    | jq -r '.result[] | select(.Speed != 10000) | "\(.Name)  \(.Speed)  \(.LinkStatus)"'
+
+  <span class="m"># nothing printed — every uplink is up at 10&nbsp;Gb, which is the answer</span></pre>
+        <p class="aside">The value is the string the host serialised, so a numeric compare is
+        <code>tonumber</code> where you need it; what matters is that the shape is regular —
+        an <code>ArrayOfDataObject</code> becomes a list of objects, a single structure a
+        single object, every time.</p>
+        <h3>What it saved</h3>
+        <p><strong>The security exception you did not have to file.</strong> The ESXi Shell
+        and ssh stay off, and the host was read over the connection that was already open and
+        already authenticated. Nothing was enabled to look, and nothing left on afterwards to
+        remember to turn off.</p>
+        <p class="aside">The reads fan out; a change does not. Any verb but <code>get</code>
+        and <code>list</code> may alter the host, so it names exactly one, is confirmed first,
+        and takes <code>--dry-run</code> — the same shape every mutating command in this tool
+        has, applied to a surface that could otherwise change forty things across a cluster
+        with one line.</p>
+        </div></div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
+</body></html>

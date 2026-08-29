@@ -141,6 +141,13 @@ SHOTS: list[tuple] = [
     # The cluster form: every host in one argument, and the line saying whether they agree.
     ("host-settings-cluster", ["host", "settings", "list", "mgmt-domain-cl01",
                                "--filter", "Mem.ShareForceSalting"]),
+    # `host esxcli`, over the SOAP API: the same command the host's own shell runs, one host
+    # or the whole cluster. `ipv4 get` is a narrow table, `ntp get` a block per host — the
+    # layout the host's esxcli would choose — and a bare namespace lists what is under it.
+    ("esxcli-ipv4", ["host", "esxcli", "esxi11.zcli-qa.zpod.io",
+                     "--", "network", "ip", "interface", "ipv4", "get"]),
+    ("esxcli-ntp", ["host", "esxcli", "mgmt-domain-cl01", "--", "system", "ntp", "get"]),
+    ("esxcli-browse", ["host", "esxcli", "esxi11.zcli-qa.zpod.io", "--", "network"]),
     # The cluster with its hosts under it, and which one HA elected — the question this
     # listing was grown for, and one nothing else in the tool answers in a line.
     ("cluster-tree", ["cluster", "list", "--tree"]),
@@ -505,8 +512,10 @@ def content_lines(text: str) -> int:
 def _run(env: str, argv: list[str], width: int, html: Path | None = None) -> str:
     """The command's output at one terminal width, for measuring rather than for keeping."""
     extra = ["--html", str(html)] if html is not None else []
+    # Before the subcommand, not after the argv — see `_shoot`: a `host esxcli … -- …`
+    # would otherwise hand `--html` to esxcli as a passthrough option.
     return subprocess.run(
-        ["uv", "run", "zcli-vsphere", "-e", env, *argv, *extra],
+        ["uv", "run", "zcli-vsphere", "-e", env, *extra, *argv],
         cwd=ROOT, capture_output=True, text=True,
         env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),
              "COLUMNS": str(width)},
@@ -605,8 +614,12 @@ def _shoot(env: str, name: str, argv: list[str], width: int, suffixes: tuple[str
     # it — what is in the image has to be a line somebody would actually type.
     names_its_own = "--all-envs" in argv or "-e" in argv or "--env" in argv
     prefix = [] if names_its_own else ["-e", env]
+    # `--svg`/`--html` go *before* the subcommand, with the other globals, not after the
+    # argv. A command whose own arguments come after `--` — `host esxcli … -- network …` —
+    # would otherwise hand the capture flag to esxcli as one of its options. `command_line`
+    # strips them wherever they sit, so the echoed line is the same either way.
     result = subprocess.run(
-        ["uv", "run", "zcli-vsphere", *prefix, *argv, *flags],
+        ["uv", "run", "zcli-vsphere", *prefix, *flags, *argv],
         cwd=ROOT, capture_output=True, text=True,
         # The CLI draws to the terminal width it is told about; a capture has no terminal.
         env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),

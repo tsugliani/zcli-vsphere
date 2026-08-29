@@ -1012,6 +1012,12 @@ def test_a_use_case_that_names_a_command_names_one_that_exists():
             known |= set(GLOBAL_FLAGS)
             for token in argv:
                 name = token.split("=", 1)[0]
+                # `--` ends the options: everything after it is the command's own
+                # arguments — an esxcli line handed through by `host esxcli`, not flags to
+                # this tool — so option-checking stops here rather than reading `--` and the
+                # passed-through command as unknown options.
+                if name == "--":
+                    break
                 if name.startswith("--") and name not in known:
                     broken.append(f"{page.slug}/{case.slug}: `{name}` is not an option of "
                                   f"`{' '.join(path) or 'zcli-vsphere'}`")
@@ -1147,6 +1153,19 @@ ONE_SURFACE_ONLY = {
     # on every other page already shows them; a second surface here would be a picture
     # borrowed from a page that owns it.
     "keys": "the keyboard is the TUI's subject — the CLI shows its flags everywhere else",
+    # `host esxcli` is an open-ended command executor, not a fixed view, so it has no TUI
+    # pane by decision — closer to `host ssh` than to a detail section. Adding one would be
+    # a fourth kind of pane `design/tui.md` does not describe. The page is CLI only and its
+    # captures are real esxcli output.
+    "uc-esxcli": "esxcli is a CLI-driven command executor with no TUI pane by decision",
+    # 0.3.12 is the esxcli release, and esxcli has no TUI pane by decision — so its
+    # highlights are CLI captures of real esxcli output, with no TUI surface to pair them.
+    "changelog-0-3-12": "the esxcli release — a CLI-only feature, so CLI-only highlights",
+    # The changelog door mirrors the latest release's highlights, so it carries whatever
+    # surfaces that release has — both when the release has both, one when the release is a
+    # CLI-only feature like 0.3.12. A door that loses *both* surfaces still fails the bare
+    # check below; this only excuses it from owing both.
+    "changelog": "the door mirrors the latest release, which may be a CLI-only feature",
 }
 
 

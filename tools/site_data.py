@@ -75,6 +75,50 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.12",
+        date="2026-08-29",
+        headline="A host's esxcli, run over the SOAP API without an ssh session — one host "
+                 "or a whole cluster, the layout and the errors the host's own shell would "
+                 "give, and the namespaces listed when you stop short of a command.",
+        highlights=(
+            Case(
+                slug="rel-0312-esxcli",
+                title="esxcli, over the API, across a cluster",
+                prose="""The reflex when a host misbehaves is to enable the ESXi Shell and
+                ssh in — which is to make the host less safe in order to look at it, and to
+                look at one host at a time. <code>host esxcli</code> runs the same command
+                over the connection the tool already holds: the line after <code>--</code>
+                is esxcli unchanged, and a <code>get</code> against a <strong>cluster</strong>
+                runs it on every host and prints a block each.<br><br>The value you came for
+                is one line in a page of rows that agree — here, the one host of three whose
+                clock points at the same NTP server as its neighbours and is not synchronised
+                to it. A change fans out to nothing: any verb but <code>get</code> and
+                <code>list</code> names exactly one host and is confirmed first.""",
+                cli="esxcli-ntp",
+                command="zcli-vsphere host esxcli mgmt-domain-cl01 -- system ntp get",
+                note="The reads went over the API with the shell and ssh left off — no "
+                     "exception to file, and nothing enabled that has to be turned off after.",
+            ),
+            Case(
+                slug="rel-0312-browse",
+                title="It lists what is there when you stop short",
+                prose="""Nobody types <code>esxcli storage core device list</code> from
+                memory the first time, and a host shell that only answers commands you
+                already know is unusable. Stop at a namespace and it lists what is under it —
+                the child namespaces and the commands — read from the host&#x27;s own command
+                tree, the way the shell&#x27;s esxcli does.<br><br>Output then follows what
+                fits: a narrow <code>list</code> stays a table, a wide record is a block per
+                row led by its id, and a failure shows the reason the host gave —
+                <code>No BMC Device found</code> — rather than the unlocalised key vCenter
+                wraps it in.""",
+                cli="esxcli-browse",
+                command="zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network",
+                note="A mistyped verb is walked back to the deepest namespace that exists and "
+                     "shows the commands beside it, rather than an error with nothing in it.",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.11",
         date="2026-08-29",
         headline="The same answers in a third of the round trips, a keyboard page that "
@@ -1673,10 +1717,10 @@ TOPICS: tuple[Page, ...] = (
         title="Changelog",
         blurb="Every release, and what it looks like",
         intro="""<div class="prose">Each release, newest first: the handful of
-        changes worth looking at, shown on both surfaces, followed by everything else that
-        went into it. The list is read from <code>CHANGELOG.md</code> — the file in the
-        repository is the changelog, and this page is that file with the pictures
-        attached.</div>""",
+        changes worth looking at, shown as captures — both surfaces where a change touched
+        both — followed by everything else that went into it. The list is read from
+        <code>CHANGELOG.md</code> — the file in the repository is the changelog, and this
+        page is that file with the pictures attached.</div>""",
     ),
     Page(
         slug="about",
@@ -3085,6 +3129,107 @@ $ zcli-vsphere host list --cluster mgmt-domain-cl01 --fields ver</pre>
         extra="""<div class="prose"><p><strong>What it saved.</strong> A console
         session typed one character at a time through a browser, or a maintenance window
         spent moving a cable.</p></div>""",
+    ),
+    Page(
+        slug="uc-esxcli",
+        title="A host misbehaving, and ssh turned off",
+        blurb="The esxcli you would have typed on the host, run over the API — one host or "
+              "the whole cluster",
+        intro="""<p>Something is wrong with a host and the reflex is muscle memory: enable
+        the ESXi Shell, ssh in, run <code>esxcli</code>. But the shell and ssh are off by
+        default because leaving them on is a finding a security review writes up, so the
+        first thing the reflex asks for is to make the host <em>less</em> safe while you
+        look at it. And even with them on it is one host at a time, over a second
+        credential, on a port somebody had to open.</p>
+        <p><code>host esxcli</code> runs the same commands over the SOAP API the rest of the
+        tool is already logged in to. The command after <code>--</code> is the esxcli line
+        unchanged, so nothing new is learned; what changes is that it answers on a host with
+        ssh disabled, reads every host in a cluster in one line, and comes back as a payload
+        when you want one.</p>""",
+        cases=(
+            Case(
+                slug="same-command",
+                title="The command you would have typed, typed the same way",
+                prose="""Which vmkernel sits on which subnet — the question a network
+                incident starts with — is <code>esxcli network ip interface ipv4 get</code>
+                on the host. Here it is the same line after <code>--</code>, against a host
+                you never opened a shell on. Everything past <code>--</code> is handed to
+                esxcli verbatim, its own <code>--options</code> included, so a command copied
+                from a VMware KB runs as written.""",
+                cli="esxcli-ipv4",
+                command="zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network ip interface ipv4 get",
+                note="A narrow result stays a table; a wide record esxcli would list down the "
+                     "page is listed down the page here too — the layout follows the data, the "
+                     "way the host&#x27;s own esxcli does.",
+            ),
+            Case(
+                slug="cluster",
+                title="Every host at once, and the one that is wrong",
+                prose="""&quot;Is the clock the same on every host&quot; is the question a
+                <code>get</code> against a <strong>cluster</strong> answers: it runs on every
+                host in it and prints a block each. The value you came for is one line in the
+                middle of rows that agree — <code>esxi13</code> points at the same NTP server
+                as its neighbours and is the only one not synchronised to it.""",
+                cli="esxcli-ntp",
+                command="zcli-vsphere host esxcli mgmt-domain-cl01 -- system ntp get",
+                note="A change — any verb but get/list — may name only one host and is "
+                     "confirmed first; a read fans out. A firewall rule set on two hosts of "
+                     "three is the split-brain the one-host rule exists to prevent.",
+            ),
+            Case(
+                slug="discover",
+                title="When you do not remember the command",
+                prose="""Nobody types <code>esxcli storage core device list</code> from
+                memory the first time. Stop at a namespace and it lists what is under it, the
+                way the shell&#x27;s own esxcli does when you stop short — the child
+                namespaces and the commands, read from the host&#x27;s command tree, so the
+                command is found rather than looked up.""",
+                cli="esxcli-browse",
+                command="zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network",
+                note="A mistyped verb is walked back to the deepest namespace that exists and "
+                     "shows the commands beside it, rather than an error with nothing in it.",
+            ),
+        ),
+        extra="""<div class="prose">
+        <h3>The same answer the host would give</h3>
+        <p>Side by side, the esxcli you would have run on the host and the line that runs it
+        over the API. Same columns, same values — the second one just did not need a shell:</p>
+        <pre class="term"><span class="m">[root@esxi11:~]</span> esxcli network nic list
+Name    PCI Device    Driver        Admin Status  Link Status  Speed  Duplex  MAC Address         MTU
+------  ------------  ------------  ------------  -----------  -----  ------  -----------------  ----
+vmnic0  0000:03:00.0  nvmxnet3_ens  Up            Up           10000  Full    00:50:56:91:57:9b  8000
+vmnic1  0000:0b:00.0  nvmxnet3_ens  Up            Up           10000  Full    00:50:56:91:72:65  8000
+vmnic2  0000:13:00.0  nvmxnet3      Up            Up           10000  Full    00:50:56:91:13:4e  1500
+
+$ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset list
+  Name          Enabled  Enable/Disable configurable  Allowed IP configurable
+  sshServer     true     true                         true
+  sshClient     false    true                         true
+  nfsClient     true     false                        false
+  <span class="m">… narrow enough to stay a table, and the whole ruleset in one read</span></pre>
+        <h3>As a payload</h3>
+        <p>Every field is a key, so the question becomes a filter rather than a column to
+        read across. &quot;Which uplinks are not at 10&nbsp;Gb&quot; is one line, and it
+        would be the same line piped from a host with forty devices:</p>
+        <pre class="term">$ zcli-vsphere --json host esxcli esxi11.zcli-qa.zpod.io -- network nic list \\
+    | jq -r '.result[] | select(.Speed != 10000) | "\\(.Name)  \\(.Speed)  \\(.LinkStatus)"'
+
+  <span class="m"># nothing printed — every uplink is up at 10&nbsp;Gb, which is the answer</span></pre>
+        <p class="aside">The value is the string the host serialised, so a numeric compare is
+        <code>tonumber</code> where you need it; what matters is that the shape is regular —
+        an <code>ArrayOfDataObject</code> becomes a list of objects, a single structure a
+        single object, every time.</p>
+        <h3>What it saved</h3>
+        <p><strong>The security exception you did not have to file.</strong> The ESXi Shell
+        and ssh stay off, and the host was read over the connection that was already open and
+        already authenticated. Nothing was enabled to look, and nothing left on afterwards to
+        remember to turn off.</p>
+        <p class="aside">The reads fan out; a change does not. Any verb but <code>get</code>
+        and <code>list</code> may alter the host, so it names exactly one, is confirmed first,
+        and takes <code>--dry-run</code> — the same shape every mutating command in this tool
+        has, applied to a surface that could otherwise change forty things across a cluster
+        with one line.</p>
+        </div>""",
     ),
 )
 
