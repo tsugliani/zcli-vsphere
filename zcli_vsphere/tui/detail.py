@@ -1461,14 +1461,10 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
     # for in one batched call before the page is built, rather than one at a time as each
     # renderer reaches for one. A property missing here is not a fault — it is fetched
     # lazily as it always was, once — so the list is an optimisation and never a contract.
-    PREFETCH = {
-        "vm": ("config", "guest", "summary", "runtime", "layoutEx", "snapshot"),
-        "tpl": ("config", "guest", "summary", "runtime", "layoutEx", "snapshot"),
-        "h": ("config", "summary", "runtime", "hardware"),
-        "va": ("vAppConfig", "summary"),
-        "cl": ("configurationEx", "summary"),
-        "ds": ("summary", "info"),
-    }
+    # One table for both surfaces — `pageview.PREFETCH` — because this pane had it and
+    # `vm info` did not, which is how one surface read `config` once and the other eight
+    # times for the same page.
+    PREFETCH = pageview.PREFETCH
 
     def _slow_blocked(self) -> bool:
         """True during the first paint, for any block that has to read something.

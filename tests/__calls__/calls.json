@@ -15,7 +15,7 @@
   "collect": 0,
   "collect_for": 0,
   "collect_for_objs": 0,
-  "prefetch": 0
+  "prefetch": 1
  },
  "cluster-list": {
   "cached": {
@@ -73,7 +73,7 @@
   "collect": 0,
   "collect_for": 0,
   "collect_for_objs": 0,
-  "prefetch": 0
+  "prefetch": 1
  },
  "datastore-list": {
   "cached": {
@@ -135,7 +135,7 @@
   "collect": 0,
   "collect_for": 1,
   "collect_for_objs": 4,
-  "prefetch": 0
+  "prefetch": 1
  },
  "host-list": {
   "cached": {
@@ -257,7 +257,7 @@
   "collect": 0,
   "collect_for": 0,
   "collect_for_objs": 0,
-  "prefetch": 0
+  "prefetch": 1
  },
  "vapp-list": {
   "cached": {
@@ -276,7 +276,7 @@
   "collect": 0,
   "collect_for": 0,
   "collect_for_objs": 0,
-  "prefetch": 0
+  "prefetch": 1
  },
  "vm-list": {
   "cached": {

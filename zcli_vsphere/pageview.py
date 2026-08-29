@@ -30,6 +30,20 @@ from .objects import human_bytes, is_agent, plural, short_host
 BLANK = ""
 CONTINUED = " "
 
+# What each page reads *whole* off its managed object, seeded into the read-once wrapper
+# by `session.prefetch` before the builders run. Shared for the reason everything in this
+# module is: the TUI page had this and the CLI page did not, so `vm info` fetched
+# `VirtualMachine.config` eight separate times over the wire for one render — the exact
+# disease the wrapper was built to cure, cured on one surface and shipped on the other.
+PREFETCH = {
+    "vm": ("config", "guest", "summary", "runtime", "layoutEx", "snapshot"),
+    "tpl": ("config", "guest", "summary", "runtime", "layoutEx", "snapshot"),
+    "h": ("config", "summary", "runtime", "hardware"),
+    "va": ("vAppConfig", "summary"),
+    "cl": ("configurationEx", "summary"),
+    "ds": ("summary", "info"),
+}
+
 
 def _spaced(name: str) -> str:
     """`VmToHostAntiAffinityRuleViolation` -> `Vm To Host Anti Affinity Rule Violation`."""

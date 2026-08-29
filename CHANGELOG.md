@@ -54,6 +54,23 @@ if it is stale.
   every listing down a third — with the payloads, the pictures and the call budget
   byte-identical.
 
+- **The `info` pages read each property once, on both surfaces.** The detail pane has
+  seeded a read-once wrapper since it was built; `vm info` never did, and fetched
+  `VirtualMachine.config` eight separate times over the wire for one render. The
+  prefetch table moved to `pageview.py` — one table, both surfaces — and every CLI
+  `info` command now seeds it. Measured: `vm info` 30 → 16 round trips, 696 → 443 ms.
+- **A run's goodbye stopped re-asking who it was saying goodbye to.** pyVim's
+  `Disconnect` fetches the vCenter's content in order to find the session manager — a
+  round trip spent retrieving a pointer the process had held since connect. A session
+  now logs out through the content in hand: one round trip less on every single command.
+- **The whole-inventory walks ask once, not once per type.** `find`, `ls` and `related`
+  each walked the types one collector call at a time — `related` paid its whole bill
+  inside name resolution before its own code ran. One multi-type view and one
+  `RetrievePropertiesEx` now carry the prime. Against the lab, with everything above:
+  `find` 73 → 27 round trips and 1314 → 610 ms on the wire, `related` 73 → 27 and
+  1468 → 565 ms, `vm info` 38 → 16 and 822 → 443 ms, every listing roughly halved —
+  payloads, pictures and recorded budgets identical throughout.
+
 ### Added
 
 - **The key rules have a design file, and the bindings stopped being writable by hand.**

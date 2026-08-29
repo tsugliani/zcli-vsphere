@@ -61,7 +61,7 @@ def vm_info(
 
     state = state_of(ctx)
     session = state.session()
-    row = inventory.resolve_one(session, ref, "vm")
+    row = _prefetched(session, inventory.resolve_one(session, ref, "vm"), "vm")
     spec = TYPES["vm"]
     blocks = _pick_sections(_vm_blocks(row, session), section)
 
@@ -984,6 +984,24 @@ def _sections_json(blocks) -> dict:
     return out
 
 
+def _prefetched(session, row: dict, tag: str) -> dict:
+    """The page's row, its managed object wrapped to read each property once.
+
+    The detail pane has done this since the wrapper existed; this page did not, which is
+    how `vm info` came to fetch `VirtualMachine.config` eight separate times over the
+    wire for one render. What each type reads whole is `pageview.PREFETCH`, one table
+    for both surfaces. A session with no `prefetch` — a test's stand-in — gets the row
+    untouched, and so does a type no page reads whole properties from.
+    """
+    from .. import pageview
+
+    props = pageview.PREFETCH.get(row.get("tag") or tag, ())
+    obj = row.get("obj")
+    if obj is None or not props or not hasattr(session, "prefetch"):
+        return row
+    return {**row, "obj": session.prefetch(obj, props)}
+
+
 def _info_for(tag: str, blocks):
     def command(
         ctx: typer.Context,
@@ -994,7 +1012,7 @@ def _info_for(tag: str, blocks):
 
         state = state_of(ctx)
         session = state.session()
-        row = inventory.resolve_one(session, ref, tag)
+        row = _prefetched(session, inventory.resolve_one(session, ref, tag), tag)
         spec = TYPES[tag]
         built = _pick_sections(blocks(row, session) + [("IDS", _identity(row))],
                                section)

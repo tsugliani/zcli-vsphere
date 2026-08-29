@@ -752,5 +752,21 @@ def close(session) -> None:
     written, the process ends.
 
     Takes a `Session` or a raw service instance, because both are what callers hold.
+
+    A `Session` logs out through the content it already holds. pyVim's `Disconnect`
+    re-asks the vCenter for its content in order to find the session manager — one
+    `RetrieveContent` round trip on every teardown, spent fetching a pointer this
+    process has held since connect — so the goodbye is said directly and `Disconnect`
+    stays the path for a raw service instance, which is the caller that truly has
+    nothing in hand.
     """
-    _disconnect(getattr(session, "si", session))
+    si = getattr(session, "si", session)
+    content = getattr(session, "content", None)
+    if content is None:
+        _disconnect(si)
+        return
+    if id(si) in _CLOSED:
+        return
+    _CLOSED.add(id(si))
+    with contextlib.suppress(Exception):
+        content.sessionManager.Logout()
