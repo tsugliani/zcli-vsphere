@@ -44,6 +44,25 @@ session — because it was the one reference with no test underneath it.
 >   cached rows without a wire, so wire-level truth including direct attribute reads is
 >   the live probe's half, and the docstrings say so. First finding: `ls --tree` asks
 >   370 questions.
+> - **E — landed** in `9bfd6ea8`. `tools/coverage_ledger.py` +
+>   `tests/test_coverage_ledger.py`: 27 commands excused with reasons (two marked as
+>   debt, not decision), four template-pane dispatches named as gaps. Decision: the
+>   matcher errs toward false negatives and the ledger excludes itself from the source
+>   it matches. E3 (sections on both surfaces) was already held by the pageview parity
+>   suite — no duplicate guard invented.
+> - **F — landed** in `6da551e6`. `test_every_command_appears_on_its_chapter_page`
+>   (already true; now guarded) and `docs/wip-ds-rm-plan-capture.md` for the pinned
+>   capture debt.
+> - **G3–G5 — landed** in `92c8c126` (view cache), `24c7883f` (collect_many + primed
+>   walks), `2970ad70` (shared prefetch table + one-trip logout), probe in
+>   `tools/perf_probe.py`. Against the 0.3.10 baseline on `zcli-qa`: `find`/`related`/
+>   `ls` **73 → 27 round trips** (wire 1314→610 / 1468→565 / 1305→612 ms), `vm info`
+>   **38 → 16** (822→443 ms), `host info` 40 → 25, listings roughly halved — payloads,
+>   pixels and budgets byte-identical at every step. Decisions: prime refuses sessions
+>   that do not declare a wire (absent means no); G-b's remaining 27 are the per-type
+>   `_finish` enrichments and the path index, left for a future pass with the budget
+>   watching. Three commits are unsigned — the 1Password agent was locked; re-sign
+>   before merging.
 
 ## A · The key model gets its catalogue — `design/keys.md`
 
