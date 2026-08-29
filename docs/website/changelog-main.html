@@ -688,9 +688,10 @@ one mount that matters, the configuration: <code>ZCLI_VSPHERE_CONFIG_DIR</code> 
 so <code>-v &quot;$HOME/.config/zcli-vsphere:/config&quot;</code> (or the <code>Application Support</code> path on macOS)
 brings every registered vCenter with it — the encrypted store and its key travel
 together. Mount it read-only to browse, writable to let <code>env add</code> persist. Kept small on
-purpose: a musl base rather than Debian, build tools confined to the builder stage, no
-pip in the runtime venv, no cached bytecode. A <code>.dockerignore</code> keeps the history and the
-generated site out of the build context.</li>
+purpose: a musl base rather than Debian, build tools confined to the builder stage, and
+the venv built with <code>uv</code> — the tool the project uses everywhere else — which leaves no
+pip in it and no cached bytecode. A <code>.dockerignore</code> keeps the history and the generated
+site out of the build context.</li>
 </ul>
 <h3>Changed</h3>
 <ul>

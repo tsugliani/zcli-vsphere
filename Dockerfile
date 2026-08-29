@@ -29,7 +29,9 @@
 # the host).
 #
 # Small by construction: an Alpine (musl) base rather than Debian, the build tools left in
-# the builder stage, no pip in the runtime venv, and no cached bytecode.
+# the builder stage, no pip in the runtime venv, and no cached bytecode. Installed with uv
+# — the same tool the project uses everywhere else — which builds the venv without pip in
+# it at all, so there is nothing to strip back out.
 
 # ── build: install the project and its dependencies into an isolated venv ──────────────
 FROM python:3.13-alpine AS builder
@@ -39,20 +41,21 @@ FROM python:3.13-alpine AS builder
 # here for the one that falls back to building from source.
 RUN apk add --no-cache build-base libffi-dev
 
-# A venv rather than the system site-packages, so the runtime stage copies one directory
-# and inherits nothing else the builder installed.
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+# uv ships a static musl binary; take just it from the pinned image. It resolves and
+# installs in parallel — noticeably faster than pip on a cold cache — and `uv venv` makes a
+# venv with no pip, which is the ~12 MB pip would otherwise weigh at runtime.
+COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv
+RUN uv venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH" \
+    UV_PYTHON=/opt/venv/bin/python
 
 WORKDIR /src
 # Only what the wheel build reads: the metadata, the readme it names, and the package. The
 # version comes from zcli_vsphere/__init__.py, so no .git is needed.
 COPY pyproject.toml README.md ./
 COPY zcli_vsphere ./zcli_vsphere
-RUN pip install --no-cache-dir . \
-    # Nothing runs pip at runtime, and the venv never rebuilds itself — that is ~12 MB.
-    && pip uninstall -y pip setuptools wheel 2>/dev/null || true
-# Bytecode and packaging debris the app never reads.
+RUN uv pip install --no-cache .
+# Bytecode the app never needs shipped — it is written fresh on first import if at all.
 RUN find /opt/venv -name '__pycache__' -type d -prune -exec rm -rf {} + \
     && find /opt/venv -name '*.pyc' -delete
 

@@ -50,9 +50,10 @@ if it is stale.
   so `-v "$HOME/.config/zcli-vsphere:/config"` (or the `Application Support` path on macOS)
   brings every registered vCenter with it — the encrypted store and its key travel
   together. Mount it read-only to browse, writable to let `env add` persist. Kept small on
-  purpose: a musl base rather than Debian, build tools confined to the builder stage, no
-  pip in the runtime venv, no cached bytecode. A `.dockerignore` keeps the history and the
-  generated site out of the build context.
+  purpose: a musl base rather than Debian, build tools confined to the builder stage, and
+  the venv built with `uv` — the tool the project uses everywhere else — which leaves no
+  pip in it and no cached bytecode. A `.dockerignore` keeps the history and the generated
+  site out of the build context.
 
 ### Changed
 
