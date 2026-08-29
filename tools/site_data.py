@@ -329,7 +329,7 @@ RELEASES: tuple[Release, ...] = (
                 so the sync handed a path to an HTTP client; and an upload whose
                 <strong>HTTP verb overwrote the transfer method</strong>, streaming what it
                 said it had cached and POSTing a file the host only takes by PUT.""",
-                cli="template-list",
+                cli="",
                 tui="template_manager",
                 command="zcli-vsphere template sync zbox-13.6 --datastore NFS-04",
                 note="The live tier now runs the whole loop as four commands against a real "
@@ -386,7 +386,7 @@ RELEASES: tuple[Release, ...] = (
                 examples across fourteen namespaces, and the sweep that runs every command
                 line this documentation prints runs them too: a renamed flag is a failing
                 test rather than a help text that lies.""",
-                cli="host-settings-mem",
+                cli="",
                 tui="detail_screen_host_maintenance",
                 command="zcli-vsphere host -h",
                 note="It caught two of its author&#x27;s own examples on the first run — a "
