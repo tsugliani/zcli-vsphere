@@ -54,10 +54,22 @@ def test_every_recorded_payload_is_current():
 # outlives the change it describes is a hole — and each one belongs in the changelog's
 # Breaking section on the same commit.
 BREAKING: dict[str, str] = {
-    # Empty, and that is the healthy state: 0.3.5 shipped `uptime` as a number of seconds
-    # and the baseline is now 0.3.5, so there is nothing to declare. The two entries that
-    # were here were removed by the test below the moment they stopped describing a break —
-    # which is the whole reason that test exists.
+    # The `ovf-properties` section is keyed by the VM's *own* property names, so its keys
+    # move with the estate rather than with the code — zbox-35 in the re-recorded lab no
+    # longer carries the five guestinfo.* properties it carried at 0.3.11. Declared rather
+    # than special-cased, because a script reading one of these still breaks and deserves
+    # the Breaking line; whether estate-keyed maps should be exempt from the key guard is
+    # a decision to take deliberately, not a side effect of a lab that moved.
+    "vm-info:sections.ovf-properties.guestinfo.dns":
+        "estate data: zbox-35 no longer carries this OVF property",
+    "vm-info:sections.ovf-properties.guestinfo.gateway":
+        "estate data: zbox-35 no longer carries this OVF property",
+    "vm-info:sections.ovf-properties.guestinfo.hostname":
+        "estate data: zbox-35 no longer carries this OVF property",
+    "vm-info:sections.ovf-properties.guestinfo.ipaddress":
+        "estate data: zbox-35 no longer carries this OVF property",
+    "vm-info:sections.ovf-properties.guestinfo.password":
+        "estate data: zbox-35 no longer carries this OVF property",
 }
 
 

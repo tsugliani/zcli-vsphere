@@ -40,6 +40,34 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Fixed
+
+- **`--dry-run vm move` moved.** The one mutating command whose body never read the
+  flag: it resolved its targets, waited on the task and reported "moved" — found against
+  a real lab, where it storage-migrated a powered-off VM the dry run was only meant to
+  plan. It prints the plan and stops now, and the sweep that proves every dry run covers
+  it — the sweep derives its list from exactly the read that was missing, which is why
+  nothing could have caught the absence until the read existed.
+
+### Breaking
+
+- **`vm info --json`: five `guestinfo.*` keys left `sections.ovf-properties`.** The
+  section is keyed by the VM's own OVF property names, and the re-recorded estate's
+  zbox-35 no longer carries them. Declared in `tests/test_json_contract.py`; a script
+  reading one of these keys was reading estate data, not schema — but it breaks all the
+  same, so it is named here.
+
+### Changed
+
+- **The recorded estate follows the lab, and `ds-rm-plan` is a live picture again.**
+  `zbox-42` moved off NFS-02 (the one move that empties a share without touching a
+  running VM or the template), the estate was re-recorded, every snapshot retaken
+  against it, and the removal-plan capture — pinned to a previous take since 0.3.10 —
+  now shows a plan the lab can actually offer, with NFS-02 as its subject everywhere
+  the documentation names one.
+
 ## [0.3.11] — 2026-08-29
 
 ### Changed

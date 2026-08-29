@@ -33,7 +33,7 @@
       "hardware_version": "vmx-21",
       "hostname": "zbox-35",
       "ip": "10.60.59.35",
-      "iso": "[NFS-01] iso/debian-12.11.0-amd64-netinst.iso",
+      "iso": null,
       "power": "poweredOn",
       "template": false
     },
@@ -50,13 +50,6 @@
         "network": "mgmt-domain-cl01-vds01-pg-vm-mgmt"
       }
     ],
-    "ovf-properties": {
-      "guestinfo.dns": "10.60.10.2",
-      "guestinfo.gateway": "10.60.20.1",
-      "guestinfo.hostname": "zbox-35",
-      "guestinfo.ipaddress": "",
-      "guestinfo.password": "(withheld)"
-    },
     "placement": {
       "folder": "/mgmt-domain-dc01/vm/zcli-templates",
       "host": "esxi13.zcli-qa.zpod.io",
@@ -95,8 +88,8 @@
       "memory": {
         "active_mb": 40,
         "active_percent": 1.0,
-        "consumed_mb": 1096,
-        "consumed_percent": 26.8,
+        "consumed_mb": 1415,
+        "consumed_percent": 34.5,
         "total_mb": 4096
       }
     },

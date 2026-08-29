@@ -37,6 +37,18 @@
   },
   {
     "cpu": 2,
+    "guest": "Debian GNU/Linux 10 (64-bit)",
+    "ip_address": null,
+    "mem": 4096,
+    "moref": "vm-320",
+    "name": "testtimo",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/testtimo",
+    "pwr": "poweredOff",
+    "tools": "guestToolsNotRunning",
+    "type": "vm"
+  },
+  {
+    "cpu": 2,
     "guest": "VMware Photon OS (64-bit)",
     "ip_address": "10.60.59.8",
     "mem": 4096,

@@ -39,40 +39,40 @@
     "per-host": [
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 6224,
+        "cpu_usage_mhz": 5177,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 99178,
+        "memory_usage_mb": 99744,
         "moref": "host-12",
         "name": "esxi11.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 9228,
+        "cpu_usage_mhz": 6843,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 101090,
+        "memory_usage_mb": 101260,
         "moref": "host-26",
         "name": "esxi12.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 9837,
+        "cpu_usage_mhz": 9326,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 96943,
+        "memory_usage_mb": 97985,
         "moref": "host-27",
         "name": "esxi13.zcli-qa.zpod.io"
       }
     ],
     "utilisation": {
       "cpu": {
-        "percent": 17.0,
+        "percent": 14.4,
         "total_mhz": 148464,
-        "used_mhz": 25289
+        "used_mhz": 21346
       },
       "memory": {
         "active_gb": 0.0,
         "active_percent": 0.0,
-        "consumed_gb": 290.2,
-        "consumed_percent": 75.6,
+        "consumed_gb": 292.0,
+        "consumed_percent": 76.0,
         "total_gb": 384.0
       },
       "network_kbps": 0.0
@@ -104,6 +104,15 @@
         "name": "sddcmgr",
         "path": "/mgmt-domain-dc01/vm/sddcmgr",
         "power": "poweredOn"
+      },
+      {
+        "cpu": 2,
+        "ip": null,
+        "memory_mb": 4096,
+        "moref": "vm-320",
+        "name": "testtimo",
+        "path": "/mgmt-domain-dc01/vm/zcli-templates/testtimo",
+        "power": "poweredOff"
       },
       {
         "cpu": 2,

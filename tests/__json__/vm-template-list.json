@@ -6,14 +6,14 @@
     "moref": "vm-32",
     "name": "vcf-services-runtime-template-9.1.0.0200.25555874",
     "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcf-services-runtime-template-9.1.0.0200.25555874",
-    "size": 175750061752,
+    "size": 109178068664,
     "type": "tpl"
   },
   {
     "cpu": 2,
     "guest": "Debian GNU/Linux 10 (64-bit)",
     "mem": 4096,
-    "moref": "vm-101",
+    "moref": "vm-438",
     "name": "zbox-13.6",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",
     "size": 29291676958,

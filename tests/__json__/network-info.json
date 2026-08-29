@@ -44,6 +44,15 @@
         "power": "poweredOn"
       },
       {
+        "cpu": 2,
+        "ip": null,
+        "memory_mb": 4096,
+        "moref": "vm-320",
+        "name": "testtimo",
+        "path": "/mgmt-domain-dc01/vm/zcli-templates/testtimo",
+        "power": "poweredOff"
+      },
+      {
         "cpu": 6,
         "ip": null,
         "memory_mb": 24576,
@@ -137,7 +146,7 @@
         "cpu": 2,
         "ip": null,
         "memory_mb": 4096,
-        "moref": "vm-101",
+        "moref": "vm-438",
         "name": "zbox-13.6",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",
         "power": "poweredOff"
@@ -210,5 +219,5 @@
   "switch": "mgmt-domain-cl01-vds01",
   "type": "pg",
   "vlan": null,
-  "vms": 21
+  "vms": 22
 }

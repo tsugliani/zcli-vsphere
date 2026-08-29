@@ -461,6 +461,10 @@
    },
    "vms": [
     {
+     "name": "testtimo",
+     "template": false
+    },
+    {
      "name": "zbox-iso-demo",
      "template": false
     }
@@ -475,11 +479,15 @@
    "nas": null,
    "vms": [
     {
-     "name": "zbox-13.6",
-     "template": true
+     "name": "zbox-42",
+     "template": false
     },
     {
      "name": "zbox-duplicate",
+     "template": false
+    },
+    {
+     "name": "testtimo",
      "template": false
     },
     {
@@ -556,12 +564,7 @@
     "server": "zcore.zcli-qa.zpod.io",
     "type": "NFS"
    },
-   "vms": [
-    {
-     "name": "zbox-42",
-     "template": false
-    }
-   ]
+   "vms": []
   },
   "datastore-65": {
    "hosts": [
@@ -617,7 +620,12 @@
     "server": "zcore.zcli-qa.zpod.io",
     "type": "NFS"
    },
-   "vms": []
+   "vms": [
+    {
+     "name": "zbox-13.6",
+     "template": true
+    }
+   ]
   }
  },
  "files": {
@@ -642,7 +650,15 @@
     "depth": 0,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-26T12:41:43+00:00",
+    "modified": "2026-08-27T19:44:34+00:00",
+    "path": "ISOFOLDER",
+    "size": 4096
+   },
+   {
+    "depth": 0,
+    "friendly": null,
+    "kind": "folder",
+    "modified": "2026-08-27T19:46:32+00:00",
     "path": "zbox-iso-demo",
     "size": 4096
    },
@@ -665,17 +681,33 @@
    {
     "depth": 1,
     "friendly": null,
+    "kind": "folder",
+    "modified": "2026-08-27T22:22:32+00:00",
+    "path": "ISOFOLDER/NESTEDFOLDER",
+    "size": 4096
+   },
+   {
+    "depth": 1,
+    "friendly": null,
     "kind": "log",
-    "modified": "2026-08-26T20:07:27+00:00",
+    "modified": "2026-08-27T19:46:26+00:00",
+    "path": "zbox-iso-demo/vmware-1.log",
+    "size": 213725
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "log",
+    "modified": "2026-08-29T05:58:35+00:00",
     "path": "zbox-iso-demo/vmware.log",
-    "size": 173304
+    "size": 185858
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T12:40:24+00:00",
-    "path": "zbox-iso-demo/vmx-zbox-iso-demo-4b15a3525d1b52f6b2151559ebd54e48ef34f7033c2ed923cb060fd737411ccd-1.vswp",
+    "modified": "2026-08-27T19:46:21+00:00",
+    "path": "zbox-iso-demo/vmx-zbox-iso-demo-4b15a3525d1b52f6b2151559ebd54e48ef34f7033c2ed923cb060fd737411ccd-2.vswp",
     "size": 85983232
    },
    {
@@ -690,15 +722,23 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T12:40:23+00:00",
+    "modified": "2026-08-27T19:46:26+00:00",
+    "path": "zbox-iso-demo/zbox-iso-demo-1.scoreboard",
+    "size": 8533
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "file",
+    "modified": "2026-08-27T19:46:26+00:00",
     "path": "zbox-iso-demo/zbox-iso-demo-53a47c0c.hlog",
-    "size": 283
+    "size": 92
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "nvram",
-    "modified": "2026-08-26T12:40:28+00:00",
+    "modified": "2026-08-29T09:21:35+00:00",
     "path": "zbox-iso-demo/zbox-iso-demo.nvram",
     "size": 8684
    },
@@ -706,17 +746,17 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T20:48:58+00:00",
+    "modified": "2026-08-29T09:49:54+00:00",
     "path": "zbox-iso-demo/zbox-iso-demo.scoreboard",
-    "size": 8169
+    "size": 8339
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "disk",
-    "modified": "2026-08-26T12:40:36+00:00",
+    "modified": "2026-08-27T19:46:32+00:00",
     "path": "zbox-iso-demo/zbox-iso-demo.vmdk",
-    "size": 2663342080
+    "size": 3172564992
    },
    {
     "depth": 1,
@@ -730,15 +770,15 @@
     "depth": 1,
     "friendly": null,
     "kind": "vmx",
-    "modified": "2026-08-26T12:41:09+00:00",
+    "modified": "2026-08-27T19:46:26+00:00",
     "path": "zbox-iso-demo/zbox-iso-demo.vmx",
-    "size": 3513
+    "size": 3539
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T12:40:24+00:00",
+    "modified": "2026-08-27T19:46:26+00:00",
     "path": "zbox-iso-demo/zbox-iso-demo.vmx.lck",
     "size": 0
    }
@@ -748,7 +788,7 @@
     "depth": 0,
     "friendly": ".vsan.stats",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845258+00:00",
+    "modified": "2026-08-29T09:49:58.382584+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b",
     "size": 4096
    },
@@ -756,7 +796,7 @@
     "depth": 0,
     "friendly": ".vsan.trace",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845258+00:00",
+    "modified": "2026-08-29T09:49:58.382585+00:00",
     "path": "541e876a-884e-519d-7ce7-00505691579b",
     "size": 4096
    },
@@ -764,7 +804,7 @@
     "depth": 0,
     "friendly": "catalog",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845256+00:00",
+    "modified": "2026-08-29T09:49:58.382583+00:00",
     "path": "4128876a-94ad-e8ed-6aad-00505691579b",
     "size": 4096
    },
@@ -772,7 +812,7 @@
     "depth": 0,
     "friendly": "cloudproxy",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845263+00:00",
+    "modified": "2026-08-29T09:49:58.382588+00:00",
     "path": "f23c876a-5007-48d2-eec5-00505691579b",
     "size": 4096
    },
@@ -780,7 +820,7 @@
     "depth": 0,
     "friendly": "fcd",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845262+00:00",
+    "modified": "2026-08-29T09:49:58.382587+00:00",
     "path": "5328876a-6a45-ef4a-b692-00505691579b",
     "size": 4096
    },
@@ -788,7 +828,7 @@
     "depth": 0,
     "friendly": "nsx21",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845253+00:00",
+    "modified": "2026-08-29T09:49:58.382580+00:00",
     "path": "1419876a-5c8d-a656-5c3f-00505691219e",
     "size": 4096
    },
@@ -796,7 +836,7 @@
     "depth": 0,
     "friendly": "sddcmgr",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845260+00:00",
+    "modified": "2026-08-29T09:49:58.382586+00:00",
     "path": "5511876a-f4a1-0042-c352-00505691579b",
     "size": 4096
    },
@@ -804,15 +844,23 @@
     "depth": 0,
     "friendly": "SPECIAL",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845255+00:00",
+    "modified": "2026-08-29T09:49:58.382582+00:00",
     "path": "e92a8f6a-4059-b1af-d4ae-0050569151c9",
+    "size": 4096
+   },
+   {
+    "depth": 0,
+    "friendly": "testtimo",
+    "kind": "folder",
+    "modified": "2026-08-29T09:49:58.382577+00:00",
+    "path": "0677906a-de5e-060a-700f-00505691579b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "vcf-services-runtime-template-9.1.0.0200.25555874",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845255+00:00",
+    "modified": "2026-08-29T09:49:58.382582+00:00",
     "path": "3920876a-fa38-0874-8fd8-00505691579b",
     "size": 4096
    },
@@ -820,7 +868,7 @@
     "depth": 0,
     "friendly": "vcflicense",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845257+00:00",
+    "modified": "2026-08-29T09:49:58.382584+00:00",
     "path": "7343876a-2ad1-efed-d3a5-0050569151c9",
     "size": 4096
    },
@@ -828,7 +876,7 @@
     "depth": 0,
     "friendly": "vcfops",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845261+00:00",
+    "modified": "2026-08-29T09:49:58.382587+00:00",
     "path": "ab37876a-cf77-dbb6-7063-00505691219e",
     "size": 4096
    },
@@ -836,7 +884,7 @@
     "depth": 0,
     "friendly": "vcfservicesruntime-7pghv",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845251+00:00",
+    "modified": "2026-08-29T09:49:58.382576+00:00",
     "path": "6c26876a-1b98-5d52-2a65-00505691219e",
     "size": 4096
    },
@@ -844,7 +892,7 @@
     "depth": 0,
     "friendly": "vcfservicesruntime-ghzbc",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845253+00:00",
+    "modified": "2026-08-29T09:49:58.382581+00:00",
     "path": "6c26876a-2861-45cd-c5f0-0050569151c9",
     "size": 4096
    },
@@ -852,7 +900,7 @@
     "depth": 0,
     "friendly": "vcfservicesruntime-z8fkp",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845261+00:00",
+    "modified": "2026-08-29T09:49:58.382586+00:00",
     "path": "eb25876a-36bc-1405-ac03-0050569151c9",
     "size": 4096
    },
@@ -860,7 +908,7 @@
     "depth": 0,
     "friendly": "vcfservicesruntime-zjlgb",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845253+00:00",
+    "modified": "2026-08-29T09:49:58.382578+00:00",
     "path": "6c26876a-6c45-fec1-cbde-0050569151c9",
     "size": 4096
    },
@@ -868,7 +916,7 @@
     "depth": 0,
     "friendly": "vcsa",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845252+00:00",
+    "modified": "2026-08-29T09:49:58.382576+00:00",
     "path": "340b876a-de4b-8a3e-0bbe-00505691579b",
     "size": 4096
    },
@@ -876,7 +924,7 @@
     "depth": 0,
     "friendly": "zbox-03",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845263+00:00",
+    "modified": "2026-08-29T09:49:58.382589+00:00",
     "path": "b16b8c6a-287a-8271-4f8d-00505691219e",
     "size": 4096
    },
@@ -884,31 +932,31 @@
     "depth": 0,
     "friendly": "zbox-04",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845250+00:00",
+    "modified": "2026-08-29T09:49:58.382575+00:00",
     "path": "c16b8c6a-8855-bdb1-eb69-0050569151c9",
-    "size": 4096
-   },
-   {
-    "depth": 0,
-    "friendly": "zbox-13.6",
-    "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845259+00:00",
-    "path": "e5c78e6a-78c0-ac41-6211-00505691219e",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-35",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845252+00:00",
+    "modified": "2026-08-29T09:49:58.382577+00:00",
     "path": "876b8c6a-6814-6b42-98df-00505691579b",
+    "size": 4096
+   },
+   {
+    "depth": 0,
+    "friendly": "zbox-42",
+    "kind": "folder",
+    "modified": "2026-08-29T09:49:58.382579+00:00",
+    "path": "2faa926a-163e-e1e0-b949-0050569151c9",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-duplicate",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845254+00:00",
+    "modified": "2026-08-29T09:49:58.382581+00:00",
     "path": "71988c6a-826c-1fe2-30f9-0050569151c9",
     "size": 4096
    },
@@ -916,7 +964,7 @@
     "depth": 0,
     "friendly": "zbox-duplicate_1",
     "kind": "folder",
-    "modified": "2026-08-26T20:49:22.845249+00:00",
+    "modified": "2026-08-29T09:49:58.382574+00:00",
     "path": "c3938c6a-e42c-cabf-ae82-0050569151c9",
     "size": 4096
    },
@@ -940,7 +988,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-26T00:00:15+00:00",
+    "modified": "2026-08-29T00:00:19+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b/highres_6a87042c-7741-a573-c85e-0050569151c9",
     "size": 73728
    },
@@ -948,7 +996,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-26T00:00:18+00:00",
+    "modified": "2026-08-29T00:00:29+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b/highres_6a87042c-eba8-ac79-12fc-00505691219e",
     "size": 73728
    },
@@ -956,7 +1004,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-26T00:00:19+00:00",
+    "modified": "2026-08-29T00:00:04+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b/highres_6a87042d-58f0-da3c-3960-00505691579b",
     "size": 73728
    },
@@ -964,23 +1012,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-20T14:41:22+00:00",
-    "path": "e311876a-70ef-65b1-2e0d-00505691579b/highres_coc",
-    "size": 73728
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "folder",
-    "modified": "2026-08-20T14:41:23+00:00",
-    "path": "e311876a-70ef-65b1-2e0d-00505691579b/highres_vec",
-    "size": 73728
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "folder",
-    "modified": "2026-08-26T00:00:16+00:00",
+    "modified": "2026-08-29T00:00:30+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b/highrescluster",
     "size": 73728
    },
@@ -1052,7 +1084,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-20T14:41:51+00:00",
+    "modified": "2026-08-27T14:41:52+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b/longRetentionStats.db_31536000_56",
     "size": 16384
    },
@@ -1060,7 +1092,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-20T14:41:51+00:00",
+    "modified": "2026-08-27T14:41:52+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b/longRetentionStats.db_31536000_56-journal",
     "size": 12824
    },
@@ -1092,9 +1124,17 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T20:46:36+00:00",
+    "modified": "2026-08-26T23:56:38+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b/stats.db_345600_5172",
-    "size": 530382848
+    "size": 548659200
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "file",
+    "modified": "2026-08-29T09:46:14+00:00",
+    "path": "e311876a-70ef-65b1-2e0d-00505691579b/stats.db_345600_5173",
+    "size": 334016512
    },
    {
     "depth": 1,
@@ -1148,7 +1188,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-26T18:49:09+00:00",
+    "modified": "2026-08-29T01:12:37+00:00",
     "path": "541e876a-884e-519d-7ce7-00505691579b/6a87042c-7741-a573-c85e-0050569151c9",
     "size": 73728
    },
@@ -1156,7 +1196,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-26T18:49:09+00:00",
+    "modified": "2026-08-29T00:42:56+00:00",
     "path": "541e876a-884e-519d-7ce7-00505691579b/6a87042c-eba8-ac79-12fc-00505691219e",
     "size": 73728
    },
@@ -1164,7 +1204,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-26T19:42:08+00:00",
+    "modified": "2026-08-29T00:36:25+00:00",
     "path": "541e876a-884e-519d-7ce7-00505691579b/6a87042d-58f0-da3c-3960-00505691579b",
     "size": 73728
    },
@@ -1245,14 +1285,6 @@
    {
     "depth": 0,
     "friendly": null,
-    "kind": "folder",
-    "modified": "2026-08-25T19:39:35+00:00",
-    "path": "zbox-42",
-    "size": 4096
-   },
-   {
-    "depth": 0,
-    "friendly": null,
     "kind": "file",
     "modified": "2026-08-26T18:30:47+00:00",
     "path": "zbox-13.6.ova",
@@ -1270,41 +1302,9 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-26T19:00:43+00:00",
+    "modified": "2026-08-28T13:36:34+00:00",
     "path": ".vSphere-HA/FDM-673dc305-3fe5-48d9-81d6-dd1a371e88dc-9-98af94c-vcsa",
     "size": 4096
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "file",
-    "modified": "2026-08-25T19:39:35+00:00",
-    "path": "zbox-42/zbox-42-7df91680.hlog",
-    "size": 315
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "disk",
-    "modified": "2026-08-25T19:39:34+00:00",
-    "path": "zbox-42/zbox-42.vmdk",
-    "size": 2601926656
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "file",
-    "modified": "2026-08-25T19:39:34+00:00",
-    "path": "zbox-42/zbox-42.vmsd",
-    "size": 0
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "vmx",
-    "modified": "2026-08-25T19:39:35+00:00",
-    "path": "zbox-42/zbox-42.vmx",
-    "size": 2412
    }
   ],
   "datastore-65": [
@@ -1384,9 +1384,9 @@
     "depth": 1,
     "friendly": null,
     "kind": "log",
-    "modified": "2026-08-26T20:07:13+00:00",
+    "modified": "2026-08-29T09:44:20+00:00",
     "path": "zbox-36/vmware.log",
-    "size": 278712
+    "size": 363073
    },
    {
     "depth": 1,
@@ -1424,7 +1424,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "nvram",
-    "modified": "2026-08-26T20:30:48+00:00",
+    "modified": "2026-08-29T09:18:45+00:00",
     "path": "zbox-36/zbox-36.nvram",
     "size": 8684
    },
@@ -1432,7 +1432,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T20:49:03+00:00",
+    "modified": "2026-08-29T09:49:54+00:00",
     "path": "zbox-36/zbox-36.scoreboard",
     "size": 8339
    },
@@ -1442,7 +1442,7 @@
     "kind": "disk",
     "modified": "2026-08-25T19:22:27+00:00",
     "path": "zbox-36/zbox-36.vmdk",
-    "size": 2733236224
+    "size": 2916757504
    },
    {
     "depth": 1,
@@ -1480,9 +1480,9 @@
     "depth": 1,
     "friendly": null,
     "kind": "log",
-    "modified": "2026-08-26T17:09:51+00:00",
+    "modified": "2026-08-29T05:09:50+00:00",
     "path": "zbox-41/vmware.log",
-    "size": 179535
+    "size": 180965
    },
    {
     "depth": 1,
@@ -1512,7 +1512,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "nvram",
-    "modified": "2026-08-26T20:38:48+00:00",
+    "modified": "2026-08-29T09:17:06+00:00",
     "path": "zbox-41/zbox-41.nvram",
     "size": 8684
    },
@@ -1520,7 +1520,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T20:49:03+00:00",
+    "modified": "2026-08-29T09:49:54+00:00",
     "path": "zbox-41/zbox-41.scoreboard",
     "size": 8339
    },
@@ -1530,7 +1530,7 @@
     "kind": "disk",
     "modified": "2026-08-25T19:24:06+00:00",
     "path": "zbox-41/zbox-41.vmdk",
-    "size": 3033034752
+    "size": 3211067392
    },
    {
     "depth": 1,
@@ -1641,22 +1641,62 @@
     "size": 4096
    },
    {
+    "depth": 0,
+    "friendly": null,
+    "kind": "folder",
+    "modified": "2026-08-28T14:40:51+00:00",
+    "path": "zbox-13.6",
+    "size": 4096
+   },
+   {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-08-26T19:00:43+00:00",
+    "modified": "2026-08-28T13:36:34+00:00",
     "path": ".vSphere-HA/FDM-673dc305-3fe5-48d9-81d6-dd1a371e88dc-9-98af94c-vcsa",
     "size": 4096
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "file",
+    "modified": "2026-08-28T13:56:46+00:00",
+    "path": "zbox-13.6/zbox-13.6-5fd4d5f6.hlog",
+    "size": 200
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "disk",
+    "modified": "2026-08-28T13:56:46+00:00",
+    "path": "zbox-13.6/zbox-13.6.vmdk",
+    "size": 2601926656
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "file",
+    "modified": "2026-08-28T13:56:44+00:00",
+    "path": "zbox-13.6/zbox-13.6.vmsd",
+    "size": 0
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "file",
+    "modified": "2026-08-28T13:56:44+00:00",
+    "path": "zbox-13.6/zbox-13.6.vmtx",
+    "size": 2071
    }
   ]
  },
  "homes": {
-  "vm-101": "[mgmt-domain-cl01-ds-vsan01] e5c78e6a-78c0-ac41-6211-00505691219e/zbox-13.6.vmtx",
   "vm-127": "[NFS-01] zbox-iso-demo/zbox-iso-demo.vmx",
   "vm-18": "[mgmt-domain-cl01-ds-vsan01] 340b876a-de4b-8a3e-0bbe-00505691579b/vcsa.vmx",
   "vm-19": "[mgmt-domain-cl01-ds-vsan01] 5511876a-f4a1-0042-c352-00505691579b/sddcmgr.vmx",
   "vm-29": "[mgmt-domain-cl01-ds-vsan01] 1419876a-5c8d-a656-5c3f-00505691219e/nsx21.vmx",
   "vm-32": "[mgmt-domain-cl01-ds-vsan01] 3920876a-fa38-0874-8fd8-00505691579b/vcf-services-runtime-template-9.1.0.0200.25555874.vmtx",
+  "vm-320": "[mgmt-domain-cl01-ds-vsan01] 0677906a-de5e-060a-700f-00505691579b/testtimo.vmx",
   "vm-34": "[mgmt-domain-cl01-ds-vsan01] eb25876a-36bc-1405-ac03-0050569151c9/vcfservicesruntime-z8fkp.vmx",
   "vm-35": "[mgmt-domain-cl01-ds-vsan01] 6c26876a-2861-45cd-c5f0-0050569151c9/vcfservicesruntime-ghzbc.vmx",
   "vm-36": "[mgmt-domain-cl01-ds-vsan01] 6c26876a-1b98-5d52-2a65-00505691219e/vcfservicesruntime-7pghv.vmx",
@@ -1664,6 +1704,7 @@
   "vm-38": "[mgmt-domain-cl01-ds-vsan01] ab37876a-cf77-dbb6-7063-00505691219e/vcfops.vmx",
   "vm-39": "[mgmt-domain-cl01-ds-vsan01] f23c876a-5007-48d2-eec5-00505691579b/cloudproxy.vmx",
   "vm-40": "[mgmt-domain-cl01-ds-vsan01] 7343876a-2ad1-efed-d3a5-0050569151c9/vcflicense.vmx",
+  "vm-438": "[NFS-04] zbox-13.6/zbox-13.6.vmtx",
   "vm-44": "[mgmt-domain-cl01-ds-vsan01] 876b8c6a-6814-6b42-98df-00505691579b/zbox-35.vmx",
   "vm-45": "[NFS-03] zbox-36/zbox-36.vmx",
   "vm-46": "[mgmt-domain-cl01-ds-vsan01] b16b8c6a-287a-8271-4f8d-00505691219e/zbox-03.vmx",
@@ -1671,15 +1712,15 @@
   "vm-51": "[mgmt-domain-cl01-ds-vsan01] 71988c6a-826c-1fe2-30f9-0050569151c9/zbox-duplicate.vmx",
   "vm-52": "[mgmt-domain-cl01-ds-vsan01] c3938c6a-e42c-cabf-ae82-0050569151c9/zbox-duplicate.vmx",
   "vm-72": "[NFS-03] zbox-41/zbox-41.vmx",
-  "vm-73": "[NFS-02] zbox-42/zbox-42.vmx"
+  "vm-73": "[mgmt-domain-cl01-ds-vsan01] 2faa926a-163e-e1e0-b949-0050569151c9/zbox-42.vmx"
  },
  "macs": {
-  "vm-101": "00:50:56:97:db:3c",
   "vm-127": "00:50:56:97:15:42",
   "vm-18": "00:0c:29:32:db:ff",
   "vm-19": "00:50:56:97:34:88",
   "vm-29": "00:50:56:97:5a:a0",
   "vm-32": "00:50:56:97:ff:30",
+  "vm-320": "00:50:56:97:f5:8e",
   "vm-34": "00:50:56:97:a6:64",
   "vm-35": "00:50:56:97:ad:7c",
   "vm-36": "00:50:56:97:1d:51",
@@ -1687,6 +1728,7 @@
   "vm-38": "00:50:56:97:6e:2c",
   "vm-39": "00:50:56:97:76:f2",
   "vm-40": "00:50:56:97:f6:ed",
+  "vm-438": "00:50:56:97:7c:16",
   "vm-44": "00:50:56:97:7e:af",
   "vm-45": "00:50:56:97:13:70",
   "vm-46": "00:50:56:97:59:8f",
@@ -1698,7 +1740,7 @@
  },
  "meta": {
   "api_version": "9.1.0.0",
-  "captured_at": "2026-08-26T20:49:29+00:00",
+  "captured_at": "2026-08-29T09:50:06+00:00",
   "env": "zcli-qa",
   "host": "vcsa.zcli-qa.zpod.io",
   "product": "VMware vCenter Server 9.1.0.0300.25629530",
@@ -7032,31 +7074,31 @@
        }
       },
       "clusterMaintenanceModeStatus": "notInMaintenanceMode",
-      "currentBalance": 58,
+      "currentBalance": 59,
       "currentEVCGraphicsModeKey": "",
       "currentFailoverLevel": 1,
       "dasData": {
        "$type": "vim.cluster.DasDataSummary",
        "fields": {
         "clusterConfigVersion": 9,
-        "compatListVersion": 52,
+        "compatListVersion": 59,
         "hostListVersion": 7
        }
       },
-      "drsScore": 94,
+      "drsScore": 97,
       "effectiveCpu": 126654,
-      "effectiveMemory": 250152,
+      "effectiveMemory": 250027,
       "numCpuCores": 48,
       "numCpuThreads": 48,
       "numEffectiveHosts": 3,
       "numHosts": 3,
-      "numVmotions": 4,
+      "numVmotions": 6,
       "numVmsPerDrsScoreBucket": [
        0,
        0,
        0,
-       1,
-       15
+       0,
+       16
       ],
       "overallStatus": "green",
       "targetBalance": 163,
@@ -7065,21 +7107,21 @@
       "usageSummary": {
        "$type": "vim.cluster.UsageSummary",
        "fields": {
-        "cpuDemandMhz": 20068,
-        "cpuEntitledMhz": 18920,
+        "cpuDemandMhz": 20452,
+        "cpuEntitledMhz": 19847,
         "cpuReservationMhz": 14000,
-        "memDemandMB": 52780,
-        "memEntitledMB": 94720,
-        "memReservationMB": 43013,
+        "memDemandMB": 52115,
+        "memEntitledMB": 95246,
+        "memReservationMB": 43015,
         "poweredOffCpuReservationMhz": 0,
         "poweredOffMemReservationMB": 0,
-        "poweredOffVmCount": 5,
+        "poweredOffVmCount": 6,
         "reservedTier0MemMB": 0,
-        "statsGenNumber": 9009,
+        "statsGenNumber": 12669,
         "tier0MemCapacityMB": 0,
         "totalCpuCapacityMhz": 126654,
-        "totalMemCapacityMB": 250152,
-        "totalVmCount": 21,
+        "totalMemCapacityMB": 250027,
+        "totalVmCount": 22,
         "unreservedTier0MemMB": 0
        }
       },
@@ -7173,14 +7215,14 @@
     "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
     "summary.accessible": true,
     "summary.capacity": 2705395286016,
-    "summary.freeSpace": 1550971895751,
+    "summary.freeSpace": 1528978934094,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "vsan",
-    "summary.uncommitted": 7041763901952,
+    "summary.uncommitted": 7077964480384,
     "tag": "ds",
     "vm": {
-     "$count": 17
+     "$count": 18
     }
    },
    {
@@ -7258,14 +7300,14 @@
     "path": "/mgmt-domain-dc01/datastore/NFS-01",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066907869184,
+    "summary.freeSpace": 1062471958528,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 51023749120,
+    "summary.uncommitted": 50514538496,
     "tag": "ds",
     "vm": {
-     "$count": 1
+     "$count": 2
     }
    },
    {
@@ -7343,14 +7385,14 @@
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-02",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066907869184,
+    "summary.freeSpace": 1065073885184,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 55222472704,
+    "summary.uncommitted": 0,
     "tag": "ds",
     "vm": {
-     "$count": 1
+     "$count": 0
     }
    },
    {
@@ -7428,11 +7470,11 @@
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-03",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066907869184,
+    "summary.freeSpace": 1062471958528,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 101607960576,
+    "summary.uncommitted": 101246791680,
     "tag": "ds",
     "vm": {
      "$count": 2
@@ -7513,14 +7555,14 @@
     "path": "/mgmt-domain-dc01/datastore/NFS-04",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066907877376,
+    "summary.freeSpace": 1062472388608,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 0,
+    "summary.uncommitted": 57372065792,
     "tag": "ds",
     "vm": {
-     "$count": 0
+     "$count": 1
     }
    },
    {
@@ -7598,7 +7640,7 @@
     "path": "/mgmt-domain-dc01/datastore/NFS-05",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066907869184,
+    "summary.freeSpace": 1062471958528,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
@@ -7762,7 +7804,7 @@
    },
    {
     "childEntity": {
-     "$count": 6
+     "$count": 7
     },
     "moref": "group-v41",
     "name": "zcli-templates",
@@ -7809,12 +7851,12 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 6224,
-    "summary.quickStats.overallMemoryUsage": 99178,
-    "summary.quickStats.uptime": 543984,
+    "summary.quickStats.overallCpuUsage": 5177,
+    "summary.quickStats.overallMemoryUsage": 99744,
+    "summary.quickStats.uptime": 763663,
     "tag": "h",
     "vm": {
-     "$count": 5
+     "$count": 6
     }
    },
    {
@@ -7849,12 +7891,12 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 9228,
-    "summary.quickStats.overallMemoryUsage": 101090,
-    "summary.quickStats.uptime": 544006,
+    "summary.quickStats.overallCpuUsage": 6843,
+    "summary.quickStats.overallMemoryUsage": 101260,
+    "summary.quickStats.uptime": 763645,
     "tag": "h",
     "vm": {
-     "$count": 4
+     "$count": 3
     }
    },
    {
@@ -7889,12 +7931,12 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 9837,
-    "summary.quickStats.overallMemoryUsage": 96943,
-    "summary.quickStats.uptime": 543985,
+    "summary.quickStats.overallCpuUsage": 9326,
+    "summary.quickStats.overallMemoryUsage": 97985,
+    "summary.quickStats.uptime": 763644,
     "tag": "h",
     "vm": {
-     "$count": 12
+     "$count": 13
     }
    }
   ],
@@ -7974,7 +8016,7 @@
     "summary.accessible": true,
     "tag": "pg",
     "vm": {
-     "$count": 21
+     "$count": 22
     }
    },
    {
@@ -8133,7 +8175,7 @@
   ],
   "pod": [
    {
-    "_vms": 3,
+    "_vms": 2,
     "childEntity": {
      "$count": 2
     },
@@ -8163,7 +8205,7 @@
      }
     },
     "summary.capacity": 2162198159360,
-    "summary.freeSpace": 2133815738368,
+    "summary.freeSpace": 2127545843712,
     "tag": "pod"
    }
   ],
@@ -8188,8 +8230,8 @@
      "$type": "vim.ResourceAllocationInfo",
      "fields": {
       "expandableReservation": true,
-      "limit": 248917,
-      "reservation": 248917,
+      "limit": 249641,
+      "reservation": 249641,
       "shares": {
        "$type": "vim.SharesInfo",
        "fields": {
@@ -8218,7 +8260,7 @@
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
       "maxUsage": 126654,
-      "overallUsage": 17868,
+      "overallUsage": 15577,
       "reservationUsed": 56218,
       "reservationUsedForVm": 6000,
       "unreservedForPool": 70436,
@@ -8228,39 +8270,39 @@
     "runtime.memory": {
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
-      "maxUsage": 261018877952,
-      "overallUsage": 199949811712,
-      "reservationUsed": 143309930496,
-      "reservationUsedForVm": 28009562112,
-      "unreservedForPool": 117708947456,
-      "unreservedForVm": 117708947456
+      "maxUsage": 261767561216,
+      "overallUsage": 201766993920,
+      "reservationUsed": 143312027648,
+      "reservationUsedForVm": 28011659264,
+      "unreservedForPool": 118455533568,
+      "unreservedForVm": 118455533568
      }
     },
     "runtime.overallStatus": "green",
-    "summary.configuredMemoryMB": 216064,
+    "summary.configuredMemoryMB": 220160,
     "summary.quickStats": {
      "$type": "vim.ResourcePool.Summary.QuickStats",
      "fields": {
       "balloonedMemory": 0,
       "compressedMemory": 0,
-      "consumedOverheadMemory": 1094,
-      "distributedCpuEntitlement": 18270,
-      "distributedMemoryEntitlement": 94720,
-      "guestMemoryUsage": 40325,
-      "hostMemoryUsage": 190687,
-      "overallCpuDemand": 18516,
-      "overallCpuUsage": 17868,
-      "overheadMemory": 1847,
-      "privateMemory": 189597,
-      "sharedMemory": 26,
+      "consumedOverheadMemory": 1107,
+      "distributedCpuEntitlement": 16104,
+      "distributedMemoryEntitlement": 95246,
+      "guestMemoryUsage": 35573,
+      "hostMemoryUsage": 192420,
+      "overallCpuDemand": 16104,
+      "overallCpuUsage": 15577,
+      "overheadMemory": 1849,
+      "privateMemory": 191189,
+      "sharedMemory": 361,
       "staticCpuEntitlement": 126654,
-      "staticMemoryEntitlement": 214452,
+      "staticMemoryEntitlement": 214454,
       "swappedMemory": 0
      }
     },
     "tag": "rp",
     "vm": {
-     "$count": 15
+     "$count": 16
     }
    },
    {
@@ -8340,8 +8382,8 @@
       "compressedMemory": 0,
       "consumedOverheadMemory": 29,
       "distributedCpuEntitlement": 30,
-      "distributedMemoryEntitlement": 1044,
-      "guestMemoryUsage": 40,
+      "distributedMemoryEntitlement": 1050,
+      "guestMemoryUsage": 20,
       "hostMemoryUsage": 1329,
       "overallCpuDemand": 30,
       "overallCpuUsage": 30,
@@ -8404,32 +8446,32 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5017efc1-f5ca-d4ef-ef55-48df32937d96",
+    "config.instanceUuid": "50173e5a-6e48-0491-687c-248021d6752d",
     "config.memoryHotAddEnabled": false,
     "config.template": true,
-    "config.uuid": "42177d27-cc20-2fa3-81b4-828290e6a364",
+    "config.uuid": "4217e842-b3c0-b751-0d78-6f2ff4641bf4",
     "config.version": "vmx-14",
     "guest.toolsRunningStatus": "guestToolsNotRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-101",
+    "moref": "vm-438",
     "name": "zbox-13.6",
     "obj": {
-     "$ref": "vm-101"
+     "$ref": "vm-438"
     },
     "parent": {
      "$ref": "group-v41"
     },
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",
     "runtime.host": {
-     "$ref": "host-26"
+     "$ref": "host-27"
     },
     "runtime.powerState": "poweredOff",
     "summary.quickStats.guestMemoryUsage": 0,
     "summary.quickStats.hostMemoryUsage": 0,
     "summary.quickStats.overallCpuUsage": 0,
-    "summary.storage.committed": 84290043904,
-    "summary.storage.uncommitted": 6286901248,
+    "summary.storage.committed": 2601929231,
+    "summary.storage.uncommitted": 57372065792,
     "tag": "tpl"
    }
   ],
@@ -8465,12 +8507,12 @@
     "runtime.memory": {
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
-      "maxUsage": 261018877952,
-      "overallUsage": 2243952640,
+      "maxUsage": 261767561216,
+      "overallUsage": 2962227200,
       "reservationUsed": 153092096,
       "reservationUsedForVm": 153092096,
-      "unreservedForPool": 117708947456,
-      "unreservedForVm": 117708947456
+      "unreservedForPool": 118455533568,
+      "unreservedForVm": 118455533568
      }
     },
     "summary.config.cpuAllocation": {
@@ -8591,7 +8633,7 @@
     "config": {
      "$type": "vim.dvs.VmwareDistributedVirtualSwitch.ConfigInfo",
      "fields": {
-      "configVersion": "45",
+      "configVersion": "46",
       "contact": {
        "$type": "vim.DistributedVirtualSwitch.ContactInfo",
        "fields": {}
@@ -9556,12 +9598,12 @@
      "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 1966,
+    "summary.quickStats.guestMemoryUsage": 1474,
     "summary.quickStats.hostMemoryUsage": 16458,
-    "summary.quickStats.overallCpuUsage": 340,
+    "summary.quickStats.overallCpuUsage": 371,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 15450651392,
-    "summary.storage.uncommitted": 285307328768,
+    "summary.storage.committed": 15793684736,
+    "summary.storage.uncommitted": 284964155648,
     "tag": "vm"
    },
    {
@@ -9601,12 +9643,12 @@
      "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 11796,
-    "summary.quickStats.hostMemoryUsage": 24684,
-    "summary.quickStats.overallCpuUsage": 4237,
+    "summary.quickStats.guestMemoryUsage": 10567,
+    "summary.quickStats.hostMemoryUsage": 24685,
+    "summary.quickStats.overallCpuUsage": 2907,
     "summary.runtime.maxCpuUsage": 18558,
-    "summary.storage.committed": 26553410048,
-    "summary.storage.uncommitted": 295624934912,
+    "summary.storage.committed": 28348240256,
+    "summary.storage.uncommitted": 293847242368,
     "tag": "vm"
    },
    {
@@ -9646,12 +9688,53 @@
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 1638,
+    "summary.quickStats.guestMemoryUsage": 983,
     "summary.quickStats.hostMemoryUsage": 16447,
     "summary.quickStats.overallCpuUsage": 185,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 107297599360,
-    "summary.storage.uncommitted": 891379931648,
+    "summary.storage.committed": 113150852864,
+    "summary.storage.uncommitted": 885526672640,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "50175e25-e175-fdab-2be8-096f0885dc5f",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "42174379-478d-912e-523c-fe5fb06284fe",
+    "config.version": "vmx-14",
+    "guest.hostName": "zbox",
+    "guest.toolsRunningStatus": "guestToolsNotRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-320",
+    "name": "testtimo",
+    "obj": {
+     "$ref": "vm-320"
+    },
+    "parent": {
+     "$ref": "group-v41"
+    },
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/testtimo",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.host": {
+     "$ref": "host-12"
+    },
+    "runtime.powerState": "poweredOff",
+    "summary.quickStats.guestMemoryUsage": 0,
+    "summary.quickStats.hostMemoryUsage": 0,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.runtime.maxCpuUsage": 6186,
+    "summary.storage.committed": 84290043904,
+    "summary.storage.uncommitted": 4933984256,
     "tag": "vm"
    },
    {
@@ -9695,8 +9778,8 @@
     "summary.quickStats.hostMemoryUsage": 3976,
     "summary.quickStats.overallCpuUsage": 123,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 1554574592,
-    "summary.storage.uncommitted": 15722952960,
+    "summary.storage.committed": 1574328960,
+    "summary.storage.uncommitted": 15703238656,
     "tag": "vm"
    },
    {
@@ -9736,12 +9819,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 3604,
+    "summary.quickStats.guestMemoryUsage": 2129,
     "summary.quickStats.hostMemoryUsage": 16456,
-    "summary.quickStats.overallCpuUsage": 866,
+    "summary.quickStats.overallCpuUsage": 773,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 26591993984,
-    "summary.storage.uncommitted": 284864732288,
+    "summary.storage.committed": 27666728832,
+    "summary.storage.uncommitted": 283789998080,
     "tag": "vm"
    },
    {
@@ -9781,12 +9864,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 4669,
+    "summary.quickStats.guestMemoryUsage": 3686,
     "summary.quickStats.hostMemoryUsage": 24646,
-    "summary.quickStats.overallCpuUsage": 3062,
+    "summary.quickStats.overallCpuUsage": 2752,
     "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 44214719488,
-    "summary.storage.uncommitted": 455173315968,
+    "summary.storage.committed": 46235841408,
+    "summary.storage.uncommitted": 453165127168,
     "tag": "vm"
    },
    {
@@ -9826,12 +9909,12 @@
      "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 3440,
-    "summary.quickStats.hostMemoryUsage": 24546,
-    "summary.quickStats.overallCpuUsage": 2196,
+    "summary.quickStats.guestMemoryUsage": 4177,
+    "summary.quickStats.hostMemoryUsage": 24673,
+    "summary.quickStats.overallCpuUsage": 1886,
     "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 45359585792,
-    "summary.storage.uncommitted": 1439723952128,
+    "summary.storage.committed": 47720863360,
+    "summary.storage.uncommitted": 1437375169024,
     "tag": "vm"
    },
    {
@@ -9871,12 +9954,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 4198,
+    "summary.quickStats.guestMemoryUsage": 4915,
     "summary.quickStats.hostMemoryUsage": 10283,
-    "summary.quickStats.overallCpuUsage": 2814,
+    "summary.quickStats.overallCpuUsage": 2659,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 18429197184,
-    "summary.storage.uncommitted": 99794044416,
+    "summary.storage.committed": 18871709440,
+    "summary.storage.uncommitted": 99350480512,
     "tag": "vm"
    },
    {
@@ -9916,12 +9999,12 @@
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 3932,
+    "summary.quickStats.guestMemoryUsage": 3440,
     "summary.quickStats.hostMemoryUsage": 24678,
-    "summary.quickStats.overallCpuUsage": 2752,
+    "summary.quickStats.overallCpuUsage": 2690,
     "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 29783396352,
-    "summary.storage.uncommitted": 850757181824,
+    "summary.storage.committed": 31108211200,
+    "summary.storage.uncommitted": 849419969792,
     "tag": "vm"
    },
    {
@@ -9961,12 +10044,12 @@
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 4515,
+    "summary.quickStats.guestMemoryUsage": 3655,
     "summary.quickStats.hostMemoryUsage": 21588,
-    "summary.quickStats.overallCpuUsage": 1113,
+    "summary.quickStats.overallCpuUsage": 1051,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 47206824832,
-    "summary.storage.uncommitted": 2224910020992,
+    "summary.storage.committed": 50382778752,
+    "summary.storage.uncommitted": 2221735344512,
     "tag": "vm"
    },
    {
@@ -10004,7 +10087,7 @@
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 1137,
+    "summary.quickStats.hostMemoryUsage": 1398,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
     "summary.storage.committed": 84291354624,
@@ -10042,14 +10125,14 @@
      "$date": "2026-08-25T10:21:11+00:00"
     },
     "runtime.host": {
-     "$ref": "host-27"
+     "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 1003,
+    "summary.quickStats.hostMemoryUsage": 1427,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 84342226944,
+    "summary.storage.committed": 84350895616,
     "summary.storage.uncommitted": 4293656576,
     "tag": "vm"
    },
@@ -10091,7 +10174,7 @@
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 1096,
+    "summary.quickStats.hostMemoryUsage": 1415,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
     "summary.storage.committed": 84291354624,
@@ -10139,8 +10222,8 @@
     "summary.quickStats.hostMemoryUsage": 1471,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 2734261357,
-    "summary.storage.uncommitted": 50953867264,
+    "summary.storage.committed": 2917879143,
+    "summary.storage.uncommitted": 50770333696,
     "tag": "vm"
    },
    {
@@ -10180,12 +10263,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 40,
+    "summary.quickStats.guestMemoryUsage": 20,
     "summary.quickStats.hostMemoryUsage": 1329,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 3093,
-    "summary.storage.committed": 3033374903,
-    "summary.storage.uncommitted": 50654093312,
+    "summary.storage.committed": 3211011661,
+    "summary.storage.uncommitted": 50476457984,
     "tag": "vm"
    },
    {
@@ -10223,8 +10306,8 @@
     "summary.quickStats.guestMemoryUsage": 0,
     "summary.quickStats.hostMemoryUsage": 0,
     "summary.quickStats.overallCpuUsage": 0,
-    "summary.storage.committed": 2601929492,
-    "summary.storage.uncommitted": 55222472704,
+    "summary.storage.committed": 1891217152,
+    "summary.storage.uncommitted": 55934492928,
     "tag": "vm"
    },
    {
@@ -10339,15 +10422,15 @@
      "$date": "2026-08-26T12:40:24+00:00"
     },
     "runtime.host": {
-     "$ref": "host-12"
+     "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 889,
+    "summary.quickStats.hostMemoryUsage": 1490,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 2663528112,
-    "summary.storage.uncommitted": 51023749120,
+    "summary.storage.committed": 3172965041,
+    "summary.storage.uncommitted": 50514538496,
     "tag": "vm"
    }
   ]
@@ -10366,7 +10449,7 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "Mem.AllocGuestLargePage",
-      "value": 1
+      "value": 0
      }
     },
     {
@@ -10471,7 +10554,7 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "Mem.ShareForceSalting",
-      "value": 2
+      "value": 0
      }
     },
     {
@@ -11729,7 +11812,7 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "Mem.AllocGuestLargePage",
-      "value": 1
+      "value": 0
      }
     },
     {
@@ -11834,7 +11917,7 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "Mem.ShareForceSalting",
-      "value": 2
+      "value": 0
      }
     },
     {
@@ -13092,7 +13175,7 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "Mem.AllocGuestLargePage",
-      "value": 1
+      "value": 0
      }
     },
     {
@@ -13197,7 +13280,7 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "Mem.ShareForceSalting",
-      "value": 2
+      "value": 0
      }
     },
     {
@@ -13450,6 +13533,20 @@
      "fields": {
       "key": "Syslog.global.vsanBacking",
       "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.NSX_ScxCpuSize",
+      "value": "1"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.NSX_ScxMemSize",
+      "value": "3072"
      }
     },
     {
@@ -14341,6 +14438,38 @@
        }
       },
       "summary": "Allow the logging and audit record storage directories to be placed on a VSAN. WARNING! Enabling this parameter may cause ESXi to hang."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.NSX_ScxCpuSize",
+      "label": "NSX_ScxCpuSize",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "null",
+        "validCharacters": "*",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Scx service vCPU requirement on the host"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.NSX_ScxMemSize",
+      "label": "NSX_ScxMemSize",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "null",
+        "validCharacters": "*",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Scx service memory requirement on the host"
      }
     },
     {

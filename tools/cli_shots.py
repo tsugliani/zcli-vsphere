@@ -251,7 +251,9 @@ SHOTS: list[tuple] = [
     # And the other direction, on the same terms: `rm` is a refused verb, so this is the
     # plan it would carry out — which is also the half worth showing, since the guards run
     # before the plan is printed and a share with anything registered on it never gets one.
-    ("ds-rm-plan", ["--dry-run", "datastore", "rm", "NFS-04"]),
+    # NFS-02, since the day zbox-42 moved off it: the guard refuses a datastore with
+    # anything registered, so this shot's subject is whichever share the lab keeps empty.
+    ("ds-rm-plan", ["--dry-run", "datastore", "rm", "NFS-02"]),
     # The datastore browser: what is on a share, and the same thing as a tree. `NFS-05` is
     # the share the ISO story uses, and `zbox-42`'s folder is what a VM's files look like —
     # a `.vmdk` beside a `.vmx` beside the log nobody reads until they need it.

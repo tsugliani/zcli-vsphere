@@ -599,7 +599,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="every_pane_has_a_picture[mount.RemoveScreen]",
                 cli="ds-rm-plan",
                 keys="x, then d",
-                command="zcli-vsphere --dry-run datastore rm NFS-04",
+                command="zcli-vsphere --dry-run datastore rm NFS-02",
                 note="""`--dry-run` is the only form of it a screenshot may be taken of, as
                 with the mount beside it: the verb is refused by the capture tool. The plan
                 is printed after the guards run, so a share with anything registered on it
@@ -2522,7 +2522,7 @@ USE_CASE_PAGES: tuple[Page, ...] = (
                 tui="every_pane_has_a_picture[mount.RemoveScreen]",
                 cli="ds-rm-plan",
                 keys="x, then d",
-                command="zcli-vsphere --dry-run datastore rm NFS-04",
+                command="zcli-vsphere --dry-run datastore rm NFS-02",
             ),
         ),
         extra="""<div class="prose"><p><strong>What it saved.</strong> Four

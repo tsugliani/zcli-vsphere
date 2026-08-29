@@ -183,6 +183,13 @@
   },
   {
     "depth": 4,
+    "moref": "vm-320",
+    "name": "testtimo",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/testtimo",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
     "moref": "vm-40",
     "name": "vcflicense",
     "path": "/mgmt-domain-dc01/vm/vcflicense",
@@ -414,7 +421,7 @@
   },
   {
     "depth": 3,
-    "moref": "vm-101",
+    "moref": "vm-438",
     "name": "zbox-13.6",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",
     "type": "tpl"

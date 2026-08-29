@@ -1,12 +1,12 @@
 {
   "cpu_limit": 126654,
-  "mem_limit": 248917,
+  "mem_limit": 249641,
   "moref": "resgroup-10",
   "name": "Resources",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
   "sections": {
     "cpu": {
-      "demand_mhz": 18516,
+      "demand_mhz": 16104,
       "expandable": true,
       "limit": 126654,
       "max_usage_mhz": 126654,
@@ -17,7 +17,7 @@
         "shares": 4000
       },
       "unreserved_mhz": 70436,
-      "usage_mhz": 17868
+      "usage_mhz": 15577
     },
     "ids": {
       "moref": "resgroup-10",
@@ -25,20 +25,20 @@
     },
     "memory": {
       "ballooned_mb": 0,
-      "configured_mb": 216064,
+      "configured_mb": 220160,
       "expandable": true,
-      "guest_usage_mb": 40325,
-      "host_usage_mb": 190687,
-      "limit": 248917,
-      "max_usage_bytes": 261018877952,
-      "reservation": 248917,
-      "reserved_bytes": 143309930496,
+      "guest_usage_mb": 35573,
+      "host_usage_mb": 192420,
+      "limit": 249641,
+      "max_usage_bytes": 261767561216,
+      "reservation": 249641,
+      "reserved_bytes": 143312027648,
       "shares": {
         "level": "normal",
         "shares": 163840
       },
       "swapped_mb": 0,
-      "unreserved_bytes": 117708947456
+      "unreserved_bytes": 118455533568
     },
     "pools-and-vapps": [
       {
@@ -81,6 +81,15 @@
         "name": "sddcmgr",
         "path": "/mgmt-domain-dc01/vm/sddcmgr",
         "power": "poweredOn"
+      },
+      {
+        "cpu": 2,
+        "ip": null,
+        "memory_mb": 4096,
+        "moref": "vm-320",
+        "name": "testtimo",
+        "path": "/mgmt-domain-dc01/vm/zcli-templates/testtimo",
+        "power": "poweredOff"
       },
       {
         "cpu": 2,
@@ -214,5 +223,5 @@
     "level": "normal"
   },
   "type": "rp",
-  "vms": 17
+  "vms": 18
 }

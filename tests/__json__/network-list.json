@@ -30,7 +30,7 @@
     "switch": "mgmt-domain-cl01-vds01",
     "type": "pg",
     "vlan": null,
-    "vms": 21
+    "vms": 22
   },
   {
     "hosts": 3,

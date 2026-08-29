@@ -847,6 +847,13 @@ def register(vm_app: typer.Typer) -> None:
 
         if folder:
             target = inventory.resolve_one(session, folder, "f")
+            # The one mutating command that never read the flag: `--dry-run vm move`
+            # resolved its targets, waited on the task and reported "moved" — and the
+            # sweep that proves every dry run could not see it, because the sweep derives
+            # its list from exactly the read that was missing.
+            if state.dry_run:
+                _dry_run(state, f"move to folder {target['name']}", [row])
+                return
             _report(state, _bulk(state, [row], lambda r: ops.move_to_folder(r["obj"], target["obj"])),
                     "move")
             return
@@ -854,6 +861,12 @@ def register(vm_app: typer.Typer) -> None:
         host_obj = inventory.resolve_one(session, host, "h")["obj"] if host else None
         ds_obj = inventory.resolve_one(session, datastore, "ds")["obj"] if datastore else None
         pool_obj = inventory.resolve_one(session, pool, "rp")["obj"] if pool else None
+        if state.dry_run:
+            where = " · ".join(f"{kind} {name}" for kind, name in
+                               (("host", host), ("datastore", datastore), ("pool", pool))
+                               if name)
+            _dry_run(state, f"move to {where or 'nowhere — no target named'}", [row])
+            return
         _report(
             state,
             _bulk(state,

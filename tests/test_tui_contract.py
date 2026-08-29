@@ -11483,7 +11483,7 @@ def test_the_removal_pane_asks_before_it_removes():
         app = ZcliApp(session)
         async with app.run_test(size=(110, 34)) as pilot:
             await settle(pilot)
-            row = next(r for r in session.cached("ds") if r["name"] == "NFS-04")
+            row = next(r for r in session.cached("ds") if r["name"] == "NFS-02")
             screen = RemoveScreen(session, row)
             app.push_screen(screen)
             await settle(pilot)
@@ -11495,7 +11495,7 @@ def test_the_removal_pane_asks_before_it_removes():
     top, pane = asyncio.run(press_enter())
     assert isinstance(top, ConfirmActionScreen), "enter must ask rather than remove"
     assert top.destructive, "a one-way operation confirms like one"
-    assert "NFS-04" in top.what
+    assert "NFS-02" in top.what
     assert any("esxi" in value for _label, value in top.details), top.details
     assert not pane._removing, "nothing may start before the confirmation is answered"
 

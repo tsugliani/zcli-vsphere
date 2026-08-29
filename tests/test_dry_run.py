@@ -37,6 +37,12 @@ PLANS: dict[str, list[str]] = {
     "vm keys":          ["vm", "keys", "zbox-35", "root", "@enter"],
     "vm hw iso":        ["vm", "hw", "iso", "zbox-35", "--iso", "NFS-05:/ISOS/zcli-demo.iso"],
     "vm export":        ["vm", "export", "zbox-42", "-o", "zbox-42.ova"],
+    # The one that made this sweep earn its keep in reverse: the command never read the
+    # flag, so `--dry-run vm move` resolved its targets, waited on the task and reported
+    # "moved" — against a real lab, where it emptied NFS-02. The sweep derives its list
+    # from the read that was missing, which is why nothing here could have caught it
+    # until the read existed.
+    "vm move":          ["vm", "move", "zbox-35", "--datastore", "NFS-01"],
     "vapp on":          ["vapp", "on", "zbox-lab"],
     "vapp off":         ["vapp", "off", "zbox-lab"],
     "vapp shutdown":    ["vapp", "shutdown", "zbox-lab"],
@@ -53,10 +59,11 @@ PLANS: dict[str, list[str]] = {
     # and there is no plan to assert — which is the right answer and the wrong test.
     "host settings set": ["host", "settings", "set", "esxi11", "Mem.ShareScanTime", "90"],
     "datastore mount":  ["datastore", "mount", "NFS-01"],
-    # NFS-04 rather than NFS-01: the fixture's NFS-01 holds a VM now, and `datastore rm`
-    # refuses a datastore with anything registered on it — which is the guard working, and
-    # a dry run that never reaches the flag.
-    "datastore rm":     ["datastore", "rm", "NFS-04"],
+    # Whichever share the estate keeps empty: `datastore rm` refuses a datastore with
+    # anything registered on it — which is the guard working, and a dry run that never
+    # reaches the flag. NFS-04 held that role until zbox-13.6 was restored onto it and
+    # zbox-42 moved off NFS-02, which is also the story of the ds-rm-plan capture.
+    "datastore rm":     ["datastore", "rm", "NFS-02"],
     "vm snapshot create": ["vm", "snapshot", "create", "zbox-35", "before-the-upgrade"],
     "vm guest set":     ["vm", "guest", "set", "zbox-35", "k", "v"],
     "vm guest set-all": ["vm", "guest", "set-all", "zbox-35", "--set", "k=v"],
