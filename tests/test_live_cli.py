@@ -881,6 +881,56 @@ def test_a_switch_behind_on_versions_says_an_upgrade_is_available(monkeypatch,
         assert current["_upgradable"] is False, current["_version"]
 
 
+# ── esxcli, over the SOAP API ─────────────────────────────────────────────────
+#
+# The reads need a real host — the recorded estate has no esxcli handler, which is why they
+# are here and not in the unit suite. The one change is `system syslog reload`, chosen
+# because it re-reads the running config and alters no persistent state: it exercises the
+# confirmation-and-execute path without leaving the shared lab in a state nobody chose.
+
+
+def test_esxcli_reads_a_host_without_an_ssh_session(monkeypatch, live_session):
+    """The command the feature exists for: a host's own esxcli, over the API."""
+    host = _a_host(live_session)
+    version = payload(monkeypatch, live_session,
+                      ["host", "esxcli", host, "--", "system", "version", "get"])
+    assert version["result"]["Product"] == "VMware ESXi"
+    assert version["result"]["Version"], "the host reported no version"
+
+    adapters = payload(monkeypatch, live_session,
+                       ["host", "esxcli", host, "--", "network", "ip", "interface", "ipv4", "get"])
+    assert isinstance(adapters["result"], list) and adapters["result"], "no vmkernel adapters"
+    assert all("IPv4Address" in row for row in adapters["result"])
+
+
+def test_esxcli_reads_every_host_in_a_cluster(monkeypatch, live_session, live_config):
+    """A get fans out: the same command across a cluster, one result block per host."""
+    cluster = live_config["target"]["cluster"]
+    rows = payload(monkeypatch, live_session,
+                   ["host", "esxcli", cluster, "--", "system", "version", "get"])
+    assert isinstance(rows, list) and len(rows) > 1, "a cluster is more than one host"
+    assert all(item["result"]["Product"] == "VMware ESXi" for item in rows)
+
+
+def test_esxcli_refuses_to_change_a_whole_cluster(monkeypatch, live_session, live_config):
+    """A change may name only one host — a cluster-wide write is the split-brain to avoid."""
+    cluster = live_config["target"]["cluster"]
+    result, _out = cli(monkeypatch, live_session,
+                       ["host", "esxcli", cluster, "--", "system", "syslog", "reload"])
+    assert result.exit_code == USAGE
+
+
+@mutating
+def test_esxcli_runs_a_change_after_confirmation(monkeypatch, live_session):
+    """The write path, on the safest verb there is: `system syslog reload` re-reads the
+    running configuration and changes nothing that outlasts it, so `-y` and a real
+    dispatch prove the confirmation-and-execute path without touching the lab's state."""
+    host = _a_host(live_session)
+    result, out = cli(monkeypatch, live_session,
+                      ["-y", "host", "esxcli", host, "--", "system", "syslog", "reload"])
+    assert result.exit_code == OK, f"reload exited {result.exit_code}: {out[-300:]}"
+
+
 # ── a host's advanced settings ───────────────────────────────────────────────
 #
 # The one mutating case in this file that does not act on an object the run created,

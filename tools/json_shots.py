@@ -39,6 +39,11 @@ OUT = ROOT / "tests" / "__json__"
 # `env`, `doctor` and `config show` are absent for a different reason — they answer about
 # the machine the recorder runs on rather than about the estate, so their payload is not
 # reproducible anywhere else.
+#
+# `host esxcli` is absent for the reason `host ssh` is: an esxcli call is a live round trip
+# to a host, dispatched through a ManagedMethodExecuter the recorded estate has no handler
+# for. Recording it would mean running it against a real host. It is covered by the live
+# tier (tests/test_live_cli.py) instead.
 SHOTS: tuple[tuple[str, list[str]], ...] = (
     ("vm-list", ["vm", "list"]),
     ("vm-info", ["vm", "info", "zbox-35"]),

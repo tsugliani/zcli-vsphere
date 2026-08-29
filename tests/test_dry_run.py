@@ -58,6 +58,11 @@ PLANS: dict[str, list[str]] = {
     # A value the fixture's host does not already hold, or the command answers "already"
     # and there is no plan to assert — which is the right answer and the wrong test.
     "host settings set": ["host", "settings", "set", "esxi11", "Mem.ShareScanTime", "90"],
+    # A change verb — anything but get/list — is confirmed and may name only one host, so
+    # the dry run resolves that host and prints the wire call it would send. The plan stops
+    # before the ManagedMethodExecuter, which is why the recorded estate can serve it.
+    "host esxcli": ["host", "esxcli", "esxi11", "--", "system", "syslog", "config",
+                    "set", "--loghost", "udp://x"],
     "datastore mount":  ["datastore", "mount", "NFS-01"],
     # Whichever share the estate keeps empty: `datastore rm` refuses a datastore with
     # anything registered on it — which is the guard working, and a dry run that never

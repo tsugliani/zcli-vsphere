@@ -98,7 +98,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `vm props` | `list` | `set` |
 | `vm guest` | `info` `list` `get` `get-all` | `set` `set-all` `delete` |
 | `vm tag` | `list` | `add` `rm` |
-| `host` | `list` `info` `vmknics` | ⛔ `ssh` |
+| `host` | `list` `info` `vmknics` | `esxcli` ⛔ `ssh` |
 | `host service` | `list` | `start` `stop` `restart` `enable` `disable` |
 | `host maintenance` | — | `enter` `exit` |
 | `host settings` | `list` `get` | `set` |

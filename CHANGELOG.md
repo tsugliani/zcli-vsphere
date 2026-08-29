@@ -42,6 +42,19 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **`host esxcli` — a host's esxcli, over the SOAP API, without an ssh session.** Every
+  esxcli command is a method on the host, dispatched through the same connection the rest
+  of the tool uses, so it answers on a host with ssh disabled and reads every host in a
+  cluster in one line: `host esxcli mgmt-domain-cl01 -- network ip interface ipv4 get`.
+  The command after `--` is handed to esxcli verbatim, its own `--options` included. A
+  `get`/`list` fans out over a host, a cluster, a glob or a comma-list; any other verb may
+  change the host, so it names exactly one, is confirmed first, and takes `--dry-run`. The
+  reflection types this pyVmomi wheel does not ship are registered at first use and pinned
+  by a live test, and the call is absent from the `--json` and call-budget recordings for
+  the reason `host ssh` is — it is a live round trip the recorded estate cannot replay.
+
 ### Fixed
 
 - **`--dry-run vm move` moved.** The one mutating command whose body never read the

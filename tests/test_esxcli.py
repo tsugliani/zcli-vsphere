@@ -1,0 +1,231 @@
+"""The esxcli engine and its command, without a vCenter.
+
+The wire round trip is covered by the live tier — a real host has a real handler and the
+recorded estate does not. What is covered here is everything up to and back from that call:
+the names derived for the wire, the arguments serialized onto it, the XML parsed off it, and
+the command's own decisions — that a change may not fan out, that it is confirmed first,
+that a dry run sends nothing. The reflection types are registered as a side effect of the
+first call and the injection is asserted to be idempotent, because it mutates a global.
+"""
+
+from __future__ import annotations
+
+import types
+
+import pytest
+
+from zcli_vsphere import esxcli
+from zcli_vsphere.errors import UsageError
+from zcli_vsphere.esxcli import EsxcliError
+
+pytestmark = pytest.mark.unit
+
+
+# ── deriving the wire names ──────────────────────────────────────────────────
+def test_a_command_line_splits_into_namespace_verb_and_options():
+    assert esxcli.split_command(["system", "version", "get"]) == (["system", "version"], "get", [])
+    assert esxcli.split_command(["network", "ip", "interface", "ipv4", "get"]) == (
+        ["network", "ip", "interface", "ipv4"], "get", [])
+
+
+def test_options_are_read_after_the_command_in_both_spellings():
+    _ns, _verb, options = esxcli.split_command(
+        ["system", "module", "parameters", "list", "--module", "vmkusb"])
+    assert options == [("module", "vmkusb")]
+    _ns, _verb, equals = esxcli.split_command(
+        ["network", "firewall", "ruleset", "set", "--ruleset-id=sshServer", "--enabled", "true"])
+    assert equals == [("rulesetId", "sshServer"), ("enabled", "true")]
+
+
+def test_a_bare_flag_is_a_boolean_true():
+    _ns, verb, options = esxcli.split_command(["system", "coredump", "network", "get", "--verbose"])
+    assert verb == "get"
+    assert options == [("verbose", "true")]
+
+
+def test_a_hyphenated_option_becomes_its_camelcase_parameter_name():
+    assert esxcli._option_name("--ruleset-id") == "rulesetId"
+    assert esxcli._option_name("--module") == "module"
+    assert esxcli._option_name("--interface-name") == "interfaceName"
+
+
+def test_the_wire_names_follow_the_namespace():
+    assert esxcli.moid_for(["network", "ip", "interface", "ipv4"]) == \
+        "ha-cli-handler-network-ip-interface-ipv4"
+    assert esxcli.method_for(["system", "version"], "get") == "vim.EsxCLI.system.version.get"
+
+
+def test_only_get_and_list_read():
+    assert esxcli.is_read("get") and esxcli.is_read("list")
+    assert not esxcli.is_read("set")
+    assert not esxcli.is_read("reload")
+
+
+def test_a_namespace_without_a_verb_is_a_usage_error():
+    with pytest.raises(UsageError):
+        esxcli.split_command(["system"])
+    with pytest.raises(UsageError):
+        esxcli.split_command([])
+
+
+def test_an_argument_after_the_options_is_a_usage_error():
+    with pytest.raises(UsageError):
+        esxcli.split_command(["system", "version", "get", "--flag", "v", "stray"])
+
+
+# ── parsing the XML result ───────────────────────────────────────────────────
+_XSI = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
+
+
+def test_a_single_structure_parses_to_a_dict():
+    xml = f'<obj xsi:type="V" {_XSI}><Build>b1</Build><Version>9.1.0</Version></obj>'
+    assert esxcli.parse_response(xml) == {"Build": "b1", "Version": "9.1.0"}
+
+
+def test_a_table_parses_to_a_list_of_dicts():
+    xml = (f'<obj xsi:type="ArrayOfDataObject" {_XSI}>'
+           '<DataObject xsi:type="R"><Name>vmk0</Name></DataObject>'
+           '<DataObject xsi:type="R"><Name>vmk1</Name></DataObject></obj>')
+    assert esxcli.parse_response(xml) == [{"Name": "vmk0"}, {"Name": "vmk1"}]
+
+
+def test_a_repeated_field_on_a_structure_is_a_list_not_the_object():
+    # Two DNS servers are a list-valued field, not two objects — disambiguated by the
+    # xsi:type, which is not an ArrayOf here.
+    xml = f'<obj xsi:type="NameServerList" {_XSI}><DNSServers>a</DNSServers><DNSServers>b</DNSServers></obj>'
+    assert esxcli.parse_response(xml) == {"DNSServers": ["a", "b"]}
+
+
+def test_an_empty_response_is_none():
+    assert esxcli.parse_response("") is None
+    assert esxcli.parse_response("   ") is None
+
+
+# ── registration is idempotent ───────────────────────────────────────────────
+def test_registering_injects_the_getter_and_keeps_the_host_intact():
+    from pyVmomi import vim
+
+    esxcli.register()
+    assert hasattr(vim.HostSystem, "RetrieveManagedMethodExecuter")
+    # A repeat is a no-op rather than the "Duplicate wsdl method" a re-registration raises,
+    # and the host's own methods are untouched.
+    esxcli.register()
+    assert hasattr(vim.HostSystem, "EnterMaintenanceMode_Task")
+
+
+# ── invocation, against a fake executer ──────────────────────────────────────
+class _FakeMME:
+    def __init__(self, *, response=None, fault=None, raises=None):
+        self.response, self.fault, self.raises = response, fault, raises
+        self.calls: list = []
+
+    def ExecuteSoap(self, moid, version, method, argument):
+        self.calls.append((moid, version, method, argument))
+        if self.raises:
+            raise self.raises
+        return types.SimpleNamespace(response=self.response, fault=self.fault)
+
+
+class _FakeHost:
+    def __init__(self, mme):
+        self._mme = mme
+
+    def RetrieveManagedMethodExecuter(self):
+        return self._mme
+
+
+class _FakeSession:
+    def __init__(self):
+        self.content = types.SimpleNamespace(
+            about=types.SimpleNamespace(apiVersion="9.1.0.0"))
+
+    def retrying(self, call):
+        return call()
+
+
+def test_run_serializes_the_arguments_and_parses_the_response():
+    mme = _FakeMME(response=f'<obj xsi:type="V" {_XSI}><Version>9.1.0</Version></obj>')
+    out = esxcli.run(_FakeSession(), _FakeHost(mme),
+                     ["system", "module", "parameters"], "list", [("module", "vmkusb")])
+    assert out == {"Version": "9.1.0"}
+    moid, version, method, argument = mme.calls[0]
+    assert moid == "ha-cli-handler-system-module-parameters"
+    assert version == "urn:vim25/9.1.0.0"
+    assert method == "vim.EsxCLI.system.module.parameters.list"
+    # The value is wrapped in its parameter element — the plain string is what the host
+    # refuses with `argument[0]`.
+    assert argument[0].name == "module"
+    assert argument[0].val == "<module>vmkusb</module>"
+
+
+def test_run_escapes_a_value_that_carries_xml():
+    mme = _FakeMME(response=f'<obj xsi:type="V" {_XSI}><ok>1</ok></obj>')
+    esxcli.run(_FakeSession(), _FakeHost(mme), ["a", "b"], "set", [("host", "a&b<c")])
+    assert mme.calls[0][3][0].val == "<host>a&amp;b&lt;c</host>"
+
+
+def test_a_host_side_fault_becomes_an_esxcli_error():
+    mme = _FakeMME(fault=types.SimpleNamespace(faultMsg="module not found"))
+    with pytest.raises(EsxcliError) as caught:
+        esxcli.run(_FakeSession(), _FakeHost(mme), ["system", "module"], "get", [])
+    assert "module not found" in (caught.value.detail or "")
+
+
+def test_a_refused_call_becomes_an_esxcli_error():
+    mme = _FakeMME(raises=RuntimeError("A specified parameter was not correct: method"))
+    with pytest.raises(EsxcliError):
+        esxcli.run(_FakeSession(), _FakeHost(mme), ["system", "bogus"], "get", [])
+
+
+# ── the command's own decisions ──────────────────────────────────────────────
+def _demo():
+    from tests.clirun import demo_session
+
+    return demo_session()
+
+
+def test_a_change_may_not_fan_out_over_a_cluster(monkeypatch):
+    from tests.clirun import invoke
+
+    result, out = invoke(
+        monkeypatch,
+        ["host", "esxcli", "mgmt-domain-cl01", "--", "system", "syslog", "config",
+         "set", "--loghost", "udp://x"],
+        session=_demo())
+    assert result.exit_code == 2, out
+
+
+def test_a_read_renders_a_table_and_json(monkeypatch):
+    from tests.clirun import invoke
+
+    monkeypatch.setattr(esxcli, "run",
+                        lambda *a, **k: [{"Name": "vmk0", "IPv4Address": "10.0.0.1"}])
+    result, out = invoke(monkeypatch,
+                         ["host", "esxcli", "esxi11", "--", "network", "ip", "interface", "ipv4", "get"],
+                         session=_demo())
+    assert result.exit_code == 0, out
+    assert "vmk0" in out and "IPv4Address" in out
+
+    import json
+    result, out = invoke(monkeypatch,
+                         ["--json", "host", "esxcli", "esxi11", "--", "network", "ip",
+                          "interface", "ipv4", "get"],
+                         session=_demo())
+    payload = json.loads(out)
+    assert payload["result"] == [{"Name": "vmk0", "IPv4Address": "10.0.0.1"}]
+    assert payload["command"] == "network ip interface ipv4 get"
+
+
+def test_a_declined_change_runs_nothing(monkeypatch):
+    from tests.clirun import invoke
+
+    def refuse(*_a, **_kw):
+        raise AssertionError("esxcli.run was called after the confirmation was declined")
+
+    monkeypatch.setattr(esxcli, "run", refuse)
+    result, _out = invoke(
+        monkeypatch,
+        ["host", "esxcli", "esxi11", "--", "system", "syslog", "config", "set",
+         "--loghost", "udp://x"],
+        session=_demo(), answers=[False])
+    assert result.exit_code == 6

@@ -42,6 +42,8 @@ EXAMPLES: dict[str, tuple[tuple[str, str], ...]] = {
          "zcli-vsphere host settings list mgmt-domain-cl01 --filter Mem.Share"),
         ("changing one asks first, and --dry-run shows the plan without asking",
          "zcli-vsphere --dry-run host settings set mgmt-domain-cl01 Mem.ShareScanTime 90"),
+        ("a host's own esxcli, over the API — the command goes after --",
+         "zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- system version get"),
     ),
     "vm": (
         ("every VM, newest first is not the default — this is inventory order",

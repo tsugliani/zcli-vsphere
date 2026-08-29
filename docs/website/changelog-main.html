@@ -782,7 +782,20 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Fixed</h3>
+      <div class="relbody"><h3>Added</h3>
+<ul>
+<li><strong><code>host esxcli</code> — a host's esxcli, over the SOAP API, without an ssh session.</strong> Every
+esxcli command is a method on the host, dispatched through the same connection the rest
+of the tool uses, so it answers on a host with ssh disabled and reads every host in a
+cluster in one line: <code>host esxcli mgmt-domain-cl01 -- network ip interface ipv4 get</code>.
+The command after <code>--</code> is handed to esxcli verbatim, its own <code>--options</code> included. A
+<code>get</code>/<code>list</code> fans out over a host, a cluster, a glob or a comma-list; any other verb may
+change the host, so it names exactly one, is confirmed first, and takes <code>--dry-run</code>. The
+reflection types this pyVmomi wheel does not ship are registered at first use and pinned
+by a live test, and the call is absent from the <code>--json</code> and call-budget recordings for
+the reason <code>host ssh</code> is — it is a live round trip the recorded estate cannot replay.</li>
+</ul>
+<h3>Fixed</h3>
 <ul>
 <li><strong><code>--dry-run vm move</code> moved.</strong> The one mutating command whose body never read the
 flag: it resolved its targets, waited on the task and reported &quot;moved&quot; — found against

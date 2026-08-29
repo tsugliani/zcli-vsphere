@@ -673,3 +673,161 @@ def settings_set(
     if failed:
         raise Partial(f"{len(failed)} of {len(plan)} hosts did not take it",
                       detail=", ".join(name or "?" for name in failed))
+
+
+# ── esxcli, over the SOAP API ─────────────────────────────────────────────────
+#
+# The host shell without an ssh session: the same `esxcli` namespaces, reached through the
+# SOAP endpoint the tool is already logged in to rather than a second credential and a port
+# nobody opened. `get`/`list` fan out over a cluster the way `host settings list` does —
+# "is this the same on every host" is the question — and anything that changes a host names
+# exactly one, because a firewall rule set on two of three hosts is the split-brain this
+# tool exists to make visible, not cause.
+
+
+def _esxcli_line(namespace: list[str], verb: str, options) -> str:
+    """The esxcli command reconstructed as a person typed it, for a plan or a heading."""
+    parts = [*namespace, verb]
+    for name, value in options:
+        parts.append(f"--{name}={value}" if value != "true" else f"--{name}")
+    return " ".join(parts)
+
+
+@host_app.command("esxcli", context_settings={"ignore_unknown_options": True})
+def host_esxcli(
+    ctx: typer.Context,
+    ref: str = typer.Argument(..., help="A host, a cluster — every host in it — a glob, "
+                                        "or a comma-separated list. A change (any verb but "
+                                        "get/list) must name exactly one host."),
+    command: list[str] = typer.Argument(..., help="The esxcli command. Put it after `--` so "
+                                                  "its own flags are passed through: "
+                                                  "`-- system version get`."),
+) -> None:
+    """Run a host's esxcli, over the SOAP API, without opening an ssh session.
+
+    Every esxcli command is a method on the host, dispatched through the same connection
+    the rest of the tool uses — so it answers on a host with ssh disabled, and a
+    `get`/`list` against a **cluster** reads every host in it, which is the shape the
+    question usually takes:
+
+        zcli-vsphere host esxcli esxi11 -- system version get
+        zcli-vsphere host esxcli mgmt-domain-cl01 -- network ip interface ipv4 get
+        zcli-vsphere --json host esxcli esxi11 -- storage core adapter list | jq '.[].Device'
+
+    Put the command after `--`: everything past it is handed to esxcli verbatim, its own
+    `--options` included (`… -- system module parameters list --module vmkusb`), rather
+    than parsed as flags to this tool.
+
+    A verb other than `get` or `list` may change the host, so it is confirmed first and it
+    may name only one host — `--dry-run` resolves and prints the call without sending it.
+    esxcli's own errors (an unknown command, a bad option) come back as the fault the host
+    gave, not a stack trace.
+    """
+    from .. import esxcli
+    from ..errors import Partial, UsageError, fault_text
+    from . import state_of
+    from .ops_cmds import _confirm
+
+    state = state_of(ctx)
+    session = state.session()
+
+    namespace, verb, options = esxcli.split_command(list(command))
+    read = esxcli.is_read(verb)
+    line = _esxcli_line(namespace, verb, options)
+
+    hosts = _hosts_named(session, ref)
+    several = len(hosts) > 1
+    if not read and several:
+        raise UsageError(f"{verb!r} may change the host — name one, not {len(hosts)}",
+                         hint="a get/list may target a cluster; a change may not")
+
+    out = render.console()
+
+    if state.dry_run:
+        if state.as_json:
+            render.print_json({"command": line, "method": esxcli.method_for(namespace, verb),
+                               "moid": esxcli.moid_for(namespace),
+                               "hosts": [row.get("name") for row in hosts], "dry_run": True})
+            return
+        out.print()
+        out.print(Padding(Text(f"would run  esxcli {line}", style="ink"), (0, 0, 0, 2)))
+        for row in hosts:
+            out.print(Padding(Text(row.get("name") or "?", style="muted"), (0, 0, 0, 4)))
+        out.print(Padding(Text("nothing was run", style="muted"), (1, 0, 1, 2)))
+        return
+
+    if not read:
+        _confirm(state, f"RUN — esxcli {line} changes {hosts[0].get('name')}",
+                 [{"name": hosts[0].get("name", "?"), "path": f"esxcli {line}"}])
+
+    # One host lets its failure propagate — the top level reports it once, with the esxcli
+    # exit code. Several hosts collect instead, because a failure on the second is not a
+    # reason to hide the answer from the first; the tally is raised at the end.
+    results, failed = [], []
+    for row in hosts:
+        if not several:
+            results.append({"host": row.get("name"),
+                            "result": esxcli.run(session, row["obj"], namespace, verb, options)})
+            continue
+        try:
+            data = esxcli.run(session, row["obj"], namespace, verb, options)
+        except Exception as exc:  # noqa: BLE001 - one unreachable host is not the answer
+            failed.append(row.get("name"))
+            results.append({"host": row.get("name"),
+                            "error": getattr(exc, "detail", None)
+                            or getattr(exc, "message", None) or fault_text(exc)})
+            continue
+        results.append({"host": row.get("name"), "result": data})
+
+    if state.as_json:
+        payload = []
+        for item in results:
+            entry = {"host": item["host"], "command": line}
+            entry["error" if "error" in item else "result"] = item.get("error", item.get("result"))
+            payload.append(entry)
+        render.print_json(payload if several else payload[0])
+    else:
+        out.print()
+        for item in results:
+            if several:
+                out.print(Padding(Text(item["host"] or "?", style="ink"), (0, 0, 0, 2)))
+            if item.get("error"):
+                out.print(Padding(Text(f"{theme.FAIL} {item['error']}", style="crit"),
+                                  (0, 0, 0, 4 if several else 2)))
+            else:
+                _esxcli_print(out, item["result"], indent=4 if several else 2)
+        out.print()
+
+    if failed:
+        raise Partial(f"{len(failed)} of {len(hosts)} hosts did not answer",
+                      detail=", ".join(name or "?" for name in failed))
+
+
+def _esxcli_print(out, data, *, indent: int) -> None:
+    """An esxcli result on the terminal: a table of rows, a block of fields, or a line.
+
+    The shape follows the data rather than the command: a `list` verb is rows and gets a
+    table, a `get` is one structure and gets aligned `field  value` lines, and a bare
+    string — a version, a boolean — is just itself. `--json` carries the same three shapes
+    without this dressing.
+    """
+    if isinstance(data, list) and data and all(isinstance(item, dict) for item in data):
+        keys: list[str] = []
+        for item in data:
+            keys.extend(key for key in item if key not in keys)
+        table = render.grid(padding=(0, 2))
+        for key in keys:
+            table.add_column(Text(key, style="muted"), no_wrap=True, overflow="ellipsis")
+        for item in data:
+            table.add_row(*[Text(_one_line(item.get(key, theme.DASH)), style="ink")
+                            for key in keys])
+        out.print(Padding(table, (0, 0, 0, indent)))
+    elif isinstance(data, dict):
+        width = render.pad_column(list(data), minimum=8)
+        for key, value in data.items():
+            line = Text(f"{key:<{width}}", style="muted")
+            line.append(_one_line(value) if value not in (None, "") else theme.DASH, style="ink")
+            out.print(Padding(line, (0, 0, 0, indent)))
+    else:
+        shown = theme.DASH if data in (None, "") else _one_line(data)
+        out.print(Padding(Text(shown, style="ink"), (0, 0, 0, indent)))

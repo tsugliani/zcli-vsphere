@@ -46,6 +46,8 @@ NOT_RUN: dict[str, str] = {
     "config path": "prints a path on the machine it runs on",
     "host ssh": "execs ssh",
     "vm ssh": "execs ssh",
+    "host esxcli": "runs a live esxcli round trip — the fixture has no esxcli handler; "
+                   "covered live",
     "template add": "fetches the OVF descriptor over the network",
     "template cache": "downloads an OVA",
     "vm screenshot": "writes a PNG the fixture cannot render",
