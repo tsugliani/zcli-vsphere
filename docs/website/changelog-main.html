@@ -1004,7 +1004,16 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Added</h3>
+      <div class="relbody"><h3>Fixed</h3>
+<ul>
+<li><strong>A VM's storage maximum counted every disk at the home policy's replica factor.</strong> A VM
+whose home policy mirrors (FTT=1, ×2) but that carries a disk on FTT=0 had that
+un-mirrored disk charged for a second copy it does not keep — the projected maximum read
+<code>16 GB × 2 copies</code> where it should have been <code>8 GB × 2 + 8 GB × 1</code>. The maximum is summed
+per disk now, from each disk's own SPBM policy, and reads <code>mixed policies</code> where they
+differ; the measured figures were always right, it was only the projection that was not.</li>
+</ul>
+<h3>Added</h3>
 <ul>
 <li><strong><code>datastore files list</code> shows the storage policy behind each file.</strong> On vSAN the
 policy is the whole point of a folder — two disks of one VM can be mirrored and left

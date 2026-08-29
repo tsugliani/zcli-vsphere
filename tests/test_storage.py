@@ -440,3 +440,52 @@ def test_a_vm_on_two_datastores_is_not_counted_twice():
     assert _on_datastore(File("[mgmt-domain-cl01-ds-vsan01] vm/vm.vmdk"), here)
     assert not _on_datastore(File("[NFS-01] vm/vm_1.vmdk"), here)
     assert not _on_datastore(File(""), here)
+
+
+# ── per-disk policy: the maximum a mixed-policy VM projects ───────────────────
+def test_a_disk_on_ftt0_is_counted_once_not_at_the_home_policy():
+    """A VM whose home mirrors can still carry a disk on FTT=0. The maximum used to apply
+    the home factor to the whole VM, charging the un-mirrored disk for a replica it does
+    not keep — 16 GB × 2 where it should be 8 GB × 2 + 8 GB × 1."""
+    from zcli_vsphere.storage import VmStorage
+
+    mirror = Policy("FTT1", {"hostFailuresToTolerate": "1"})   # 2 copies
+    no_ftt = Policy("FTT0", {"hostFailuresToTolerate": "0"})   # 1 copy
+    assert mirror.factor == 2.0 and no_ftt.factor == 1.0
+
+    mixed = VmStorage(configured=16 * GB, policy=mirror,
+                      disk_specs=[(8 * GB, mirror), (8 * GB, no_ftt)])
+    assert mixed.per_disk_replicated == 24 * GB
+    # And the weighted factor the guest-side figures divide by is 1.5, not 2.
+    assert mixed.replica_factor == 1.5
+
+
+def test_a_uniform_vm_is_the_old_whole_vm_product():
+    from zcli_vsphere.storage import VmStorage
+
+    mirror = Policy("FTT1", {"hostFailuresToTolerate": "1"})
+    uniform = VmStorage(configured=16 * GB, policy=mirror,
+                        disk_specs=[(8 * GB, mirror), (8 * GB, mirror)])
+    assert uniform.per_disk_replicated == 32 * GB
+
+
+def test_no_per_disk_policy_falls_back_to_the_whole_vm_factor():
+    from zcli_vsphere.storage import VmStorage
+
+    mirror = Policy("FTT1", {"hostFailuresToTolerate": "1"})
+    unknown = VmStorage(configured=16 * GB, policy=mirror,
+                        disk_specs=[(8 * GB, None), (8 * GB, None)])
+    assert unknown.per_disk_replicated == 0          # nothing known per disk
+    assert unknown.replica_factor == 2.0             # so the home policy is used, as before
+
+
+def test_the_maximum_term_says_mixed_when_the_disks_differ():
+    from zcli_vsphere.storage import VmStorage
+
+    mirror = Policy("FTT1", {"hostFailuresToTolerate": "1"})
+    no_ftt = Policy("FTT0", {"hostFailuresToTolerate": "0"})
+    mixed = VmStorage(configured=16 * GB, committed=24 * GB, uncommitted=0, policy=mirror,
+                      disk_specs=[(8 * GB, mirror), (8 * GB, no_ftt)])
+    label, amount, part = mixed.ceiling_terms()[0]
+    assert "mixed policies" in label
+    assert amount == 24 * GB and part == "disks"

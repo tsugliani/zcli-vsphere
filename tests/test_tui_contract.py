@@ -2743,7 +2743,7 @@ def test_policy_lookup_survives_being_called_from_a_worker():
 
     from zcli_vsphere import storage
 
-    assert "_arm(session)" in inspect.getsource(storage.policy_for)
+    assert "_arm(session)" in inspect.getsource(storage.vm_and_disk_policies)
     assert "_arm(session)" in inspect.getsource(storage._pbm)
     # And the cache must not publish a failure sentinel before it knows.
     source = inspect.getsource(storage._pbm)
@@ -2756,7 +2756,7 @@ def test_storage_policy_absence_is_never_an_error():
 
     from zcli_vsphere import storage
 
-    assert "return None" in inspect.getsource(storage.policy_for)
+    assert "return None, {}" in inspect.getsource(storage.vm_and_disk_policies)
     assert "except Exception" in inspect.getsource(storage._pbm)
 
 

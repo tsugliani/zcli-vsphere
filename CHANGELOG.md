@@ -42,6 +42,15 @@ if it is stale.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A VM's storage maximum counted every disk at the home policy's replica factor.** A VM
+  whose home policy mirrors (FTT=1, ×2) but that carries a disk on FTT=0 had that
+  un-mirrored disk charged for a second copy it does not keep — the projected maximum read
+  `16 GB × 2 copies` where it should have been `8 GB × 2 + 8 GB × 1`. The maximum is summed
+  per disk now, from each disk's own SPBM policy, and reads `mixed policies` where they
+  differ; the measured figures were always right, it was only the projection that was not.
+
 ### Added
 
 - **`datastore files list` shows the storage policy behind each file.** On vSAN the

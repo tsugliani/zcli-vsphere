@@ -278,6 +278,10 @@ class VmStorage:
     # together, and no arithmetic here can separate them.
     all_thick: bool = False
     disks: int = 0
+    # `(capacity bytes, policy or None)` per virtual disk. The maximum is summed from this
+    # rather than the whole VM times one factor, so a disk on FTT=0 in a VM whose home
+    # policy mirrors is counted once, not twice.
+    disk_specs: list = field(default_factory=list)
     snapshot_bytes: int = 0  # the delta disks and state files a snapshot chain holds
     snapshots: list = field(default_factory=list)
 
@@ -308,15 +312,39 @@ class VmStorage:
         return self.disk_bytes / self.configured
 
     @property
+    def per_disk_replicated(self) -> int:
+        """Configured capacity with *each disk's own* replica factor applied — the honest
+        maximum where disks differ, or 0 when no per-disk policy is known and the whole-VM
+        factor is used instead.
+
+        This is the fix for a VM of one mirrored and one un-mirrored disk: the home policy
+        alone counted both at ×2, so an FTT=0 disk was charged for a replica it does not
+        keep. Each disk carries its own factor here; a disk with no policy of its own falls
+        back to the home policy, as it does on the datastore.
+        """
+        if not any(policy for _cap, policy in self.disk_specs):
+            return 0
+        total = 0
+        for capacity, policy in self.disk_specs:
+            factor = policy.factor if policy else (self.policy.factor if self.policy else 1.0)
+            total += int(capacity * max(1.0, factor))
+        return total
+
+    @property
     def replica_factor(self) -> float:
         """What to divide the datastore-side figures by to get guest-side ones.
 
-        The policy first, because a policy that states FTT and a replica preference is
-        telling you exactly this. Then the measurement, for the policies that state
-        nothing: vSAN ESA's auto-policy carries one rule — that the cluster decides — and
-        under it a 50 GB thick disk reported 78.5 GB of usage against a 50 GB allocation,
-        drawn as a bar at 100% because the number was clamped rather than explained.
+        The per-disk sum first, where the disks' policies are known and differ — a VM of an
+        FTT=1 and an FTT=0 disk costs 1.5× its allocation, not 2×. Then the whole-VM policy,
+        because a policy that states FTT and a replica preference is telling you exactly
+        this. Then the measurement, for the policies that state nothing: vSAN ESA's
+        auto-policy carries one rule — that the cluster decides — and under it a 50 GB thick
+        disk reported 78.5 GB of usage against a 50 GB allocation, drawn as a bar at 100%
+        because the number was clamped rather than explained.
         """
+        replicated = self.per_disk_replicated
+        if replicated and self.configured:
+            return replicated / self.configured
         if self.policy is not None and self.policy.factor > 1.0:
             return self.policy.factor
         measured = self.measured_factor
@@ -409,18 +437,28 @@ class VmStorage:
         # a 50 GB VM whose disks cost 78.5 GB reported 50 GB of disks and 28.4 GB of
         # something unnamed, which is the one term this block exists to avoid.
         factor = self.replica_factor
-        replicated = int(self.configured * factor)
+        # Summed per disk where their policies are known — so a VM of an FTT=1 and an FTT=0
+        # disk reads 24 GB, not 16 GB × 2. Falls back to the whole-VM product where the
+        # per-disk policies could not be read.
+        per_disk = self.per_disk_replicated
+        replicated = per_disk or int(self.configured * factor)
         # The term is the product, so the parenthetical says what it is a product of —
         # "56.0 GB disks × 2 copies" reads as though it should be multiplied again.
         # "× 2 copies" where the factor *is* copies, and a bare multiplier where it is
         # not: erasure coding at 1.33 keeps no whole second copy, and "1.33 copies" is a
-        # sentence that has to be unlearned.
+        # sentence that has to be unlearned. And where the disks differ, it is not one
+        # multiplication at all: say "mixed policies" rather than a factor no disk is on.
+        distinct = {round(policy.factor, 2) for _cap, policy in self.disk_specs if policy}
         shown = f"{factor:.2f}".rstrip("0").rstrip(".")
         whole = abs(factor - round(factor)) < 0.01
         mirrored = self.policy is None or self.policy.mirrored
-        label = (f"disks ({human_bytes(self.configured)} × {shown}"
-                 f"{' copies' if whole and mirrored else ''})"
-                 if factor > 1.05 else "disks")
+        if per_disk and len(distinct) > 1:
+            label = "disks (mixed policies)"
+        elif factor > 1.05:
+            label = (f"disks ({human_bytes(self.configured)} × {shown}"
+                     f"{' copies' if whole and mirrored else ''})")
+        else:
+            label = "disks"
         terms = [(label, replicated, "disks")]
         left = self.ceiling - replicated
 
@@ -478,12 +516,15 @@ def vm_storage(session, vm) -> VmStorage:
 
     out.snapshots = _snapshots(vm, layout)
 
+    home_policy, disk_policies = vm_and_disk_policies(session, vm)
     thick = 0
     for device in vm.config.hardware.device:
         if isinstance(device, vim.VirtualDisk):
-            out.configured += (device.capacityInKB or 0) * 1024
+            capacity = (device.capacityInKB or 0) * 1024
+            out.configured += capacity
             out.disks += 1
             thick += 0 if getattr(device.backing, "thinProvisioned", False) else 1
+            out.disk_specs.append((capacity, disk_policies.get(device.key)))
     out.all_thick = bool(out.disks) and thick == out.disks
 
     guest = vm.guest
@@ -493,7 +534,7 @@ def vm_storage(session, vm) -> VmStorage:
             Mount(path=disk.diskPath, capacity=disk.capacity or 0, free=disk.freeSpace or 0)
         )
 
-    out.policy = policy_for(session, vm)
+    out.policy = home_policy
     return out
 
 
@@ -755,32 +796,62 @@ def _pbm(session):
     return content
 
 
-def policy_for(session, vm) -> Policy | None:
-    """The storage policy associated with a VM, if SPBM will tell us."""
+def vm_and_disk_policies(session, vm) -> tuple[Policy | None, dict[int, Policy]]:
+    """``(home policy, {disk device key: policy})`` for a VM, in one SPBM call.
+
+    The home policy is what a whole-VM reading uses; the per-disk map is what makes the
+    maximum honest — a VM whose home mirrors can still carry a disk on FTT=0, and counting
+    that disk twice is exactly the overcount this exists to remove. Empty on any failure,
+    which drops back to the single-policy behaviour rather than an error.
+    """
     content = _pbm(session)
     if content is None:
-        return None
-
+        return None, {}
     try:
-        from pyVmomi import pbm
+        from pyVmomi import pbm, vim
 
         _arm(session)
         manager = content.profileManager
-        ref = pbm.ServerObjectRef(key=vm._moId, objectType="virtualMachine")
-        ids = manager.PbmQueryAssociatedProfile(ref)
-        if not ids:
-            return None
-        for profile in manager.PbmRetrieveContent(profileIds=list(ids)):
-            rules: dict[str, str] = {}
-            for sub in (getattr(profile.constraints, "subProfiles", None) or []):
-                for capability in sub.capability:
-                    for constraint in capability.constraint:
-                        for prop in constraint.propertyInstance:
-                            rules[prop.id] = str(prop.value)
-            return Policy(name=profile.name, rules=rules)
-    except Exception as exc:  # noqa: BLE001
-        log.debug(f"policy lookup failed: {exc}")
-    return None
+        vc = session.content.about.instanceUuid
+        refs = [pbm.ServerObjectRef(objectType="virtualMachine", key=vm._moId, serverUuid=vc)]
+        disk_key: dict[str, int] = {}
+        for device in vm.config.hardware.device:
+            if isinstance(device, vim.VirtualDisk):
+                key = f"{vm._moId}:{device.key}"
+                refs.append(pbm.ServerObjectRef(objectType="virtualDiskId", key=key,
+                                                serverUuid=vc))
+                disk_key[key] = device.key
+
+        associations = manager.PbmQueryAssociatedProfiles(entities=refs)
+        wanted = {profile.uniqueId for assoc in associations
+                  for profile in (assoc.profileId or [])}
+        policy_by_id: dict[str, Policy] = {}
+        if wanted:
+            ids = [pbm.profile.ProfileId(uniqueId=uid) for uid in wanted]
+            for profile in manager.PbmRetrieveContent(profileIds=ids):
+                rules: dict[str, str] = {}
+                for sub in (getattr(profile.constraints, "subProfiles", None) or []):
+                    for capability in sub.capability:
+                        for constraint in capability.constraint:
+                            for prop in constraint.propertyInstance:
+                                rules[prop.id] = str(prop.value)
+                policy_by_id[profile.profileId.uniqueId] = Policy(name=profile.name, rules=rules)
+
+        home: Policy | None = None
+        disks: dict[int, Policy] = {}
+        for assoc in associations:
+            policy = next((policy_by_id[p.uniqueId] for p in (assoc.profileId or [])
+                           if p.uniqueId in policy_by_id), None)
+            if policy is None:
+                continue
+            if assoc.object.objectType == "virtualMachine":
+                home = policy
+            elif assoc.object.objectType == "virtualDiskId" and assoc.object.key in disk_key:
+                disks[disk_key[assoc.object.key]] = policy
+        return home, disks
+    except Exception as exc:  # noqa: BLE001 - the per-disk figure is a bonus, never a blocker
+        log.debug(f"per-disk policy lookup failed: {exc}")
+        return None, {}
 
 
 # ── vSAN disk balance ────────────────────────────────────────────────────────
