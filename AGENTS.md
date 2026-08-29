@@ -4,12 +4,13 @@ For an agent **working on this repository**. If you are here to *use* the tool a
 vCenter, that is a different file: `.claude/skills/zcli-vsphere/SKILL.md`.
 
 A CLI and a TUI over the same vSphere inventory. Python ≥ 3.13, uv, Typer, Textual,
-pyvmomi. ~15k lines of it, 1018 tests, and a website and a build book generated from the
-same source — which is what most of the advice below is about.
+pyvmomi. A website and a build book are generated from the same source — which is what
+most of the advice below is about. (The README's badge carries the current test count;
+a test keeps it honest, which is more than a number written here could say.)
 
 ```sh
 uv sync                                          # dev environment from pyproject.toml
-uv run pytest                                    # unit only: hermetic, no network, ~40 s
+uv run pytest                                    # unit only: hermetic, no network, ~1 min
 uv run pytest -n 0                               # the same, one core, when a traceback interleaves
 uv run ruff check zcli_vsphere tests tools       # the other required check
 uv run zcli-vsphere --help
@@ -73,7 +74,7 @@ So read what a failure is telling you before changing anything:
 - **`test_packaging.py`** — `pyproject.toml` and the PEP 723 block in `zcli-vsphere.py`
   declare the same dependencies; the wheel installs and runs.
 - **`test_release.py`** — the four release-time rules in section 4.
-- **`test_tui_snapshot.py`** — 86 SVG exports of real screens. A diff is a layout change;
+- **`test_tui_snapshot.py`** — an SVG export of every real screen. A diff is a layout change;
   look at `snapshot_report.html` before accepting one.
 
 **Do not "fix" a parity assertion by relaxing it.** Deleting the guard is not making the
