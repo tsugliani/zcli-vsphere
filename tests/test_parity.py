@@ -1139,6 +1139,10 @@ ONE_SURFACE_ONLY = {
     # `design/tui.md` describes three. It is a decision to take deliberately rather than a
     # side effect of shipping the commands.
     "uc-snapshot": "taking and removing snapshots has no TUI pane yet — see design/tui.md",
+    # The keyboard is the TUI's subject. The CLI's keys are its flags, and every capture
+    # on every other page already shows them; a second surface here would be a picture
+    # borrowed from a page that owns it.
+    "keys": "the keyboard is the TUI's subject — the CLI shows its flags everywhere else",
 }
 
 
@@ -1152,6 +1156,38 @@ MAY_BE_PICTURELESS = {
     "use-cases": "a section's door — every page under it carries both surfaces",
     "about": "prose about the tool rather than a picture of it",
 }
+
+
+def test_the_keys_page_lists_exactly_what_the_app_binds():
+    """The shortcuts page is a view of `tools/keymap.py`, never a text somebody wrote.
+
+    The hand-written document this page replaces opened with "checked against the code"
+    and was not — a claim of currency with nothing underneath it. Here the claim has a
+    test: the committed page must contain the tables as the deriver builds them *today*,
+    so a binding change that skips the site build fails by name.
+
+    Holds: design/keys.md §What holds this up
+    """
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from site_data import keys_tables
+
+    from tools.keymap import EXCEPTIONS
+
+    committed = (root / "docs" / "website" / "keys.html").read_text()
+    tables = keys_tables()
+    assert tables in committed, (
+        "docs/website/keys.html no longer shows what the app binds — "
+        "run: uv run python tools/build_site.py")
+
+    # And the derivation is not an empty promise: the door to the operations pane and
+    # every documented context pair are visibly on the page.
+    assert 'id="keys-operations"' in tables
+    for key, surface in sorted(EXCEPTIONS):
+        assert f"{surface} pane" in tables, f"context pair {key}/{surface} fell off"
 
 
 def test_every_page_of_the_website_shows_both_surfaces():

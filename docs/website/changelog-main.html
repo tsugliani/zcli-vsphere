@@ -474,6 +474,11 @@ exceptions each with its reason, and no binding tables — <code>tools/keymap.py
 binding out of the code, and a guard fails when the exceptions in the doc and the code
 disagree. The hand-written shortcuts document it replaces claimed to be checked against
 the code and did not mention the <code>Q</code> that quits the app.</li>
+<li><strong>The website has a keyboard page, and it cannot fall behind the app.</strong> Every binding
+on it is walked out of the code by <code>tools/keymap.py</code> at build time — the global keys,
+the navigation gestures, the context exceptions and everything behind <code>x</code> — and a
+parity test fails when the page stops matching what the app binds. The rules the
+tables obey live in <code>design/keys.md</code>.</li>
 <li><strong>What every command costs is now recorded, and asking more fails the build.</strong>
 <code>tools/call_shots.py</code> counts the questions each read-only command asks of the inventory
 layer against the recorded estate, committed to <code>tests/__calls__/</code> the way the <code>--json</code>

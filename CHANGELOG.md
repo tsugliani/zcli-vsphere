@@ -50,6 +50,11 @@ if it is stale.
   binding out of the code, and a guard fails when the exceptions in the doc and the code
   disagree. The hand-written shortcuts document it replaces claimed to be checked against
   the code and did not mention the `Q` that quits the app.
+- **The website has a keyboard page, and it cannot fall behind the app.** Every binding
+  on it is walked out of the code by `tools/keymap.py` at build time — the global keys,
+  the navigation gestures, the context exceptions and everything behind `x` — and a
+  parity test fails when the page stops matching what the app binds. The rules the
+  tables obey live in `design/keys.md`.
 - **What every command costs is now recorded, and asking more fails the build.**
   `tools/call_shots.py` counts the questions each read-only command asks of the inventory
   layer against the recorded estate, committed to `tests/__calls__/` the way the `--json`

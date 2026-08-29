@@ -3044,6 +3044,135 @@ $ zcli-vsphere host list --cluster mgmt-domain-cl01 --fields ver</pre>
 MAIN_SLUG = "changelog-main"
 
 
+def pretty_key(key: str) -> str:
+    """What is written on the keycap, from what Textual calls it."""
+    NAMES = {"enter": "⏎", "escape": "Esc", "space": "Space", "tab": "Tab",
+             "shift+tab": "Shift+Tab", "up": "↑", "down": "↓", "left": "←",
+             "right": "→", "question_mark": "?", "slash": "/", "plus_sign": "+",
+             "minus": "-", "backspace": "⌫", "full_stop": "."}
+    if key in NAMES:
+        return NAMES[key]
+    if key.startswith("ctrl+"):
+        return "Ctrl+" + key[5:].upper()
+    if key.startswith("f") and key[1:].isdigit():
+        return key.upper()
+    return key
+
+
+def keys_tables() -> str:
+    """The shortcuts page's body, derived from `tools/keymap.py`.
+
+    Nothing here is a key list somebody wrote: every row is walked out of the classes
+    that bind it, so the page regenerates when a binding changes and a parity test fails
+    until it has. The *rules* the tables obey live in `design/keys.md`, which is where
+    the reasons are.
+    """
+    import keymap
+
+    rows = keymap.screen_bindings()
+
+    def table(section_id: str, title: str, eyebrow: str, body_rows: list[str]) -> str:
+        return (f'<section class="ref" id="{section_id}">\n<h3>{title}</h3>\n'
+                f'<p class="eyebrow">{eyebrow}</p>\n<div class="cmds"><table><tbody>\n'
+                + "\n".join(body_rows) + "\n</tbody></table></div>\n</section>")
+
+    # Global: bound on the app itself, working from anywhere.
+    global_rows = []
+    seen = set()
+    for row in keymap.global_keys():
+        label = pretty_key(row["key"])
+        if label in seen or row["key"] in ("tab", "shift+tab"):
+            continue
+        seen.add(label)
+        global_rows.append(f"<tr><td><b>{label}</b></td>"
+                           f"<td>{html_escape(row['description'])}</td></tr>")
+
+    # Navigation: one row per gesture, every key that spells it.
+    GESTURES = (("forward", "into the thing under the cursor — the object, the next "
+                 "step, the tree node"),
+                ("back", "back out — of the pane, the step, the section"),
+                ("move", "move the cursor without committing to anything"),
+                ("select", "toggle the thing under the cursor"),
+                ("refresh", "ask the vCenter again"),
+                ("actions", "everything that can be done to the object, in one pane"),
+                ("related", "what this object touches"),
+                ("identifiers", "copy the name, the moref, the path"))
+    nav_rows = []
+    for gesture, meaning in GESTURES:
+        keys = sorted({pretty_key(r["key"]) for r in rows if r["gesture"] == gesture},
+                      key=lambda label: (len(label) > 1, label))
+        if not keys:
+            continue
+        nav_rows.append(f"<tr><td><b>{' · '.join(keys)}</b></td><td>{meaning}</td></tr>")
+
+    # Context: the letters a narrow pane may spend, from the one exception list.
+    context_rows = []
+    for key, surface in sorted(keymap.EXCEPTIONS):
+        described = next((r["description"] for r in rows
+                          if r["key"] == key and r["surface"] == surface), "")
+        context_rows.append(f"<tr><td><b>{pretty_key(key)}</b> · {surface} pane</td>"
+                            f"<td>{html_escape(described)}</td></tr>")
+
+    # Operations: what lives behind `x`, deduplicated across the types that share a verb.
+    op_rows = []
+    seen_ops = set()
+    for entry in sorted(keymap.operation_entries(),
+                        key=lambda e: (e["key_label"].lower(), e["label"])):
+        mark = (entry["key_label"], entry["label"])
+        if mark in seen_ops:
+            continue
+        seen_ops.add(mark)
+        note = " ⚠" if entry["destructive"] else ""
+        op_rows.append(f"<tr><td><b>{html_escape(entry['key_label'])}</b></td>"
+                       f"<td>{html_escape(entry['label'])}{note}</td></tr>")
+
+    return "\n".join((
+        table("keys-global", "From anywhere", "Bound on the app itself", global_rows),
+        table("keys-navigation", "Navigation", "The same gesture on every screen",
+              nav_rows),
+        table("keys-context", "Context keys",
+              "A narrow pane may spend a letter — each pair has its reason in "
+              "design/keys.md", context_rows),
+        table("keys-operations", "Inside the actions pane",
+              "Two keystrokes from anything irreversible, never one — ⚠ does not "
+              "come back", op_rows),
+    ))
+
+
+def html_escape(text: str) -> str:
+    import html
+
+    return html.escape(text, quote=False)
+
+
+def keys_page() -> Page:
+    """The shortcuts reference, generated so it cannot lie about being current."""
+    return Page(
+        slug="keys",
+        title="The keyboard",
+        blurb="keys — every binding, derived from the code",
+        intro="""<p>Four kinds of key and nothing else: navigation that is the same on
+        every screen, a handful of global keys, catalog CRUD where a screen manages this
+        tool&#x27;s own records, and one door — <b>x</b> — to everything that changes a
+        vSphere object. The rules and their reasons are
+        <a href="https://github.com/tsugliani/zcli-vsphere/blob/main/design/keys.md">design/keys.md</a>;
+        the tables below are walked out of the code by <code>tools/keymap.py</code> on
+        every site build, which is why this page can say what a hand-written one cannot:
+        it is current, and a test fails when it is not.</p>""",
+        cases=(
+            Case(
+                slug="keys-help",
+                title="The help overlay",
+                prose="""Press <b>?</b> anywhere. What it lists is this page's shorter
+                twin, drawn from the same bindings.""",
+                tui="help_overlay",
+                keys="?",
+            ),
+        ),
+        extra=keys_tables(),
+    )
+
+
 def release_slug(version: str) -> str:
     return "changelog-" + version.replace(".", "-")
 
@@ -3169,7 +3298,7 @@ def _all_pages() -> tuple[Page, ...]:
     under: dict[str, tuple[Page, ...]] = {
         "changelog": release_pages(),
         "use-cases": USE_CASE_PAGES,
-        "reference": reference_chapters(),
+        "reference": (*reference_chapters(), keys_page()),
         "about": ABOUT_PAGES,
     }
     out: list[Page] = []
