@@ -18,7 +18,7 @@ pytestmark = pytest.mark.unit
 def test_the_recorded_call_budget_is_current():
     """A changed count must arrive as a reviewed diff, not as a surprise.
 
-    Holds: AGENTS.md §4 — the recorded call budget is compared on every run
+    Holds: AGENTS.md §The five release-time rules
     """
     from tools.call_shots import OUT, budgets, written
 
@@ -37,7 +37,7 @@ def test_no_command_asks_more_questions_than_it_did_at_the_last_release():
     it is cleared at the release that absorbs it — the same shape as the JSON contract's
     declared breaks.
 
-    Holds: AGENTS.md §4 — the recorded call budget is compared on every run
+    Holds: AGENTS.md §The five release-time rules
     """
     from tools.call_drift import compare
 

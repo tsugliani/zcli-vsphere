@@ -106,6 +106,8 @@ def test_short_key_helper():
 def test_a_test_cannot_write_the_operator_s_own_config(tmp_path, monkeypatch):
     """This happened, and it cost six registered vCenters and their credentials.
 
+    Holds: AGENTS.md §Never write the operator's own config
+
     A helper that seeds a template catalog — `config.save(Config(templates=…))`, a *whole*
     new config — was imported out of the test suite and run as a plain script, outside the
     fixture that points `ZCLI_VSPHERE_CONFIG_DIR` at a temporary directory. One call, and
@@ -143,7 +145,10 @@ def test_saving_keeps_the_generation_it_replaced(tmp_path, monkeypatch):
     """`save` takes a whole `Config`, so every caller is one forgotten field away from
     deleting everything it did not mention — and the write is atomic, which makes it
     atomically unrecoverable. One kept copy is the difference between restoring a config
-    and reconstructing one out of a log file."""
+    and reconstructing one out of a log file.
+
+    Holds: AGENTS.md §Never write the operator's own config
+    """
     target = tmp_path / "config.enc"
     monkeypatch.setattr(config, "config_path", lambda: target)
 

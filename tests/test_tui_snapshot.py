@@ -1413,6 +1413,8 @@ def test_svmotion_pane_while_the_move_is_running(snap_compare, monkeypatch):
 def test_every_pane_has_a_picture(snap_compare, pane):
     """One snapshot per pane, derived from the registry rather than written per pane.
 
+    Holds: design/README.md §Adding something
+
     The scenario snapshots above test flows — press this, then that — and they are worth
     keeping, but they cover panes by accident: whichever ones the flow happens to open.
     The NIC pane shipped with no picture at all because nobody thought to add one, which

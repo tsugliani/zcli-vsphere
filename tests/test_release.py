@@ -52,6 +52,8 @@ def _in_a_git_checkout() -> bool:
 def test_the_drift_check_runs_after_every_session():
     """Registered in conftest rather than behind a flag.
 
+    Holds: AGENTS.md §The five release-time rules
+
     A check you have to remember to pass is a check that runs on the day you write it and
     never again, which is exactly how the pictures drifted far enough to need this.
     """
@@ -249,7 +251,10 @@ def test_every_released_version_produces_a_note_worth_reading():
 
 
 def test_a_pushed_tag_publishes_its_notes():
-    """The rule holds because a workflow does it, not because somebody remembers to."""
+    """The rule holds because a workflow does it, not because somebody remembers to.
+
+    Holds: AGENTS.md §The five release-time rules
+    """
     import yaml
 
     workflow = ROOT / ".github/workflows/release.yml"
@@ -280,6 +285,8 @@ def test_publishing_can_never_create_a_tag():
 
 def test_the_agent_skill_is_current():
     """Generated from the command tree, so a rename cannot leave it describing `net list`.
+
+    Holds: AGENTS.md §The five release-time rules
 
     Regenerating is `uv run python tools/agent_skill.py`, and it is a release step for the
     same reason the changelog is: the version it states is the version it was read from.

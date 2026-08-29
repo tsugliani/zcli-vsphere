@@ -5061,6 +5061,8 @@ def test_context_keys_are_written_down_in_both_places():
 
 def test_no_operation_can_be_run_by_a_single_letter():
     """Destructive actions used to sit on unshifted letters that meant something harmless
+
+    Holds: design/keys.md §Nothing irreversible on a bare letter
     one screen away. Every operation now goes through the actions pane, so nothing
     irreversible is one keystroke from a reflex."""
     from textual.screen import Screen
@@ -11317,6 +11319,8 @@ def test_the_first_load_still_shows_the_spinner():
 
 def test_no_framework_widget_is_left_in_the_framework_s_theme():
     """Every Textual widget this app puts on screen has a rule on its bare type.
+
+    Holds: design/README.md §The look and feel
 
     This is the scrollbar lesson and the filter-box lesson for a third time. `Input` was
     styled per form and per filter — five copies — so the NFS wizard's fields and its two

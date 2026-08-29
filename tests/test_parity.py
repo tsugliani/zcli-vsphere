@@ -145,6 +145,8 @@ def test_no_cli_group_advertises_a_feature_that_was_removed():
 def test_the_website_carries_no_colour_of_its_own():
     """The light theme for the site is one CSS table, and this is what makes that possible.
 
+    Holds: design/README.md §The look and feel
+
     Every capture is inlined rather than loaded as an image, so a `fill:` inside one can
     read a variable from the document — which means one capture can be drawn in either
     theme, and a light site does not mean taking 162 screenshots a second time, forever,
@@ -845,6 +847,8 @@ def test_every_picture_the_readme_points_at_exists():
 def test_every_readme_picture_is_the_picture_its_source_shows_today():
     """The README's copies are only as true as their last regeneration.
 
+    Holds: AGENTS.md §The five release-time rules
+
     `tools/readme_shots.py` copies eight snapshots and seven CLI captures into `docs/img/`,
     and the check above asks whether the files are *there* — which they are, forever, once
     written. Nothing asked whether they still match what the tests render. Three of the
@@ -1192,6 +1196,8 @@ def test_the_keys_page_lists_exactly_what_the_app_binds():
 
 def test_every_page_of_the_website_shows_both_surfaces():
     """Asked for: every page should show the CLI and the TUI in context.
+
+    Holds: design/README.md §One inventory, two surfaces
 
     Thirty-five of seventy pages had no picture at all — the writing had been carried over
     from the old page and the screenshots had not. This holds the rule: a page shows both,

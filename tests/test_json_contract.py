@@ -80,6 +80,8 @@ def test_every_declared_break_is_a_break_that_happened():
 def test_no_key_has_vanished_or_changed_type_since_the_last_release():
     """The half that is about *versions*, which is the half nothing else asked.
 
+    Holds: AGENTS.md §The five release-time rules
+
     A renamed key, a dropped field, a number that became a string: none of those fail a
     schema test — there is no schema — and none of them fail a test that compares the CLI
     with the pane, because both surfaces change together. They fail here, against the
