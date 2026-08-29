@@ -15,6 +15,7 @@ import fnmatch
 import http.client
 import socket
 import ssl
+import threading
 import time
 import urllib.error
 from dataclasses import dataclass, field
@@ -117,6 +118,15 @@ class Session:
     _paths: dict[str, str] = field(default_factory=dict)
     _names: dict[str, tuple[str, str | None]] = field(default_factory=dict)
     _rows: dict[str, list[dict]] = field(default_factory=dict)
+    # Container views, kept for the session. Every `collect` used to spend three round
+    # trips where one carried the answer: CreateContainerView, RetrievePropertiesEx,
+    # Destroy — measured against the lab, 69 of `find`'s 73 round trips were that trio.
+    # A view is cheap for vCenter to keep and tracks membership by itself, so it is
+    # created once per (root, type, recursive) and lives as long as the login does.
+    # Cleared on relogin: `Login` opens a new server-side session and the old session's
+    # views die with it.
+    _views: dict[tuple, Any] = field(default_factory=dict)
+    _view_lock: Any = field(default_factory=threading.Lock)
     # There is a real SOAP endpoint here, so WaitForUpdatesEx is available.
     supports_updates: bool = True
     _keepalive: Any = None
@@ -133,6 +143,8 @@ class Session:
         lab by logging out and reading an object fetched beforehand.
         """
         self.content.sessionManager.Login(self.env.user, self.env.password, None)
+        with self._view_lock:
+            self._views.clear()
         self.reconnects += 1
         log.info(f"session re-established on {self.env.host} (reconnect {self.reconnects})")
 
@@ -295,12 +307,8 @@ class Session:
         log.trace(f"view {vim_type.__name__} root={moid(root) if root else 'rootFolder'} "
                   f"recursive={recursive}")
         log.trace(f"props {vim_type.__name__} ({len(props)}): {', '.join(props)}")
-        view = self.retrying(
-            lambda: self.content.viewManager.CreateContainerView(
-                root or self.content.rootFolder, [vim_type], recursive
-            )
-        )
-        try:
+
+        def read(view) -> list[dict]:
             traversal = vmodl.query.PropertyCollector.TraversalSpec(
                 name="view", path="view", skip=False, type=vim.view.ContainerView
             )
@@ -316,37 +324,67 @@ class Session:
             options = vmodl.query.PropertyCollector.RetrieveOptions()
 
             rows: list[dict] = []
-            try:
-                result = self.content.propertyCollector.RetrievePropertiesEx([filter_spec], options)
-                while result is not None:
-                    for obj_content in result.objects:
-                        row = {"obj": obj_content.obj, "moref": moid(obj_content.obj)}
-                        for prop in obj_content.propSet or ():
-                            row[prop.name] = prop.val
-                        rows.append(row)
-                    if not result.token:
-                        break
-                    log.trace(f"continue {vim_type.__name__} · {len(rows)} rows so far")
-                    result = self.content.propertyCollector.ContinueRetrievePropertiesEx(
-                        result.token
-                    )
-            except vmodl.query.InvalidProperty as exc:
-                # A property path valid on one API version can be rejected on another.
-                # Name the path: "invalid property" alone sends you hunting.
-                raise TaskFailed(
-                    f"{vim_type.__name__} does not support property {exc.name}",
-                    detail=f"requested: {', '.join(props)}",
-                    hint="this is a bug in zcli-vsphere, please report the vCenter version",
-                ) from exc
-            except vmodl.MethodFault as exc:
-                raise TaskFailed(
-                    f"collecting {vim_type.__name__} failed",
-                    detail=getattr(exc, "msg", str(exc)),
-                ) from exc
-            log.debug(f"collect {vim_type.__name__} props={len(props)} rows={len(rows)}")
+            result = self.content.propertyCollector.RetrievePropertiesEx([filter_spec], options)
+            while result is not None:
+                for obj_content in result.objects:
+                    row = {"obj": obj_content.obj, "moref": moid(obj_content.obj)}
+                    for prop in obj_content.propSet or ():
+                        row[prop.name] = prop.val
+                    rows.append(row)
+                if not result.token:
+                    break
+                log.trace(f"continue {vim_type.__name__} · {len(rows)} rows so far")
+                result = self.content.propertyCollector.ContinueRetrievePropertiesEx(
+                    result.token
+                )
             return rows
-        finally:
-            view.Destroy()
+
+        try:
+            try:
+                rows = read(self._view_for(root, vim_type, recursive))
+            except vmodl.fault.ManagedObjectNotFound:
+                # The kept view died — vCenter recycled the session underneath us and
+                # `relogin` has not run yet, or an operator's logout reaped it. One fresh
+                # view, one more try; a failure that survives that is a real failure.
+                rows = read(self._view_for(root, vim_type, recursive, renew=True))
+        except vmodl.query.InvalidProperty as exc:
+            # A property path valid on one API version can be rejected on another.
+            # Name the path: "invalid property" alone sends you hunting.
+            raise TaskFailed(
+                f"{vim_type.__name__} does not support property {exc.name}",
+                detail=f"requested: {', '.join(props)}",
+                hint="this is a bug in zcli-vsphere, please report the vCenter version",
+            ) from exc
+        except vmodl.MethodFault as exc:
+            raise TaskFailed(
+                f"collecting {vim_type.__name__} failed",
+                detail=getattr(exc, "msg", str(exc)),
+            ) from exc
+        log.debug(f"collect {vim_type.__name__} props={len(props)} rows={len(rows)}")
+        return rows
+
+    def _view_for(self, root, vim_type: type, recursive: bool, *, renew: bool = False):
+        """The container view for this scope, created once and kept for the session.
+
+        The trio this retires — create, retrieve, destroy, per call — was 69 of `find`'s
+        73 round trips against the lab. A view tracks its container's membership on the
+        server, so reusing one returns today's objects, not the creation day's; what it
+        cannot survive is its session, which is why `relogin` clears the cache and
+        `renew` exists for the one caller that finds a corpse before `relogin` ran.
+        """
+        key = (moid(root) if root is not None else "", vim_type.__name__, recursive)
+        with self._view_lock:
+            if renew:
+                self._views.pop(key, None)
+            view = self._views.get(key)
+            if view is None:
+                view = self.retrying(
+                    lambda: self.content.viewManager.CreateContainerView(
+                        root or self.content.rootFolder, [vim_type], recursive
+                    )
+                )
+                self._views[key] = view
+        return view
 
     def prefetch(self, obj, props: tuple[str, ...] = ()):
         """A managed object that reads each property once, seeded in a single call.

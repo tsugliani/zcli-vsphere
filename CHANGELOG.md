@@ -42,6 +42,18 @@ if it is stale.
 
 ## [Unreleased]
 
+### Changed
+
+- **Every batched read stops paying the container-view tax.** A `collect` spent three
+  round trips where one carried the answer — create a view, retrieve, destroy it — and
+  against the lab that trio was 69 of `find`'s 73 round trips. Views are now created
+  once per scope and kept for the session (they track membership on the server, so a
+  reused view answers with today's objects), cleared on relogin because they die with
+  the login that made them. Measured on `zcli-qa`: `find` 73 → 40 round trips and
+  1314 → 758 ms on the wire, `ls /` and `related` the same, `host info` 40 → 27,
+  every listing down a third — with the payloads, the pictures and the call budget
+  byte-identical.
+
 ### Added
 
 - **The key rules have a design file, and the bindings stopped being writable by hand.**

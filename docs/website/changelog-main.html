@@ -466,7 +466,19 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Added</h3>
+      <div class="relbody"><h3>Changed</h3>
+<ul>
+<li><strong>Every batched read stops paying the container-view tax.</strong> A <code>collect</code> spent three
+round trips where one carried the answer — create a view, retrieve, destroy it — and
+against the lab that trio was 69 of <code>find</code>'s 73 round trips. Views are now created
+once per scope and kept for the session (they track membership on the server, so a
+reused view answers with today's objects), cleared on relogin because they die with
+the login that made them. Measured on <code>zcli-qa</code>: <code>find</code> 73 → 40 round trips and
+1314 → 758 ms on the wire, <code>ls /</code> and <code>related</code> the same, <code>host info</code> 40 → 27,
+every listing down a third — with the payloads, the pictures and the call budget
+byte-identical.</li>
+</ul>
+<h3>Added</h3>
 <ul>
 <li><strong>The key rules have a design file, and the bindings stopped being writable by hand.</strong>
 <code>design/keys.md</code> is the fourth design file: the four kinds of key, the context
