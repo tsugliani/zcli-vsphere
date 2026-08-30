@@ -1215,6 +1215,14 @@ thing; add <code>-y</code> to the command that writes.</li>
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong>A malformed esxcli option name is refused, not serialized into broken request XML.</strong> An
+option's value was XML-escaped, but its <em>name</em> was interpolated raw into the tag around it
+— <code>&lt;name&gt;value&lt;/name&gt;</code> — so a flag like <code>--a&gt;&lt;b</code> produced malformed XML rather than a clear
+error. The name is now validated: letters and digits, as a real esxcli option is, else a
+usage error. Hardening rather than a hole — the caller already has esxcli, so it buys no
+access; a clear &quot;that is not an option name&quot; just beats a confusing fault.</p>
+</li>
+<li>
 <p><strong>A host in the Networks lens reads <code>—</code> for HOSTS and VMS, not <code>0</code> and its own VM count.</strong>
 The lens draws host → switch → portgroup, so a host is a parent row rendered through the
 network columns — and those columns count a <em>network's</em> hosts and VMs. On a host neither

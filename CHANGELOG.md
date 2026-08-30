@@ -158,6 +158,13 @@ if it is stale.
 
 ### Fixed
 
+- **A malformed esxcli option name is refused, not serialized into broken request XML.** An
+  option's value was XML-escaped, but its *name* was interpolated raw into the tag around it
+  — `<name>value</name>` — so a flag like `--a><b` produced malformed XML rather than a clear
+  error. The name is now validated: letters and digits, as a real esxcli option is, else a
+  usage error. Hardening rather than a hole — the caller already has esxcli, so it buys no
+  access; a clear "that is not an option name" just beats a confusing fault.
+
 - **A host in the Networks lens reads `—` for HOSTS and VMS, not `0` and its own VM count.**
   The lens draws host → switch → portgroup, so a host is a parent row rendered through the
   network columns — and those columns count a *network's* hosts and VMs. On a host neither

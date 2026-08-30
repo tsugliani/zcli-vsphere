@@ -366,3 +366,18 @@ def test_a_declined_change_runs_nothing(monkeypatch):
          "--loghost", "udp://x"],
         session=_demo(), answers=[False])
     assert result.exit_code == 6
+
+
+def test_a_malformed_option_name_is_refused_not_serialized_into_xml():
+    """An option name is interpolated raw into the request XML — `<name>value</name>` — so
+    it is validated: a real option is letters and digits, and `--a><b` would make the request
+    malformed rather than mean anything. Refused with a usage error, because the caller has
+    esxcli either way and a clear message beats a confusing fault."""
+    from zcli_vsphere.errors import UsageError
+    from zcli_vsphere.esxcli import _option_name
+
+    assert _option_name("--ruleset-id") == "rulesetId"
+    assert _option_name("-p") == "p"
+    for bad in ("--a><b", "--foo&bar", "--", "--1leading"):
+        with pytest.raises(UsageError):
+            _option_name(bad)

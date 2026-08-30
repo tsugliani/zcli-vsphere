@@ -190,9 +190,21 @@ def _option_name(flag: str) -> str:
 
     vSphere names every method parameter in camelCase; esxcli spells the same option with
     hyphens. Strip the dashes and camel-case what they separated.
+
+    The result is interpolated *raw* into an XML tag in `run` — ``<name>value</name>`` — so
+    it is validated here: a real option is letters and digits, and anything else (a stray
+    ``<`` or ``>``, a space) would make the request malformed rather than mean anything. It
+    is a `UsageError`, not a silent broken call: the caller already has esxcli, so this buys
+    no access, but a confusing fault is worse than a clear "that is not an option name".
     """
+    from .errors import UsageError
+
     parts = flag.lstrip("-").split("-")
-    return parts[0] + "".join(word[:1].upper() + word[1:] for word in parts[1:] if word)
+    name = parts[0] + "".join(word[:1].upper() + word[1:] for word in parts[1:] if word)
+    if not (name and name[0].isalpha() and name.isalnum()):
+        raise UsageError(f"{flag!r} is not a valid esxcli option name",
+                         hint="an option is letters and digits, hyphenated: --ruleset-id")
+    return name
 
 
 def moid_for(namespace: list[str]) -> str:
