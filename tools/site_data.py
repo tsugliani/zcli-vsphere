@@ -1856,6 +1856,66 @@ $ zcli tui</pre>
         page is that file with the pictures attached.</div>""",
     ),
     Page(
+        slug="protected",
+        title="Protected",
+        blurb="What the tool refuses to touch",
+        intro="""<p><strong>Some objects run the estate, and losing one is an outage, not a
+        task.</strong> The tool refuses impacting actions on them outright — no confirmation
+        to click through, no <code>-y</code> to skip — because a reflex revert or power-off
+        on the control plane is exactly the mistake a guard exists to prevent.</p>""",
+        cases=(
+            Case(
+                slug="protected-list",
+                title="The objects the tool will not touch, and why",
+                prose="""<code>vm protected</code> is the audit: it lists the vCenter this
+                session connects through and every Broadcom/VMware management appliance in
+                the inventory, read the same way the guard decides one VM — so the list
+                cannot promise a protection the guard does not keep, or miss one it does.
+                <code>-e "a, b"</code> or <code>--all-envs</code> asks it of several vCenters
+                at once, each row named with the environment it came from.""",
+                cli="protected",
+                command="zcli-vsphere -e vcf910400 vm protected",
+                note="Reads only. There is no flag on this command and nothing it changes — "
+                     "it answers one question: what will the tool refuse, and why.",
+            ),
+        ),
+        extra="""
+        <section class="ref" id="protected-two">
+          <h3>Two kinds, one rule</h3>
+          <div class="prose">
+          <p><strong>The vCenter this session connects through.</strong> There is no safe
+          way to power it off, reset it or revert its snapshot <em>through this session</em>
+          — the request and the appliance that would carry it out are the same one, and
+          vCenter cannot power itself back on afterwards. Recognised by evidence — the
+          endpoint the session talks to, matched against the addresses the guest reports —
+          not by the name <code>vcsa</code>. A VM merely called <code>vcsa</code>, managed
+          from somewhere else, is an ordinary VM.</p>
+          <p><strong>Any other Broadcom/VMware management appliance</strong> — a second
+          vCenter, an NSX or SDDC manager, a VCF Operations node, an Aria appliance.
+          Recognised from the OVF product it was deployed with: the <em>vendor</em> and the
+          <em>product name</em> together, never the display name, which an operator renames
+          and a clone repeats. Both signals are required, so an ordinary VMware-vendored
+          appliance that is not infrastructure — a Photon box, a Tools appliance — is not
+          swept into a block it has no way out of. A missed one is not catastrophic: it
+          lands on the ordinary typed-name confirmation, not on nothing.</p>
+          </div>
+        </section>
+        <section class="ref" id="protected-actions">
+          <h3>What is refused, and what stays open</h3>
+          <div class="prose">
+          <p><strong>Refused, absolutely:</strong> power off, guest shutdown, restart,
+          reset, hardware upgrade, destroy, and <code>snapshot revert</code> and
+          <code>snapshot rm</code>. No <code>-y</code> and no <code>--non-interactive</code>
+          gets past it — consent is not the problem a reflex on the control plane has.</p>
+          <p><strong>Open on purpose:</strong> every read, power-on, and <code>snapshot
+          create</code> — a snapshot before you touch an appliance is the safety net, not
+          the hazard. When a change to an appliance is genuinely intended, it is done from
+          the vSphere Client or the appliance's own lifecycle tooling, where the blast
+          radius is in front of you.</p>
+          </div>
+        </section>""",
+    ),
+    Page(
         slug="about",
         title="About",
         blurb="What it is, how it was built, and what it does not promise",

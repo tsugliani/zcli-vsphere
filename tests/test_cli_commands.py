@@ -2096,7 +2096,10 @@ def test_every_reading_command_answers_for_every_environment_named():
     # `template list` is the exception, and says so: the catalog is *local*, so its rows
     # are templates rather than objects from a vCenter. What `--all-envs` adds there is a
     # synced column per environment, which is checked by its own test.
-    local = {("template", "list")}
+    local = {("template", "list"), ("vm", "protected")}
+    # `vm protected` filters the rows to management appliances, so the generic stand-in —
+    # ordinary VMs named `in-a`/`in-b` — leaves it with nothing to label. Its per-env
+    # labelling is proven directly by `test_vm_protected_labels_each_environment` instead.
 
     # And `env test` measures reachability, so its exit code is the answer rather than a
     # failure: against two environments that do not resolve, exiting 0 would be the bug.
@@ -3293,6 +3296,56 @@ def test_impacting_actions_refuse_a_protected_appliance_outright():
     # `create` is deliberately not guarded — a snapshot before you touch an appliance is
     # the safety net, not the hazard.
     assert "refuse_if_protected" not in inspect.getsource(snapshot_cmds.snapshot_create)
+
+
+def test_protected_in_lists_the_self_vcenter_and_appliances(monkeypatch):
+    """`vm protected` reads the estate the same way the guard decides one VM: the session's
+    own vCenter (matched by address), plus every management appliance (matched by OVF
+    product) — and nothing else. One batched `collect_for`, then the shared logic."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import ops
+
+    rows = [{"name": "vcsa", "moref": "vm-1", "obj": N(_stub=N(host="vcsa.lab:443")),
+             "path": "/dc/vcsa"},
+            {"name": "nsx", "moref": "vm-2", "obj": N(_stub=N(host="vcsa.lab:443")),
+             "path": "/dc/nsx"},
+            {"name": "box", "moref": "vm-3", "obj": N(_stub=N(host="vcsa.lab:443")),
+             "path": "/dc/box"}]
+    collected = {
+        "vm-1": {"guest": N(hostName="vcsa.lab", ipAddress="10.0.0.1", net=[]),
+                 "config.vAppConfig.product": [N(name="VMware vCenter Server",
+                                                 vendor="VMware, Inc.")]},
+        "vm-2": {"guest": N(hostName="nsx.lab", ipAddress="10.0.0.2", net=[]),
+                 "config.vAppConfig.product": [N(name="NSX", vendor="VMware, Inc.")]},
+        "vm-3": {"guest": N(hostName="box.lab", ipAddress="10.0.0.9", net=[]),
+                 "config.vAppConfig.product": []},
+    }
+    session = N(collect_for=lambda objs, props: collected)
+    monkeypatch.setattr(ops, "_endpoint_addresses", lambda ep: {"vcsa.lab"})
+
+    found = {item["name"]: item for item in ops.protected_in(session, rows)}
+    assert set(found) == {"vcsa", "nsx"}, found
+    assert found["vcsa"]["reason"] == "this session's vCenter" and found["vcsa"]["product"] is None
+    assert found["nsx"]["reason"] == "management appliance"
+    assert found["nsx"]["product"] == "NSX (VMware, Inc.)"
+
+
+def test_vm_protected_labels_each_environment(monkeypatch):
+    """`vm protected -e a,b` names the environment on every row, like every other multi-env
+    reading command. Exempted from the generic check only because it filters to appliances,
+    so the labelling is proven directly here with one appliance per environment."""
+    from zcli_vsphere import ops
+
+    monkeypatch.setattr(ops, "protected_in", lambda session, rows: [
+        {"name": f"nsx-{session.env.name}", "moref": f"vm-{session.env.name}",
+         "path": None, "reason": "management appliance", "product": "NSX (VMware, Inc.)"}])
+    result = _multi(monkeypatch, ["vm", "protected", "-e", "a,b"], envs=["a", "b"],
+                    rows_by_env={"a": [{"name": "x", "moref": "vm-1"}],
+                                 "b": [{"name": "y", "moref": "vm-2"}]})
+    assert result.exit_code == 0, result.output
+    heads = [line.strip().split()[0] for line in result.output.splitlines() if line.strip()]
+    assert "a" in heads and "b" in heads, result.output
 
 
 def test_the_tui_cannot_do_it_either():

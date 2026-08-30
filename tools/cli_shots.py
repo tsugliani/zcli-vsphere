@@ -250,6 +250,9 @@ SHOTS: list[tuple] = [
     ("snapshot-list", ["-e", "zcli-qa, cloud", "vm", "snapshot", "list"]),
     ("snapshot-tree", ["-e", "vcf910400", "vm", "snapshot", "tree"]),
     ("snapshot-info", ["-e", "vcf910400", "vm", "snapshot", "info", "vcflicense"]),
+    # `vm protected` reads: the audit of what the guard refuses. vcf910400 runs a full set
+    # of appliances — vCenter, NSX, SDDC Manager, VCF Operations — so the picture is real.
+    ("protected", ["-e", "vcf910400", "vm", "protected"]),
     # The type markers, and the same listing without them.
     ("no-icons", ["--no-icons", "ls", "/"]),
     # Mounting is additive and this one is the read that precedes it; the mount itself is

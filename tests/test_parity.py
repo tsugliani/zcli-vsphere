@@ -1150,6 +1150,10 @@ ONE_SURFACE_ONLY = {
     # `design/tui.md` describes three. It is a decision to take deliberately rather than a
     # side effect of shipping the commands.
     "uc-snapshot": "taking and removing snapshots has no TUI pane yet — see design/tui.md",
+    # The protected-appliance guard is a refusal at the point of action, not a pane; its
+    # list is a CLI audit. Marking protected objects in the TUI (a shield on the row) is a
+    # deliberate follow-up to take rather than a side effect of shipping the guard.
+    "protected": "the guard's list is a CLI audit; a TUI marker is a deliberate follow-up",
     # The keyboard is the TUI's subject. The CLI's keys are its flags, and every capture
     # on every other page already shows them; a second surface here would be a picture
     # borrowed from a page that owns it.

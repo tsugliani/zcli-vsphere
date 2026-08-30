@@ -43,6 +43,16 @@ def payload(monkeypatch, live_session, argv: list[str]):
     return json.loads(out)
 
 
+def test_vm_protected_lists_the_appliances_the_guard_covers(monkeypatch, live_session):
+    """The audit of what the tool refuses, read the same way the guard decides one VM. The
+    lab runs its own vCenter and a set of management appliances, so both kinds show up: a
+    row whose reason is the session's vCenter, and at least one with an OVF product."""
+    rows = payload(monkeypatch, live_session, ["vm", "protected"])
+    assert rows, "the lab runs at least its own vCenter"
+    assert any(item["reason"] == "this session's vCenter" for item in rows), rows
+    assert any(item["product"] for item in rows), "the lab runs management appliances"
+
+
 # ── reads ────────────────────────────────────────────────────────────────────
 #
 # One case per listing, because a listing that breaks breaks for one type at a time: a

@@ -6,7 +6,7 @@ import typer
 from rich.padding import Padding
 from rich.text import Text
 
-from .. import inventory, objects, render
+from .. import inventory, objects, render, theme
 from ..objects import TYPES
 from .across import across as _across
 from .across import report_unreachable as _report_unreachable
@@ -568,6 +568,78 @@ def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None,
 
 
 vm_app.command("list")(_list_for("vm"))
+
+
+@vm_app.command("protected")
+def vm_protected(
+    ctx: typer.Context,
+    everywhere: bool = typer.Option(False, "--all-envs",
+                                    help="Every registered environment. Accepted before "
+                                         "the command too."),
+) -> None:
+    """The objects this tool refuses to touch, and why — an audit of the guard.
+
+    A revert, a power-off, a reset or a destroy on infrastructure the estate runs on is an
+    outage, not a task, so it is refused outright rather than confirmed. Two kinds are
+    covered: the vCenter this session connects through, and every Broadcom/VMware
+    management appliance, recognised from the OVF product it was deployed with. This lists
+    them read the same way the guard decides at the point of action, so it cannot promise a
+    protection the guard does not keep. `-e "a, b"` or `--all-envs` asks it of several.
+    """
+    from .. import ops
+    from . import state_of
+    from .across import across, report_unreachable
+
+    state = state_of(ctx)
+    out = render.console()
+    names = state.env_names(everywhere)
+
+    def gather(session):
+        rows = inventory.rows_for(session, "vm")
+        found = ops.protected_in(session, rows)
+        # The session's own vCenter first — it is the one whose loss is the session's — then
+        # by name, so a re-run reads the same order.
+        found.sort(key=lambda item: (item["reason"] != "this session's vCenter",
+                                     (item["name"] or "").lower()))
+        return found, len(rows)
+
+    rows, scanned, unreachable = across(state, names, gather)
+    report_unreachable(unreachable)
+
+    if state.as_json:
+        render.print_json(rows)
+        return
+
+    out.print()
+    if not rows:
+        where = "these vCenters" if len(names) > 1 else "this vCenter"
+        out.print(Padding(
+            Text(f"no protected appliances on {where} — {scanned} VM(s) scanned. The "
+                 "vCenter this session connects through is protected wherever it appears.",
+                 style="muted"), (0, 0, 1, 2)))
+        return
+
+    width = max(len(str(item.get("_env") or "")) for item in rows) if len(names) > 1 else 0
+    name_col = render.pad_column((item["name"] or "?" for item in rows), minimum=30)
+    for item in rows:
+        line = Text("  ")
+        if width:
+            line.append(f"{item.get('_env', ''):<{width + 2}}", style="accent")
+        line.append_text(objects.marker("vm"))
+        line.append(f"{item['name'] or '?':<{name_col}}", style="ink")
+        if item["product"]:
+            line.append(item["product"], style=theme.MOREF)
+        else:
+            line.append("the vCenter this session is connected through", style=theme.AMBER)
+        out.print(line)
+
+    note = Text(f"  {len(rows)} protected of {scanned} VM(s) scanned", style="muted")
+    note.append(" · refused on each: " + ", ".join(ops.PROTECTED_VERBS), style="muted")
+    if len(names) > 1:
+        note.append(f" · {len(names)} environments: {', '.join(names)}", style="muted")
+    out.print(Padding(note, (1, 0, 1, 0)))
+
+
 host_app.command("list")(_list_for("h"))
 # `--tree` here is the *children* form: a cluster with the hosts in it under it, and each
 # host's HA role beside it. Asked for as "the cluster, and the host tree, with the primary

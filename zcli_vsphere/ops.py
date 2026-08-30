@@ -171,7 +171,11 @@ def serves_this_session(vm) -> bool:
     endpoint = _endpoint(vm)
     if not endpoint:
         return False
+    return bool(_endpoint_addresses(endpoint) & _guest_addresses(getattr(vm, "guest", None)))
 
+
+def _endpoint_addresses(endpoint: str) -> set[str]:
+    """The endpoint plus every address it resolves to. No DNS is not evidence either way."""
     known = {endpoint}
     try:
         import socket
@@ -179,15 +183,17 @@ def serves_this_session(vm) -> bool:
         known.update(info[4][0] for info in socket.getaddrinfo(endpoint, None))
     except Exception:  # noqa: BLE001 - no DNS is not evidence either way
         pass
+    return known
 
-    guest = getattr(vm, "guest", None)
+
+def _guest_addresses(guest) -> set[str]:
+    """Every hostname and IP Tools reports for a VM, for matching against an endpoint."""
     mine = {(getattr(guest, "hostName", "") or "").strip().lower()}
     mine.add((getattr(guest, "ipAddress", "") or "").strip())
     for nic in getattr(guest, "net", None) or []:
         mine.update(address.strip() for address in (nic.ipAddress or []))
     mine.discard("")
-
-    return bool(known & mine)
+    return mine
 
 
 # Broadcom/VMware management appliances. A revert, a delete or a power operation on one of
@@ -218,14 +224,65 @@ def protected_appliance(vm) -> str | None:
     an ordinary VMware-vendored appliance that is not infrastructure is not swept in.
     """
     products = getattr(getattr(getattr(vm, "config", None), "vAppConfig", None),
-                       "product", None) or []
-    for product in products:
+                       "product", None)
+    return _appliance_identity(products)
+
+
+def _appliance_identity(products) -> str | None:
+    """The management product named by a list of OVF ``ProductInfo``, or ``None``.
+
+    Split from `protected_appliance` so the per-VM guard and the estate-wide `protected_in`
+    listing decide by exactly the same rule — vendor *and* product name — rather than each
+    growing its own copy that drifts from the other.
+    """
+    for product in products or []:
         name = (getattr(product, "name", "") or "").strip()
         vendor = (getattr(product, "vendor", "") or "").strip()
         if (any(v in vendor.lower() for v in _APPLIANCE_VENDORS)
                 and any(p in name.lower() for p in _APPLIANCE_PRODUCTS)):
             return f"{name} ({vendor})" if vendor else name
     return None
+
+
+# The verbs `refuse_if_protected` stops, named for the listing so a reader learns what
+# "protected" costs them without running one and reading the refusal.
+PROTECTED_VERBS = ("power off", "shutdown", "restart", "reset", "hardware upgrade",
+                   "destroy", "snapshot revert", "snapshot rm")
+
+
+def protected_in(session, rows: list[dict]) -> list[dict]:
+    """Every protected object among these VM rows — what the tool will not touch, and why.
+
+    One batched read of two properties across the whole set, the way `snapshots_across`
+    reads trees: the OVF product each was deployed with, and the guest addresses that say
+    whether it is the vCenter this session is talking through. The decision is then the
+    same one the guard makes at the point of action — `serves_this_session` and
+    `_appliance_identity` — so the list cannot promise a protection the guard does not keep,
+    or miss one it does.
+    """
+    objs = [row["obj"] for row in rows if row.get("obj") is not None]
+    if not objs:
+        return []
+    try:
+        collected = session.collect_for(objs, ("guest", "config.vAppConfig.product"))
+    except Exception as exc:  # noqa: BLE001 - a listing survives a vCenter that will not say
+        log.warning(f"could not read appliance product info: {exc!r}")
+        collected = {}
+
+    endpoint = _endpoint(objs[0])
+    known = _endpoint_addresses(endpoint) if endpoint else set()
+
+    found: list[dict] = []
+    for row in rows:
+        state = collected.get(row.get("moref"), {})
+        base = {"name": row.get("name"), "moref": row.get("moref"), "path": row.get("path")}
+        if known and (known & _guest_addresses(state.get("guest"))):
+            found.append({**base, "reason": "this session's vCenter", "product": None})
+            continue
+        identity = _appliance_identity(state.get("config.vAppConfig.product"))
+        if identity:
+            found.append({**base, "reason": "management appliance", "product": identity})
+    return found
 
 
 def refuse_if_protected(vm, what: str) -> None:

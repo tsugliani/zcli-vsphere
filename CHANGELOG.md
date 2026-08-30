@@ -44,6 +44,17 @@ if it is stale.
 
 ### Added
 
+- **`vm protected` — the audit of what the tool refuses to touch, and a website page for
+  it.** The guard that refuses impacting actions on management appliances is only
+  trustworthy if you can see what it covers, so this lists them: the vCenter this session
+  connects through, and every Broadcom/VMware management appliance in the inventory — a
+  second vCenter, an NSX or SDDC manager, a VCF Operations or Aria node — each with the
+  product it was recognised from. It reads the estate the same way the guard decides one
+  VM (`serves_this_session` and the OVF product stamp), so the list cannot promise a
+  protection the guard does not keep. `--json`, and `-e "a, b"` / `--all-envs` to ask it of
+  several vCenters at once. The new **Protected** page on the website states the two-tier
+  rule, what is refused versus what stays open, and shows the command against a real estate.
+
 - **`vm snapshot revert` — the verb that was deliberately left out, added deliberately, and
   guarded hardest of the three.** `create` and `rm` were survivable; reverting is not — it
   rolls a VM back to a snapshot and discards everything written since, with no undo. So it
