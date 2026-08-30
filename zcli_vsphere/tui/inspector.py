@@ -131,7 +131,7 @@ class InspectorScreen(ModalScreen[None]):
         """The root object: one describe (no network) and one batched read."""
         obj = inspection.object_of(self.session, self.row)
         if obj is None:
-            self.app.call_from_thread(self._loaded, None, {}, {}, "no object on this row")
+            self.app.call_from_thread(self._loaded, None, {}, {}, self._nothing_to_inspect())
             return
         try:
             info = inspection.describe(obj)
@@ -143,6 +143,21 @@ class InspectorScreen(ModalScreen[None]):
             self.app.call_from_thread(self._loaded, None, {}, {}, fault_text(exc))
             return
         self.app.call_from_thread(self._loaded, info, values, refused, None)
+
+    def _nothing_to_inspect(self) -> str:
+        """Why a row has no managed object, said usefully rather than as "no object".
+
+        A standard vSwitch is the case that reaches here in normal use: vSphere models it
+        as a data object inside its host's configuration, not as a managed object with a
+        moref of its own, so this window — which reads VMODL managed objects — has nothing
+        to open. Its settings are on the detail page; the raw form lives under the host.
+        """
+        if self.row.get("tag") == "vss":
+            return ("a standard vSwitch is part of its host's configuration, not a managed "
+                    "object with properties of its own — nothing for this window to read. "
+                    "Its settings are on the detail page; inspect the host to see the raw "
+                    "form under config.network.vswitch")
+        return "no managed object on this row"
 
     def _loaded(self, info, values, refused, error) -> None:
         self.info, self.values, self.refused, self.error = info, values, refused, error

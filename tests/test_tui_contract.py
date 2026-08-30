@@ -8538,6 +8538,40 @@ def test_the_inspector_opens_on_the_vcenter_at_the_top_of_the_tree():
     assert "vcenter" in before["title"]
 
 
+def test_the_inspector_says_why_a_standard_vswitch_has_no_managed_object():
+    """Reported: the inspector would not load on a standard vSwitch. It carries no managed
+    object — vSphere models it as a data object inside its host's config — so the pane has
+    nothing to read, and it now says so usefully rather than 'no object on this row', which
+    read as a defect. The CLI's `inspect` learned the same lesson; this is the TUI half.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere import inspection, inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.inspector import InspectorScreen
+
+    session = DemoSession()
+    vss = inventory.rows_for(session, "vss")[0]
+    assert inspection.object_of(session, vss) is None, "the premise is a row with no MOB"
+
+    async def message() -> str:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 30)) as pilot:
+            await settle(pilot)
+            screen = InspectorScreen(session, vss)
+            app.push_screen(screen)
+            await settle(pilot)
+            text = screen.query_one("#inspect-list").render()
+            return getattr(text, "plain", str(text))
+
+    body = asyncio.run(message())
+    assert "standard vSwitch" in body, body
+    assert "config.network.vswitch" in body, "it has to say where to look instead"
+    assert "no object on this row" not in body
+
+
 def test_the_type_rides_with_the_name_rather_than_taking_a_column():
     """Asked for: `rootFolder(Folder)` instead of a middle column of declared types. A
     column of its own is a column's worth of space taken from the values, which are the

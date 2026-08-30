@@ -104,6 +104,16 @@ if it is stale.
   IP being the very thing a search off a firewall log matched — and a template lists guest,
   memory and size. The vCPU count, which identifies nothing in a find pane, is gone from it.
 
+### Fixed
+
+- **The object inspector explains itself on a standard vSwitch instead of failing to
+  load.** A standard vSwitch has no managed object — vSphere models it as a data object
+  inside its host's configuration — so the inspector, which reads VMODL managed objects,
+  had nothing to open and showed a bare "no object on this row" that read as a defect. It
+  now says what a standard vSwitch is and where to look: its settings on the detail page,
+  and the raw form under the host at `config.network.vswitch`. The CLI's `inspect` already
+  said as much; this is the TUI half.
+
 ## [0.3.13] — 2026-08-29
 
 ### Fixed
