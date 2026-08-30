@@ -20,7 +20,7 @@ from textual.message import Message
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static, Tree
 
-from .. import inventory, objects, render, telemetry, theme
+from .. import inventory, objects, telemetry, theme
 from ..log import mod
 from ..objects import (
     HIERARCHIES,
@@ -444,14 +444,13 @@ class ListScreen(RowActions, Screen):
         self._rows = rows
         icons = self.app.settings.icons
         children = getattr(self, "_children", set())
-        # `├─` on every child but the last of its parent, which is what makes the list read
-        # as the tree it is rather than as a list that happens to be sorted. The stems are
-        # the ones `ls --tree` and `network list --tree` draw, from the same helper.
-        depths = [1 if row["moref"] in children else 0 for row in rows]
-        stems = render.tree_prefixes(depths, indent="") if children else [""] * len(rows)
-        # Only the children carry one. `tree_prefixes` draws the whole list as one tree, so
-        # the parents came out with a stem of their own — under nothing.
-        stems = [stem if depth else "" for stem, depth in zip(stems, depths, strict=True)]
+        # A grouped row sits *under* its container by indentation alone — the way the
+        # explorer nests a child under its parent, and for the same reason drawn the same
+        # way. Tree guides (`├─`, `│`) laid a second tree over what is a flat list one level
+        # deep, and the `│` ran between unrelated containers as though they were siblings in
+        # one tree. Two cells of indent and the type marker in the gutter are what say a row
+        # belongs to the one above it, here exactly as in the explorer.
+        stems = ["  " if row["moref"] in children else "" for row in rows]
         for row, stem in zip(rows, stems, strict=True):
             gutter = type_marker(row["tag"], icons) if self.also else Text("")
             table.add_row(gutter, *_row_cells(self.spec, row, prefix=stem),

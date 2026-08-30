@@ -2382,12 +2382,14 @@ def test_the_storage_view_lists_the_clusters_with_the_datastores_in_them():
     assert tags[0] == "pod", f"the cluster does not come first: {tags}"
     where = names.index(pod["name"])
     under = names[where + 1:where + 1 + len(members)]
-    # Each member carries the tree stem the rest of the tool draws — `ls --tree`, the
-    # network listing, `vm snapshot tree` — which is what makes the grouping visible rather
-    # than merely present in the order.
-    assert all(name.startswith(("│", "├", "└")) for name in under), (
-        f"the members are not drawn as children: {under}")
-    stripped = [name.lstrip("│├└─ ") for name in under]
+    # Each member sits under the cluster by indentation, the way the explorer nests a child
+    # under its parent — no `├─`/`│` guides, which over a one-level grouping read as a
+    # second tree. The cluster row itself is flush.
+    assert not names[where].startswith(" "), (
+        f"the cluster row is indented as though it were a child: {names[where]!r}")
+    assert all(name.startswith("  ") for name in under), (
+        f"the members are not indented under their cluster: {under}")
+    stripped = [name.strip() for name in under]
     assert stripped == sorted(members, key=str.lower), (
         f"the cluster's own datastores are not under it: {names}")
 
