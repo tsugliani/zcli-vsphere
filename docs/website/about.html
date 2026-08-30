@@ -38,8 +38,9 @@
           usually the first thing a side project drops.</p>
           <p><strong>What it does not buy.</strong> Judgement about your estate. The guards
           in this tool are real and tested — nothing destructive runs without a confirmation
-          that names what will happen, snapshots are read-only, and removing a datastore
-          refuses while anything is registered on it — but they were written by the same
+          that names what will happen, reverting a snapshot makes you type its name, and
+          removing a datastore refuses while anything is registered on it — but they were
+          written by the same
           process that wrote the rest, and no amount of tests makes a tool responsible for
           the machine it is pointed at.</p>
           <p><strong>How it is checked.</strong> Three tiers: unit tests that need no
@@ -58,8 +59,9 @@
           a time, each for a task somebody actually had, and there are now more of them than
           that original scope implied — enough that the line is worth stating rather than
           left to move quietly. It will not be extended towards completeness: a write path
-          keeps its value while its edges are known, and snapshots staying read-only is the
-          shape of that decision rather than an unfinished corner.</p>
+          keeps its value while its edges are known, and the absence of a bulk snapshot
+          delete — you name the one you mean, and reverting makes you type it — is the shape
+          of that decision rather than an unfinished corner.</p>
           <p>Two things follow, and neither is a disclaimer. A confirmation prevents a slip,
           not a misunderstanding: what this tool shortens is the distance to the API call,
           never its consequences on the other side, and an operator running a destructive

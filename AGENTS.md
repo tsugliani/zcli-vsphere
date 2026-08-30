@@ -260,8 +260,12 @@ duplicates it by necessity and a test fails if the two drift.
 
 Someone will eventually try to "improve" each of these. They were argued once already.
 
-- **Snapshot commands are read-only.** There is no `snapshot create`, `revert` or `rm-all`,
-  and a test forbids adding one.
+- **Snapshot writes are guarded in proportion to their cost, and there is no `rm-all`.**
+  `create`, `rm` and `revert` all exist now — added one at a time, each for a real task —
+  but `rm` cannot be undone and `revert` discards the running state, so both draw the plan
+  and make you type the name rather than take a `y/N`. Do not add a reflex-`y` path, and do
+  not add a bulk snapshot delete; a test (`test_snapshots_are_taken_removed_and_reverted…`)
+  holds the set of verbs and their guards.
 - **No IP-collision checking.** The same address on two portgroups in different L2 domains
   is legitimate, and vCenter cannot say which fabric a portgroup reaches.
 - **Templates are inventory VMs marked as template**, not Content Library items — so there

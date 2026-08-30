@@ -321,13 +321,18 @@ def test_a_name_that_matches_two_snapshots_is_refused_with_both():
     vm = _snapshot_tree()
     with pytest.raises(Ambiguous) as caught:
         find_snapshot(vm, "checkpoint")
-    assert {candidate[0] for candidate in caught.value.candidates} == {"#3", "#5"}
-    assert "#3" in (caught.value.hint or "") and "#5" in (caught.value.hint or "")
+    # Bare ids, not `#3`/`#5`: `#` opens a comment in a shell, so the fix a user is told to
+    # run has to paste cleanly. `#3` is still accepted as input (below); it is just not
+    # what the message prints.
+    assert {candidate[0] for candidate in caught.value.candidates} == {"3", "5"}
+    assert (caught.value.hint or "").endswith("3, 5")
 
     with pytest.raises(NotFound):
         find_snapshot(vm, "no-such-snapshot")
     with pytest.raises(NotFound):
         find_snapshot(vm, "#99")
+    with pytest.raises(NotFound):
+        find_snapshot(vm, "99")  # bare, the way ids are printed
 
 
 def test_a_snapshot_taken_with_memory_says_so_when_it_is_read():

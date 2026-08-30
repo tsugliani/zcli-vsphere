@@ -266,8 +266,11 @@ Each of these has already caught somebody. They are the reason this section exis
   `vm templates`→`vm template list`, `tasks`/`events`→`task`/`event`, `updates`→
   `env version`, and more. The table above is generated from what exists now; anything
   else you have seen may predate it. `CHANGELOG.md` has the full list.
-- **Snapshot commands are read-only on purpose.** There is no `snapshot create` or
-  `revert`. That is a design decision, not a gap to work around.
+- **Snapshots can be created, removed and reverted — each guarded more than the last.**
+  `create` costs disk, `rm` cannot be undone, and `revert` throws away everything written
+  since the snapshot. `rm` and `revert` draw the plan, make you type the name, and resolve
+  the node by its **id** — read bare off `snapshot tree` (`vm snapshot rm <vm> 7`), because
+  `#` opens a comment in a shell. A name is refused when two snapshots of one VM share it.
 """
 
 

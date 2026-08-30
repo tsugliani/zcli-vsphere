@@ -47,7 +47,7 @@ if it is stale.
 - **`vm snapshot revert` — the verb that was deliberately left out, added deliberately, and
   guarded hardest of the three.** `create` and `rm` were survivable; reverting is not — it
   rolls a VM back to a snapshot and discards everything written since, with no undo. So it
-  is the most guarded command in the tool: it resolves the node by `#id`, path, or a unique
+  is the most guarded command in the tool: it resolves the node by id, path, or a unique
   name (the same `find_snapshot` `rm` uses); `--dry-run` names the target and the power
   state it would land in and changes nothing; and it makes you type the snapshot's name, not
   a `y`, before it runs. A whole snapshot lifecycle — create, revert by id and by name,
@@ -70,12 +70,14 @@ if it is stale.
 ### Changed
 
 - **`vm snapshot tree` prints each node's id, so a snapshot is one copy-paste from `rm`.**
-  The tree drew the names and the shape but not the `#7` that `rm` and `info` actually take,
+  The tree drew the names and the shape but not the id that `rm` and `info` actually take,
   so pinning down a node meant knowing an id the tree never showed — or trusting a name that
   vSphere does not guarantee is unique. Every row now carries its id in a column of its own,
-  in the cyan the tool draws identifiers in: read `first-with-mem` off the tree as `#2` and
-  `vm snapshot rm <vm> "#2"` removes exactly that one. A unique name still works too; the id
-  is the answer where it does not.
+  in the cyan the tool draws identifiers in: read `first-with-mem` off the tree as `2` and
+  `vm snapshot rm <vm> 2` removes exactly that one. The id is printed **bare**, not `#2`, so
+  it pastes straight into a shell — `#` opens a comment, and `rm <vm> #2` would lose its
+  argument — though `#2` is still accepted if you quote it. A unique name still works too;
+  the id is the answer where it does not.
 
 - **The flat Networks view nests a standard portgroup under every host it is on.** A
   standard portgroup listed flat, with only vCenter's aggregate host count to say where it
@@ -123,6 +125,15 @@ if it is stale.
   memory and size. The vCPU count, which identifies nothing in a find pane, is gone from it.
 
 ### Fixed
+
+- **A snapshot whose name contains a slash resolves, and confirms by its real name.** `rm`
+  and `revert` recovered the name to type by splitting the path on `/` — but vCenter's own
+  default name is `VM Snapshot 8/20/2026, 4:33:39 PM`, so the split handed back
+  `2026, 4:33:39 PM`, which is not the name and which nothing would ever confirm; the same
+  split kept `find_snapshot` from matching such a name at all. Both now read the node's own
+  name. `find_snapshot`'s ambiguity and not-found messages print ids bare too, so the fix
+  they suggest is one you can paste, and `info` gained the id and path forms `rm` and
+  `revert` already took — an id read off its own tree resolves there now.
 
 - **A host's advanced settings show every non-default value, not the first dozen.** The
   page capped the list at twelve and named the command for the rest, which on a host with

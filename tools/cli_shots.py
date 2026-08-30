@@ -244,8 +244,9 @@ SHOTS: list[tuple] = [
     # console this records, so the picture would be blank. The keymap page shows the TUI's
     # help overlay instead, which is the same question answered by the other surface.
     ("doctor", ["doctor"]),
-    # `vm snapshot` reads and only reads — see the note on `REFUSED_VERBS`. The tree is
-    # the one worth a picture: the shape is the information.
+    # `vm snapshot list`, `tree` and `info` only read; `create`, `rm` and `revert` change a
+    # tree and are refused by `REFUSED_VERBS`, so they are not captured. The tree is the one
+    # worth a picture: the shape is the information.
     ("snapshot-list", ["-e", "zcli-qa, cloud", "vm", "snapshot", "list"]),
     ("snapshot-tree", ["-e", "vcf910400", "vm", "snapshot", "tree"]),
     ("snapshot-info", ["-e", "vcf910400", "vm", "snapshot", "info", "vcflicense"]),

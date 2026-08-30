@@ -19,7 +19,7 @@
         is removing one — guarded rather than refused.</p>
     </header>
     
-    <nav class="toc"><b>In this chapter</b><a href="#storage-vm">What a VM occupies</a><a href="#storage-policy">Storage policies, as facts rather than a sentence</a><a href="#storage-snapshots">Snapshots, read-only</a><a href="#storage-mount">Mounting an NFS datastore on more hosts</a><a href="#storage-datastore">Where a datastore&#x27;s space went</a><a href="#storage-clusters">Datastore clusters</a><a href="#storage-vsan">vSAN health, membership and resync</a><a href="#storage-balance">Disk balance</a></nav>
+    <nav class="toc"><b>In this chapter</b><a href="#storage-vm">What a VM occupies</a><a href="#storage-policy">Storage policies, as facts rather than a sentence</a><a href="#storage-snapshots">Snapshots: the tree, and what it costs</a><a href="#storage-mount">Mounting an NFS datastore on more hosts</a><a href="#storage-datastore">Where a datastore&#x27;s space went</a><a href="#storage-clusters">Datastore clusters</a><a href="#storage-vsan">vSAN health, membership and resync</a><a href="#storage-balance">Disk balance</a></nav>
 <article class="case" id="storage-vm" data-surface="tui">
       <h3>What a VM occupies</h3>
       <div class="prose">The bar is the disks and only the disks, against what they were allocated,
@@ -526,8 +526,11 @@
       
     </article>
 <article class="case" id="storage-snapshots" data-surface="tui">
-      <h3>Snapshots, read-only</h3>
-      <div class="prose">Three readings, and only readings. <code>vm snapshot list</code> sweeps an
+      <h3>Snapshots: the tree, and what it costs</h3>
+      <div class="prose">Three ways to read them — the commands that <em>change</em> a tree,
+             <code>create</code>, <code>rm</code> and <code>revert</code>, sit with the
+             other things you do to a VM, each guarded by what it costs. Here is the
+             reading side. <code>vm snapshot list</code> sweeps an
              environment in one batched call and sorts by what they are costing;
              <code>tree</code> draws the chain, because on a branched tree the
              <em>shape</em> is the information and a list sorted by date hides it;

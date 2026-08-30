@@ -535,8 +535,11 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              <em>1.33× capacity</em> rather than <em>2 copies</em> — the difference between
              a correct capacity plan and one that is wrong by half.</p>"""),
 
-            ("storage-snapshots", "Snapshots, read-only",
-             """Three readings, and only readings. <code>vm snapshot list</code> sweeps an
+            ("storage-snapshots", "Snapshots: the tree, and what it costs",
+             """Three ways to read them — the commands that <em>change</em> a tree,
+             <code>create</code>, <code>rm</code> and <code>revert</code>, sit with the
+             other things you do to a VM, each guarded by what it costs. Here is the
+             reading side. <code>vm snapshot list</code> sweeps an
              environment in one batched call and sorts by what they are costing;
              <code>tree</code> draws the chain, because on a branched tree the
              <em>shape</em> is the information and a list sorted by date hides it;

@@ -1681,8 +1681,9 @@ TOPICS: tuple[Page, ...] = (
           <div>
             <h3>Change one thing safely</h3>
             <p>Every operation confirms with what it <em>does</em> rather than asking
-            whether you are sure. Snapshots are read-only on purpose. Removing a datastore
-            refuses while anything is registered on it.</p>
+            whether you are sure. Reverting a snapshot makes you type its name, because it
+            cannot be undone. Removing a datastore refuses while anything is registered on
+            it.</p>
           </div>
         </section>
         <section class="cta">
@@ -1879,8 +1880,9 @@ $ zcli tui</pre>
           usually the first thing a side project drops.</p>
           <p><strong>What it does not buy.</strong> Judgement about your estate. The guards
           in this tool are real and tested — nothing destructive runs without a confirmation
-          that names what will happen, snapshots are read-only, and removing a datastore
-          refuses while anything is registered on it — but they were written by the same
+          that names what will happen, reverting a snapshot makes you type its name, and
+          removing a datastore refuses while anything is registered on it — but they were
+          written by the same
           process that wrote the rest, and no amount of tests makes a tool responsible for
           the machine it is pointed at.</p>
           <p><strong>How it is checked.</strong> Three tiers: unit tests that need no
@@ -1899,8 +1901,9 @@ $ zcli tui</pre>
           a time, each for a task somebody actually had, and there are now more of them than
           that original scope implied — enough that the line is worth stating rather than
           left to move quietly. It will not be extended towards completeness: a write path
-          keeps its value while its edges are known, and snapshots staying read-only is the
-          shape of that decision rather than an unfinished corner.</p>
+          keeps its value while its edges are known, and the absence of a bulk snapshot
+          delete — you name the one you mean, and reverting makes you type it — is the shape
+          of that decision rather than an unfinished corner.</p>
           <p>Two things follow, and neither is a disclaimer. A confirmation prevents a slip,
           not a misunderstanding: what this tool shortens is the distance to the API call,
           never its consequences on the other side, and an operator running a destructive
@@ -2891,7 +2894,7 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
                 same parent — so a tool that resolves a name by taking the first match
                 deletes a node nobody asked for, and the owner finds out when they try to go
                 back.<br><br>Three spellings are accepted, and only one of them can never be
-                ambiguous: the <strong>id</strong> (<code>#7</code>), vSphere&#x27;s own
+                ambiguous: the <strong>id</strong> (<code>7</code>), vSphere&#x27;s own
                 number for that node; the <strong>path</strong>
                 (<code>/before the upgrade/after the upgrade</code>), which is what the tree
                 prints; and the bare name, which is refused when it matches more than one —
@@ -2906,21 +2909,21 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
         <pre class="term">$ zcli-vsphere vm snapshot rm snapdemo &quot;after the vCenter step&quot; -y
 
   <span class="r">✗ ambiguous</span>  2 snapshots on snapdemo match &#x27;after the vCenter step&#x27;
-               <span class="y">#2</span>  <span class="m">/before the 9.1 upgrade/after the vCenter step</span>
-               <span class="y">#3</span>  <span class="m">/before the 9.1 upgrade/after the vCenter step/after the vCenter step</span>
-               <span class="m">fix: name one by its id, which is unique: #2, #3</span>
+               <span class="y">2</span>           <span class="m">/before the 9.1 upgrade/after the vCenter step</span>
+               <span class="y">3</span>           <span class="m">/before the 9.1 upgrade/after the vCenter step/after the vCenter step</span>
+               <span class="m">fix: name one by its id, which is unique: 2, 3</span>
                <span class="m">exit 4</span></pre>
         <p>And a removal that <em>is</em> unambiguous still says what it will do — including
         the two things a <code>y/N</code> cannot carry: that snapshots below this one survive
         and are re-parented, and whether the node named is the one the VM would otherwise
         revert to.</p>
-        <pre class="term">$ zcli-vsphere --dry-run vm snapshot rm snapdemo &quot;#1&quot;
+        <pre class="term">$ zcli-vsphere --dry-run vm snapshot rm snapdemo 1
 
   <span class="y">⚠ 1 snapshot(s) below this one stay, re-parented by vSphere onto its parent</span>
 
   <span class="r">⚠ REMOVE — a snapshot removed cannot be taken back</span>
 
-   <span class="y">⚠ remove</span>    <span class="y">#1</span>     <span class="m">/before the 9.1 upgrade</span>
+   <span class="y">⚠ remove</span>    <span class="y">1</span>      <span class="m">/before the 9.1 upgrade</span>
 
   <span class="m">nothing was removed</span></pre>
         <p>Then the name has to be typed — as <code>vapp rm</code> asks — or <code>-y</code>

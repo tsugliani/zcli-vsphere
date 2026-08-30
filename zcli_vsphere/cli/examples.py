@@ -59,7 +59,7 @@ EXAMPLES: dict[str, tuple[tuple[str, str], ...]] = {
         ("a snapshot before you change something, and the debt it leaves listed",
          "zcli-vsphere vm snapshot create zbox-35 \"before the 9.1 upgrade\""),
         ("removing one names it by id, because two snapshots may share a name",
-         "zcli-vsphere --dry-run vm snapshot rm zbox-35 \"#7\""),
+         "zcli-vsphere --dry-run vm snapshot rm zbox-35 7"),
         ("and `vm rm` destroys the VM and its files — the plan first, always",
          "zcli-vsphere --dry-run vm rm zbox-35"),
     ),

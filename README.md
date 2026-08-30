@@ -589,7 +589,7 @@ both spellings invites you to wonder how they differ.
 | *(top level)* | `ls` · `find` · `related` · `inspect` · `event` · `task` · `doctor` · `tui` | browse a path, find anything, see what is related, read the history |
 | `env` | `add` · `list` · `test` · `use` · `rm` · `info` · `version` | the vCenters you have registered, and what each is running |
 | `vm` | `list` · `info` · `on` · `shutdown` · `restart` · `off` · `reset` · `console` · `move` · `xvmotion` · `rm` · `clone` · `task` · `event` · `keys` · `screenshot` · `deploy` · `export` · `ssh` | the object most of this tool exists for |
-| `vm snapshot` | `list` · `tree` · `info` · `create` · `rm` · `revert` | read-only, deliberately — see the design notes |
+| `vm snapshot` | `list` · `tree` · `info` · `create` · `rm` · `revert` | read the tree; create, rm and revert, each guarded by its cost |
 | `vm template` | `list` |  |
 | `vm net` | `targets` · `list` · `set` · `connect` · `disconnect` · `add` | a VM's NICs, and what they can be moved onto |
 | `vm disk` | `list` · `grow` · `add` | virtual disks — growing one is refused if it would shrink |

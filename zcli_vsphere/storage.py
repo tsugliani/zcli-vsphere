@@ -715,7 +715,7 @@ def find_snapshot(vm, ref: str):
         for path, snapshot_id, node in nodes:
             if snapshot_id == number:
                 return path, snapshot_id, node
-        raise NotFound(f"{vm.name} has no snapshot #{number}",
+        raise NotFound(f"{vm.name} has no snapshot with id {number}",
                        near=[str(sid) for _p, sid, _n in nodes])
 
     if wanted.startswith("/"):
@@ -733,9 +733,9 @@ def find_snapshot(vm, ref: str):
     if len(hits) > 1:
         raise Ambiguous(
             f"{len(hits)} snapshots on {vm.name} match {wanted!r}",
-            candidates=[(f"#{sid}", path, "") for path, sid, _n in hits],
+            candidates=[(str(sid), path, "") for path, sid, _n in hits],
             hint="name one by its id, which is unique: "
-                 + ", ".join(f"#{sid}" for _p, sid, _n in hits),
+                 + ", ".join(str(sid) for _p, sid, _n in hits),
         )
     return hits[0]
 

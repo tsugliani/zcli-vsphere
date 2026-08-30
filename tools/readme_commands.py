@@ -43,7 +43,7 @@ NOTES = {
     "vm props": "vApp properties *on a VM* — vCenter's overloading, not ours",
     "vm guest": "what VMware Tools reports from inside",
     "vm tag": "categories and tags, over the REST API",
-    "vm snapshot": "read-only, deliberately — see the design notes",
+    "vm snapshot": "read the tree; create, rm and revert, each guarded by its cost",
     "host": "ESXi hosts — nine sections of detail, and a shell on one",
     "host service": "SSH, NTP, the lot — start, stop and boot policy",
     "host maintenance": "enter with an evacuation plan, exit when it is done",
