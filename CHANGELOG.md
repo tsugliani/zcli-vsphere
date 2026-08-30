@@ -59,6 +59,15 @@ if it is stale.
 
 ### Changed
 
+- **The flat Networks view nests a standard portgroup under its host and switch.** A
+  standard portgroup listed flat, and vCenter's aggregate host count on it — three, for a
+  `vSwitch0` that exists once on each of three hosts — read as though the portgroup were on
+  every host at once. The view groups three deep now: distributed switches with their
+  portgroups, then each host with its standard vSwitches and the portgroups on those, by
+  the same indentation the explorer uses. A per-host portgroup sits under the one host it is
+  on, and the host it belongs to is the row above it rather than a number that contradicts
+  the placement.
+
 - **The Ctrl+K palette lists Virtual Machines last, not first.** The order runs from the
   infrastructure down to the workload — clusters, hosts, datastores, networks, vApps,
   templates, then VMs — because a VM-heavy estate put a wall of virtual machines at the top

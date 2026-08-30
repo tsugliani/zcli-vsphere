@@ -401,16 +401,23 @@ class ListScreen(RowActions, Screen):
                 table.refresh(layout=True)
 
     def _all_rows(self) -> list[dict]:
-        """This view's rows, and the companion type's among them where it has one.
+        """This view's rows, and the companion types grouped among them.
 
-        A cluster is followed by the datastores in it, and the shares that are in no
-        cluster come last — the order the tree draws and the order the question is asked
-        in. `_cluster` is already on every datastore row, so this is a grouping and not a
-        second lookup.
+        Storage is one level: a datastore cluster is followed by the shares in it, and the
+        shares in no cluster come last. Networks is two — a distributed switch and its
+        portgroups — and three where a switch is a host's own: a host, its standard
+        vSwitches, and the portgroups on each. `self._depths` records how deep each row
+        sits, for the indentation `reload` draws in place of tree stems.
+
+        The grouping is marked here, not inferred at draw time: a redraw that worked out
+        what is a child of what a second time would be a second place that decides it.
         """
+        self._depths: dict[str, int] = {}
         rows = inventory.rows_for(self.app.session, self.tag)
         if not self.also:
             return rows
+        if self.tag == "pg":
+            return self._network_rows(rows)
 
         key = GROUPED_BY.get(self.tag, "_cluster")
         ordered: list[dict] = []
@@ -418,18 +425,55 @@ class ListScreen(RowActions, Screen):
         for tag in self.also:
             for container in inventory.rows_for(self.app.session, tag):
                 ordered.append(container)
-                # By name for a datastore cluster, by moref for a switch: `_cluster` is the
-                # cluster's name on the row and `_switch_ref` is the switch's reference,
-                # because a standard vSwitch called `vSwitch0` exists once per host.
+                self._depths[container["moref"]] = 0
+                # By name for a datastore cluster (`_cluster` is on the row), by moref for a
+                # switch, since a standard vSwitch called `vSwitch0` exists once per host.
                 wanted = container.get("name") if key == "_cluster" else container["moref"]
                 members = [r for r in rows if r.get(key) == wanted]
-                # Marked rather than inferred at draw time: the row is a child *of the row
-                # above it*, and a redraw that worked that out again from the reference
-                # would be a second place that decides what the grouping is.
-                self._children = getattr(self, "_children", set())
-                self._children.update(r["moref"] for r in members)
+                for member in members:
+                    self._depths[member["moref"]] = 1
                 ordered += members
                 claimed.update(r["moref"] for r in members)
+        return ordered + [r for r in rows if r["moref"] not in claimed]
+
+    def _network_rows(self, rows: list[dict]) -> list[dict]:
+        """Distributed switches with their portgroups (two levels), then each host with its
+        standard vSwitches and the portgroups on them (three levels).
+
+        A standard vSwitch is one host's own, so its portgroups belong under that host and
+        nowhere else — which is what stops a per-host portgroup from listing flat with a
+        `.host` count that reads as though it were on every host at once.
+        """
+        session = self.app.session
+        ordered: list[dict] = []
+        claimed: set[str] = set()
+
+        def portgroups_of(switch_ref: str) -> list[dict]:
+            return [r for r in rows if r.get("_switch_ref") == switch_ref]
+
+        for vds in inventory.rows_for(session, "vds"):
+            ordered.append(vds)
+            self._depths[vds["moref"]] = 0
+            for pg in portgroups_of(vds["moref"]):
+                ordered.append(pg)
+                self._depths[pg["moref"]] = 1
+                claimed.add(pg["moref"])
+
+        switches = inventory.rows_for(session, "vss")
+        for host in inventory.rows_for(session, "h"):
+            host_switches = [v for v in switches if v.get("_host_moref") == host["moref"]]
+            if not host_switches:
+                continue  # a host with no standard switch is not a row on a networks view
+            ordered.append(host)
+            self._depths[host["moref"]] = 0
+            for vss in host_switches:
+                ordered.append(vss)
+                self._depths[vss["moref"]] = 1
+                for pg in portgroups_of(vss["moref"]):
+                    ordered.append(pg)
+                    self._depths[pg["moref"]] = 2
+                    claimed.add(pg["moref"])
+
         return ordered + [r for r in rows if r["moref"] not in claimed]
 
     def reload(self) -> None:
@@ -443,14 +487,14 @@ class ListScreen(RowActions, Screen):
             rows = [r for r in rows if inventory.matches(self.app.session, r, needle)]
         self._rows = rows
         icons = self.app.settings.icons
-        children = getattr(self, "_children", set())
+        depths = getattr(self, "_depths", {})
         # A grouped row sits *under* its container by indentation alone — the way the
         # explorer nests a child under its parent, and for the same reason drawn the same
-        # way. Tree guides (`├─`, `│`) laid a second tree over what is a flat list one level
-        # deep, and the `│` ran between unrelated containers as though they were siblings in
-        # one tree. Two cells of indent and the type marker in the gutter are what say a row
-        # belongs to the one above it, here exactly as in the explorer.
-        stems = ["  " if row["moref"] in children else "" for row in rows]
+        # way. Tree guides (`├─`, `│`) laid a second tree over the list, and the `│` ran
+        # between unrelated containers as though they were siblings in one tree. Two cells
+        # of indent per level and the type marker in the gutter are what say a row belongs
+        # to the one above it, here exactly as in the explorer.
+        stems = ["  " * depths.get(row["moref"], 0) for row in rows]
         for row, stem in zip(rows, stems, strict=True):
             gutter = type_marker(row["tag"], icons) if self.also else Text("")
             table.add_row(gutter, *_row_cells(self.spec, row, prefix=stem),

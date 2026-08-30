@@ -1117,6 +1117,10 @@ def pg_kind(row: dict) -> str:
         return "uplink"
     if row.get("summary.accessible") is False:
         return "gone"
+    # The networks view draws a host as the top of a host → vSwitch → portgroup group; a
+    # host is not a "std" portgroup, and this column is the one that says what a row is.
+    if row.get("tag") == "h":
+        return "host"
     return _g(row, "_kind", "std")
 
 

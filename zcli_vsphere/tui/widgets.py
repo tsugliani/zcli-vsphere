@@ -341,7 +341,7 @@ VIEW_BAR = (
 # identical rows under nothing in this flat view. The per-host switches belong in the
 # Explorer's networks tree, under the host they sit on; here their portgroups list
 # ungrouped, and only distributed switches gather the rows beneath them.
-COMPANIONS: dict[str, tuple[str, ...]] = {"ds": ("pod",), "pg": ("vds",)}
+COMPANIONS: dict[str, tuple[str, ...]] = {"ds": ("pod",), "pg": ("vds", "vss", "h")}
 GROUPED_BY: dict[str, str] = {"ds": "_cluster", "pg": "_switch_ref"}
 
 
