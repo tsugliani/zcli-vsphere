@@ -366,6 +366,14 @@ if it is stale.
   payloads are; `tools/call_drift.py` reports beside the pictures and payloads on every
   run, and an undeclared rise since the last release fails the suite. The first recording
   already named a finding: `ls --tree` asks 370 questions for one tree.
+- **The rules the project holds itself to are a generated ledger, checked both ways.**
+  `tools/rules.py` walks every guard test and the rule it enforces into `docs/rules.html`,
+  and a test fails when the page falls behind the tests — so a rule cannot be quietly
+  dropped, nor a page claim one the code no longer keeps.
+- **The coverage claim is a ledger that can only shrink.** `tests/test_coverage_ledger.py`
+  lists every command the live tier does not run, each with its reason; a command that
+  stops being run live fails the suite unless it is excused here, and the list is written
+  so an entry can be removed but not silently added.
 
 ## [0.3.10] — 2026-08-28
 

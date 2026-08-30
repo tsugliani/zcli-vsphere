@@ -32,7 +32,10 @@ dependencies = [
   "loguru>=0.7",
   "cryptography>=50.0.0",
   "httpx>=0.27",
-  "platformdirs>=4.3",
+  # >=4.11: the version whose macOS defaults read `XDG_CONFIG_HOME`, which `config path`
+  # and the Docker docs promise works "macOS included". Floored at what is tested rather
+  # than left at a version where that claim may not hold.
+  "platformdirs>=4.11",
   "pyyaml>=6.0",
 ]
 

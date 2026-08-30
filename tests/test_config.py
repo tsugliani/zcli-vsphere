@@ -44,6 +44,24 @@ def test_keyfile_permissions_are_repaired():
     assert config.key_path().stat().st_mode & 0o077 == 0
 
 
+def test_a_key_on_a_read_only_mount_is_read_not_refused(monkeypatch):
+    """The documented way to browse a shared config is a read-only mount
+    (`-v …/config:/config:ro`), where the key cannot be chmodded. A loose-mode key there must
+    still be read — refusing to decrypt over a mode we could not have tightened anyway would
+    break the browse the mount exists for."""
+    from pathlib import Path
+
+    config.save(_cfg_with_env())
+    config.key_path().chmod(0o644)  # loose, so the repair path runs and hits chmod
+
+    def refuse(*_a, **_k):
+        raise OSError("read-only file system")
+
+    monkeypatch.setattr(Path, "chmod", refuse)
+    loaded = config.load()
+    assert loaded.environments["zcli-qa"].password == "secret-value"
+
+
 def test_missing_config_is_not_an_error():
     assert config.load().environments == {}
 

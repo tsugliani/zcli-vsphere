@@ -335,12 +335,11 @@ VIEW_BAR = (
 # of them are placed by Storage DRS. One list, because they are one question: where can
 # this VM go, and how full is it.
 # The types a view lists beside its own, and what makes them a parent of the rows around
-# them. `ds` groups under a datastore cluster by name — the row carries `_cluster` — and
-# `pg` groups under a *distributed* switch by reference. Standard switches are deliberately
-# not here: they are per-host, so a three-host cluster running `vSwitch0` drew three
-# identical rows under nothing in this flat view. The per-host switches belong in the
-# Explorer's networks tree, under the host they sit on; here their portgroups list
-# ungrouped, and only distributed switches gather the rows beneath them.
+# them. `ds` groups under a datastore cluster by name — the row carries `_cluster`. `pg`
+# groups under all three of its parents: a distributed switch (`vds`) by reference, a
+# standard switch (`vss`) by name, and the host (`h`) that runs the standard switch — the
+# host → switch → portgroup path the Networks lens draws, so a `vSwitch0` on three hosts
+# appears under each of them rather than as three identical rows under nothing.
 COMPANIONS: dict[str, tuple[str, ...]] = {"ds": ("pod",), "pg": ("vds", "vss", "h")}
 GROUPED_BY: dict[str, str] = {"ds": "_cluster", "pg": "_switch_ref"}
 

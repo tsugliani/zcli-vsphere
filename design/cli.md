@@ -434,6 +434,48 @@ one flag that disagree about where they may be written — `ls -v` worked, `ls -
 
 ---
 
+## `host esxcli` — the one passthrough
+
+**Structure** — Four forms, and none of them is a `zcli_*` shape, because the output is
+esxcli's own and not the tool's:
+
+- a **browse heading** — the top-level namespaces, or what one namespace holds — printed
+  when the command stops short of a verb, the way the host's own `esxcli` lists them;
+- a **passthrough table** — a `get`/`list` result laid out to fit the terminal, esxcli's
+  own mixed-case field names as the header, with a block per record where a row would not fit;
+- a **dry-run plan** — `would run esxcli …` and the host(s) it would run on, and nothing sent;
+- a **refusal** — the ordinary `zcli_error`, for a change named against more than one host,
+  or an option name that is not one.
+
+**Displayed** — Whenever a `host esxcli` command runs. `--json` replaces the whole of it with
+the parsed result, as everywhere else.
+
+**Constraints** —
+
+- **The output is esxcli's, deliberately.** This is the one command whose answer is another
+  tool's, reached over the SOAP API instead of an ssh session — so it mirrors what the
+  host's own shell prints rather than restyling it into `zcli_section`/`zcli_table`. It does
+  not go through `pageview` and it is not a section of `host info`: making it one would be
+  pretending the tool owns an output it is only relaying.
+- **Read versus change is an allow-list, the same one the capture tool uses.** `get` and
+  `list` read and may fan out over a cluster; every other verb changes the host, is confirmed
+  first, and may name only one — `esxcli.is_read`. An unknown verb is the one to be careful
+  with, which is why it is an allow-list of the safe pair and not a block-list of the rest.
+- **`--dry-run` stops before the host** for a read as much as a change, and a cluster change
+  is refused before the plan, not after — the guard runs first.
+- **Widths are measured, never guessed.** A table that does not fit falls back to a block per
+  record rather than truncating a value — the fault this project has fixed in its own columns
+  more than once.
+
+**Impact** — A shell on the host without opening one, and the audit that goes with it. The
+line held is that a passthrough looks like a passthrough: an operator reading it should see
+what `esxcli` said, not a paraphrase that might have dropped the field that mattered.
+
+**Today** — `host_cmds.host_esxcli`, `esxcli.run` / `is_read` / `command_tree`,
+`host_cmds._esxcli_table` / `_esxcli_browse` / `_esxcli_dry_run`.
+
+---
+
 ## Colour, and when there is none
 
 `--no-color` strips colour and keeps everything else — glyphs, bars, alignment. `--no-icons`

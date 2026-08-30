@@ -8,6 +8,7 @@ unattended over SSH with no passphrase prompt.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -323,9 +324,13 @@ def _fernet() -> Fernet:
         return Fernet(path.read_bytes())
 
     # A key file that lost its 0600 is worth fixing silently rather than warning about
-    # forever; the mode is the only protection this scheme offers.
+    # forever; the mode is the only protection this scheme offers. Best-effort: a key on a
+    # read-only mount — the documented way to browse a shared config, `-v …/config:/config:ro`
+    # — cannot be chmodded, and refusing to read it over a mode we could not tighten anyway
+    # is worse than reading it as it is.
     if path.stat().st_mode & 0o077:
-        path.chmod(0o600)
+        with contextlib.suppress(OSError):
+            path.chmod(0o600)
     return Fernet(path.read_bytes())
 
 
