@@ -59,6 +59,14 @@ if it is stale.
 
 ### Changed
 
+- **`vm snapshot tree` prints each node's id, so a snapshot is one copy-paste from `rm`.**
+  The tree drew the names and the shape but not the `#7` that `rm` and `info` actually take,
+  so pinning down a node meant knowing an id the tree never showed — or trusting a name that
+  vSphere does not guarantee is unique. Every row now carries its id in a column of its own,
+  in the cyan the tool draws identifiers in: read `first-with-mem` off the tree as `#2` and
+  `vm snapshot rm <vm> "#2"` removes exactly that one. A unique name still works too; the id
+  is the answer where it does not.
+
 - **The flat Networks view nests a standard portgroup under every host it is on.** A
   standard portgroup listed flat, with only vCenter's aggregate host count to say where it
   was — a `vSwitch0` that exists once on each of three hosts read as a single row saying

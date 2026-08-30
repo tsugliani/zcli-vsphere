@@ -251,6 +251,8 @@ pre.term .g{color:var(--green);} pre.term .r{color:var(--red);}
 pre.term .m{color:var(--muted);} pre.term .y{color:var(--accent);}
 /* Build numbers, in the blue the tool writes every build number in. */
 pre.term .b{color:var(--blue);} pre.term .v{color:var(--violet);}
+/* Identifiers — a moref, a snapshot id — in the cyan the tool draws them in. */
+pre.term .c{color:var(--cyan);}
 .theme-toggle{margin-top:10px;background:var(--rail-hover);color:var(--muted);
   border:1px solid var(--line);border-radius:6px;padding:.25em .6em;font:inherit;
   font-size:.78rem;cursor:pointer;}

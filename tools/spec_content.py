@@ -552,14 +552,14 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              """<pre class="term">$ zcli-vsphere -e vcf910400 vm snapshot tree
 
      <span class="y">vcflicense</span>
-  └─ first                                   2026-08-20 13:38     <span class="g">9d</span>          —  disk only
-     ├─ first-with-mem                       2026-08-20 13:38     <span class="g">9d</span>          —  with memory
-     │  └─ VM Snapshot 8/20/2026, 4:33:39 PM 2026-08-20 14:33     <span class="g">9d</span>          —  disk only
-     │     └─ MOAR                           2026-08-20 14:33     <span class="g">9d</span>          —  disk only
-     │        └─ MOOOOOARRRR!                2026-08-20 14:34     <span class="g">9d</span>          —  disk only  <span class="y">← current</span>
-     └─ SECOND                               2026-08-20 14:35     <span class="g">9d</span>          —  disk only
-        └─ moar ?                            2026-08-20 14:36     <span class="g">9d</span>          —  disk only
-           └─ YES MOAR !                     2026-08-20 14:36     <span class="g">9d</span>          —  disk only
+  └─ first                                   <span class="c">#1</span>  2026-08-20 13:38     <span class="g">9d</span>          —  disk only
+     ├─ first-with-mem                       <span class="c">#2</span>  2026-08-20 13:38     <span class="g">9d</span>          —  with memory
+     │  └─ VM Snapshot 8/20/2026, 4:33:39 PM <span class="c">#3</span>  2026-08-20 14:33     <span class="g">9d</span>          —  disk only
+     │     └─ MOAR                           <span class="c">#4</span>  2026-08-20 14:33     <span class="g">9d</span>          —  disk only
+     │        └─ MOOOOOARRRR!                <span class="c">#5</span>  2026-08-20 14:34     <span class="g">9d</span>          —  disk only  <span class="y">← current</span>
+     └─ SECOND                               <span class="c">#6</span>  2026-08-20 14:35     <span class="g">9d</span>          —  disk only
+        └─ moar ?                            <span class="c">#7</span>  2026-08-20 14:36     <span class="g">9d</span>          —  disk only
+           └─ YES MOAR !                     <span class="c">#8</span>  2026-08-20 14:36     <span class="g">9d</span>          —  disk only
 
 
   <span class="m">1 VM carrying 8 snapshots · 8 MB · oldest 9 days</span></pre>

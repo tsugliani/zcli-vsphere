@@ -270,13 +270,18 @@ def _snapshot_tree_text(snapshots: list) -> Text:
     # short in the one column that tells two snapshots of the same VM apart; the columns
     # after it move right instead, which is what a terminal that runs out of room is for.
     width = render.tree_column(shape, [snap.name for snap in snapshots], minimum=24)
+    # The id column: `#7`, the one identifier that always names exactly one node. Read off
+    # the tree and handed straight to `rm` or `info` — `rm <vm> "#7"` — where a name is
+    # ambiguous and a path is something you would have to assemble by hand.
+    id_w = max((len(f"#{snap.snapshot_id}") for snap in snapshots), default=2)
     for snap, prefix in zip(snapshots, shape, strict=True):
         out.append("  " + prefix, style=theme.LINE)
         room = max(8, width - len(prefix))
         # Padded one wider than the column, so a name of exactly that width still has a
-        # gap after it: `VM Snapshot 8/26/2025, 12:26:52 PM2026-08-20` was one row of this.
+        # gap after it: `VM Snapshot 8/26/2025, 12:26:52 PM#7` was one row of this.
         out.append(f"{snap.name:<{room + 1}}",
                    style=f"bold {theme.INK}" if snap.current else theme.MUTED)
+        out.append(f"{'#' + str(snap.snapshot_id):<{id_w + 2}}", style=theme.MOREF)
         out.append(f"{snap.created:%Y-%m-%d %H:%M}  " if snap.created else " " * 18,
                    style=theme.MUTED)
         out.append(f"{snap.age_days:>4}d  ", style=_age_style(snap.age_days))
