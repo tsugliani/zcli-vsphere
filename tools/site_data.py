@@ -1727,7 +1727,9 @@ TOPICS: tuple[Page, ...] = (
                 no <code>-e</code> names another. Several can be registered; every command
                 takes <code>-e</code> to pick one and <code>--all-envs</code> to ask all of
                 them at once.""",
+                tui="env_manager",
                 cli="env-list",
+                keys="Ctrl+E",
                 command="zcli-vsphere env list",
             ),
             Case(
