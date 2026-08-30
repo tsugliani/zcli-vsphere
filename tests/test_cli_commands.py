@@ -5095,6 +5095,28 @@ def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     assert is_read_only(["host", "esxcli", "esxi11"])[0] is True
 
 
+def test_the_perf_probe_pass_is_read_only():
+    """`tools/perf_probe.py` runs each command in its pass against the live lab, one process
+    each, so a mutating one would change it. The committed pass is all reads, and the gate
+    refuses one that is not — the same allow-list the capture tool uses."""
+    import sys
+
+    import pytest as _pytest
+
+    sys.path.insert(0, "tools")
+    import perf_probe
+
+    perf_probe._refuse_any_mutation()  # the committed pass passes the gate
+
+    saved = perf_probe.PASS
+    perf_probe.PASS = (*saved, ["vm", "rm", "zbox-01"])
+    try:
+        with _pytest.raises(SystemExit):
+            perf_probe._refuse_any_mutation()
+    finally:
+        perf_probe.PASS = saved
+
+
 def test_the_release_listing_is_a_tree_under_env(monkeypatch):
     """It was `updates` at the top level: a plural in a tree of singular names, and a
     verb-shaped one once it was made singular — a command called `update` that has never

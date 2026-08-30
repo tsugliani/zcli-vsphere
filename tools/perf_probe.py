@@ -82,9 +82,25 @@ def probe_one(env: str, argv: list[str]) -> dict:
     return record
 
 
+def _refuse_any_mutation() -> None:
+    """A probe measures reads, one process per command against the live lab — so a mutating
+    command in the pass would *run* against it. Gated the same way the capture tool gates its
+    shots: an allow-list judgement (`cli_shots.is_read_only`), not a promise the list above
+    stays read-only. A command added tomorrow that changes something stops the pass here."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from cli_shots import is_read_only
+
+    for argv in PASS:
+        read_only, offending = is_read_only(argv)
+        if not read_only:
+            raise SystemExit(f"perf_probe refuses to run a command that is not read-only: "
+                             f"{' '.join(argv)} (offending word: {offending!r})")
+
+
 def run_pass(env: str) -> dict:
     from zcli_vsphere import __version__
 
+    _refuse_any_mutation()
     results = [probe_one(env, argv) for argv in PASS]
     for record in results:
         line = " ".join(record["argv"])

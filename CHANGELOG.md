@@ -80,6 +80,13 @@ if it is stale.
 
 ### Changed
 
+- **The snapshot id is on the VM's own page and in `vm info -s snapshots`, not only in
+  `snapshot tree`.** The detail page and the `-s snapshots` section drew the tree — names,
+  ages, sizes — but not the id `rm` and `revert` take, so reading a snapshot where you look
+  at the VM still meant a second command to find the id. It sits beside each node now, the
+  same bare number in the same identifier colour the tree uses; one shared renderer draws
+  all three, so they cannot drift.
+
 - **`vm snapshot tree` prints each node's id, so a snapshot is one copy-paste from `rm`.**
   The tree drew the names and the shape but not the id that `rm` and `info` actually take,
   so pinning down a node meant knowing an id the tree never showed — or trusting a name that
@@ -241,6 +248,24 @@ if it is stale.
   and its siblings actually live: the header names the host, the path names what you came
   to see. Where the host cannot be read (an account without the privilege) it falls back to
   explaining what a standard vSwitch is and where to find it.
+
+### Testing
+
+- **The snapshot lifecycle tests assert ownership before they destroy, and the esxcli
+  cluster-refusal is behind the mutating gate.** The snapshot create/rm/revert tests built a
+  run-prefixed VM but leaned on that prefix rather than calling `assert_ours` before the
+  removals, which is the guard the rest of the live tier runs immediately before anything
+  destructive; they call it now. And the test that fires a change verb at a whole cluster to
+  prove it is refused — which rests entirely on that refusal holding — is marked `@mutating`,
+  so it runs behind the same gate as the tests that actually write.
+- **Revert's power-state promise is tested for the one case that could disagree.** A snapshot
+  taken of a *running* VM without `--memory` is the case where "comes back running" and
+  "comes back powered off" could part ways; a live test now takes exactly that snapshot and
+  asserts the VM lands where the dry run said it would.
+- **The performance probe refuses a command that is not read-only.** `tools/perf_probe.py`
+  runs its pass against a real lab, one process per command, so a mutating entry would change
+  it; it is gated by the same allow-list the capture tool uses, and the committed pass is
+  checked to pass it.
 
 ## [0.3.13] — 2026-08-29
 

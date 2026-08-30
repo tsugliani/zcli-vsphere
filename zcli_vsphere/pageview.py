@@ -1918,12 +1918,17 @@ def vm_snapshot_rows(info) -> list:
     # (`VM Snapshot 8/26/2025, 12:26:52 PM`), so the commonest snapshot in any vCenter
     # was the one that printed cut.
     name_col = max([35, *(2 * s.depth + len(s.name) + 2 for s in info.snapshots)])
+    # The id, bare and in the identifier colour, the same as `snapshot tree` — this is the
+    # one shown here that `rm` and `revert` take, so reading it off the VM's page is one
+    # copy-paste from acting on it. Bare, not `#7`: `#` opens a shell comment.
+    id_w = max((len(str(s.snapshot_id)) for s in info.snapshots), default=1)
 
     for snapshot in info.snapshots:
         line = Text("  " * snapshot.depth)
         line.append(f"{theme.CURSOR if snapshot.current else ' '} ", style=theme.AMBER)
         line.append(f"{snapshot.name:<{name_col - 2 * snapshot.depth}}",
                     style=theme.INK if snapshot.current else theme.MUTED)
+        line.append(f"{snapshot.snapshot_id:<{id_w + 2}}", style=theme.MOREF)
         when = snapshot.created
         line.append(f"{when:%Y-%m-%d %H:%M}  " if when else " " * 18, style=theme.MUTED)
         line.append(f"{snapshot.age_days:>4}d  ",

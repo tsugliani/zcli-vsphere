@@ -964,8 +964,12 @@ def test_esxcli_reads_every_host_in_a_cluster(monkeypatch, live_session, live_co
     assert all(item["result"]["Product"] == "VMware ESXi" for item in rows)
 
 
+@mutating
 def test_esxcli_refuses_to_change_a_whole_cluster(monkeypatch, live_session, live_config):
-    """A change may name only one host — a cluster-wide write is the split-brain to avoid."""
+    """A change may name only one host — a cluster-wide write is the split-brain to avoid.
+    `@mutating` even though it asserts a refusal: it fires a change verb at a whole cluster
+    and rests entirely on the fan-out guard holding, so if that guard ever regressed this
+    would be the test writing to every host — it belongs behind the mutating gate."""
     cluster = live_config["target"]["cluster"]
     result, _out = cli(monkeypatch, live_session,
                        ["host", "esxcli", cluster, "--", "system", "syslog", "reload"])
@@ -1939,6 +1943,7 @@ def test_snapshots_are_taken_and_removed_by_the_one_you_meant(monkeypatch, live_
     from zcli_vsphere import storage as storage_info
 
     vm = a_vm_of_our_own(live_session, target, "snapvm", megabytes=64)
+    assert_ours(vm.name)  # before any destructive snapshot rm — Guard 2, not just the prefix
 
     def take(name, description=""):
         argv = ["vm", "snapshot", "create", vm.name, name]
@@ -2029,6 +2034,7 @@ def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, li
     from zcli_vsphere import storage as storage_info
 
     vm = a_vm_of_our_own(live_session, target, "snap-revert")
+    assert_ours(vm.name)  # before any destructive snapshot rm — Guard 2, not just the prefix
 
     def take(name):
         result, out = cli(monkeypatch, live_session,
@@ -2084,6 +2090,46 @@ def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, li
                       ["vm", "snapshot", "rm", vm.name, "/base", "--children", "-y"])
     assert result.exit_code == OK, out[-500:]
     assert not storage_info.snapshot_nodes(vm), "the whole tree should be gone"
+
+
+@mutating
+def test_a_disk_only_snapshot_of_a_running_vm_reverts_to_the_state_it_promises(
+        monkeypatch, live_session, target):
+    """`revert` tells you a snapshot 'comes back running, memory restored' or 'powered off',
+    read from `Snapshot.has_memory` — the power state the snapshot recorded. The one case
+    that could put the promise and the outcome out of step is a *disk-only* snapshot taken
+    while the VM runs, which the other revert tests avoid by keeping the VM off throughout.
+    This pins the contract directly: wherever the dry run says the VM will land, that is
+    where the revert puts it."""
+    from zcli_vsphere import storage as storage_info
+
+    vm = a_vm_of_our_own(live_session, target, "snap-live")
+    assert_ours(vm.name)
+
+    result, out = cli(monkeypatch, live_session, ["vm", "on", vm.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert _settles(vm, "poweredOn"), vm.runtime.powerState
+
+    # Snapshot the running VM *without* --memory: disk only, taken live — the untested case.
+    result, out = cli(monkeypatch, live_session, ["vm", "snapshot", "create", vm.name, "live-disk"])
+    assert result.exit_code == OK, out[-400:]
+    _path, sid, _node = storage_info.find_snapshot(vm, "live-disk")
+
+    # What reverting to it promises — running with memory restored, or powered off.
+    plan = payload(monkeypatch, live_session,
+                   ["--dry-run", "vm", "snapshot", "revert", vm.name, str(sid), "-y"])
+    promised = "poweredOn" if plan["resumes_running"] else "poweredOff"
+
+    # Move the live state, then revert and check it lands where the plan said it would.
+    result, out = cli(monkeypatch, live_session, ["vm", "off", vm.name, "-y"])
+    assert result.exit_code == OK, out[-400:]
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "revert", vm.name, str(sid), "--confirm", "live-disk"])
+    assert result.exit_code == OK, out[-400:]
+
+    assert _settles(vm, promised), (
+        f"the revert promised {promised} but the VM is {vm.runtime.powerState}")
+    cli(monkeypatch, live_session, ["vm", "snapshot", "rm", vm.name, str(sid), "-y"])
 
 
 @mutating

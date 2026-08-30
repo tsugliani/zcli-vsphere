@@ -5522,11 +5522,36 @@ def test_a_snapshot_is_shown_and_never_offered():
 
     shown = inspect.getsource(pageview.vm_snapshot_rows)
     assert "snapshot.age_days" in shown and "with memory" in shown
+    # The id `rm`/`revert` take is on the page too, so it is read where it is acted on.
+    assert "snapshot.snapshot_id" in shown
 
     every_action = " ".join(a.label.lower() for group in actions.ACTIONS.values()
                             for a in group)
     for forbidden in ("snapshot", "revert", "consolidate"):
         assert forbidden not in every_action, f"{forbidden} must not be an action"
+
+
+def test_the_snapshot_section_shows_the_id_beside_each_node():
+    """The id `rm` and `revert` take is drawn on the VM's own page now — the same bare number
+    the CLI tree prints — so reading it off the detail page is one copy-paste from acting."""
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import pageview
+    from zcli_vsphere.storage import Snapshot
+
+    now = datetime.now(UTC)
+    snaps = [Snapshot(name="base", created=now - timedelta(days=3), state="poweredOff",
+                      snapshot_id=1, depth=0, path="/base"),
+             Snapshot(name="work", created=now - timedelta(days=1), state="poweredOn",
+                      current=True, snapshot_id=2, depth=1, path="/base/work")]
+    rows = pageview.vm_snapshot_rows(N(snapshots=snaps, snapshot_bytes=0))
+    lines = {t.plain.split(name, 1)[1]: name
+             for _k, t, _ in rows if hasattr(t, "plain")
+             for name in ("base", "work") if name in t.plain}
+    after_base = next(rest for rest, name in lines.items() if name == "base")
+    after_work = next(rest for rest, name in lines.items() if name == "work")
+    assert "1" in after_base and "2" in after_work
 
 
 def test_a_connected_cd_device_is_flagged_loudly():
