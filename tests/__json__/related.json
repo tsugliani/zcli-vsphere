@@ -7,28 +7,28 @@
   },
   "related": [
     {
-      "moref": "host-27",
-      "name": "esxi13.zcli-qa.zpod.io",
-      "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi13.zcli-qa.zpod.io",
-      "type": "h"
-    },
-    {
       "moref": "domain-c9",
       "name": "mgmt-domain-cl01",
       "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01",
       "type": "cl"
     },
     {
-      "moref": "dvportgroup-23",
-      "name": "mgmt-domain-cl01-vds01-pg-vm-mgmt",
-      "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vm-mgmt",
-      "type": "pg"
+      "moref": "host-27",
+      "name": "esxi13.zcli-qa.zpod.io",
+      "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi13.zcli-qa.zpod.io",
+      "type": "h"
     },
     {
       "moref": "datastore-16",
       "name": "mgmt-domain-cl01-ds-vsan01",
       "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
       "type": "ds"
+    },
+    {
+      "moref": "dvportgroup-23",
+      "name": "mgmt-domain-cl01-vds01-pg-vm-mgmt",
+      "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vm-mgmt",
+      "type": "pg"
     },
     {
       "moref": "resgroup-10",

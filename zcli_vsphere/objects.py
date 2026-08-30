@@ -1557,7 +1557,13 @@ def tag_for_vim(name: str) -> str:
 
 # Fixed group order for the Ctrl+K palette. Relevance-ordered groups would move under
 # the operator's fingers between keystrokes; a stable order preserves muscle memory.
-PALETTE_ORDER = ("vm", "h", "cl", "va", "pg", "ds", "tpl")
+#
+# From the infrastructure down to the workload: the containers first (clusters, hosts), then
+# what they provide (storage, networks), then the application grouping (vApps), and the VMs
+# last — a VM-heavy estate would otherwise flood the top of the pane and push the handful of
+# clusters and hosts an operator is usually searching for off the first screen. Templates
+# sit with the VMs they are images of, just above them.
+PALETTE_ORDER = ("cl", "h", "ds", "pg", "va", "tpl", "vm")
 
 HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
     # `vc` is the root of every lens: a datacenter is not the top of anything, it is a

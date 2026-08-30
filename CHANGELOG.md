@@ -59,6 +59,14 @@ if it is stale.
 
 ### Changed
 
+- **The Ctrl+K palette lists Virtual Machines last, not first.** The order runs from the
+  infrastructure down to the workload — clusters, hosts, datastores, networks, vApps,
+  templates, then VMs — because a VM-heavy estate put a wall of virtual machines at the top
+  of the pane and pushed the handful of clusters and hosts an operator is usually reaching
+  for off the first screen. The same order is shared with the Advanced Search grouping and
+  the related-objects list, so all three read the same way; one consequence is that a VM's
+  first related object is now the cluster it sits in rather than the host it runs on.
+
 - **Standard vSwitches moved out of the Hosts & Clusters lens and under their host in the
   Networks lens.** A host in the explorer's Hosts & Clusters lens was expandable, and what
   it opened onto was its standard vSwitches — which read as though a switch were something a

@@ -3574,7 +3574,7 @@ def test_palette_says_what_is_hidden_and_how_to_see_it():
     """
     import asyncio
 
-    from textual.widgets import Static
+    from textual.widgets import Input, Static
 
     from tests.pilot import open_screen, running
     from zcli_vsphere.tui.app import PaletteScreen
@@ -3582,6 +3582,13 @@ def test_palette_says_what_is_hidden_and_how_to_see_it():
     async def drawn() -> list[str]:
         async with running(size=(100, 30)) as (app, pilot):
             screen = await open_screen(app, pilot, PaletteScreen())
+            # The hint sits on the header of the group the cursor is *in*. The cursor opens
+            # on the first group, which — with the VMs last in the order — need not be a
+            # capped one, so land it on a row of the first group that is.
+            first_capped = next(index for index, tag in enumerate(screen._tags)
+                                if screen._hidden.get(tag))
+            screen.cursor = first_capped
+            screen._repaint(screen.query_one(Input).value, keep_cursor=True)
             results = screen.query_one("#results", Static).render()
             return getattr(results, "plain", str(results)).splitlines()
 
@@ -3596,11 +3603,12 @@ def test_palette_says_what_is_hidden_and_how_to_see_it():
         assert line.index("▸") > line.index("hidden") - 12, (
             f"the marker belongs beside the count, not in the cursor column: {line}")
 
-    # And the key sits beside the count on the first capped group, in the bracketed form
-    # used everywhere else — a number with no way to act on it is not an affordance.
-    assert "[^O to expand]" in capped[0], capped[0]
-    assert sum("^O" in line for line in capped) == 1, (
-        "the same key on every group is the same key three times on one screen")
+    # And the key sits beside the count on the one group the cursor is in, in the bracketed
+    # form used everywhere else — a number with no way to act on it is not an affordance,
+    # and the same key on every group is the same key three times on one screen.
+    hinted = [line for line in capped if "^O" in line]
+    assert len(hinted) == 1, f"the key belongs on exactly the cursor's group: {hinted}"
+    assert "[^O to expand]" in hinted[0], hinted[0]
 
 
 def test_palette_does_not_research_on_every_arrow_press():
@@ -3713,7 +3721,9 @@ def test_palette_groups_open_on_a_click_too():
             await pilot.press("ctrl+k")
             await pilot.pause()
             screen = app.screen
-            tag = screen._tags[0]
+            # A group with rows actually hidden — the first group is not always capped now
+            # that the VMs, the big group, sit last in the order.
+            tag = next(t for t in screen._tags if screen._hidden.get(t))
             lines = sorted(ln for ln, t in screen._group_at.items() if t == tag)
             # The header is the first line of the group; the "+N more" line is the last.
             line = lines[0] if which == "header" else lines[-1]
@@ -3881,10 +3891,11 @@ def test_navigation_chains_from_one_object_to_the_next():
 
     visited = asyncio.run(check())
     assert len(visited) == 3, f"three hops, got {visited}"
-    # vApp to a member VM, that VM to the host running it. The third hop is allowed to come
-    # back — from a host its VMs are genuinely related, including the one just left — so the
-    # assertion is on the route, not on never repeating.
-    assert [tag for tag, _moref in visited][:2] == ["vm", "h"], visited
+    # vApp to a member VM, that VM to the cluster it sits in — clusters lead the related
+    # order now, so they are the first hop from a VM — and on toward a host. The third hop
+    # is allowed to come back (a host's VMs are genuinely related, the one just left
+    # included), so the assertion is on the route, not on never repeating.
+    assert [tag for tag, _moref in visited][:2] == ["vm", "cl"], visited
 
 
 def test_related_is_reachable_from_the_cli_too():
