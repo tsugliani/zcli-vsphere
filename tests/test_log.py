@@ -157,6 +157,28 @@ def test_both_sinks_are_redacted(tmp_path, monkeypatch):
         assert "***" in text
 
 
+def test_a_password_given_as_a_flag_is_redacted_space_form_included():
+    """The command line is logged verbatim as the first record of every run, so a password
+    passed as a flag has to be scrubbed there. The `key=value` patterns caught `--password=x`
+    but not the space form `--password x` an operator actually types, nor esxcli's `-p x` in a
+    passthrough — the gap this closes. `--password-stdin`, and an unrelated `-p`-shaped token,
+    stay intact."""
+    from zcli_vsphere.log import redact
+
+    for line in ("env add vc --user admin --password S3cret!",
+                 "env add vc --password=S3cret!",
+                 "host esxcli esxi11 -- system account add -i svc -p S3cret!",
+                 "host esxcli esxi11 -- system account add -p=S3cret!"):
+        assert "S3cret!" not in redact(line), line
+        assert "***" in redact(line), line
+
+    # No value follows `--password-stdin`, and a hostname that merely contains `-p` is not a
+    # flag — neither should be touched.
+    assert redact("env add vc --password-stdin --user admin") == \
+        "env add vc --password-stdin --user admin"
+    assert redact("ssh to esxi-p1 with --dry-run") == "ssh to esxi-p1 with --dry-run"
+
+
 def test_config_path_prints_the_log_location(tmp_path, monkeypatch, capsys):
     """The one path a bug report needs, and the one this command used to omit — also the
     only one that differs per platform, which is why nobody can be expected to know it."""

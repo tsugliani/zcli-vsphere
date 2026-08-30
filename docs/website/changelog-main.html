@@ -1215,6 +1215,15 @@ thing; add <code>-y</code> to the command that writes.</li>
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong>A password passed as a flag is redacted from the log, space form included.</strong> The command
+line is logged verbatim as the first record of every run, and the redaction — written for
+<code>key=value</code> protocol dumps — caught <code>--password=secret</code> but not <code>--password secret</code>, the
+form an operator actually types, nor esxcli's own <code>-p secret</code> in a passthrough. Those went
+to the always-on log in clear, in the one file the tool tells people is safe to paste. The
+flag forms are now scrubbed too; <code>--password-stdin</code>, which carries no value, and a token
+that merely contains <code>-p</code> are left intact.</p>
+</li>
+<li>
 <p><strong><code>host esxcli --dry-run</code> over a cluster refuses a change instead of printing a plan for
 it.</strong> A change verb may name only one host, and the real command refuses a cluster with
 exit 2 — but the dry run returned its plan <em>before</em> that refusal, so <code>--dry-run host esxcli &lt;cluster&gt; -- system syslog reload</code> printed a tidy plan and exited 0 for an operation the

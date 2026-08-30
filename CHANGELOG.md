@@ -158,6 +158,14 @@ if it is stale.
 
 ### Fixed
 
+- **A password passed as a flag is redacted from the log, space form included.** The command
+  line is logged verbatim as the first record of every run, and the redaction — written for
+  `key=value` protocol dumps — caught `--password=secret` but not `--password secret`, the
+  form an operator actually types, nor esxcli's own `-p secret` in a passthrough. Those went
+  to the always-on log in clear, in the one file the tool tells people is safe to paste. The
+  flag forms are now scrubbed too; `--password-stdin`, which carries no value, and a token
+  that merely contains `-p` are left intact.
+
 - **`host esxcli --dry-run` over a cluster refuses a change instead of printing a plan for
   it.** A change verb may name only one host, and the real command refuses a cluster with
   exit 2 — but the dry run returned its plan *before* that refusal, so `--dry-run host esxcli

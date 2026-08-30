@@ -24,6 +24,14 @@ _SECRETS: set[str] = set()
 _PATTERNS = [
     re.compile(r"(?i)(password\s*[=:]\s*)(\S+)"),
     re.compile(r"(?i)(pwd\s*[=:]\s*)(\S+)"),
+    # The CLI flag forms, where the value follows a *space* rather than an `=` and so the
+    # patterns above — written for `key=value` protocol dumps — miss it. The command line is
+    # logged verbatim as the first record of every run, so `env add … --password s3cret` and
+    # esxcli's own `-p s3cret` in a passthrough would otherwise sit in a file people paste.
+    # `--password-stdin` takes no value and is left alone: nothing follows `password` but `-`.
+    re.compile(r"(?i)(--password\s+)(\S+)"),
+    re.compile(r"(?i)(--pwd\s+)(\S+)"),
+    re.compile(r"(?i)(?<![\w-])(-p[=\s])(\S+)"),
     re.compile(r"(?i)(ticket\s*[=:]\s*)(\S+)"),
     re.compile(r"(?i)(vmware-api-session-id\s*[=:]\s*)(\S+)"),
     re.compile(r"(?i)(<password>)(.*?)(</password>)"),
