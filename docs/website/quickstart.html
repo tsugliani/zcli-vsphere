@@ -585,6 +585,51 @@
       
     </article>
     
+        <section class="ref" id="docker">
+          <h3>Or run it in a container</h3>
+          <p class="eyebrow">Docker, with your configuration mounted — one alias and it feels installed</p>
+          <div class="prose">
+            <p>The repository ships a <code>Dockerfile</code>: a small (~93&nbsp;MB, Alpine,
+            non-root) image whose entrypoint is the CLI, so <code>docker run zcli-vsphere ls /</code>
+            passes the command straight through. The one thing to mount is your
+            <strong>configuration directory</strong> — the image points
+            <code>ZCLI_VSPHERE_CONFIG_DIR</code> at <code>/config</code>, so a bind mount there
+            brings every vCenter you have registered with it: the encrypted store and its key
+            sit side by side in that directory.</p>
+            <p>Where is that directory? Ask the tool — <code>zcli-vsphere config path</code>
+            prints every location and marks which exist. It is not always the platform
+            default: <code>XDG_CONFIG_HOME</code> moves it, on macOS too, which is why the
+            config often lives under <code>~/.config/zcli-vsphere</code>.</p>
+          </div>
+          <pre class="term">$ docker build -t zcli-vsphere .
+
+# find your config dir, then mount the folder that holds config.enc
+$ zcli-vsphere config path
+$ CFG="${ZCLI_VSPHERE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/zcli-vsphere}"
+
+$ docker run --rm -it -v "$CFG:/config" zcli-vsphere ls /
+$ docker run --rm -it -v "$CFG:/config" zcli-vsphere tui</pre>
+          <div class="prose">
+            <p><strong>One alias, and it feels installed.</strong> The <strong>log</strong> is
+            a separate directory — written inside the container by default, so it is gone with
+            <code>--rm</code>. Point <code>ZCLI_VSPHERE_STATE_DIR</code> at the same mount and
+            config and log both persist to the one folder you control:</p>
+          </div>
+          <pre class="term">$ alias zcli='docker run --rm -it \
+    -e ZCLI_VSPHERE_STATE_DIR=/config \
+    -v "$HOME/.config/zcli-vsphere:/config" zcli-vsphere'
+
+$ zcli vm list
+$ zcli tui</pre>
+          <div class="prose">
+            <p>Colours work out of the box — the image declares
+            <code>COLORTERM=truecolor</code>, so the theme renders in full rather than the
+            sixteen a bare container would quantise it to. Mount <code>:ro</code> to browse
+            without letting the container write; drop it so <code>env add</code> persists
+            back. The container needs network reach to your vCenter — the default bridge
+            usually has it.</p>
+          </div>
+        </section>
         <section class="ref" id="next">
           <h3>Where to go next</h3>
           <p class="eyebrow">Three ways in, depending on what you came for</p>
