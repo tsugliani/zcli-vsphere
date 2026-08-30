@@ -274,11 +274,9 @@ def _snapshot_tree_text(snapshots: list) -> Text:
         out.append("  " + prefix, style=theme.LINE)
         room = max(8, width - len(prefix))
         # Padded one wider than the column, so a name of exactly that width still has a
-        # gap after it: `VM Snapshot 8/26/2025, 12:26:52 PM← current` was one row of this,
-        # and it is the third time this fault has been written in this codebase.
+        # gap after it: `VM Snapshot 8/26/2025, 12:26:52 PM2026-08-20` was one row of this.
         out.append(f"{snap.name:<{room + 1}}",
                    style=f"bold {theme.INK}" if snap.current else theme.MUTED)
-        out.append("← current  " if snap.current else "           ", style=theme.AMBER)
         out.append(f"{snap.created:%Y-%m-%d %H:%M}  " if snap.created else " " * 18,
                    style=theme.MUTED)
         out.append(f"{snap.age_days:>4}d  ", style=_age_style(snap.age_days))
@@ -287,6 +285,13 @@ def _snapshot_tree_text(snapshots: list) -> Text:
         out.append("with memory" if snap.has_memory else "disk only", style=theme.MUTED)
         if snap.quiesced:
             out.append("  quiesced", style=theme.MUTED)
+        # The current marker rides at the *end* of the row, not in a column of its own: `←`
+        # is an ambiguous-width character, two cells in some terminals and one in others, so
+        # a column that padded the other rows with spaces to match it lined up in the SVG
+        # and drifted by a cell in a real terminal. At the end, nothing after it has to line
+        # up, and the current node is already the one drawn in bold.
+        if snap.current:
+            out.append("  ← current", style=theme.AMBER)
         out.append("\n")
         if snap.description:
             out.append("  " + prefix.replace("└─ ", "   ").replace("├─ ", "│  "),
