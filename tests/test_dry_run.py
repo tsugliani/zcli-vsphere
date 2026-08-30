@@ -36,6 +36,11 @@ PLANS: dict[str, list[str]] = {
     "vm disk grow":     ["vm", "disk", "grow", "zbox-35", "--size", "200G"],
     "vm keys":          ["vm", "keys", "zbox-35", "root", "@enter"],
     "vm hw iso":        ["vm", "hw", "iso", "zbox-35", "--iso", "NFS-05:/ISOS/zcli-demo.iso"],
+    # zbox-03 is the fixture VM with a snapshot tree, so the dry runs resolve a real node
+    # and print the plan without dispatching — where they used to refuse at `find_snapshot`
+    # for want of any snapshot at all. The live tier still exercises the acting path.
+    "vm snapshot rm":     ["vm", "snapshot", "rm", "zbox-03", "3"],
+    "vm snapshot revert": ["vm", "snapshot", "revert", "zbox-03", "1"],
     "vm export":        ["vm", "export", "zbox-42", "-o", "zbox-42.ova"],
     # The one that made this sweep earn its keep in reverse: the command never read the
     # flag, so `--dry-run vm move` resolved its targets, waited on the task and reported
@@ -86,14 +91,6 @@ COVERED_ELSEWHERE: dict[str, str] = {
     # Deletes a data set through the REST API, which the fixture refuses on purpose (see
     # `_RefusedRest`). tests/test_datasets.py runs it against a stub that answers.
     "vm guest delete": "REST-only; the dry run is asserted in tests/test_datasets.py",
-    # Nothing in the recorded estate carries a snapshot, so the command refuses at
-    # `find_snapshot` before it reaches the flag — which is the right order. The live tier
-    # asserts the plan against a VM it builds a five-node tree on.
-    "vm snapshot rm": "the fixture has no snapshots; the plan is asserted live",
-    # Same as `rm`: nothing in the recorded estate carries a snapshot, so revert refuses at
-    # `find_snapshot` before the flag. The live tier reverts a VM it builds and checks where
-    # `current` lands — see test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names.
-    "vm snapshot revert": "the fixture has no snapshots; the plan is asserted live",
     # Both resolve placement — a pool, a host, a folder — on the *target* vCenter and then
     # read the OVF descriptor from the catalogued URL. The recorded estate has neither, so
     # these are the two dry runs the live tier owns; see tests/test_live_cli.py.

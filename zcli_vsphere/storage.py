@@ -33,6 +33,16 @@ log = mod("storage")
 GB = 1024**3
 
 
+def _now():
+    """The current time, as a seam a recording can freeze. A snapshot's `age_days` is the
+    one payload field measured from now rather than stored, so `tools/json_shots.py` patches
+    this to the fixture's fixed clock, and the recorded number stays put instead of gaining
+    one a night."""
+    import datetime as dt
+
+    return dt.datetime.now(dt.UTC)
+
+
 @dataclass
 class Mount:
     """One guest filesystem, as VMware Tools sees it."""
@@ -244,11 +254,9 @@ class Snapshot:
 
     @property
     def age_days(self) -> int:
-        import datetime as dt
-
         if self.created is None:
             return 0
-        return (dt.datetime.now(dt.UTC) - self.created).days
+        return (_now() - self.created).days
 
     @property
     def has_memory(self) -> bool:

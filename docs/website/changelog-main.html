@@ -1140,6 +1140,17 @@ argument — though <code>#2</code> is still accepted if you quote it. A unique 
 the id is the answer where it does not.</p>
 </li>
 <li>
+<p><strong><code>vm snapshot info</code> shows the whole tree with ids, and its <code>--json</code> carries <code>id</code>, <code>path</code>
+and <code>parent_id</code>.</strong> The page was a single node's facts; it now draws the same tree <code>tree</code>
+does, marks where the node sits in it, and names the parent by id — so the reads all speak
+the same identifier. The three new <code>--json</code> keys are now under the recorded contract: the
+demo fixture carries one snapshot tree (on <code>zbox-03</code>), and <code>tools/json_shots.py</code> freezes
+the clock to the fixture's own <code>_NOW</code> while capturing so <code>age_days</code>, the one field measured
+from now, records a fixed number instead of gaining one a night. <code>snapshot list</code>, <code>tree</code>
+and <code>info</code> are recorded in <code>tests/__json__</code>, and the <code>rm</code>/<code>revert</code> dry-run plans, which
+had no fixture to run against, now sweep against that tree.</p>
+</li>
+<li>
 <p><strong>The flat Networks view nests a standard portgroup under every host it is on.</strong> A
 standard portgroup listed flat, with only vCenter's aggregate host count to say where it
 was — a <code>vSwitch0</code> that exists once on each of three hosts read as a single row saying

@@ -249,6 +249,33 @@
   "collect_for_objs": 0,
   "prefetch": 0
  },
+ "snapshot-info": {
+  "cached": {
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "snapshot-list": {
+  "cached": {
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 1,
+  "collect_for_objs": 20,
+  "prefetch": 0
+ },
+ "snapshot-tree": {
+  "cached": {
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
  "vapp-info": {
   "cached": {
    "va": 1,

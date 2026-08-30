@@ -1,0 +1,17 @@
+{
+  "age_days": 9,
+  "children": [],
+  "created": "2026-07-19T11:06:25+00:00",
+  "current": true,
+  "depth": 2,
+  "description": "after the 9.1 upgrade",
+  "id": 3,
+  "name": "after upgrade",
+  "parent": "before upgrade",
+  "parent_id": 2,
+  "path": "/base install/before upgrade/after upgrade",
+  "quiesced": false,
+  "size_bytes": null,
+  "vm": "zbox-03",
+  "with_memory": false
+}

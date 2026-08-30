@@ -1,0 +1,48 @@
+[
+  {
+    "current": "after upgrade",
+    "depth": 3,
+    "moref": "vm-46",
+    "oldest_days": 31,
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-03",
+    "snapshots": 3,
+    "total_bytes": null,
+    "tree": [
+      {
+        "age_days": 31,
+        "created": "2026-06-27T11:06:25+00:00",
+        "current": false,
+        "depth": 0,
+        "description": null,
+        "name": "base install",
+        "quiesced": false,
+        "size_bytes": null,
+        "with_memory": false
+      },
+      {
+        "age_days": 12,
+        "created": "2026-07-16T11:06:25+00:00",
+        "current": false,
+        "depth": 1,
+        "description": null,
+        "name": "before upgrade",
+        "quiesced": false,
+        "size_bytes": null,
+        "with_memory": true
+      },
+      {
+        "age_days": 9,
+        "created": "2026-07-19T11:06:25+00:00",
+        "current": true,
+        "depth": 2,
+        "description": "after the 9.1 upgrade",
+        "name": "after upgrade",
+        "quiesced": false,
+        "size_bytes": null,
+        "with_memory": false
+      }
+    ],
+    "vm": "zbox-03",
+    "with_memory": 1
+  }
+]

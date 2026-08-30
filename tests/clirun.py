@@ -26,7 +26,7 @@ CRASHED = 5
 # reader has to *assume* was only a plan.
 PROMISE = ("would", "already", "nothing sent", "nothing was changed",
            "nothing was transferred", "nothing was written", "nothing was created",
-           "nothing was deleted")
+           "nothing was deleted", "nothing was removed", "nothing was reverted")
 
 
 def promises_nothing_happened(text: str) -> bool:

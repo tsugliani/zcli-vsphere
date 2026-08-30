@@ -14,7 +14,7 @@ import contextlib
 import itertools
 import json
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from pyVmomi import vim
@@ -54,7 +54,7 @@ class _ManagedVM:
                  committed: int = 0, uncommitted: int = 0,
                  cpu_mhz: int = 0, max_cpu_mhz: int = 0, active_mb: int = 0,
                  consumed_mb: int = 0, uptime_s: int = 0,
-                 name: str = "", parent=None, pool=None):
+                 name: str = "", parent=None, pool=None, snapshot=None):
         self._moId = moid
         # Identity and placement, which the *acting* commands read off the object before
         # they decide anything: `vm export` names the file after `.name`, and `vm clone`
@@ -85,10 +85,10 @@ class _ManagedVM:
         )
         self.runtime = vim.vm.RuntimeInfo(powerState=power)
         self.guest = guest
-        # No snapshot tree: the fixture has never carried one, and a page that says
-        # "no snapshots" is telling the truth about this fixture rather than hiding a
-        # section. Snapshots are read through `storage.py`, which wants a second stand-in.
-        self.snapshot = None
+        # A snapshot tree only where a fixture VM is handed one — most carry none, and a
+        # page that says "no snapshots" is telling the truth about those. `storage.py` reads
+        # it here; `_snapshot_tree` builds the stand-in, its times frozen to `_NOW`.
+        self.snapshot = snapshot
 
 
 class _ManagedVApp:
@@ -1016,6 +1016,10 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
             # Deterministic, and different per VM: a column of identical uptimes reads as
             # a fixture, and uptime is one of the two figures an operator checks first.
             uptime_s=(sum(ord(c) for c in guest["name"]) % 900) * 3600,
+            # One VM carries a snapshot tree so the read commands have something to read;
+            # zbox-03 rather than zbox-35, which the detail captures and `vm info` use, so
+            # those stay a VM with no snapshots.
+            snapshot=_snapshot_tree() if guest["name"] == "zbox-03" else None,
         )
 
     # A template is what a deploy reads its OVF properties from, so it carries them and a
@@ -1093,6 +1097,37 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     return rows
 
 
+# One fixed clock for every timestamp in the fixture: a screenshot taken twice has to be
+# the same screenshot.
+_NOW = datetime(2026, 7, 28, 11, 6, 25)
+
+
+def _snapshot_tree():
+    """A small, deterministic snapshot tree for one fixture VM, times frozen to `_NOW`.
+
+    A base, a branch off it taken with memory, and the branch tip current — enough for the
+    reads to exercise every field: an id, a path more than one deep, a parent, a child, the
+    current marker, and a with-memory node. The `snapshot` on each node is a bare reference,
+    only ever compared against `currentSnapshot`, which is what `storage._walk_tree` does.
+    """
+    def node(name, sid, days, ref, kids, *, memory=False, desc=""):
+        return _Duck({
+            # Aware UTC, as vSphere hands a snapshot's createTime over — `age_days`
+            # subtracts it from an aware `now()`, and a naive one cannot be subtracted.
+            "name": name, "id": sid,
+            "createTime": (_NOW - timedelta(days=days)).replace(tzinfo=UTC),
+            "state": "poweredOn" if memory else "poweredOff",
+            "description": desc, "quiesced": False, "snapshot": ref,
+            "childSnapshotList": kids,
+        })
+
+    base, before, after = _Ref("snapshot-1"), _Ref("snapshot-2"), _Ref("snapshot-3")
+    tip = node("after upgrade", 3, 9, after, [], desc="after the 9.1 upgrade")
+    branch = node("before upgrade", 2, 12, before, [tip], memory=True)
+    root = node("base install", 1, 31, base, [branch])
+    return _Duck({"currentSnapshot": after, "rootSnapshotList": [root]})
+
+
 ROWS, ESTATE = load_estate(PRIMARY)
 ROWS = _wire(ROWS)
 DC, CLUSTER = ROWS["dc"][0]["name"], ROWS["cl"][0]["name"]
@@ -1125,10 +1160,6 @@ class _About:
 # `administrator@cloud.zpod.io` on a vCenter reached as `vcsa.zcli-qa.zpod.io` — the same
 # copy-and-paste that made the header name one estate and show another.
 ACCOUNT = ESTATE["user"]
-
-# One fixed clock for every timestamp in the fixture: a screenshot taken twice has to be
-# the same screenshot.
-_NOW = datetime(2026, 7, 28, 11, 6, 25)
 
 ROOT_FOLDER = _Ref("group-d1")
 

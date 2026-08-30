@@ -48,6 +48,12 @@ SHOTS: tuple[tuple[str, list[str]], ...] = (
     ("vm-list", ["vm", "list"]),
     ("vm-info", ["vm", "info", "zbox-35"]),
     ("vm-template-list", ["vm", "template", "list"]),
+    # zbox-03 is the one fixture VM with a snapshot tree — `info` with no name lands on the
+    # current one, whose parent and path exercise the fields the reads added. The clock is
+    # frozen for the capture, so `age_days` records a fixed number.
+    ("snapshot-list", ["vm", "snapshot", "list"]),
+    ("snapshot-tree", ["vm", "snapshot", "tree", "zbox-03"]),
+    ("snapshot-info", ["vm", "snapshot", "info", "zbox-03"]),
     ("host-list", ["host", "list"]),
     ("host-info", ["host", "info", "esxi11.zcli-qa.zpod.io"]),
     ("cluster-list", ["cluster", "list"]),
@@ -78,12 +84,14 @@ SHOTS: tuple[tuple[str, list[str]], ...] = (
 
 def payload(argv: list[str]) -> object:
     """One command's `--json`, run in this process against the recorded estate."""
+    from unittest import mock
+
     import typer
     from typer.testing import CliRunner
 
     from zcli_vsphere import inventory
     from zcli_vsphere.cli import Ctx, main
-    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.demo import _NOW, DemoSession
 
     session = DemoSession()
     saved = Ctx.session
@@ -100,7 +108,13 @@ def payload(argv: list[str]) -> object:
         argv_saved = sys.argv
         sys.argv = ["zcli-vsphere", "--json", *argv]
         buffer = StringIO()
-        with redirect_stdout(buffer):
+        # Freeze the clock to the fixture's own `_NOW` for the capture, so a relative field
+        # records the same number every day rather than drifting one per night — a snapshot's
+        # `age_days` is measured from now. Aware UTC, to match the createTimes it subtracts;
+        # `storage._now` is the one seam that reads it.
+        from datetime import UTC as _UTC
+        frozen = _NOW.replace(tzinfo=_UTC)
+        with mock.patch("zcli_vsphere.storage._now", lambda: frozen), redirect_stdout(buffer):
             result = CliRunner().invoke(wrapper, [])
         text = buffer.getvalue() or result.stdout
     finally:

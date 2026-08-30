@@ -90,6 +90,16 @@ if it is stale.
   argument — though `#2` is still accepted if you quote it. A unique name still works too;
   the id is the answer where it does not.
 
+- **`vm snapshot info` shows the whole tree with ids, and its `--json` carries `id`, `path`
+  and `parent_id`.** The page was a single node's facts; it now draws the same tree `tree`
+  does, marks where the node sits in it, and names the parent by id — so the reads all speak
+  the same identifier. The three new `--json` keys are now under the recorded contract: the
+  demo fixture carries one snapshot tree (on `zbox-03`), and `tools/json_shots.py` freezes
+  the clock to the fixture's own `_NOW` while capturing so `age_days`, the one field measured
+  from now, records a fixed number instead of gaining one a night. `snapshot list`, `tree`
+  and `info` are recorded in `tests/__json__`, and the `rm`/`revert` dry-run plans, which
+  had no fixture to run against, now sweep against that tree.
+
 - **The flat Networks view nests a standard portgroup under every host it is on.** A
   standard portgroup listed flat, with only vCenter's aggregate host count to say where it
   was — a `vSwitch0` that exists once on each of three hosts read as a single row saying
