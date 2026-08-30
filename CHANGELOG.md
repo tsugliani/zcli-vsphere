@@ -59,6 +59,18 @@ if it is stale.
 
 ### Changed
 
+- **Standard vSwitches moved out of the Hosts & Clusters lens and under their host in the
+  Networks lens.** A host in the explorer's Hosts & Clusters lens was expandable, and what
+  it opened onto was its standard vSwitches — which read as though a switch were something a
+  host contains the way a cluster contains hosts. A host is a leaf there now. The per-host
+  switches are a networking concern, so the Networks lens grows the compute path to reach
+  them — cluster, host, then the host's vSwitches and their portgroups — and the three
+  `vSwitch0`s of a three-host cluster read as one under each host rather than as three
+  identical rows under nothing. The flat Networks view stops listing per-host standard
+  switches for the same reason: it groups portgroups under *distributed* switches only, and
+  a standard portgroup lists ungrouped with its switch named in the column. Distributed
+  switches, which are the datacenter's, stay where they were.
+
 - **The agent skill moved to `SKILL.md` at the repository root**, out of
   `.claude/skills/zcli-vsphere/`. A skill whose whole job is to tell an agent how to drive
   the CLI does not belong in one vendor's folder; it now sits beside `AGENTS.md` — that file

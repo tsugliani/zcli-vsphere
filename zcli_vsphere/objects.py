@@ -1567,21 +1567,27 @@ HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
     # VM with no host yet has nowhere else to be, and the alternative is not drawing it.
     # A clone is exactly that for the length of the copy: registered, visible in the
     # inventory, and not yet placed on a host.
-    # A host holds its own standard switches, and only its own: that is what a standard
-    # vSwitch is, and the hosts lens is the only place the per-host copies belong.
+    # A host is a leaf here, not a container: the Hosts & Clusters lens is about compute,
+    # and a host that opens onto its standard vSwitches reads as though a switch were a
+    # thing the host contains the way a cluster contains hosts. The per-host switches are a
+    # networking concern and live in the networks lens, under the host they sit on.
     "hosts": {"vc": ("dc",), "dc": ("cl", "h", "vm"), "cl": ("h", "rp", "va", "vm"),
-              "h": ("vss",), "rp": ("rp", "va", "vm"), "va": ("vm",)},
+              "rp": ("rp", "va", "vm"), "va": ("vm",)},
     "vms": {"vc": ("dc",), "dc": ("f", "vm", "tpl", "va"),
             "f": ("f", "vm", "tpl", "va"), "va": ("vm",)},
     # Folders nest inside folders, in every lens. Leaving that edge out is why a vCenter
     # that organises its storage or networks into folders showed almost nothing.
     "storage": {"vc": ("dc",), "dc": ("f", "pod", "ds"),
                 "f": ("f", "pod", "ds"), "pod": ("ds",)},
-    # Switches are the parent of the portgroups on them — both kinds. A standard vSwitch
-    # has no place in the network folder tree (it is a host's), so it hangs off the
-    # datacenter here, named after the host it is on.
-    "networks": {"vc": ("dc",), "dc": ("f", "vds", "vss", "pg"),
-                 "f": ("f", "vds", "pg"), "vds": ("pg",), "vss": ("pg",)},
+    # Switches are the parent of the portgroups on them — both kinds. Distributed switches
+    # sit at the datacenter, where they belong; standard switches are per-host and hang
+    # under the host they are on — cluster, host, then its vSwitches and their portgroups —
+    # so the three `vSwitch0`s of a three-host cluster read as one each under its own host
+    # rather than as three identical rows under nothing. This is the one lens that reaches
+    # hosts for a networking reason; the Hosts & Clusters lens carries no switches at all.
+    "networks": {"vc": ("dc",), "dc": ("f", "cl", "h", "vds", "pg"),
+                 "cl": ("h",), "f": ("f", "vds", "pg"),
+                 "h": ("vss",), "vds": ("pg",), "vss": ("pg",)},
 }
 
 # The types from the top of the inventory down, for a listing that has one of each rather

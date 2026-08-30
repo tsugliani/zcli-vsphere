@@ -1711,16 +1711,18 @@ def test_vms_hang_off_the_cluster_not_the_host():
 
     Which host it is on right now is a column on the row, not its position in the tree.
 
-    What a host *does* hold is the thing that cannot move off it: a standard vSwitch is
-    one host's own, exists once per host, and has nowhere else to be.
+    A host is a leaf in the Hosts & Clusters lens — that lens is about compute, and a host
+    that opened onto anything read as though it contained it. Its one belonging, the
+    standard vSwitch that exists once per host, is a networking concern: it hangs off the
+    host in the *networks* lens, not here.
     """
     from zcli_vsphere.objects import HIERARCHIES
 
     assert "vm" in HIERARCHIES["hosts"]["cl"]
-    movable = {"vm", "tpl", "va", "rp"}
-    assert not set(HIERARCHIES["hosts"]["h"]) & movable, (
-        "a host holds nothing that DRS or an operator can move off it")
-    assert HIERARCHIES["hosts"]["h"] == ("vss",)
+    # A host is a leaf here: it is not a key in the hosts hierarchy at all.
+    assert "h" not in HIERARCHIES["hosts"]
+    # The per-host standard switch lives in the networks lens, under its host.
+    assert HIERARCHIES["networks"]["h"] == ("vss",)
 
 
 def test_agent_vms_are_recognised_through_the_api():

@@ -336,9 +336,12 @@ VIEW_BAR = (
 # this VM go, and how full is it.
 # The types a view lists beside its own, and what makes them a parent of the rows around
 # them. `ds` groups under a datastore cluster by name — the row carries `_cluster` — and
-# `pg` groups under a switch by reference, because two hosts can run a standard vSwitch of
-# the same name and they are two switches.
-COMPANIONS: dict[str, tuple[str, ...]] = {"ds": ("pod",), "pg": ("vds", "vss")}
+# `pg` groups under a *distributed* switch by reference. Standard switches are deliberately
+# not here: they are per-host, so a three-host cluster running `vSwitch0` drew three
+# identical rows under nothing in this flat view. The per-host switches belong in the
+# Explorer's networks tree, under the host they sit on; here their portgroups list
+# ungrouped, and only distributed switches gather the rows beneath them.
+COMPANIONS: dict[str, tuple[str, ...]] = {"ds": ("pod",), "pg": ("vds",)}
 GROUPED_BY: dict[str, str] = {"ds": "_cluster", "pg": "_switch_ref"}
 
 

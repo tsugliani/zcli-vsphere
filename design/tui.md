@@ -323,7 +323,9 @@ measured from the data; the first three are the same three on every listing of t
 Sorting and filtering happen in the tool, not by drawing everything and hiding rows.
 
 **A list may hold two types, and then it is a tree.** Storage lists datastore clusters with
-the shares in them; Networks lists both kinds of switch with the portgroups on them. The
+the shares in them; Networks lists distributed switches with the portgroups on them —
+standard switches are per-host and would draw once per host under nothing here, so they and
+their portgroups belong in the Explorer's networks lens, under the host they sit on. The
 parent is an ordinary row, drawn through the same columns — one header row — with the type
 marker in the gutter saying which it is, and its children carry `├─` / `└─` in the name
 column, the same stems the explorer and `ls --tree` draw. The pairs are declared in
