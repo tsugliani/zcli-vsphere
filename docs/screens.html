@@ -163,7 +163,7 @@
       records the 258 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 1873 unit &middot; 71 live read-only &middot; 59 live mutating</span>
+      <span><b>tests</b> 1874 unit &middot; 71 live read-only &middot; 59 live mutating</span>
       <span><b>screens</b> 46, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -2875,7 +2875,7 @@
           <dt>Symptom</dt><dd>Four VMs on the provider vCenter carry snapshots. The oldest is 341 days old and its redo log has grown to 131 GB — larger than the 52 GB base disk under it. Another holds 441 GB. Nothing in this tool showed any of them, and the disk figures counted the redo logs as disk usage, so the VM read as having written two and a half times its own allocation.</dd>
           <dt>Cause</dt><dd><code>summary.storage</code> totals the VM. Splitting disks from swap with <code>layoutEx</code> was not enough: a redo log is a disk file, and it is the one file that grows for a reason that has nothing to do with the disk.</dd>
           <dt>Fix</dt><dd><code>layoutEx.disk[].chain</code> is ordered — the first unit is the flat file the VM was created with and every unit above it exists because a snapshot is pinning the one below. The base is disk usage, the rest is snapshot consumption, and the two are separate figures, separate colours and separate terms in the maximum. The tree itself is on the storage page: when each was taken, how old, with memory or without, which one is current, and what each is holding.</dd>
-          <dt>Why this way</dt><dd class="why">Read-only, and deliberately. A snapshot operation on the wrong VM is unrecoverable, so there is no create, revert or delete on either surface and a test fails the build if one appears. Per-snapshot sizes are shown only for a linear chain: a branched tree has more redo logs than the mapping can account for, and a size attributed to the wrong branch is worse than none.</dd>
+          <dt>Why this way</dt><dd class="why">The reading side of snapshots. Creating, removing and reverting are command-line verbs, each guarded by its cost — this pane only reads, because a snapshot operation on the wrong VM is unrecoverable and has no business two keystrokes from a cursor. Per-snapshot sizes are shown only for a linear chain: a branched tree has more redo logs than the mapping can account for, and a size attributed to the wrong branch is worse than none.</dd>
         </dl>
       </article>
 
@@ -4409,7 +4409,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">1873</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">1874</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">71</td><td>a lab named in <code>tests/lab.toml</code></td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">59</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

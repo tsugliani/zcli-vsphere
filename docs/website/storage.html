@@ -555,10 +555,11 @@
 
 
   <span class="m">1 VM carrying 8 snapshots · 8 MB · oldest 9 days</span></pre>
-             <p class="aside">There is no create, revert or delete on either surface, and a
-             test walks the command tree and fails the build if one appears. A snapshot
-             operation on the wrong VM is unrecoverable, and this tool has no business
-             putting one two keystrokes from an operator. Sizes are the redo logs the
+             <p class="aside">This is the reading side; the commands that <em>change</em> a
+             tree — <code>create</code>, <code>rm</code> and <code>revert</code> — live with
+             the VM, each guarded by what it costs, and <code>revert</code> refuses a
+             management appliance outright. What the storage page cares about is the cost:
+             sizes are the redo logs the
              snapshots are pinning — on one real VM, 131 GB on top of a 52 GB base disk. On
              a <em>branched</em> tree they are left blank rather than guessed: the nth redo
              log belongs to the nth snapshot only on a straight chain, and attributing one

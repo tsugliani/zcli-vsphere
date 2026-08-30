@@ -1889,10 +1889,12 @@ def _disk_note(vm) -> str:
 
 
 def vm_snapshot_rows(info) -> list:
-    """The tree, read-only: when each was taken, how old, and what it is holding.
+    """The tree as it is read here: when each was taken, how old, and what it is holding.
 
-    No create, no revert, no delete — on either surface. A snapshot operation on the wrong
-    VM is unrecoverable, and this tool has no business making it two keystrokes away.
+    The reading side, drawn the same on the VM's detail page and in `vm info -s snapshots`.
+    Creating, removing and reverting are command-line verbs (`vm snapshot create/rm/revert`),
+    each guarded by its cost — this pane does not offer them, because a snapshot operation on
+    the wrong VM is unrecoverable and has no business being two keystrokes away.
 
     The page's version of this won: it elides a long snapshot name where the command line
     cut it mid-word, it pads the date column when a snapshot has no date so the ages stay

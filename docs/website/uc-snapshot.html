@@ -18,12 +18,13 @@
         the reason was written at the top of the file: a terminal is unusually good at doing
         exactly what it was told to the object it was told, and a snapshot operation on the
         wrong object is not always recoverable.</p>
-        <p>That reasoning does not apply equally to all three verbs, which is why two of them
-        now exist and the third still does not. <strong>A snapshot taken by mistake costs
-        disk. A snapshot removed by mistake costs the ability to go back. A snapshot
-        <em>reverted</em> by mistake costs everything written since it was taken.</strong> So
-        <code>create</code> is an ordinary command, <code>rm</code> is a guarded one, and
-        there is no <code>revert</code>.</p>
+        <p>That reasoning does not apply equally to all three verbs, which is the order they
+        arrived in and how much more guarded each is than the last. <strong>A snapshot taken
+        by mistake costs disk. A snapshot removed by mistake costs the ability to go back. A
+        snapshot <em>reverted</em> by mistake costs everything written since it was
+        taken.</strong> So <code>create</code> is an ordinary command, <code>rm</code> is
+        guarded, and <code>revert</code> is guarded the hardest of the three — it draws what
+        it would do, warns that there is no undo, and makes you type the name.</p>
     </header>
     
     <article class="case" id="taking" data-surface="cli">
@@ -108,13 +109,16 @@
         with it the whole subtree goes, and every node in it is listed above the
         confirmation, because &quot;delete this snapshot&quot; and &quot;delete these
         six&quot; are not the same sentence.</p>
-        <h3>Why there is no <code>revert</code></h3>
-        <p>Every guard above buys a second chance. Reverting has none to offer: it discards
+        <h3>Why <code>revert</code> is guarded the hardest</h3>
+        <p>Every other guard buys a second chance. Reverting has none to offer: it discards
         everything written since the snapshot was taken, in one call, with no task to cancel
-        and nothing left to restore from. The vSphere client asks for it in a place where
-        you have the VM open and its snapshot tree in front of you, which is not the same as
-        typing a name at a prompt. If it is ever added here it will be because somebody
-        argued for it, not because the set looked incomplete.</p></div></main>
+        and nothing left to restore from. So <code>vm snapshot revert &lt;vm&gt; 7</code>
+        draws the plan first, says whether the VM comes back running or powered off, and
+        makes you type the snapshot&#x27;s name rather than a <code>y</code>;
+        <code>--dry-run</code> shows all of that and changes nothing. And it will not touch a
+        management appliance at all — reverting the vCenter this session runs through, or any
+        Broadcom/VMware appliance, is <a data-page="protected" href="protected.html">refused
+        outright</a>, because that is an outage, not a task.</p></div></main>
 </div>
 <script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
 </body></html>

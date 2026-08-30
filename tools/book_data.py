@@ -2371,8 +2371,9 @@ ISSUES = [
        "separate colours and separate terms in the maximum. The tree itself is on the storage page: "
        "when each was taken, how old, with memory or without, which one is current, and what each is "
        "holding.",
-   why="Read-only, and deliberately. A snapshot operation on the wrong VM is unrecoverable, so there "
-       "is no create, revert or delete on either surface and a test fails the build if one appears. "
+   why="The reading side of snapshots. Creating, removing and reverting are command-line verbs, each "
+       "guarded by its cost — this pane only reads, because a snapshot operation on the wrong VM is "
+       "unrecoverable and has no business two keystrokes from a cursor. "
        "Per-snapshot sizes are shown only for a linear chain: a branched tree has more redo logs than "
        "the mapping can account for, and a size attributed to the wrong branch is worse than none.",
    tag="ux"),

@@ -2157,3 +2157,39 @@ def test_the_design_guide_shows_the_palette_and_the_captures():
     assert len(clips) == len(SAMPLES), clips
     # A CDN font is a request this page cannot make and does not need.
     assert "@font-face" not in page
+
+
+def test_no_current_source_claims_snapshots_cannot_be_written():
+    """`create`, `rm` and `revert` ship — but the doc copy that predated them said they did
+    not exist, scattered across generated sources in varied phrasing, and a keyword sweep
+    missed subsets of it twice. This locks the exact false claims that actually recurred
+    from returning to the *current-state* sources. It is not every possible phrasing — it
+    is the regression guard the two misses earned. CHANGELOG.md and the generated
+    changelog-* pages are excluded on purpose: "there is no create, no revert, no delete"
+    was true at the release that first shipped the read-only view, and history stays honest.
+    """
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sources = [
+        root / "AGENTS.md", root / "README.md", root / "SKILL.md",
+        root / "zcli_vsphere" / "pageview.py",
+        root / "tools" / "site_data.py", root / "tools" / "spec_content.py",
+        root / "tools" / "book_data.py", root / "tools" / "agent_skill.py",
+    ]
+    banned = (
+        "there is no revert",
+        "no create, no revert",
+        "no create, revert or delete",
+        "snapshots are read-only",
+        "snapshot commands are read-only",
+    )
+    offences = []
+    for path in sources:
+        if not path.exists():
+            continue
+        low = path.read_text().lower()
+        offences += [f"{path.name}: {phrase!r}" for phrase in banned if phrase in low]
+    assert not offences, (
+        "a current-state source claims snapshots cannot be created/reverted/deleted, but "
+        f"those commands ship: {offences}. Update the copy, not this list.")
