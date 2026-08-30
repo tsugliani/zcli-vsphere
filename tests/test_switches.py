@@ -454,3 +454,28 @@ def test_both_switch_listings_offer_the_tree_and_the_flat_one_is_unchanged(monke
 
     _result, flat = cli(monkeypatch, ["network", "vds", "list"])
     assert "├─" not in flat and "└─" not in flat
+
+
+def test_portgroup_children_puts_a_standard_portgroup_under_each_host_it_is_on():
+    """The one matcher `network list --tree`, `ls --tree` and the explorer share. A standard
+    switch exists per host, and vSphere folds the per-host copies of a portgroup into one
+    object carrying the hosts it is on; matching on the single `_switch_ref` `objects` picks
+    drew it under only the first host. Matched on name and host, it is under each — and a
+    distributed portgroup is still matched by its switch reference."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import switches
+
+    std = {"name": "lab-isolated", "moref": "pg-1", "_kind": "std", "_switch": "vSwitch-lab",
+           "host": [N(_moId="host-12"), N(_moId="host-26")]}
+    dvpg = {"name": "vm-mgmt", "moref": "pg-2", "_kind": "dvpg", "_switch_ref": "dvs-9",
+            "host": []}
+    rows = [std, dvpg]
+
+    on_12 = {"tag": "vss", "name": "vSwitch-lab", "moref": "vss-h12", "_host_moref": "host-12"}
+    on_27 = {"tag": "vss", "name": "vSwitch-lab", "moref": "vss-h27", "_host_moref": "host-27"}
+    vds = {"tag": "vds", "name": "vds01", "moref": "dvs-9"}
+
+    assert switches.portgroup_children(on_12, rows) == [std], "on the host it is on"
+    assert switches.portgroup_children(on_27, rows) == [], "not on a host it is not on"
+    assert switches.portgroup_children(vds, rows) == [dvpg], "distributed, matched by ref"

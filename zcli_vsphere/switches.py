@@ -351,23 +351,37 @@ def portgroups_of(session, row: dict) -> list[dict]:
     and a tuple of strings would be a second place that decides it differently.
 
     Read from the inventory rather than off the switch: the rows are already collected and
-    an uplink portgroup is already marked. Works for both kinds of switch — a standard one
-    matches on the name it carries, since its switch is one host's.
+    an uplink portgroup is already marked. Works for both kinds of switch — see
+    `portgroup_children` for how a standard one is matched.
     """
     from . import inventory
 
-    moref = row.get("moref", "")
-    name = row.get("name", "")
-    found = []
-    for portgroup in inventory.rows_for(session, "pg"):
-        if row.get("tag") == "vds":
-            if portgroup.get("_switch_ref") != moref:
-                continue
-        elif portgroup.get("_switch") != name or portgroup.get("_kind") != "std":
-            continue
-        found.append(portgroup)
+    found = portgroup_children(row, inventory.rows_for(session, "pg"))
     return sorted(found, key=lambda item: item.get("name", "").lower())
 
 
+def portgroup_children(switch: dict, pg_rows: list[dict]) -> list[dict]:
+    """The portgroups drawn under one switch row — the one matcher every tree shares.
+
+    A distributed portgroup is matched by its `_switch_ref`. A standard one is matched by
+    switch **name and host**: a standard switch exists once per host, vSphere folds the
+    per-host copies of a portgroup into one object carrying the hosts it is on, and
+    `_switch_ref` names only one of them — the first, whichever `objects.first_switch`
+    happened to pick. Matching on that alone drew a portgroup on three hosts under only the
+    first; matching on name-and-host draws it under every host's copy of the switch it is
+    actually on, which is what the host count says and what `network list --tree`, `ls
+    --tree` and the TUI's network lens all need to agree on.
+    """
+    if switch.get("tag") == "vss":
+        host = switch.get("_host_moref")
+        return [pg for pg in pg_rows
+                if pg.get("_kind") == "std"
+                and pg.get("_switch") == switch.get("name")
+                and host in {getattr(h, "_moId", h) for h in (pg.get("host") or [])}]
+    ref = switch.get("moref", "")
+    return [pg for pg in pg_rows if pg.get("_switch_ref") == ref]
+
+
 __all__ = ["VdsDetail", "StandardSwitch", "Uplink", "VSS", "vds_detail", "is_synthetic",
-           "newest_version", "portgroups_of", "rows", "standard_switches", "vswitch_moref"]
+           "newest_version", "portgroup_children", "portgroups_of", "rows",
+           "standard_switches", "vswitch_moref"]

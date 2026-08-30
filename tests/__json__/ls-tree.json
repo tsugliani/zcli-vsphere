@@ -112,6 +112,13 @@
     "type": "vss"
   },
   {
+    "depth": 5,
+    "moref": "network-258",
+    "name": "lab-isolated",
+    "path": "/mgmt-domain-dc01/network/lab-isolated",
+    "type": "pg"
+  },
+  {
     "depth": 3,
     "moref": "host-27",
     "name": "esxi13.zcli-qa.zpod.io",
@@ -124,6 +131,13 @@
     "name": "vSwitch-lab",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi13.zcli-qa.zpod.io/vSwitch-lab",
     "type": "vss"
+  },
+  {
+    "depth": 5,
+    "moref": "network-258",
+    "name": "lab-isolated",
+    "path": "/mgmt-domain-dc01/network/lab-isolated",
+    "type": "pg"
   },
   {
     "depth": 3,

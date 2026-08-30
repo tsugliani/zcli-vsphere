@@ -535,18 +535,20 @@ def _on_switch(session, row: dict | None, already: set[str]) -> list[dict]:
     synthesised under the host that runs it. So `ls` of either switch listed nothing, on a
     switch carrying eight portgroups.
 
-    The same relationship the network tree and the explorer draw, from the same reference:
-    `_switch_ref`, which `enrich_networks` puts on every portgroup row.
+    The same relationship the network tree and the explorer draw, through the one matcher
+    they share — `switches.portgroup_children` — so a standard portgroup on several hosts
+    hangs under each host's copy of the switch here too, not only under the first.
     """
+    from . import switches
+
     if row is None or row.get("tag") not in ("vds", "vss"):
         return []
-    moref = row.get("moref")
     try:
         rows = rows_for(session, "pg")
     except Exception:  # noqa: BLE001 - a listing must survive one type failing
         return []
-    return [item for item in rows
-            if item.get("_switch_ref") == moref and item["moref"] not in already]
+    return [item for item in switches.portgroup_children(row, rows)
+            if item["moref"] not in already]
 
 
 def _held_by(session, row: dict | None, already: set[str]) -> list[dict]:

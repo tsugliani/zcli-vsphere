@@ -495,6 +495,8 @@ def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
     appears under all three `vSwitch-lab` rows, which is what the HOSTS column already counts
     and what the TUI's network lens already draws.
     """
+    from .. import switches as switch_mod
+
     session = state.session()
     switches = [row for parent in parents for row in inventory.rows_for(session, parent)]
     by_moref = {row["moref"]: row for row in switches}
@@ -502,17 +504,9 @@ def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
     ordered: list[tuple[int, dict]] = []
     claimed: set[str] = set()
     for switch in switches:
-        if switch.get("tag") == "vss":
-            # Matched by switch name and host, not the one `_switch_ref` `objects` had to
-            # pick out of the per-host copies — that ref named a single host, which is why a
-            # portgroup on three of them used to appear under only the first.
-            host = switch.get("_host_moref")
-            children = [row for row in rows
-                        if row.get("_kind") == "std"
-                        and row.get("_switch") == switch.get("name")
-                        and host in {getattr(h, "_moId", h) for h in (row.get("host") or [])}]
-        else:
-            children = [row for row in rows if row.get("_switch_ref") == switch["moref"]]
+        # The one matcher every tree shares: a distributed portgroup by ref, a standard one
+        # by name and host — so a portgroup on three hosts hangs under each host's copy.
+        children = switch_mod.portgroup_children(switch, rows)
         if not children and switch["moref"] not in by_moref:
             continue
         ordered.append((0, switch))

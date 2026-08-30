@@ -668,7 +668,7 @@
     </section>
 <section class="gallery">
       <h3>CLI
-        <span class="galcount">4 captures — 1 more moved</span></h3>
+        <span class="galcount">5 captures — 2 more moved</span></h3>
       <div class="galgrid"><figure class="galshot">
         <figcaption><span class="galtag new">new</span>
           <code>protected</code></figcaption>
@@ -1204,13 +1204,16 @@ thing; add <code>-y</code> to the command that writes.</li>
 <h3>Fixed</h3>
 <ul>
 <li>
-<p><strong><code>network list --tree</code> draws a standard portgroup under every host it is on, not just
-the first.</strong> A standard switch exists per host, and vSphere folds the per-host copies of a
-portgroup into one network object; the tree matched that object to a switch by the single
-back-reference <code>objects</code> had picked — one host's — so <code>lab-isolated</code>, present on three
-hosts and counted <code>HOSTS 3</code>, appeared under only <code>esxi11</code>'s <code>vSwitch-lab</code>. It is now
-matched by switch name and host, so it appears under all three, and the placement agrees
-with the count and with the TUI's network lens, which already drew it that way.</p>
+<p><strong>Every tree draws a standard portgroup under every host it is on, not just the first —
+<code>network list --tree</code>, <code>ls --tree</code> and the explorer.</strong> A standard switch exists per host,
+and vSphere folds the per-host copies of a portgroup into one network object; the trees
+matched that object to a switch by the single back-reference <code>objects</code> had picked — one
+host's — so <code>lab-isolated</code>, present on three hosts and counted <code>HOSTS 3</code>, appeared under
+only <code>esxi11</code>'s <code>vSwitch-lab</code>. The three trees now share one matcher
+(<code>switches.portgroup_children</code>), which matches a standard portgroup by switch name and
+host, so it appears under all three and the placement agrees with the count and with the
+TUI's network lens. <code>ls --tree</code> also stops listing a portgroup a second time flat in the
+network folder once it is drawn under its switch.</p>
 </li>
 <li>
 <p><strong>Impacting actions on a management appliance are refused outright — including

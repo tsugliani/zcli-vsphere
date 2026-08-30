@@ -148,13 +148,16 @@ if it is stale.
 
 ### Fixed
 
-- **`network list --tree` draws a standard portgroup under every host it is on, not just
-  the first.** A standard switch exists per host, and vSphere folds the per-host copies of a
-  portgroup into one network object; the tree matched that object to a switch by the single
-  back-reference `objects` had picked — one host's — so `lab-isolated`, present on three
-  hosts and counted `HOSTS 3`, appeared under only `esxi11`'s `vSwitch-lab`. It is now
-  matched by switch name and host, so it appears under all three, and the placement agrees
-  with the count and with the TUI's network lens, which already drew it that way.
+- **Every tree draws a standard portgroup under every host it is on, not just the first —
+  `network list --tree`, `ls --tree` and the explorer.** A standard switch exists per host,
+  and vSphere folds the per-host copies of a portgroup into one network object; the trees
+  matched that object to a switch by the single back-reference `objects` had picked — one
+  host's — so `lab-isolated`, present on three hosts and counted `HOSTS 3`, appeared under
+  only `esxi11`'s `vSwitch-lab`. The three trees now share one matcher
+  (`switches.portgroup_children`), which matches a standard portgroup by switch name and
+  host, so it appears under all three and the placement agrees with the count and with the
+  TUI's network lens. `ls --tree` also stops listing a portgroup a second time flat in the
+  network folder once it is drawn under its switch.
 
 - **Impacting actions on a management appliance are refused outright — including
   `snapshot revert` and `rm`, which had no such guard.** The refusal that already stopped a

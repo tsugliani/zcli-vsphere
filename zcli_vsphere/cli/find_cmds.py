@@ -101,7 +101,7 @@ def _ls_tree(state, session, path: str, depth: int) -> None:
     seen: set[str] = set()
     flat: list[tuple[int, dict]] = []
 
-    def walk(where: str, level: int) -> None:
+    def walk(where: str, level: int, parent_tag: str | None = None) -> None:
         if depth and level >= depth:
             return
         try:
@@ -112,13 +112,18 @@ def _ls_tree(state, session, path: str, depth: int) -> None:
         for row in children:
             # A vApp is in two hierarchies and a pool holds VMs that are also in a folder,
             # so the same object can be reached twice. Drawn once, under whichever parent
-            # got there first.
-            if row["moref"] in seen:
+            # got there first. A standard portgroup is the exception, and only under a
+            # switch: one network object genuinely lives on several hosts' vSwitches and
+            # belongs under each, so a portgroup reached through a switch is drawn every
+            # time — while its single appearance in the network folder is still deduped, so
+            # it is not also listed there. (This is what once drew it under only host one.)
+            under_switch = row["tag"] == "pg" and parent_tag in ("vss", "vds")
+            if row["moref"] in seen and not under_switch:
                 continue
             seen.add(row["moref"])
             flat.append((level, row))
             if TYPES[row["tag"]].container:
-                walk(row["path"], level + 1)
+                walk(row["path"], level + 1, row["tag"])
 
     walk(path, 0)
 
