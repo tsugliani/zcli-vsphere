@@ -348,3 +348,20 @@ def test_a_snapshot_taken_with_memory_says_so_when_it_is_read():
     snap = _walk_tree(tree)[0]
     assert snap.has_memory and snap.quiesced
     assert snap.snapshot_id == 1 and snap.path == "/mid-flight"
+
+
+def test_a_host_row_in_the_networks_lens_reads_dash_not_a_count():
+    """The Networks lens draws host→switch→portgroup, so a host is a parent row rendered
+    through the network columns. HOSTS and VMS count a *network's* hosts and VMs — neither
+    means anything of a host — so a host row reads `—`, not `0` and its own VM count, which
+    answer a different question. Portgroup rows still show the counts."""
+    from zcli_vsphere import objects, theme
+
+    cols = {col.header: col for col in objects.NETWORK.columns}
+    host = {"tag": "h", "name": "esxi11", "host": [], "vm": ["vm-1", "vm-2"]}
+    pg = {"tag": "pg", "name": "lab-isolated", "host": ["h1", "h2", "h3"], "vm": ["vm-1"]}
+
+    assert cols["HOSTS"].get(host) == theme.DASH and cols["HOSTS"].raw(host) is None
+    assert cols["VMS"].get(host) == theme.DASH and cols["VMS"].raw(host) is None
+    assert cols["HOSTS"].get(pg) == "3" and cols["HOSTS"].raw(pg) == 3
+    assert cols["VMS"].get(pg) == "1" and cols["VMS"].raw(pg) == 1

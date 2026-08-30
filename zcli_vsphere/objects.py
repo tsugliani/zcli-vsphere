@@ -1204,12 +1204,19 @@ NETWORK = ObjectType(
                # as a string and a dash where it has none.
                raw=lambda r: int(_g(r, "_ports")) if str(_g(r, "_ports", "")).isdigit()
                else None),
-        # How many hosts can see it. A portgroup present on three hosts of five is a
-        # placement trap, and nothing else in the list would tell you.
-        Column("HOSTS", 5, lambda r: str(len(_g(r, "host", []) or [])), align="right",
-               raw=lambda r: len(_g(r, "host", []) or [])),
-        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
-               raw=lambda r: len(_g(r, "vm", []) or [])),
+        # How many hosts can see it, and how many VMs are on it — of a *network*. A host is
+        # a parent in the Networks lens's host→switch→portgroup tree, and neither count means
+        # anything of a host: its own VMs are not "VMs on this network", and "how many hosts
+        # see this host" is not a question. So a host row reads `—` in both, the way the CLI
+        # normalises its parents, rather than a `0`/count that answers a different one.
+        Column("HOSTS", 5,
+               lambda r: theme.DASH if r.get("tag") == "h" else str(len(_g(r, "host", []) or [])),
+               align="right",
+               raw=lambda r: None if r.get("tag") == "h" else len(_g(r, "host", []) or [])),
+        Column("VMS", 4,
+               lambda r: theme.DASH if r.get("tag") == "h" else str(len(_g(r, "vm", []) or [])),
+               align="right",
+               raw=lambda r: None if r.get("tag") == "h" else len(_g(r, "vm", []) or [])),
     ),
 )
 

@@ -158,6 +158,13 @@ if it is stale.
 
 ### Fixed
 
+- **A host in the Networks lens reads `—` for HOSTS and VMS, not `0` and its own VM count.**
+  The lens draws host → switch → portgroup, so a host is a parent row rendered through the
+  network columns — and those columns count a *network's* hosts and VMs. On a host neither
+  applies: `esxi11` read `HOSTS 0` (it is not "on" any host) and a VM count that means "VMs
+  on this network" everywhere else on the page. Both now read `—`, the way the CLI already
+  normalises its parent rows, and the way the tool draws every other not-applicable cell.
+
 - **A password passed as a flag is redacted from the log, space form included.** The command
   line is logged verbatim as the first record of every run, and the redaction — written for
   `key=value` protocol dumps — caught `--password=secret` but not `--password secret`, the
