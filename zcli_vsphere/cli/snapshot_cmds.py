@@ -272,18 +272,20 @@ def _snapshot_tree_text(snapshots: list) -> Text:
     # short in the one column that tells two snapshots of the same VM apart; the columns
     # after it move right instead, which is what a terminal that runs out of room is for.
     width = render.tree_column(shape, [snap.name for snap in snapshots], minimum=24)
-    # The id column: `#7`, the one identifier that always names exactly one node. Read off
-    # the tree and handed straight to `rm` or `info` — `rm <vm> "#7"` — where a name is
-    # ambiguous and a path is something you would have to assemble by hand.
-    id_w = max((len(f"#{snap.snapshot_id}") for snap in snapshots), default=2)
+    # The id column: `7`, the one identifier that always names exactly one node. Read off
+    # the tree and handed straight to `rm` or `info` — `rm <vm> 7` — where a name is
+    # ambiguous and a path is something you would have to assemble by hand. Bare, not `#7`:
+    # `#` opens a comment in every shell, so `rm <vm> #7` silently loses its argument. The
+    # colour is what marks it an id; `#7` is still accepted for anyone who types it.
+    id_w = max((len(str(snap.snapshot_id)) for snap in snapshots), default=1)
     for snap, prefix in zip(snapshots, shape, strict=True):
         out.append("  " + prefix, style=theme.LINE)
         room = max(8, width - len(prefix))
         # Padded one wider than the column, so a name of exactly that width still has a
-        # gap after it: `VM Snapshot 8/26/2025, 12:26:52 PM#7` was one row of this.
+        # gap after it: `VM Snapshot 8/26/2025, 12:26:52 PM7` was one row of this.
         out.append(f"{snap.name:<{room + 1}}",
                    style=f"bold {theme.INK}" if snap.current else theme.MUTED)
-        out.append(f"{'#' + str(snap.snapshot_id):<{id_w + 2}}", style=theme.MOREF)
+        out.append(f"{snap.snapshot_id:<{id_w + 2}}", style=theme.MOREF)
         out.append(f"{snap.created:%Y-%m-%d %H:%M}  " if snap.created else " " * 18,
                    style=theme.MUTED)
         out.append(f"{snap.age_days:>4}d  ", style=_age_style(snap.age_days))
@@ -311,7 +313,8 @@ def _snapshot_tree_text(snapshots: list) -> Text:
 def snapshot_info(
     ctx: typer.Context,
     ref: str = typer.Argument(..., help="Name, inventory path or moref."),
-    name: str = typer.Argument(None, help="A snapshot by name. The current one if absent."),
+    name: str = typer.Argument(
+        None, help="Its id (7), its path (/a/b), or its name. The current one if absent."),
 ) -> None:
     """Everything about one snapshot: when, how big, memory, quiesced, where in the tree."""
     from .. import storage as storage_info
@@ -328,10 +331,19 @@ def snapshot_info(
         raise NotFound(f"{row.get('name', '?')} has no snapshots")
 
     if name:
-        matches = [snap for snap in snapshots if snap.name == name]
+        # The same three spellings `rm` and `revert` take, so an id read off the tree works
+        # here too: an id (`7` or `#7`, unique), a path (`/a/b`), else a name. Read-only, so
+        # the first match of an ambiguous name is shown rather than refused.
+        wanted = name.strip()
+        if wanted.lstrip("#").isdigit():
+            matches = [snap for snap in snapshots if snap.snapshot_id == int(wanted.lstrip("#"))]
+        elif wanted.startswith("/"):
+            matches = [snap for snap in snapshots if snap.path == wanted.rstrip("/")]
+        else:
+            matches = [snap for snap in snapshots if snap.name == wanted]
         if not matches:
             raise NotFound(
-                f'no snapshot named "{name}" on {row.get("name", "?")}',
+                f'no snapshot {wanted!r} on {row.get("name", "?")}',
                 near=[snap.name for snap in snapshots][:6],
             )
         snap = matches[0]
@@ -373,7 +385,7 @@ def snapshot_info(
                       (0, 0, 0, 2)))
     rows = [
         render.kv("vm", row.get("name", "?")),
-        ("id", Text(f"#{snap.snapshot_id}", style=theme.MOREF)),
+        ("id", Text(str(snap.snapshot_id), style=theme.MOREF)),
         render.kv("taken", f"{snap.created:%Y-%m-%d %H:%M}" if snap.created else theme.DASH),
         ("age", Text(f"{snap.age_days} days", style=_age_style(snap.age_days))),
         render.kv("size", human_bytes(snap.size) if snap.size
@@ -381,7 +393,7 @@ def snapshot_info(
         render.kv("memory", "captured" if snap.has_memory else "disk only"),
         render.kv("quiesced", "yes" if snap.quiesced else "no"),
         render.kv("current", "yes" if snap.current else "no"),
-        render.kv("parent", f"{parent.name}  #{parent.snapshot_id}" if parent
+        render.kv("parent", f"{parent.name}  ({parent.snapshot_id})" if parent
                   else "none — this is a root"),
         render.kv("children", ", ".join(children) if children else "none — this is a leaf"),
     ]
@@ -484,17 +496,17 @@ def snapshot_create(
         return
 
     out.print()
-    render.step(out, "snapshot", name, f"#{made[1]} · {made[0]}" if made else "")
+    render.step(out, "snapshot", name, f"id {made[1]} · {made[0]}" if made else "")
     render.step(out, "memory", "captured" if memory else "not captured", "")
     out.print(Padding(Text(f"remove it with: zcli-vsphere vm snapshot rm {row['name']} "
-                           f"#{made[1] if made else '<id>'}", style="muted"), (1, 0, 1, 2)))
+                           f"{made[1] if made else '<id>'}", style="muted"), (1, 0, 1, 2)))
 
 
 @snap_app.command("rm")
 def snapshot_rm(
     ctx: typer.Context,
     ref: str,
-    snapshot: str = typer.Argument(..., help="Its id (#7), its path (/a/b), or its name."),
+    snapshot: str = typer.Argument(..., help="Its id (7), its path (/a/b), or its name."),
     children: bool = typer.Option(False, "--children",
                                   help="Remove everything under it as well."),
     confirm: str = typer.Option(None, "--confirm", help="Type the snapshot's name."),
@@ -504,15 +516,16 @@ def snapshot_rm(
 
     \b
     zcli-vsphere vm snapshot tree zbox-35            # find it, and read its id
-    zcli-vsphere --dry-run vm snapshot rm zbox-35 "#7"
+    zcli-vsphere --dry-run vm snapshot rm zbox-35 7
     zcli-vsphere vm snapshot rm zbox-35 "/before the upgrade/after the upgrade"
-    zcli-vsphere vm snapshot rm zbox-35 "#7" --children
+    zcli-vsphere vm snapshot rm zbox-35 7 --children
 
     **A name is not an identifier here.** vSphere allows two snapshots of one VM to carry
     the same name, including two children of the same parent, so a name that matches more
     than one node is refused with every candidate's id rather than resolved by picking the
     first — which for a delete is the difference between a command and an accident. The id
-    is unique and stable; the path is what the tree prints.
+    is unique and stable, and the tree prints it bare so it pastes straight into a shell —
+    `#7` is accepted too, but the `#` starts a comment unless you quote it.
 
     By default **only that snapshot** goes: its delta is consolidated into its parent and
     everything below it survives, re-parented by vSphere. `--children` removes the subtree,
@@ -561,7 +574,7 @@ def snapshot_rm(
     out.print(Padding(Text(f"{theme.WARN} REMOVE — a snapshot removed cannot be taken back",
                            style="crit"), (0, 0, 1, 2)))
     for going_path, going_id in going:
-        render.step(out, "remove", f"#{going_id}", going_path, warn=True)
+        render.step(out, "remove", str(going_id), going_path, warn=True)
     out.print()
 
     if state.dry_run:
@@ -571,12 +584,16 @@ def snapshot_rm(
     # Typed rather than a y/N, like `vapp rm`: this is the command that takes away the
     # ability to go back, and a reflex `y` is exactly what a guard is for.
     if not (state.yes or yes):
+        # `node.name`, not the tail of the path: a name can contain a slash (`VM Snapshot
+        # 8/20/2026, 4:33:39 PM`), and splitting the path to recover it asked you to type
+        # `2026, 4:33:39 PM` — which is not the name, so nothing would ever confirm.
         typed = confirm or typer.prompt(
-            f"  Type the snapshot's name to confirm ({path.rsplit('/', 1)[-1]})")
-        if typed.strip() != path.rsplit("/", 1)[-1]:
+            f"  Type the snapshot's name to confirm ({node.name})")
+        if typed.strip() != node.name:
             raise UsageError("that is not the snapshot's name — nothing was removed")
 
-    with render.working(f"removing #{snapshot_id} from {row['name']}", quiet=state.as_json):
+    with render.working(f"removing snapshot {snapshot_id} from {row['name']}",
+                        quiet=state.as_json):
         ops.remove_snapshot(node, children=children)
     state.session().invalidate("vm")
 
@@ -593,7 +610,7 @@ def snapshot_rm(
 def snapshot_revert(
     ctx: typer.Context,
     ref: str,
-    snapshot: str = typer.Argument(..., help="Its id (#7), its path (/a/b), or its name."),
+    snapshot: str = typer.Argument(..., help="Its id (7), its path (/a/b), or its name."),
     confirm: str = typer.Option(None, "--confirm", help="Type the snapshot's name."),
     yes: bool = typer.Option(False, "-y", "--yes", help="Skip the confirmation."),
 ) -> None:
@@ -601,7 +618,7 @@ def snapshot_revert(
 
     \b
     zcli-vsphere vm snapshot tree zbox-35            # find it, and read its id
-    zcli-vsphere --dry-run vm snapshot revert zbox-35 "#7"
+    zcli-vsphere --dry-run vm snapshot revert zbox-35 7
     zcli-vsphere vm snapshot revert zbox-35 "/before the upgrade"
 
     **The running state is discarded, and there is no undo.** Reverting rolls the VM back to
@@ -612,7 +629,8 @@ def snapshot_revert(
     **A name is not an identifier here**, for the same reason it is not for `rm`: vSphere
     lets two nodes of one VM share a name, so a name that matches more than one is refused
     with every candidate's id. The id is what the tree prints beside each node and the one
-    thing that names exactly one snapshot.
+    thing that names exactly one snapshot — bare (`7`) so it pastes into a shell, though
+    `#7` works if you quote it.
     """
     from .. import ops
     from .. import storage as storage_info
@@ -628,7 +646,7 @@ def snapshot_revert(
     target = next((snap for snap in snaps if snap.snapshot_id == snapshot_id), None)
     resumes = bool(target and target.has_memory)
     already = bool(target and target.current)
-    name = path.rsplit("/", 1)[-1]
+    name = node.name  # not the path tail: a snapshot's name can itself contain a slash
 
     if state.as_json and state.dry_run:
         render.print_json({"dry_run": True, "action": "snapshot revert", **_identity(row),
@@ -645,7 +663,7 @@ def snapshot_revert(
     out.print(Padding(
         Text(f"{theme.WARN} REVERT — the running state is discarded and cannot be taken back",
              style="crit"), (0, 0, 1, 2)))
-    render.step(out, "revert to", f"#{snapshot_id}", path, warn=True)
+    render.step(out, "revert to", str(snapshot_id), path, warn=True)
     out.print(Padding(
         Text("  the VM comes back " + ("running, its memory restored" if resumes
                                        else "powered off"), style="muted"), (0, 0, 1, 2)))
@@ -663,7 +681,8 @@ def snapshot_revert(
         if typed.strip() != name:
             raise UsageError("that is not the snapshot's name — nothing was reverted")
 
-    with render.working(f"reverting {row['name']} to #{snapshot_id}", quiet=state.as_json):
+    with render.working(f"reverting {row['name']} to snapshot {snapshot_id}",
+                        quiet=state.as_json):
         ops.revert_snapshot(node)
     state.session().invalidate("vm")
 
@@ -672,5 +691,5 @@ def snapshot_revert(
                            "reverted_to": {"id": snapshot_id, "path": path}})
         return
     out.print()
-    render.step(out, "reverted", row["name"], f"to #{snapshot_id}")
+    render.step(out, "reverted", row["name"], f"to snapshot {snapshot_id}")
     out.print()

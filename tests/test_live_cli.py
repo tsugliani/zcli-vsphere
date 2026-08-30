@@ -1973,10 +1973,11 @@ def test_snapshots_are_taken_and_removed_by_the_one_you_meant(monkeypatch, live_
     assert result.exit_code == USAGE, out[-500:]
     assert len(storage_info.snapshot_nodes(vm)) == 5
 
-    # By id, with the right name typed: one goes, the rest stay.
+    # By id, with the right name typed: one goes, the rest stay. Bare, the way the tree
+    # prints it — the `#` form is exercised by the revert test below.
     _path, target_id, _node = storage_info.find_snapshot(vm, "/base/branch-a/checkpoint")
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "snapshot", "rm", vm.name, f"#{target_id}",
+                      ["vm", "snapshot", "rm", vm.name, str(target_id),
                        "--confirm", "checkpoint"])
     assert result.exit_code == OK, out[-500:]
     paths = [path for path, _sid, _n in storage_info.snapshot_nodes(vm)]
@@ -2011,8 +2012,8 @@ def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, li
     disk-only and no power transition muddies the reading.
 
         create /base /base/work /base/work/more   (current: more)
-        revert to #base   -> current is base again, and a new snapshot branches from it
-        revert to "work"  -> a unique name lands where it says
+        revert to base by id  -> current is base again, and a new snapshot branches from it
+        revert to "work"      -> a unique name lands where it says
         rm /base --children                       -> the tree is gone
     """
     from zcli_vsphere import storage as storage_info
@@ -2035,7 +2036,9 @@ def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, li
 
     _base_path, base_id, _node = storage_info.find_snapshot(vm, "/base")
 
-    # A dry run names the target and reverts nothing.
+    # A dry run names the target and reverts nothing. The `#id` form is passed here on
+    # purpose — it is still accepted, it just needs quoting in a real shell — while the acts
+    # below use the bare id the tree now prints.
     result, out = cli(monkeypatch, live_session,
                       ["--dry-run", "vm", "snapshot", "revert", vm.name, f"#{base_id}", "-y"])
     assert result.exit_code == OK, out[-500:]
@@ -2044,14 +2047,14 @@ def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, li
 
     # A confirmation that is not the name reverts nothing.
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "snapshot", "revert", vm.name, f"#{base_id}",
+                      ["vm", "snapshot", "revert", vm.name, str(base_id),
                        "--confirm", "not-the-name"])
     assert result.exit_code == USAGE, out[-500:]
     assert current_name() == "more"
 
     # By id, with the name typed: the VM is back at base.
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "snapshot", "revert", vm.name, f"#{base_id}", "--confirm", "base"])
+                      ["vm", "snapshot", "revert", vm.name, str(base_id), "--confirm", "base"])
     assert result.exit_code == OK, out[-500:]
     assert current_name() == "base", "revert did not land on the snapshot it named"
 

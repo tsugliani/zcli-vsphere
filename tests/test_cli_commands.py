@@ -5644,6 +5644,41 @@ def test_snapshots_are_taken_removed_and_reverted_each_more_guarded_than_the_las
     assert "cannot be taken back" in src, "revert must say the state is discarded for good"
     assert "nothing was reverted" in src, "revert must have a --dry-run that changes nothing"
 
+    # The name you type to confirm is the snapshot's own name — which vCenter allows to
+    # contain a slash — not the tail of its path. Splitting the path asked you to type
+    # `2026, 4:33:39 PM` for a snapshot named `VM Snapshot 8/20/2026, 4:33:39 PM`, which
+    # nothing matches, so a real snapshot could never be confirmed.
+    for confirming in (snapshot_cmds.snapshot_rm, snapshot_cmds.snapshot_revert):
+        body = inspect.getsource(confirming)
+        assert "path.rsplit" not in body, \
+            f"{confirming.__name__} must confirm with node.name, not the path tail"
+
+
+def test_find_snapshot_matches_a_name_that_contains_a_slash():
+    """vCenter's default snapshot name — `VM Snapshot 8/20/2026, 4:33:39 PM` — has a slash
+    in it. Recovering the name by splitting the path on `/` handed back `2026, 4:33:39 PM`,
+    so the snapshot could not be found by its own name, and the delete/revert prompt asked
+    you to type that fragment to confirm. `find_snapshot` matches the node's real name."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import storage
+
+    slashed = "VM Snapshot 8/20/2026, 4:33:39 PM"
+    leaf = N(name=slashed, id=3, childSnapshotList=[], snapshot=object())
+    root = N(name="first", id=1, childSnapshotList=[leaf], snapshot=object())
+    vm = N(name="demo", snapshot=N(rootSnapshotList=[root]))
+
+    path, snapshot_id, node = storage.find_snapshot(vm, slashed)
+    assert snapshot_id == 3
+    assert node.name == slashed
+    # The path keeps every slash, so its tail is a meaningless fragment — which is exactly
+    # why the confirmation must read node.name and never `path.rsplit("/", 1)[-1]`.
+    assert path == f"/first/{slashed}"
+    assert path.rsplit("/", 1)[-1] == "2026, 4:33:39 PM"  # what the broken prompt asked for
+    # The id still resolves the same node, with or without the hash.
+    assert storage.find_snapshot(vm, "3")[1] == 3
+    assert storage.find_snapshot(vm, "#3")[1] == 3
+
 def test_the_snapshot_tree_spans_environments(monkeypatch):
     """"can we make this work too? `vm snapshot tree --all-envs`, and with `-e "cloud,
     vcf910400"`" — `tree` demanded a VM name and read one vCenter, so the estate-wide

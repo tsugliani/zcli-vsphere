@@ -721,7 +721,11 @@ def find_snapshot(vm, ref: str):
     if wanted.startswith("/"):
         hits = [item for item in nodes if item[0] == wanted.rstrip("/")]
     else:
-        hits = [item for item in nodes if item[0].rsplit("/", 1)[-1] == wanted]
+        # The node's own name, not the tail of the path: a snapshot's name can contain a
+        # slash — vCenter's default is `VM Snapshot 8/20/2026, 4:33:39 PM` — and splitting
+        # the path on `/` to recover it hands back `2026, 4:33:39 PM`, which matches nothing
+        # and, worse, is what the delete confirmation used to ask you to type.
+        hits = [item for item in nodes if item[2].name == wanted]
 
     if not hits:
         raise NotFound(f"{vm.name} has no snapshot {wanted!r}",
