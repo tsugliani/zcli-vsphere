@@ -75,6 +75,56 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.14",
+        date="2026-08-30",
+        headline="A snapshot can be reverted now — guarded harder than the two verbs that "
+                 "came before it — the tool names every appliance it refuses to touch, and "
+                 "each tree draws a portgroup under every host it is on, not just the first.",
+        highlights=(
+            Case(
+                slug="rel-0314-revert",
+                title="Reverting a snapshot, guarded the hardest of the three",
+                prose="""Taking a snapshot is cheap, deleting one is a merge, and reverting
+                one throws away everything since — so the three verbs are not guarded the
+                same. <code>vm snapshot revert</code> reads the tree, tells you the state
+                it will leave the VM in, and asks for the snapshot's name typed back before
+                it moves; the id beside each node is a moref you can paste rather than a
+                name you might mistype. <code>vm snapshot tree</code> reads that tree once
+                and prints it three ways — plain, <code>--json</code>, and here — with the
+                current node marked and every id in view.""",
+                cli="snapshot-tree",
+                command="zcli-vsphere -e vcf910400 vm snapshot tree",
+            ),
+            Case(
+                slug="rel-0314-protected",
+                title="What the tool will not touch, listed rather than discovered",
+                prose="""The vCenter you are pointed at, and the appliances that run the
+                platform, are refused by name before any verb that would change them — not
+                by a blocklist you maintain, but by the product stamp on the appliance's
+                own OVF. <code>vm protected</code> turns that guard into an audit: it walks
+                the inventory and lists every VM the tool would refuse to power off, delete,
+                or revert, and why. It is a field in <code>--json</code>, so "everything the
+                guard covers" is one query rather than a discovery you make the hard way.""",
+                cli="protected",
+                command="zcli-vsphere -e vcf910400 vm protected",
+            ),
+            Case(
+                slug="rel-0314-networks",
+                title="A portgroup under every host it is on",
+                prose="""A portgroup that spans a cluster used to appear under the first
+                host that carried it and nowhere else — the CLI tree and the network lens
+                disagreed with what vCenter showed. Both now draw the portgroup under every
+                host it is present on, matched by reference for a vDS and by name-and-host
+                for a standard switch, so an isolated lab network shows up under all the
+                ESXi hosts that actually have it. The two surfaces render the same
+                grouping.""",
+                cli="net-tree",
+                tui="the_network_view_groups_portgroups_under_their_switch",
+                command="zcli-vsphere network list --tree",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.13",
         date="2026-08-29",
         headline="The storage policy behind every file on a vSAN datastore, joined onto the "

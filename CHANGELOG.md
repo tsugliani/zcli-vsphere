@@ -42,6 +42,8 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.14] — 2026-08-30
+
 ### Added
 
 - **`vm protected` — the audit of what the tool refuses to touch, and a website page for
