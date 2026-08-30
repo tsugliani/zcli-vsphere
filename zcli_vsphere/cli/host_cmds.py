@@ -757,25 +757,30 @@ def host_esxcli(
     read = esxcli.is_read(verb)
     line = _esxcli_line(namespace, verb, options)
 
+    # A change may name only one host: a firewall rule set on two of three is the
+    # split-brain this tool exists to make visible, not cause. The refusal comes *before* the
+    # dry run, not after — `--dry-run` over a cluster used to print a tidy plan for an
+    # operation the real command refuses, exit 0 where the real one exits 2, which is exactly
+    # the fault the dry-run sweep exists to catch. It is decided on `several` alone, without
+    # the host's command tree, because the fixture has no esxcli and a dry run must not need
+    # one; a namespace like `network ip` over a cluster is refused here too, and browsed by
+    # naming a single host.
+    if not read and several:
+        raise UsageError(f"{verb!r} may change the host — name one, not {len(hosts)}",
+                         hint="a get/list may target a cluster; a change may not")
+
+    # A dry run names the call it would send and stops before the host — for a read as much
+    # as a change. A read reaching the host under `--dry-run` was the exception to the flag's
+    # one promise, that it does not touch what it is pointed at; the change dry run already
+    # stopped here, and it works against a fixture with no esxcli because it needs no tree.
+    if state.dry_run:
+        _esxcli_dry_run(state, line, hosts)
+        return
+
     if not read:
-        # A change may name only one host: a firewall rule set on two of three is the
-        # split-brain this tool exists to make visible, not cause. The refusal comes *before*
-        # the dry run, not after — `--dry-run` over a cluster used to print a tidy plan for
-        # an operation the real command refuses, exit 0 where the real one exits 2, which is
-        # exactly the fault the dry-run sweep exists to catch. It is decided on `several`
-        # alone, without the host's command tree, because the fixture has no esxcli and a dry
-        # run must not need one; a namespace like `network ip` over a cluster is refused here
-        # too, and browsed by naming a single host.
-        if several:
-            raise UsageError(f"{verb!r} may change the host — name one, not {len(hosts)}",
-                             hint="a get/list may target a cluster; a change may not")
-        # One host from here. A dry run names the call it would send and stops before the
-        # host — so it works against a fixture with no esxcli, and `network ip`, a namespace
-        # rather than a change, is told apart from a real verb by the tree only on the real
-        # path, which the dry run does not take.
-        if state.dry_run:
-            _esxcli_dry_run(state, line, hosts)
-            return
+        # One host from here. `network ip` is a namespace rather than a change, told apart
+        # from a real verb by the host's own command tree — the real path takes it, the dry
+        # run above does not.
         tree = esxcli.command_tree(session, hosts[0]["obj"])
         if not esxcli.is_command(tree, path):
             _esxcli_browse(state, session, hosts[0], path)

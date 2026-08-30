@@ -269,6 +269,24 @@ def test_a_dry_run_of_a_cluster_change_refuses_before_the_plan(monkeypatch):
     assert "would run" not in out.lower(), "a plan was printed for a refused cluster change"
 
 
+def test_a_dry_run_of_a_read_names_the_call_and_does_not_reach_the_host(monkeypatch):
+    """`--dry-run` stops before the host for a read as much as a change — the flag's one
+    promise is that it does not touch what it is pointed at. A read used to fan out and run
+    live under `--dry-run`; `esxcli.run` is left to explode here, so reaching it fails."""
+    from tests.clirun import invoke
+
+    def _explode(*_a, **_k):
+        raise AssertionError("esxcli.run was reached — a dry run must not touch the host")
+
+    monkeypatch.setattr(esxcli, "run", _explode)
+    result, out = invoke(
+        monkeypatch,
+        ["--dry-run", "host", "esxcli", "esxi11", "--", "system", "version", "get"],
+        session=_demo())
+    assert result.exit_code == 0, out
+    assert "would run" in out.lower()
+
+
 def test_an_incomplete_command_lists_what_is_under_it(monkeypatch):
     import json
 

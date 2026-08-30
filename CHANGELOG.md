@@ -172,7 +172,10 @@ if it is stale.
   <cluster> -- system syslog reload` printed a tidy plan and exited 0 for an operation the
   tool will not run: the exact contradiction the dry-run sweep exists to catch. The refusal
   now comes first, decided on the host count alone so it needs no round trip to a fixture
-  that has no esxcli; a single host still prints its plan.
+  that has no esxcli; a single host still prints its plan. In the same pass, `--dry-run` on a
+  **read** (`get`/`list`) stops before the host too — it named the call and then fanned out
+  and ran it live, the one exception to the flag's promise that it does not touch what it is
+  pointed at.
 
 - **Every tree draws a standard portgroup under every host it is on, not just the first —
   `network list --tree`, `ls --tree` and the explorer.** A standard switch exists per host,

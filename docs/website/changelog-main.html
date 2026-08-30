@@ -1229,7 +1229,10 @@ it.</strong> A change verb may name only one host, and the real command refuses 
 exit 2 — but the dry run returned its plan <em>before</em> that refusal, so <code>--dry-run host esxcli &lt;cluster&gt; -- system syslog reload</code> printed a tidy plan and exited 0 for an operation the
 tool will not run: the exact contradiction the dry-run sweep exists to catch. The refusal
 now comes first, decided on the host count alone so it needs no round trip to a fixture
-that has no esxcli; a single host still prints its plan.</p>
+that has no esxcli; a single host still prints its plan. In the same pass, <code>--dry-run</code> on a
+<strong>read</strong> (<code>get</code>/<code>list</code>) stops before the host too — it named the call and then fanned out
+and ran it live, the one exception to the flag's promise that it does not touch what it is
+pointed at.</p>
 </li>
 <li>
 <p><strong>Every tree draws a standard portgroup under every host it is on, not just the first —
