@@ -489,9 +489,11 @@ def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
     the column says it does not have. The stem and the name share a column so everything
     after them lines up — the arithmetic `ls --tree` and `vm snapshot tree` use.
 
-    A standard portgroup is defined per host, once on each host's own vSwitch. It is listed
-    once here, under the first host that has it, because a network listing has one line per
-    network; `host info -s network-topology` is the per-host view and shows all of them.
+    A standard portgroup is defined per host, once on each host's own vSwitch, and vSphere
+    folds those copies into one network object carrying the hosts it is on. It is drawn under
+    *every* host's copy of the switch it is actually on — so `lab-isolated`, on three hosts,
+    appears under all three `vSwitch-lab` rows, which is what the HOSTS column already counts
+    and what the TUI's network lens already draws.
     """
     session = state.session()
     switches = [row for parent in parents for row in inventory.rows_for(session, parent)]
@@ -500,7 +502,17 @@ def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
     ordered: list[tuple[int, dict]] = []
     claimed: set[str] = set()
     for switch in switches:
-        children = [row for row in rows if row.get("_switch_ref") == switch["moref"]]
+        if switch.get("tag") == "vss":
+            # Matched by switch name and host, not the one `_switch_ref` `objects` had to
+            # pick out of the per-host copies — that ref named a single host, which is why a
+            # portgroup on three of them used to appear under only the first.
+            host = switch.get("_host_moref")
+            children = [row for row in rows
+                        if row.get("_kind") == "std"
+                        and row.get("_switch") == switch.get("name")
+                        and host in {getattr(h, "_moId", h) for h in (row.get("host") or [])}]
+        else:
+            children = [row for row in rows if row.get("_switch_ref") == switch["moref"]]
         if not children and switch["moref"] not in by_moref:
             continue
         ordered.append((0, switch))

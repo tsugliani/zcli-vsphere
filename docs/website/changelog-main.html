@@ -668,7 +668,7 @@
     </section>
 <section class="gallery">
       <h3>CLI
-        <span class="galcount">3 captures</span></h3>
+        <span class="galcount">4 captures — 1 more moved</span></h3>
       <div class="galgrid"><figure class="galshot">
         <figcaption><span class="galtag new">new</span>
           <code>protected</code></figcaption>
@@ -1167,10 +1167,9 @@ host contains the way a cluster contains hosts. A host is a leaf there now. The 
 switches are a networking concern, so the Networks lens grows the compute path to reach
 them — cluster, host, then the host's vSwitches and their portgroups — and the three
 <code>vSwitch0</code>s of a three-host cluster read as one under each host rather than as three
-identical rows under nothing. The flat Networks view stops listing per-host standard
-switches for the same reason: it groups portgroups under <em>distributed</em> switches only, and
-a standard portgroup lists ungrouped with its switch named in the column. Distributed
-switches, which are the datacenter's, stay where they were.</p>
+identical rows under nothing. Distributed switches, which are the datacenter's, stay where
+they were, listed with their portgroups under them; the flat Networks view's handling of a
+per-host standard portgroup — drawn under every host it is on — is the entry above.</p>
 </li>
 <li>
 <p><strong>The agent skill moved to <code>SKILL.md</code> at the repository root</strong>, out of
@@ -1204,6 +1203,15 @@ thing; add <code>-y</code> to the command that writes.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
+<li>
+<p><strong><code>network list --tree</code> draws a standard portgroup under every host it is on, not just
+the first.</strong> A standard switch exists per host, and vSphere folds the per-host copies of a
+portgroup into one network object; the tree matched that object to a switch by the single
+back-reference <code>objects</code> had picked — one host's — so <code>lab-isolated</code>, present on three
+hosts and counted <code>HOSTS 3</code>, appeared under only <code>esxi11</code>'s <code>vSwitch-lab</code>. It is now
+matched by switch name and host, so it appears under all three, and the placement agrees
+with the count and with the TUI's network lens, which already drew it that way.</p>
+</li>
 <li>
 <p><strong>Impacting actions on a management appliance are refused outright — including
 <code>snapshot revert</code> and <code>rm</code>, which had no such guard.</strong> The refusal that already stopped a

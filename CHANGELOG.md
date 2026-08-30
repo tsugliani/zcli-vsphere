@@ -115,10 +115,9 @@ if it is stale.
   switches are a networking concern, so the Networks lens grows the compute path to reach
   them — cluster, host, then the host's vSwitches and their portgroups — and the three
   `vSwitch0`s of a three-host cluster read as one under each host rather than as three
-  identical rows under nothing. The flat Networks view stops listing per-host standard
-  switches for the same reason: it groups portgroups under *distributed* switches only, and
-  a standard portgroup lists ungrouped with its switch named in the column. Distributed
-  switches, which are the datacenter's, stay where they were.
+  identical rows under nothing. Distributed switches, which are the datacenter's, stay where
+  they were, listed with their portgroups under them; the flat Networks view's handling of a
+  per-host standard portgroup — drawn under every host it is on — is the entry above.
 
 - **The agent skill moved to `SKILL.md` at the repository root**, out of
   `.claude/skills/zcli-vsphere/`. A skill whose whole job is to tell an agent how to drive
@@ -148,6 +147,14 @@ if it is stale.
   thing; add `-y` to the command that writes.
 
 ### Fixed
+
+- **`network list --tree` draws a standard portgroup under every host it is on, not just
+  the first.** A standard switch exists per host, and vSphere folds the per-host copies of a
+  portgroup into one network object; the tree matched that object to a switch by the single
+  back-reference `objects` had picked — one host's — so `lab-isolated`, present on three
+  hosts and counted `HOSTS 3`, appeared under only `esxi11`'s `vSwitch-lab`. It is now
+  matched by switch name and host, so it appears under all three, and the placement agrees
+  with the count and with the TUI's network lens, which already drew it that way.
 
 - **Impacting actions on a management appliance are refused outright — including
   `snapshot revert` and `rm`, which had no such guard.** The refusal that already stopped a
