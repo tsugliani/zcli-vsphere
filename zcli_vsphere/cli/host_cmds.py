@@ -758,9 +758,21 @@ def host_esxcli(
     line = _esxcli_line(namespace, verb, options)
 
     if not read:
-        # A change is confirmed and may name only one host — but `network ip` is a
-        # namespace, not a change, and telling the two apart needs the host's own command
-        # tree. A dry run stops before that, printing the call it would send.
+        # A change may name only one host: a firewall rule set on two of three is the
+        # split-brain this tool exists to make visible, not cause. The refusal comes *before*
+        # the dry run, not after — `--dry-run` over a cluster used to print a tidy plan for
+        # an operation the real command refuses, exit 0 where the real one exits 2, which is
+        # exactly the fault the dry-run sweep exists to catch. It is decided on `several`
+        # alone, without the host's command tree, because the fixture has no esxcli and a dry
+        # run must not need one; a namespace like `network ip` over a cluster is refused here
+        # too, and browsed by naming a single host.
+        if several:
+            raise UsageError(f"{verb!r} may change the host — name one, not {len(hosts)}",
+                             hint="a get/list may target a cluster; a change may not")
+        # One host from here. A dry run names the call it would send and stops before the
+        # host — so it works against a fixture with no esxcli, and `network ip`, a namespace
+        # rather than a change, is told apart from a real verb by the tree only on the real
+        # path, which the dry run does not take.
         if state.dry_run:
             _esxcli_dry_run(state, line, hosts)
             return
@@ -768,9 +780,6 @@ def host_esxcli(
         if not esxcli.is_command(tree, path):
             _esxcli_browse(state, session, hosts[0], path)
             return
-        if several:
-            raise UsageError(f"{verb!r} may change the host — name one, not {len(hosts)}",
-                             hint="a get/list may target a cluster; a change may not")
         _confirm(state, f"RUN — esxcli {line} changes {hosts[0].get('name')}",
                  [{"name": hosts[0].get("name", "?"), "path": f"esxcli {line}"}])
         data = esxcli.run(session, hosts[0]["obj"], namespace, verb, options)

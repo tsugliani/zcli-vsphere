@@ -158,6 +158,14 @@ if it is stale.
 
 ### Fixed
 
+- **`host esxcli --dry-run` over a cluster refuses a change instead of printing a plan for
+  it.** A change verb may name only one host, and the real command refuses a cluster with
+  exit 2 — but the dry run returned its plan *before* that refusal, so `--dry-run host esxcli
+  <cluster> -- system syslog reload` printed a tidy plan and exited 0 for an operation the
+  tool will not run: the exact contradiction the dry-run sweep exists to catch. The refusal
+  now comes first, decided on the host count alone so it needs no round trip to a fixture
+  that has no esxcli; a single host still prints its plan.
+
 - **Every tree draws a standard portgroup under every host it is on, not just the first —
   `network list --tree`, `ls --tree` and the explorer.** A standard switch exists per host,
   and vSphere folds the per-host copies of a portgroup into one network object; the trees

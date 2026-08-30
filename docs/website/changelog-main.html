@@ -1215,6 +1215,14 @@ thing; add <code>-y</code> to the command that writes.</li>
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong><code>host esxcli --dry-run</code> over a cluster refuses a change instead of printing a plan for
+it.</strong> A change verb may name only one host, and the real command refuses a cluster with
+exit 2 — but the dry run returned its plan <em>before</em> that refusal, so <code>--dry-run host esxcli &lt;cluster&gt; -- system syslog reload</code> printed a tidy plan and exited 0 for an operation the
+tool will not run: the exact contradiction the dry-run sweep exists to catch. The refusal
+now comes first, decided on the host count alone so it needs no round trip to a fixture
+that has no esxcli; a single host still prints its plan.</p>
+</li>
+<li>
 <p><strong>Every tree draws a standard portgroup under every host it is on, not just the first —
 <code>network list --tree</code>, <code>ls --tree</code> and the explorer.</strong> A standard switch exists per host,
 and vSphere folds the per-host copies of a portgroup into one network object; the trees

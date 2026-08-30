@@ -248,6 +248,27 @@ def test_a_change_may_not_fan_out_over_a_cluster(monkeypatch):
     assert result.exit_code == 2, out
 
 
+def test_a_dry_run_of_a_cluster_change_refuses_before_the_plan(monkeypatch):
+    """A `--dry-run` over a cluster must refuse a change, not print a tidy plan for what the
+    real command would refuse — the exact fault the dry-run sweep exists to catch. And it
+    must refuse on the host count alone, before the command tree, so a fixture with no esxcli
+    still exercises it and the guard runs first."""
+    from tests.clirun import invoke
+
+    # command_tree is left to explode: if the refusal reached it, this would fail against the
+    # fixture (which has no esxcli), which is the proof the guard fires first, on `several`.
+    def _explode(*_a, **_k):
+        raise AssertionError("command_tree was reached — the cluster refusal came too late")
+
+    monkeypatch.setattr(esxcli, "command_tree", _explode)
+    result, out = invoke(
+        monkeypatch,
+        ["--dry-run", "host", "esxcli", "mgmt-domain-cl01", "--", "system", "syslog", "reload"],
+        session=_demo())
+    assert result.exit_code == 2, out
+    assert "would run" not in out.lower(), "a plan was printed for a refused cluster change"
+
+
 def test_an_incomplete_command_lists_what_is_under_it(monkeypatch):
     import json
 
