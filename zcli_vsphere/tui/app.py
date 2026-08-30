@@ -440,21 +440,26 @@ class ListScreen(RowActions, Screen):
         """Distributed switches with their portgroups (two levels), then each host with its
         standard vSwitches and the portgroups on them (three levels).
 
-        A standard vSwitch is one host's own, so its portgroups belong under that host and
-        nowhere else — which is what stops a per-host portgroup from listing flat with a
-        `.host` count that reads as though it were on every host at once.
+        A standard portgroup exists once per host, and vCenter folds the copies into one
+        network object with a single back-reference to a switch. Placed by that reference it
+        sits under one host; placed by each switch's *own* portgroup list it sits under
+        every host it is really on — which is the whole point of drawing the hosts, and why
+        one network can appear here more than once.
         """
         session = self.app.session
         ordered: list[dict] = []
         claimed: set[str] = set()
 
-        def portgroups_of(switch_ref: str) -> list[dict]:
-            return [r for r in rows if r.get("_switch_ref") == switch_ref]
+        by_name: dict[str, list[dict]] = {}
+        for row in rows:
+            by_name.setdefault(row.get("name", ""), []).append(row)
 
         for vds in inventory.rows_for(session, "vds"):
             ordered.append(vds)
             self._depths[vds["moref"]] = 0
-            for pg in portgroups_of(vds["moref"]):
+            # A distributed portgroup is a switch of its own with a unique reference — no
+            # per-host folding — so the back-reference is exact and there is no repetition.
+            for pg in [r for r in rows if r.get("_switch_ref") == vds["moref"]]:
                 ordered.append(pg)
                 self._depths[pg["moref"]] = 1
                 claimed.add(pg["moref"])
@@ -469,10 +474,11 @@ class ListScreen(RowActions, Screen):
             for vss in host_switches:
                 ordered.append(vss)
                 self._depths[vss["moref"]] = 1
-                for pg in portgroups_of(vss["moref"]):
-                    ordered.append(pg)
-                    self._depths[pg["moref"]] = 2
-                    claimed.add(pg["moref"])
+                for name in vss.get("_portgroups", []) or []:
+                    for pg in by_name.get(name, []):
+                        ordered.append(pg)
+                        self._depths[pg["moref"]] = 2
+                        claimed.add(pg["moref"])
 
         return ordered + [r for r in rows if r["moref"] not in claimed]
 
@@ -495,10 +501,13 @@ class ListScreen(RowActions, Screen):
         # of indent per level and the type marker in the gutter are what say a row belongs
         # to the one above it, here exactly as in the explorer.
         stems = ["  " * depths.get(row["moref"], 0) for row in rows]
-        for row, stem in zip(rows, stems, strict=True):
+        for index, (row, stem) in enumerate(zip(rows, stems, strict=True)):
             gutter = type_marker(row["tag"], icons) if self.also else Text("")
+            # A network on several hosts is drawn once under each — the same moref more than
+            # once — so the key carries the row's position to stay unique. Nothing reads it
+            # back: selection is by cursor row into `self._rows` (see `_current`).
             table.add_row(gutter, *_row_cells(self.spec, row, prefix=stem),
-                          key=row["moref"])
+                          key=f"{row['moref']}#{index}")
 
         self.query_one("#summary", Static).update(
             Text(self._counted(rows, total), style=theme.MUTED))
@@ -512,7 +521,9 @@ class ListScreen(RowActions, Screen):
         """
         parts = []
         for tag in (self.tag, *self.also):
-            here = [r for r in rows if r.get("tag") == tag]
+            # Distinct morefs, not rows: a network on three hosts is drawn three times in
+            # the networks view, and "3 networks" for one is a count of the drawing.
+            here = {r["moref"] for r in rows if r.get("tag") == tag}
             parts.append(plural(len(here), TYPES[tag].label.lower()))
         # Clusters first, as they are in the list.
         text = "  " + " · ".join(reversed(parts) if self.also else parts)
