@@ -302,8 +302,10 @@ both surfaces** — two descriptions of one destroy are two levels of alarm for 
   objects, a tree for a path with things underneath it, and a count in the noun counted.
   A confirmation that says "3 objects" is a confirmation nobody can check.
 - **The default is no.** `[y/N]`, and an empty answer is a decline.
-- `-y` skips it; `--non-interactive` **fails** instead of asking, because a prompt in a cron
-  job is a hang. `--dry-run` prints the same list and stops with `nothing was deleted`.
+- `-y` is the only thing that skips it — the operator saying "I mean it"; there is no
+  second flag that also skips, because two ways to authorise a destroy is one too many.
+  Reads never prompt, so automation needs `-y` only for the commands that change something.
+  `--dry-run` prints the same list and stops with `nothing was deleted`.
 - **Red is spent on the destructive one only.** A tool that shouts at every confirmation has
   no way left to say *this one is different*.
 

@@ -135,6 +135,18 @@ if it is stale.
   IP being the very thing a search off a firewall log matched — and a template lists guest,
   memory and size. The vCPU count, which identifies nothing in a find pane, is gone from it.
 
+### Removed
+
+- **`--non-interactive` is gone; `-y` is the only thing that skips a confirmation.** The
+  flag was a second way to authorise a destructive command — it implied `-y`, so
+  `--non-interactive vm rm <vm>` destroyed unattended, which is exactly the reflex a
+  confirmation exists to catch, and the flag the agent skill told you to pass on every
+  command. Two ways to skip a confirmation is one too many. Now: reads never prompt (so
+  automation needs nothing for them), and a command that changes something asks first
+  unless you pass `-y` — the single, explicit "I mean it". A script that used
+  `--non-interactive` fails loudly on the unknown option rather than silently doing the
+  thing; add `-y` to the command that writes.
+
 ### Fixed
 
 - **Impacting actions on a management appliance are refused outright — including

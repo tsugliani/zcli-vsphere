@@ -144,14 +144,14 @@ here disagrees with `--help`, `--help` is right and this file is stale — say s
 Four things make this tool safe to drive, and all four are worth using every time.
 
 ```sh
-zcli-vsphere --non-interactive --json vm list
+zcli-vsphere --json vm list
 ```
 
 - **`--json` on any listing or `info`.** Stable field names, `null` where a value is
   genuinely unknown, and an `env` field on every row whenever a run spans more than one
   vCenter — a moref is unique inside one vCenter and not across four.
-- **`--non-interactive`.** Never prompts; fails instead of asking. Implies `-y`. Without
-  it, a command that wants a confirmation will block.
+- **Confirmations.** Reads never prompt. A command that changes something asks first, and
+  `-y` is the only thing that skips it — pass it on the mutating command, and reads just run.
 - **Errors and warnings go to stderr.** Standard output stays parseable, so a partial
   answer still pipes into `jq`.
 - **Exit codes are stable.** Branch on them rather than on message text.
@@ -184,7 +184,8 @@ follows:
 1. **Resolve it first.** `--dry-run` resolves the whole plan, prints it, and exits `0`
    having touched nothing. It works on every mutating command.
 2. **Show the plan and get a human's agreement** before running it for real.
-3. **Then run it**, with `--non-interactive` so it cannot stall on a prompt.
+3. **Then run it**, with `-y` on the mutating command so it does not stall on the
+   confirmation (reads never prompt, and `-y` is the only thing that skips it).
 
 ```sh
 zcli-vsphere --dry-run datastore add NFS-06 --server filer.lab --folder /export/NFS-06 --vmknic vmk1
@@ -275,8 +276,8 @@ Each of these has already caught somebody. They are the reason this section exis
   power-off, shutdown, reset, restart, hardware upgrade, destroy, `snapshot revert` or
   `snapshot rm` is refused outright on the vCenter this session connects through *and* on
   any Broadcom/VMware management appliance (a second vCenter, an NSX / SDDC / Aria node),
-  recognised from its OVF product stamp. `-y` and `--non-interactive` do **not** get past
-  it — do not try to. Reads, power-on and `snapshot create` are unaffected; if a change to
+  recognised from its OVF product stamp. `-y` does **not** get past it — do not try to.
+  Reads, power-on and `snapshot create` are unaffected; if a change to
   an appliance is genuinely intended, it is done from the vSphere Client, not this tool.
 """
 

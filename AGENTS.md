@@ -271,7 +271,7 @@ Someone will eventually try to "improve" each of these. They were argued once al
   `upgrade_hardware`, `destroy`) and both snapshot writes: it refuses the vCenter this
   session connects through (`serves_this_session`) *and* any Broadcom/VMware management
   appliance recognised by `protected_appliance` from its OVF product stamp — vendor **and**
-  product name, never the display name. No `-y` or `--non-interactive` skips it. Do not
+  product name, never the display name. No `-y` skips it. Do not
   weaken it to a confirmation, do not guard on the name, and do not extend detection to
   `vendor` alone — both signals are required so an ordinary VMware-vendored appliance is not
   hard-blocked. `snapshot create`, power-on and every read stay open on purpose.

@@ -301,7 +301,7 @@ def refuse_if_protected(vm, what: str) -> None:
       script skips. The way through is the vSphere Client or the appliance's own tooling,
       where the blast radius is in front of you.
 
-    Both refusals are absolute: no `-y`, no `--non-interactive` skips them.
+    Both refusals are absolute: no `-y` skips them.
     """
     if serves_this_session(vm):
         endpoint = _endpoint(vm)

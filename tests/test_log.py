@@ -406,26 +406,24 @@ def test_doctor_needs_no_network(monkeypatch, tmp_path, capsys):
     assert _doctor(monkeypatch, tmp_path, capsys)
 
 
-def test_non_interactive_implies_yes():
-    """`--non-interactive` is the stronger promise: `-y` says do not ask me to confirm,
-    this says do not ask me anything. A tool that hangs on a prompt in a cron job has
-    failed in the worst possible way — silently, and until someone notices."""
+def test_yes_reaches_the_state_the_commands_read():
+    """`-y` is the only thing that skips a confirmation, and the callback is where it lands
+    on the state every command reads. Invoked rather than grepped, because building that
+    state is the only way to know what it ends up holding."""
     from zcli_vsphere.cli import main_callback
 
-    # Called, not grepped. The callback builds the state every command reads, so invoking
-    # it is the only way to know what that state ends up holding.
     class Context:
         obj = None
         invoked_subcommand = "vm"
 
     ctx = Context()
-    main_callback(ctx, env=None, as_json=False, verbose=0, quiet=True, yes=False,
-                  non_interactive=True, long=False, moref=False, insecure=None,
+    main_callback(ctx, env=None, as_json=False, verbose=0, quiet=True, yes=True,
+                  long=False, moref=False, insecure=None,
                   dry_run=False, log_file=None, no_color=True, theme_name="dark",
                   show_version=False)
 
-    assert ctx.obj.non_interactive is True
-    assert ctx.obj.yes is True, "--non-interactive has to imply --yes, or it still prompts"
+    assert ctx.obj.yes is True
+    assert not hasattr(ctx.obj, "non_interactive"), "the --non-interactive flag is gone"
 
 
 def test_the_ladder_is_one_rung_per_v_and_silent_without_one():

@@ -135,19 +135,19 @@ def test_vm_rm_proceeds_when_confirmed(monkeypatch):
     assert done == [1], "the confirmed destroy did not run"
 
 
-def test_yes_skips_the_prompt_and_non_interactive_refuses_to_ask(monkeypatch):
-    """`-y` is "do not ask me"; `--non-interactive` is "do not ask me anything", and the
-    difference matters to a cron job: one proceeds, the other must fail loudly rather than
-    hang on a tty that is not there."""
+def test_yes_is_the_only_thing_that_skips_a_confirmation(monkeypatch):
+    """`-y` skips the prompt — and nothing else does. `--non-interactive` used to imply it
+    and was removed on purpose: two flags that each authorise a destroy is one too many, and
+    a read never prompts, so automation needs `-y` only on the command that changes something.
+    """
     _result, done = run(monkeypatch, ["vm", "rm", "zbox-01", "-y"], answers=[])
     assert done == [1], "-y did not skip the confirmation"
 
-    # `--non-interactive` implies `--yes` — documented, and deliberate: it exists so a cron
-    # job fails loudly rather than hanging on a tty that is not there, and a prompt it
-    # could never answer would hang. Asserted so the implication is a decision on the
-    # record rather than something to rediscover.
-    _result, done = run(monkeypatch, ["--non-interactive", "vm", "rm", "zbox-01"], answers=[])
-    assert done == [1], "--non-interactive should proceed, not hang on a prompt"
+    # The flag is gone entirely: click rejects it as an unknown option (exit 2) rather than
+    # accepting it and quietly proceeding with the destroy, which is what it used to do.
+    result, done = run(monkeypatch, ["--non-interactive", "vm", "rm", "zbox-01"], answers=[])
+    assert result.exit_code == 2, "--non-interactive should no longer be a known option"
+    assert done == [], "nothing was destroyed by the rejected flag"
 
 
 def test_vm_off_confirms_too(monkeypatch):
@@ -3262,8 +3262,8 @@ def test_a_management_appliance_is_recognised_by_its_ovf_product():
 def test_impacting_actions_refuse_a_protected_appliance_outright():
     """A management appliance that is *not* this session's own vCenter is still refused —
     a reflex revert or power-off on the control plane is an outage. The refusal is absolute:
-    the guard takes no yes/force argument, so neither `-y` nor `--non-interactive` reaches
-    it, and it sits behind every impacting verb on both surfaces because it lives in `ops`.
+    the guard takes no yes/force argument, so `-y` cannot reach it, and it sits behind every
+    impacting verb on both surfaces because it lives in `ops`.
     """
     import inspect
     from types import SimpleNamespace as N

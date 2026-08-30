@@ -147,17 +147,18 @@ zcli-vsphere --json host info esxi11 | jq '.sections.evacuation'
 zcli-vsphere --all-envs --json find 10.60.60.54 | jq -r '.[] | "\(.env) \(.type) \(.name)"'
 ```
 
-For cron and CI there is `--non-interactive`, which never prompts and fails instead of
-asking (it implies `-y`), and `--dry-run`, which resolves the whole plan, prints it and exits
-0 without touching anything. Exit codes are stable and documented [below](#exit-codes) —
-`3` is the connection family, so a wrapper can retry that and not a `2`.
+For cron and CI, `-y` is the only thing that skips a confirmation — pass it on a command
+that changes something; reads never prompt, so a listing needs nothing. `--dry-run` resolves
+the whole plan, prints it and exits 0 without touching anything. Exit codes are stable and
+documented [below](#exit-codes) — `3` is the connection family, so a wrapper can retry that
+and not a `2`.
 
 ```sh
 # a plan, in full, that changed nothing
 zcli-vsphere --dry-run datastore add NFS-06 --server filer.lab --folder /export/NFS-06 --vmknic vmk1
 
-# safe in cron: no prompt, no pager, no colour, and a non-zero exit if it could not run
-zcli-vsphere --non-interactive --json vm list > /var/lib/inventory/vms.json
+# safe in cron: a read never prompts, and exits non-zero if it could not run
+zcli-vsphere --json vm list > /var/lib/inventory/vms.json
 ```
 
 Credentials come from the encrypted store, or from `ZCLI_VSPHERE_HOST` / `_USER` /
@@ -632,8 +633,7 @@ Full flags, output samples and TUI screens: **[docs/index.html](docs/index.html)
 | `--json` | Machine-readable output on every list/info command |
 | `-v` … `-vvvv` | Log to the screen, one level per `v`: errors, info, debug, every call and its arguments. Off with none. Also `-v 3`, and it works before or after the subcommand |
 | `-q, --quiet` | Errors only |
-| `-y, --yes` | Skip confirmations (required for destructive ops in scripts) |
-| `--non-interactive` | Never prompt — fail instead of asking. Implies `-y`. For cron and CI, where a prompt is a hang |
+| `-y, --yes` | Skip confirmations — the only thing that does (required for destructive ops in scripts; reads never prompt) |
 | `--dry-run` | Print the fully resolved plan and exit 0 |
 | `--insecure` | Skip TLS verification for this invocation |
 | `--no-color` | Also implied by a non-TTY stdout or `NO_COLOR` |

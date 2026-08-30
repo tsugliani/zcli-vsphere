@@ -644,7 +644,7 @@ def snapshot_revert(
     vm = row["obj"]
     # Refuse before the plan is drawn: reverting a management appliance — this session's
     # own vCenter, or an NSX / SDDC / Aria node — is exactly the outage this guard exists
-    # to prevent, and it is absolute (no -y, no --non-interactive).
+    # to prevent, and it is absolute (no -y).
     ops.refuse_if_protected(vm, "snapshot revert")
     out = render.console()
 

@@ -36,11 +36,6 @@ class Ctx:
     verbose: int = 0
     quiet: bool = False
     yes: bool = False
-    # The stronger form of `--yes`. `-y` says "do not ask me to confirm"; this says "do
-    # not ask me anything" — a missing value is an error rather than a prompt, which is
-    # what a cron job or a CI step needs to fail loudly instead of hanging on a tty that
-    # is not there.
-    non_interactive: bool = False
     long: bool = False
     moref: bool = False
     insecure: bool | None = None
@@ -232,9 +227,6 @@ def main_callback(
         help="The answer and nothing around it: no environment heading, no progress line, "
              "and no log however many -v are given. Errors still print."),
     yes: bool = typer.Option(False, "-y", "--yes", help="Skip confirmations."),
-    non_interactive: bool = typer.Option(
-        False, "--non-interactive",
-        help="Never prompt: fail instead of asking. Implies -y."),
     long: bool = typer.Option(
         False, "-l", "--long",
         # It grew a second job — expanding the fields a detail page keeps behind a `▸`,
@@ -317,8 +309,7 @@ def main_callback(
         as_json=as_json,
         verbose=verbose,
         quiet=quiet,
-        yes=yes or non_interactive,
-        non_interactive=non_interactive,
+        yes=yes,
         long=long,
         moref=moref,
         insecure=insecure,
@@ -588,7 +579,7 @@ _teach_click_about_indentation()
 GLOBAL_FLAGS = {
     "-e": True, "--env": True, "--json": False, "-j": False, "-v": False, "--verbose": False,
     "-q": False, "--quiet": False, "-y": False, "--yes": False,
-    "--non-interactive": False, "-l": False, "--long": False, "-i": False,
+    "-l": False, "--long": False, "-i": False,
     "--moref": False, "--insecure": False, "--log-file": True, "--svg": True, "--html": True,
     "--all-envs": False, "--no-color": False, "--no-icons": False, "--theme": True,
     # A global option since the first destructive command and never in this table, so it

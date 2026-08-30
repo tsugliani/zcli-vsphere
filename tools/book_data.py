@@ -3088,10 +3088,10 @@ ISSUES = [
        "the operating system was a bigger claim, since the parts most likely to differ — the "
        "ssh hand-off that suspends the TUI, the console flows — are exactly the ones nobody "
        "has exercised. Saying so costs nothing and is the difference between an untested "
-       "platform and a broken promise. <code>--non-interactive</code> arrived for the same "
-       "reason: <code>-y</code> says <em>do not ask me to confirm</em>, which is not the "
-       "same promise as <em>do not ask me anything</em>, and a cron job that hangs on a "
-       "prompt fails in the worst way there is — silently, until someone notices.",
+       "platform and a broken promise. (<code>--non-interactive</code> once arrived for a "
+       "related reason and was later removed for the opposite one: a second flag that also "
+       "skipped a confirmation is a second way to authorise a destroy, and <code>-y</code> "
+       "plus reads that never prompt already cover the cron-job case without it.)",
    tag="reported"),
 
  dict(n=198, area="Forms", title="The property sheet described a value instead of offering it",
