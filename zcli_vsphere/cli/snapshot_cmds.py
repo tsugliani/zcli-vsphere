@@ -346,7 +346,9 @@ def snapshot_info(
 
     payload = {
         "vm": row.get("name"),
+        "id": snap.snapshot_id,
         "name": snap.name,
+        "path": snap.path,
         "description": snap.description or None,
         "created": snap.created.isoformat() if snap.created else None,
         "age_days": snap.age_days,
@@ -356,6 +358,7 @@ def snapshot_info(
         "quiesced": snap.quiesced,
         "current": snap.current,
         "parent": parent.name if parent else None,
+        "parent_id": parent.snapshot_id if parent else None,
         "children": children,
     }
     if state.as_json:
@@ -368,6 +371,7 @@ def snapshot_info(
                       (0, 0, 0, 2)))
     rows = [
         render.kv("vm", row.get("name", "?")),
+        ("id", Text(f"#{snap.snapshot_id}", style=theme.MOREF)),
         render.kv("taken", f"{snap.created:%Y-%m-%d %H:%M}" if snap.created else theme.DASH),
         ("age", Text(f"{snap.age_days} days", style=_age_style(snap.age_days))),
         render.kv("size", human_bytes(snap.size) if snap.size
@@ -375,13 +379,19 @@ def snapshot_info(
         render.kv("memory", "captured" if snap.has_memory else "disk only"),
         render.kv("quiesced", "yes" if snap.quiesced else "no"),
         render.kv("current", "yes" if snap.current else "no"),
-        render.kv("parent", parent.name if parent else "none — this is a root"),
+        render.kv("parent", f"{parent.name}  #{parent.snapshot_id}" if parent
+                  else "none — this is a root"),
         render.kv("children", ", ".join(children) if children else "none — this is a leaf"),
     ]
     if snap.description:
         rows.insert(1, render.kv("description", snap.description))
     # `sections` prints; printing what it returns puts a `None` under the block.
     render.sections([("SNAPSHOT", rows)])
+    # And the whole tree under it, ids and all: `info` names one node, but which node it is
+    # is a question about the shape, and the id column is what carries you to `rm` or to a
+    # sibling's `info` without leaving the page.
+    out.print(Padding(Text("IN THE TREE", style="sect"), (0, 0, 0, 2)))
+    out.print(_snapshot_tree_text(snapshots))
     out.print()
 
 
