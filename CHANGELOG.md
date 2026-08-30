@@ -106,13 +106,14 @@ if it is stale.
 
 ### Fixed
 
-- **The object inspector explains itself on a standard vSwitch instead of failing to
-  load.** A standard vSwitch has no managed object — vSphere models it as a data object
+- **The object inspector opens a standard vSwitch through its host, instead of failing to
+  load.** A standard vSwitch has no managed object — vSphere keeps it as a data object
   inside its host's configuration — so the inspector, which reads VMODL managed objects,
   had nothing to open and showed a bare "no object on this row" that read as a defect. It
-  now says what a standard vSwitch is and where to look: its settings on the detail page,
-  and the raw form under the host at `config.network.vswitch`. The CLI's `inspect` already
-  said as much; this is the TUI half.
+  now inspects the host and lands the cursor on `config.network.vswitch`, where the switch
+  and its siblings actually live: the header names the host, the path names what you came
+  to see. Where the host cannot be read (an account without the privilege) it falls back to
+  explaining what a standard vSwitch is and where to find it.
 
 ## [0.3.13] — 2026-08-29
 

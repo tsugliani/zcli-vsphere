@@ -8538,11 +8538,11 @@ def test_the_inspector_opens_on_the_vcenter_at_the_top_of_the_tree():
     assert "vcenter" in before["title"]
 
 
-def test_the_inspector_says_why_a_standard_vswitch_has_no_managed_object():
-    """Reported: the inspector would not load on a standard vSwitch. It carries no managed
-    object — vSphere models it as a data object inside its host's config — so the pane has
-    nothing to read, and it now says so usefully rather than 'no object on this row', which
-    read as a defect. The CLI's `inspect` learned the same lesson; this is the TUI half.
+def test_the_inspector_falls_back_to_explaining_when_the_host_cannot_be_read():
+    """A standard vSwitch is inspected through its host (see the next test). Where the host
+    cannot be read — the demo fixture has no property collector — the pane explains what a
+    standard vSwitch is and where its raw form lives rather than showing a raw fault or the
+    bare 'no object on this row' that read as a defect. The CLI's `inspect` says as much.
     """
     import asyncio
 
@@ -8570,6 +8570,60 @@ def test_the_inspector_says_why_a_standard_vswitch_has_no_managed_object():
     assert "standard vSwitch" in body, body
     assert "config.network.vswitch" in body, "it has to say where to look instead"
     assert "no object on this row" not in body
+
+
+def test_the_inspector_opens_a_standard_vswitch_through_its_host(monkeypatch):
+    """Asked for: why not just open into `host.config.network.vswitch`? A standard vSwitch
+    has no managed object, but its host does and keeps the switch there. Inspecting one now
+    inspects the host and lands the cursor on `config.network.vswitch` — the switches — with
+    the header naming the host and the path naming what you came to see.
+    """
+    import asyncio
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim
+
+    from tests.pilot import settle
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.inspector import InspectorScreen
+
+    host = vim.HostSystem("host-12")
+    switch = vim.host.VirtualSwitch(name="vSwitch-lab", mtu=1500, numPorts=6400)
+    config = vim.host.ConfigInfo(network=vim.host.NetworkInfo(vswitch=[switch]))
+    answers = {"name": "esxi11", "config": config}
+
+    class Collector:
+        def RetrievePropertiesEx(self, _specs, _options):  # noqa: N802 - vSphere's name
+            return N(objects=[N(obj=host, missingSet=[],
+                                propSet=[N(name=k, val=v) for k, v in answers.items()])],
+                     token=None)
+
+    session = N(content=N(propertyCollector=Collector()))
+    host_row = {"tag": "h", "moref": "host-12", "name": "esxi11", "obj": host}
+    monkeypatch.setattr(inventory, "rows_for",
+                        lambda _s, tag: [host_row] if tag == "h" else [])
+    vss = {"tag": "vss", "moref": "vss-host-12-vSwitch-lab", "name": "vSwitch-lab",
+           "obj": None, "_host_moref": "host-12"}
+
+    async def opened() -> dict:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 30)) as pilot:
+            await settle(pilot)
+            screen = InspectorScreen(session, vss)
+            app.push_screen(screen)
+            await settle(pilot)
+            return {"title": screen._title(),
+                    "cursor": screen.rows[screen.cursor].path if screen.rows else None,
+                    "paths": [r.path for r in screen.rows]}
+
+    seen = asyncio.run(opened())
+    assert seen["cursor"] == "config.network.vswitch", seen
+    assert "host-12" in seen["title"], "the header names the host it opened through"
+    assert "config.network.vswitch" in seen["title"]
+    assert any(p.startswith("config.network.vswitch.") for p in seen["paths"]), (
+        "the switches themselves are open under it")
 
 
 def test_the_type_rides_with_the_name_rather_than_taking_a_column():

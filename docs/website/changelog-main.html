@@ -738,13 +738,14 @@ memory and size. The vCPU count, which identifies nothing in a find pane, is gon
 </ul>
 <h3>Fixed</h3>
 <ul>
-<li><strong>The object inspector explains itself on a standard vSwitch instead of failing to
-load.</strong> A standard vSwitch has no managed object — vSphere models it as a data object
+<li><strong>The object inspector opens a standard vSwitch through its host, instead of failing to
+load.</strong> A standard vSwitch has no managed object — vSphere keeps it as a data object
 inside its host's configuration — so the inspector, which reads VMODL managed objects,
 had nothing to open and showed a bare &quot;no object on this row&quot; that read as a defect. It
-now says what a standard vSwitch is and where to look: its settings on the detail page,
-and the raw form under the host at <code>config.network.vswitch</code>. The CLI's <code>inspect</code> already
-said as much; this is the TUI half.</li>
+now inspects the host and lands the cursor on <code>config.network.vswitch</code>, where the switch
+and its siblings actually live: the header names the host, the path names what you came
+to see. Where the host cannot be read (an account without the privilege) it falls back to
+explaining what a standard vSwitch is and where to find it.</li>
 </ul>
 </div>
     </details></div></main>

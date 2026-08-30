@@ -34,7 +34,7 @@ from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
-from .. import inspection, theme
+from .. import inspection, inventory, theme
 from ..errors import fault_text
 from . import resilient
 from .widgets import PaneBar, pane_hints, pane_title
@@ -84,6 +84,11 @@ class InspectorScreen(ModalScreen[None]):
         super().__init__()
         self.session = session
         self.row = row
+        # Usually the row itself; for a standard vSwitch, the host it is inspected through
+        # (a vSwitch has no managed object of its own — see `_resolve`), so the header names
+        # the host and the path names the switch.
+        self._display_row = row
+        self._open_into: str | None = None
         self.info: inspection.TypeInfo | None = None
         self.values: dict = {}
         self.refused: dict = {}
@@ -125,11 +130,32 @@ class InspectorScreen(ModalScreen[None]):
 
     # ── reading ──────────────────────────────────────────────────────────────
 
+    def _resolve(self):
+        """The managed object to inspect, the row whose identity heads the pane, and a path
+        to open straight into.
+
+        A standard vSwitch has no managed object of its own — vSphere keeps it as a data
+        object inside its host's configuration — so inspecting one means inspecting the
+        *host* and opening into `config.network.vswitch`, where the switch and its siblings
+        actually live. That is the thing somebody asking to inspect a vSwitch wants to see.
+        """
+        obj = inspection.object_of(self.session, self.row)
+        if obj is not None or self.row.get("tag") != "vss":
+            return obj, self.row, None
+        host_ref = self.row.get("_host_moref")
+        for host in inventory.rows_for(self.session, "h"):
+            if host.get("moref") == host_ref:
+                host_obj = inspection.object_of(self.session, host)
+                if host_obj is not None:
+                    return host_obj, host, "config.network.vswitch"
+                break
+        return None, self.row, None
+
     @work(thread=True, exclusive=True)
     @resilient.guarded
     def _load(self) -> None:
         """The root object: one describe (no network) and one batched read."""
-        obj = inspection.object_of(self.session, self.row)
+        obj, display, open_into = self._resolve()
         if obj is None:
             self.app.call_from_thread(self._loaded, None, {}, {}, self._nothing_to_inspect())
             return
@@ -140,8 +166,13 @@ class InspectorScreen(ModalScreen[None]):
         except Exception as exc:  # noqa: BLE001 - a pane must not take the app with it
             if resilient.transient(exc):
                 raise  # the guard remakes the session and reads again
-            self.app.call_from_thread(self._loaded, None, {}, {}, fault_text(exc))
+            # A vSwitch opened through its host, where the host cannot be read (the demo
+            # fixture has no property collector): explain rather than show the raw fault.
+            # `self.row` is still the vSwitch, so the message and the header stay about it.
+            fallback = self._nothing_to_inspect() if open_into else fault_text(exc)
+            self.app.call_from_thread(self._loaded, None, {}, {}, fallback)
             return
+        self._display_row, self._open_into = display, open_into
         self.app.call_from_thread(self._loaded, info, values, refused, None)
 
     def _nothing_to_inspect(self) -> str:
@@ -164,7 +195,20 @@ class InspectorScreen(ModalScreen[None]):
         self.methods_of = info
         self.cursor = 0
         self.roots = [("", self._root_nodes(), 0)]
+        # Opened through a host into `config.network.vswitch`: expand every step of the path
+        # so the pane lands on the switches rather than at the top of a host. The steps are
+        # data objects already read with the host, so this opens nothing over the network.
+        if info is not None and self._open_into:
+            parts = self._open_into.split(".")
+            for depth in range(1, len(parts) + 1):
+                self.expanded.add(".".join(parts[:depth]))
         self._rebuild()
+        if self._open_into:
+            for index, drawn in enumerate(self.rows):
+                if drawn.path == self._open_into:
+                    self.cursor = index
+                    self._paint()
+                    break
 
     @work(thread=True)
     @resilient.guarded
@@ -251,8 +295,8 @@ class InspectorScreen(ModalScreen[None]):
     # ── painting ─────────────────────────────────────────────────────────────
 
     def _title(self) -> str:
-        name = self.row.get("name", "?")
-        moref = self.row.get("moref", "")
+        name = self._display_row.get("name", "?")
+        moref = self._display_row.get("moref", "")
         # The moref belongs in the header: it is the identifier every API call and every
         # script uses, and an inspector that made you go and find it elsewhere would be
         # missing the point of itself.
