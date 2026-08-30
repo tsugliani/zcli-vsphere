@@ -90,6 +90,10 @@ COVERED_ELSEWHERE: dict[str, str] = {
     # `find_snapshot` before it reaches the flag — which is the right order. The live tier
     # asserts the plan against a VM it builds a five-node tree on.
     "vm snapshot rm": "the fixture has no snapshots; the plan is asserted live",
+    # Same as `rm`: nothing in the recorded estate carries a snapshot, so revert refuses at
+    # `find_snapshot` before the flag. The live tier reverts a VM it builds and checks where
+    # `current` lands — see test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names.
+    "vm snapshot revert": "the fixture has no snapshots; the plan is asserted live",
     # Both resolve placement — a pool, a host, a folder — on the *target* vCenter and then
     # read the OVF descriptor from the catalogued URL. The recorded estate has neither, so
     # these are the two dry runs the live tier owns; see tests/test_live_cli.py.

@@ -44,6 +44,16 @@ if it is stale.
 
 ### Added
 
+- **`vm snapshot revert` — the verb that was deliberately left out, added deliberately, and
+  guarded hardest of the three.** `create` and `rm` were survivable; reverting is not — it
+  rolls a VM back to a snapshot and discards everything written since, with no undo. So it
+  is the most guarded command in the tool: it resolves the node by `#id`, path, or a unique
+  name (the same `find_snapshot` `rm` uses); `--dry-run` names the target and the power
+  state it would land in and changes nothing; and it makes you type the snapshot's name, not
+  a `y`, before it runs. A whole snapshot lifecycle — create, revert by id and by name,
+  verify where `current` lands, remove — is exercised live against a VM the suite builds for
+  it and tears down, so nothing carrying a workload is touched.
+
 - **A `Dockerfile`.** A two-stage build installs the tool into a venv and copies it onto a
   small, non-root Alpine runtime — a ~93 MB image whose entrypoint is the CLI. It reads the
   one mount that matters, the configuration: `ZCLI_VSPHERE_CONFIG_DIR` points at `/config`,

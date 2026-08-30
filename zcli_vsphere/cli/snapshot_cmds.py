@@ -1,21 +1,23 @@
-"""Snapshots: three ways to read them, two to change them, and one that is still absent.
+"""Snapshots: three ways to read them, and three to change them, guarded by their cost.
 
 The reading came first and is still the part an estate is missing: which VMs are carrying
 snapshots, how old, how deep, and which node is current — a question nobody can answer
 from the vSphere client without opening VMs one at a time.
 
-`create` and `rm` were added later, and the line between what is here and what is not is
-the same one it always was. **A snapshot taken by mistake costs disk. A snapshot removed
-by mistake costs the ability to go back. A snapshot *reverted* by mistake costs everything
-written since it was taken** — so the first is an ordinary command, the second is guarded,
-and the third does not exist. Reverting is the one operation where a terminal's great
-strength, doing exactly what it was told to the object it was told, is the whole danger.
+`create`, `rm` and `revert` were added later, in that order and with that much more caution
+each time. **A snapshot taken by mistake costs disk. A snapshot removed by mistake costs
+the ability to go back. A snapshot *reverted* by mistake costs everything written since it
+was taken** — so the first is an ordinary command, the second is guarded, and the third is
+guarded the hardest: it is the one operation where a terminal's great strength, doing
+exactly what it was told to the object it was told, is the whole danger, so it draws what it
+would do, warns that the running state is gone for good, and makes you type the name.
 
-The guard on `rm` is identification rather than ceremony. vSphere allows two snapshots of
-one VM to carry the same name, *including two children of the same parent*, so a name that
-matches more than one node is refused with every candidate's id instead of resolved by
-taking the first — see `storage.find_snapshot`. What goes is drawn before it goes, the
-name has to be typed, and `--children` is a separate instruction from removing one node."""
+The guard on `rm` and `revert` is identification before ceremony. vSphere allows two
+snapshots of one VM to carry the same name, *including two children of the same parent*, so
+a name that matches more than one node is refused with every candidate's id instead of
+resolved by taking the first — see `storage.find_snapshot`. What happens is drawn before it
+happens, the name has to be typed, and for `rm` `--children` is a separate instruction from
+removing one node."""
 
 from __future__ import annotations
 
@@ -584,4 +586,91 @@ def snapshot_rm(
         return
     out.print()
     render.step(out, "removed", f"{len(going)} snapshot(s)", "consolidated into the parent")
+    out.print()
+
+
+@snap_app.command("revert")
+def snapshot_revert(
+    ctx: typer.Context,
+    ref: str,
+    snapshot: str = typer.Argument(..., help="Its id (#7), its path (/a/b), or its name."),
+    confirm: str = typer.Option(None, "--confirm", help="Type the snapshot's name."),
+    yes: bool = typer.Option(False, "-y", "--yes", help="Skip the confirmation."),
+) -> None:
+    """Revert a VM to a snapshot — its disks, and its memory where the snapshot has it.
+
+    \b
+    zcli-vsphere vm snapshot tree zbox-35            # find it, and read its id
+    zcli-vsphere --dry-run vm snapshot revert zbox-35 "#7"
+    zcli-vsphere vm snapshot revert zbox-35 "/before the upgrade"
+
+    **The running state is discarded, and there is no undo.** Reverting rolls the VM back to
+    the snapshot: every change to its disks since then is gone and cannot be recovered —
+    take a snapshot first if the current state is worth keeping. A snapshot taken *with
+    memory* resumes running from where it was; a disk-only one comes back powered off.
+
+    **A name is not an identifier here**, for the same reason it is not for `rm`: vSphere
+    lets two nodes of one VM share a name, so a name that matches more than one is refused
+    with every candidate's id. The id is what the tree prints beside each node and the one
+    thing that names exactly one snapshot.
+    """
+    from .. import ops
+    from .. import storage as storage_info
+    from . import state_of
+
+    state = state_of(ctx)
+    row = _vm_row(state, ref)
+    vm = row["obj"]
+    out = render.console()
+
+    path, snapshot_id, node = storage_info.find_snapshot(vm, snapshot)
+    snaps = storage_info.vm_storage(state.session(), vm).snapshots
+    target = next((snap for snap in snaps if snap.snapshot_id == snapshot_id), None)
+    resumes = bool(target and target.has_memory)
+    already = bool(target and target.current)
+    name = path.rsplit("/", 1)[-1]
+
+    if state.as_json and state.dry_run:
+        render.print_json({"dry_run": True, "action": "snapshot revert", **_identity(row),
+                           "reverting_to": {"id": snapshot_id, "path": path},
+                           "resumes_running": resumes, "already_current": already})
+        return
+
+    out.print()
+    if already:
+        out.print(Padding(
+            Text(f"{theme.WARN} this is already the current snapshot — reverting to it "
+                 "throws away what has changed since it, which is the live state",
+                 style="warn"), (0, 0, 1, 2)))
+    out.print(Padding(
+        Text(f"{theme.WARN} REVERT — the running state is discarded and cannot be taken back",
+             style="crit"), (0, 0, 1, 2)))
+    render.step(out, "revert to", f"#{snapshot_id}", path, warn=True)
+    out.print(Padding(
+        Text("  the VM comes back " + ("running, its memory restored" if resumes
+                                       else "powered off"), style="muted"), (0, 0, 1, 2)))
+    out.print()
+
+    if state.dry_run:
+        out.print(Padding(Text("nothing was reverted", style="muted"), (0, 0, 1, 2)))
+        return
+
+    # Typed rather than a y/N, like `rm` and `vapp rm`: this discards the running state for
+    # good, and a reflex `y` is exactly what a guard is for.
+    if not (state.yes or yes):
+        typed = confirm or typer.prompt(
+            f"  Type the snapshot's name to confirm ({name})")
+        if typed.strip() != name:
+            raise UsageError("that is not the snapshot's name — nothing was reverted")
+
+    with render.working(f"reverting {row['name']} to #{snapshot_id}", quiet=state.as_json):
+        ops.revert_snapshot(node)
+    state.session().invalidate("vm")
+
+    if state.as_json:
+        render.print_json({**_identity(row),
+                           "reverted_to": {"id": snapshot_id, "path": path}})
+        return
+    out.print()
+    render.step(out, "reverted", row["name"], f"to #{snapshot_id}")
     out.print()

@@ -982,7 +982,19 @@
       <summary>Everything in Current main branch</summary>
       <div class="relbody"><h3>Added</h3>
 <ul>
-<li><strong>A <code>Dockerfile</code>.</strong> A two-stage build installs the tool into a venv and copies it onto a
+<li>
+<p><strong><code>vm snapshot revert</code> — the verb that was deliberately left out, added deliberately, and
+guarded hardest of the three.</strong> <code>create</code> and <code>rm</code> were survivable; reverting is not — it
+rolls a VM back to a snapshot and discards everything written since, with no undo. So it
+is the most guarded command in the tool: it resolves the node by <code>#id</code>, path, or a unique
+name (the same <code>find_snapshot</code> <code>rm</code> uses); <code>--dry-run</code> names the target and the power
+state it would land in and changes nothing; and it makes you type the snapshot's name, not
+a <code>y</code>, before it runs. A whole snapshot lifecycle — create, revert by id and by name,
+verify where <code>current</code> lands, remove — is exercised live against a VM the suite builds for
+it and tears down, so nothing carrying a workload is touched.</p>
+</li>
+<li>
+<p><strong>A <code>Dockerfile</code>.</strong> A two-stage build installs the tool into a venv and copies it onto a
 small, non-root Alpine runtime — a ~93 MB image whose entrypoint is the CLI. It reads the
 one mount that matters, the configuration: <code>ZCLI_VSPHERE_CONFIG_DIR</code> points at <code>/config</code>,
 so <code>-v &lt;your config dir&gt;:/config</code> brings every registered vCenter with it. <code>config path</code>
@@ -993,7 +1005,8 @@ purpose: a musl base rather than Debian, build tools confined to the builder sta
 the venv built with <code>uv</code> — the tool the project uses everywhere else — which leaves no
 pip in it and no cached bytecode. It declares <code>COLORTERM=truecolor</code> so the theme renders
 in full colour rather than the sixteen an unset one under <code>docker -t</code> quantises it to. A
-<code>.dockerignore</code> keeps the history and the generated site out of the build context.</li>
+<code>.dockerignore</code> keeps the history and the generated site out of the build context.</p>
+</li>
 </ul>
 <h3>Changed</h3>
 <ul>

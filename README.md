@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1865%20unit%20%C2%B7%20104%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1866%20unit%20%C2%B7%20104%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -40,8 +40,10 @@ precise about what it reaches for. It talks to the vCenter you point it at, and 
 **Read first, write deliberately.** This began as a read-only tool. The operations that change state arrived one at a
 time, each for a task somebody actually had, and there are now more of them than that original scope implied — enough
 that the line is worth stating rather than left to move quietly. It will not be extended towards completeness: a write
-path keeps its value while its edges are known, and snapshots staying read-only is the shape of that decision rather
-than an unfinished corner.
+path keeps its value while its edges are known, and the update check having no `--apply` — it says what is behind and
+stops there — is the shape of that decision rather than an unfinished corner. Where a write path is unavoidably
+dangerous the guard grows to match it: `vm snapshot revert` throws away everything written since the snapshot, so it
+draws what it would do, warns that there is no undo, and makes you type the name.
 
 A confirmation prevents a slip, not a misunderstanding. What this shortens is the distance to the API call, never its
 consequences on the other side — before running something destructive you should be able to say what it will do to the
@@ -587,7 +589,7 @@ both spellings invites you to wonder how they differ.
 | *(top level)* | `ls` · `find` · `related` · `inspect` · `event` · `task` · `doctor` · `tui` | browse a path, find anything, see what is related, read the history |
 | `env` | `add` · `list` · `test` · `use` · `rm` · `info` · `version` | the vCenters you have registered, and what each is running |
 | `vm` | `list` · `info` · `on` · `shutdown` · `restart` · `off` · `reset` · `console` · `move` · `xvmotion` · `rm` · `clone` · `task` · `event` · `keys` · `screenshot` · `deploy` · `export` · `ssh` | the object most of this tool exists for |
-| `vm snapshot` | `list` · `tree` · `info` · `create` · `rm` | read-only, deliberately — see the design notes |
+| `vm snapshot` | `list` · `tree` · `info` · `create` · `rm` · `revert` | read-only, deliberately — see the design notes |
 | `vm template` | `list` |  |
 | `vm net` | `targets` · `list` · `set` · `connect` · `disconnect` · `add` | a VM's NICs, and what they can be moved onto |
 | `vm disk` | `list` · `grow` · `add` | virtual disks — growing one is refused if it would shrink |

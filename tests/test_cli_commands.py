@@ -5618,25 +5618,31 @@ def test_one_tree_drawer_serves_all_three_listings():
     assert render.tree_column(stems, ["vc", "a", "b"], minimum=20) == 20
 
 
-def test_snapshots_can_be_taken_and_removed_but_never_reverted(monkeypatch):
-    """The rule changed once and it is worth stating what did not change with it.
+def test_snapshots_are_taken_removed_and_reverted_each_more_guarded_than_the_last():
+    """The rule changed twice; what did not change is the ordering of the guards.
 
-    `create` and `rm` arrived because both are survivable: a snapshot taken by mistake
-    costs disk, and one removed by mistake costs the ability to go back — which is why `rm`
-    is guarded rather than merely confirmed. **`revert` is still absent**, and not by
-    omission: it is unrecoverable, it takes everything written since the snapshot with it,
-    and the one thing a terminal tool is unusually good at is doing something to the object
-    you did not mean.
+    `create` is an ordinary command — a snapshot taken by mistake costs disk. `rm` is
+    guarded because a removal cannot be undone. `revert`, added last and on purpose, is
+    guarded the hardest of the three, because it discards everything written since the
+    snapshot and cannot be taken back — so it is not enough that it exists; it must draw
+    what it would do, warn that the state is gone for good, and make you type the name.
     """
-    from zcli_vsphere.cli import apps
+    import inspect
+
+    from zcli_vsphere.cli import apps, snapshot_cmds
 
     # Aliases excluded: `ls` is `list` under a second name, and the question here is which
     # *operations* are offered rather than how many ways there are to spell them.
     offered = {command.name for command in apps.snap_app.registered_commands
                if not command.hidden}
-    assert offered == {"list", "tree", "info", "create", "rm"}, offered
-    assert "revert" not in offered, (
-        "reverting is unrecoverable and takes everything written since with it")
+    assert offered == {"list", "tree", "info", "create", "rm", "revert"}, offered
+
+    # revert's guard is the typed confirmation, the dry run and the warning — not, any
+    # longer, its absence. Read off the source, so a rewrite that drops one is caught.
+    src = inspect.getsource(snapshot_cmds.snapshot_revert)
+    assert "Type the snapshot's name" in src, "revert must ask for the name to be typed"
+    assert "cannot be taken back" in src, "revert must say the state is discarded for good"
+    assert "nothing was reverted" in src, "revert must have a --dry-run that changes nothing"
 
 def test_the_snapshot_tree_spans_environments(monkeypatch):
     """"can we make this work too? `vm snapshot tree --all-envs`, and with `-e "cloud,

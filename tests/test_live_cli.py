@@ -1999,6 +1999,81 @@ def test_snapshots_are_taken_and_removed_by_the_one_you_meant(monkeypatch, live_
 
 
 @mutating
+def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, live_session,
+                                                                target):
+    """`vm snapshot revert`, the whole lifecycle, on a VM built for this and torn down with
+    the run — nothing that is carrying a workload is touched.
+
+    Reverting is the verb the tool guards hardest, so this drives the guard as well as the
+    act: a dry run touches nothing, a confirmation that is not the name reverts nothing, and
+    the revert itself is checked by where `current` lands — the one property that says which
+    state the VM is actually in. The VM stays powered off throughout, so every snapshot is
+    disk-only and no power transition muddies the reading.
+
+        create /base /base/work /base/work/more   (current: more)
+        revert to #base   -> current is base again, and a new snapshot branches from it
+        revert to "work"  -> a unique name lands where it says
+        rm /base --children                       -> the tree is gone
+    """
+    from zcli_vsphere import storage as storage_info
+
+    vm = a_vm_of_our_own(live_session, target, "snap-revert")
+
+    def take(name):
+        result, out = cli(monkeypatch, live_session,
+                          ["vm", "snapshot", "create", vm.name, name])
+        assert result.exit_code == OK, out[-400:]
+
+    def current_name():
+        return next((snap.name for snap in storage_info.vm_storage(live_session, vm).snapshots
+                     if snap.current), None)
+
+    take("base")
+    take("work")
+    take("more")
+    assert current_name() == "more"
+
+    _base_path, base_id, _node = storage_info.find_snapshot(vm, "/base")
+
+    # A dry run names the target and reverts nothing.
+    result, out = cli(monkeypatch, live_session,
+                      ["--dry-run", "vm", "snapshot", "revert", vm.name, f"#{base_id}", "-y"])
+    assert result.exit_code == OK, out[-500:]
+    assert "nothing was reverted" in out
+    assert current_name() == "more", "a dry run moved the current snapshot"
+
+    # A confirmation that is not the name reverts nothing.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "revert", vm.name, f"#{base_id}",
+                       "--confirm", "not-the-name"])
+    assert result.exit_code == USAGE, out[-500:]
+    assert current_name() == "more"
+
+    # By id, with the name typed: the VM is back at base.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "revert", vm.name, f"#{base_id}", "--confirm", "base"])
+    assert result.exit_code == OK, out[-500:]
+    assert current_name() == "base", "revert did not land on the snapshot it named"
+
+    # Taking one now branches from base — the proof the VM is really there and not at `more`.
+    take("other")
+    paths = [path for path, _sid, _n in storage_info.snapshot_nodes(vm)]
+    assert "/base/other" in paths, paths
+
+    # A unique name reverts too, and lands where it says.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "revert", vm.name, "work", "--confirm", "work"])
+    assert result.exit_code == OK, out[-500:]
+    assert current_name() == "work"
+
+    # Clear the tree; the VM itself goes with the run's teardown.
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "snapshot", "rm", vm.name, "/base", "--children", "-y"])
+    assert result.exit_code == OK, out[-500:]
+    assert not storage_info.snapshot_nodes(vm), "the whole tree should be gone"
+
+
+@mutating
 def test_a_snapshot_with_memory_needs_a_running_vm(monkeypatch, live_session, target):
     """`--memory` on a VM that is off has no memory to capture, and `--quiesce` without
     Tools produces a crash-consistent copy wearing a name that says otherwise. Both are

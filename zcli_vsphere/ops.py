@@ -312,6 +312,18 @@ def remove_snapshot(node, *, children: bool = False) -> str:
     return "removed with its children" if children else "removed"
 
 
+def revert_snapshot(node) -> str:
+    """Revert the VM to a snapshot: its disks, and its memory where the snapshot has it.
+
+    Everything written since the snapshot is discarded and there is no undo — the caller is
+    expected to have made that plain and asked for it. `suppressPowerOn` is left at its
+    default, so the VM comes back in the power state the snapshot was taken in: a snapshot
+    taken with memory resumes running from where it was, a disk-only one lands powered off.
+    """
+    task(node.snapshot.RevertToSnapshot_Task())
+    return "reverted"
+
+
 def reset(vm) -> str:
     _refuse_if_it_is_this_vcenter(vm, "reset")
     if vm.runtime.powerState != POWER_ON:

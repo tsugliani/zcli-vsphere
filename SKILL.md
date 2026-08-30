@@ -90,7 +90,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | *(top level)* | `ls` `find` `related` `inspect` `event` `task` `doctor` | ⛔ `tui` |
 | `env` | `list` `test` `info` `version` | `add` `use` `rm` |
 | `vm` | `list` `info` `task` `event` | `on` `shutdown` `restart` `off` `reset` `move` `xvmotion` `rm` `clone` `deploy` `export` ⛔ `console` `keys` `screenshot` `ssh` |
-| `vm snapshot` | `list` `tree` `info` | `create` `rm` |
+| `vm snapshot` | `list` `tree` `info` | `create` `rm` `revert` |
 | `vm template` | `list` | — |
 | `vm net` | `targets` `list` | `set` `connect` `disconnect` `add` |
 | `vm disk` | `list` | `grow` `add` |
