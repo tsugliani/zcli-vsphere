@@ -420,7 +420,27 @@ def is_read_only(argv: list[str]) -> tuple[bool, str]:
     `set-all` writes exactly as `set` does, and matching the whole token let it through
     this list the day it was added. `get-all` is unaffected — `get` is not a refused verb,
     and it is not refused for being hyphenated but for what it does.
+
+    `esxcli` is the exception, and the reason the rest of this is a block-list at all: it is
+    arbitrary passthrough to a host's own shell, so no list of refused verbs can enumerate
+    what it might be told to do — `vm process kill`, `network firewall unload`, `software
+    vib remove`. It is judged instead by esxcli's own allow-list, the same one the command
+    uses: `get`/`list` read, a bare namespace browses, and everything else changes the host
+    and is refused. A capture runs against the live lab, so this is the surface where a
+    block-list would have let a destructive verb through.
     """
+    if "esxcli" in argv:
+        from zcli_vsphere import esxcli
+
+        if "--" not in argv:
+            return True, ""  # `esxcli <host>` with no command lists the top-level namespaces
+        tail = argv[argv.index("--") + 1:]
+        words = [token for token in tail if not token.startswith("-")]
+        if len(words) < 2:
+            return True, ""  # a namespace with no verb browses what is under it
+        _ns, verb, _opts = esxcli.split_command(tail)
+        return (esxcli.is_read(verb), "" if esxcli.is_read(verb) else f"esxcli {verb}")
+
     dry = "--dry-run" in argv
     for word in argv:
         if word.startswith("-"):

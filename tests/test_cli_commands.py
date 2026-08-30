@@ -5077,6 +5077,23 @@ def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     # evidence that the command honours it.
     assert is_read_only(["--dry-run", "vm", "destroy", "zbox-01"])[0] is False
 
+    # `esxcli` is judged by its own read allow-list, not the block-list — because its
+    # passthrough can be told to do anything a host's shell can, and a block-list cannot
+    # enumerate that. A capture runs against the live lab, so a destructive verb sliding
+    # through here is the exact hole this closes.
+    for tail in (["vm", "process", "kill", "--world-id", "1234"],
+                 ["network", "firewall", "unload"],
+                 ["software", "vib", "remove", "-n", "x"],
+                 ["system", "shutdown", "poweroff"]):
+        argv = ["host", "esxcli", "esxi11", "--", *tail]
+        assert is_read_only(argv)[0] is False, argv
+    # get/list read, and a bare namespace browses — those a capture may run.
+    assert is_read_only(["host", "esxcli", "esxi11", "--", "system", "version", "get"])[0] is True
+    assert is_read_only(["host", "esxcli", "esxi11", "--", "network", "ip", "interface",
+                         "ipv4", "get"])[0] is True
+    assert is_read_only(["host", "esxcli", "esxi11", "--", "network"])[0] is True
+    assert is_read_only(["host", "esxcli", "esxi11"])[0] is True
+
 
 def test_the_release_listing_is_a_tree_under_env(monkeypatch):
     """It was `updates` at the top level: a plural in a tree of singular names, and a
