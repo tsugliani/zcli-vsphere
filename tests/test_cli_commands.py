@@ -3229,6 +3229,72 @@ def test_another_vcenter_is_somebody_elses_business():
         ops.power_off(ordinary)
 
 
+def test_a_management_appliance_is_recognised_by_its_ovf_product():
+    """Detected from the OVF product stamp — vendor *and* product name together — not the
+    VM name, which an operator renames and a clone repeats. Both signals are required so an
+    ordinary VMware-vendored appliance (a Photon box, a Tools appliance) is not swept into
+    a hard block it has no way out of; a missed one lands on the ordinary confirmation."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import ops
+
+    def vm(*products):
+        return N(name="x", config=N(vAppConfig=N(
+            product=[N(name=n, vendor=v) for n, v in products])))
+
+    assert ops.protected_appliance(vm(("VMware vCenter Server Appliance", "VMware, Inc."))) \
+        == "VMware vCenter Server Appliance (VMware, Inc.)"
+    assert ops.protected_appliance(vm(("NSX", "Broadcom"))) == "NSX (Broadcom)"
+    assert ops.protected_appliance(vm(("VMware SDDC Manager", "VMware, Inc.")))
+    assert ops.protected_appliance(vm(("VMware Aria Operations", "Broadcom")))
+    # Both signals required: a VMware-vendored appliance that is not infrastructure, and a
+    # management-sounding name from a vendor we do not gate on, are each left alone.
+    assert ops.protected_appliance(vm(("VMware Photon OS", "VMware, Inc."))) is None
+    assert ops.protected_appliance(vm(("vCenter migration kit", "Acme Corp"))) is None
+    # No OVF product at all — an ordinary workload.
+    assert ops.protected_appliance(N(name="x", config=N(vAppConfig=None))) is None
+    assert ops.protected_appliance(N(name="x", config=None)) is None
+
+
+def test_impacting_actions_refuse_a_protected_appliance_outright():
+    """A management appliance that is *not* this session's own vCenter is still refused —
+    a reflex revert or power-off on the control plane is an outage. The refusal is absolute:
+    the guard takes no yes/force argument, so neither `-y` nor `--non-interactive` reaches
+    it, and it sits behind every impacting verb on both surfaces because it lives in `ops`.
+    """
+    import inspect
+    from types import SimpleNamespace as N
+
+    import pytest as _pytest
+
+    from zcli_vsphere import ops
+    from zcli_vsphere.errors import UsageError
+
+    appliance = N(name="nsx-mgr-01",
+                  config=N(vAppConfig=N(product=[N(name="NSX", vendor="VMware, Inc.")])),
+                  runtime=N(powerState="poweredOn"),
+                  guest=N(hostName="", ipAddress="", net=[]))
+    with _pytest.raises(UsageError) as raised:
+        ops.refuse_if_protected(appliance, "snapshot revert")
+    said = f"{raised.value}{raised.value.hint or ''}{raised.value.detail or ''}"
+    assert "protected management appliance" in said and "NSX" in said
+
+    # No override reaches it — nothing but the object and the verb.
+    assert list(inspect.signature(ops.refuse_if_protected).parameters) == ["vm", "what"]
+
+    # The same guard is on every impacting verb (ops) and both snapshot writes (the CLI,
+    # before the plan is drawn), read off source so a rewrite that drops one is caught.
+    for verb in ("power_off", "shutdown", "restart", "reset", "upgrade_hardware", "destroy"):
+        assert "refuse_if_protected" in inspect.getsource(getattr(ops, verb)), verb
+    from zcli_vsphere.cli import snapshot_cmds
+    for cmd in (snapshot_cmds.snapshot_rm, snapshot_cmds.snapshot_revert):
+        assert "refuse_if_protected" in inspect.getsource(cmd), cmd.__name__
+
+    # `create` is deliberately not guarded — a snapshot before you touch an appliance is
+    # the safety net, not the hazard.
+    assert "refuse_if_protected" not in inspect.getsource(snapshot_cmds.snapshot_create)
+
+
 def test_the_tui_cannot_do_it_either():
     """Same function behind both surfaces, which is the point of the guard living in
     `ops` rather than in the command."""

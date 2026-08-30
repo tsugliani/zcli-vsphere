@@ -539,6 +539,9 @@ def snapshot_rm(
     state = state_of(ctx)
     row = _vm_row(state, ref)
     vm = row["obj"]
+    # Refuse before the plan is drawn: a management appliance — this session's own vCenter,
+    # or an NSX / SDDC / Aria node — is never a snapshot this tool will remove.
+    ops.refuse_if_protected(vm, "snapshot rm")
     out = render.console()
 
     path, snapshot_id, node = storage_info.find_snapshot(vm, snapshot)
@@ -639,6 +642,10 @@ def snapshot_revert(
     state = state_of(ctx)
     row = _vm_row(state, ref)
     vm = row["obj"]
+    # Refuse before the plan is drawn: reverting a management appliance — this session's
+    # own vCenter, or an NSX / SDDC / Aria node — is exactly the outage this guard exists
+    # to prevent, and it is absolute (no -y, no --non-interactive).
+    ops.refuse_if_protected(vm, "snapshot revert")
     out = render.console()
 
     path, snapshot_id, node = storage_info.find_snapshot(vm, snapshot)

@@ -266,6 +266,15 @@ Someone will eventually try to "improve" each of these. They were argued once al
   and make you type the name rather than take a `y/N`. Do not add a reflex-`y` path, and do
   not add a bulk snapshot delete; a test (`test_snapshots_are_taken_removed_and_reverted…`)
   holds the set of verbs and their guards.
+- **Impacting actions on a management appliance are refused, absolutely.** `ops.refuse_if_protected`
+  gates every power/lifecycle verb (`power_off`, `shutdown`, `restart`, `reset`,
+  `upgrade_hardware`, `destroy`) and both snapshot writes: it refuses the vCenter this
+  session connects through (`serves_this_session`) *and* any Broadcom/VMware management
+  appliance recognised by `protected_appliance` from its OVF product stamp — vendor **and**
+  product name, never the display name. No `-y` or `--non-interactive` skips it. Do not
+  weaken it to a confirmation, do not guard on the name, and do not extend detection to
+  `vendor` alone — both signals are required so an ordinary VMware-vendored appliance is not
+  hard-blocked. `snapshot create`, power-on and every read stay open on purpose.
 - **No IP-collision checking.** The same address on two portgroups in different L2 domains
   is legitimate, and vCenter cannot say which fabric a portgroup reaches.
 - **Templates are inventory VMs marked as template**, not Content Library items — so there

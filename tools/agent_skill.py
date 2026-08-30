@@ -271,6 +271,13 @@ Each of these has already caught somebody. They are the reason this section exis
   since the snapshot. `rm` and `revert` draw the plan, make you type the name, and resolve
   the node by its **id** — read bare off `snapshot tree` (`vm snapshot rm <vm> 7`), because
   `#` opens a comment in a shell. A name is refused when two snapshots of one VM share it.
+- **Impacting actions on a management appliance are refused, and no flag skips it.** A
+  power-off, shutdown, reset, restart, hardware upgrade, destroy, `snapshot revert` or
+  `snapshot rm` is refused outright on the vCenter this session connects through *and* on
+  any Broadcom/VMware management appliance (a second vCenter, an NSX / SDDC / Aria node),
+  recognised from its OVF product stamp. `-y` and `--non-interactive` do **not** get past
+  it — do not try to. Reads, power-on and `snapshot create` are unaffected; if a change to
+  an appliance is genuinely intended, it is done from the vSphere Client, not this tool.
 """
 
 

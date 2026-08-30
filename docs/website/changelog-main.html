@@ -1075,6 +1075,22 @@ memory and size. The vCPU count, which identifies nothing in a find pane, is gon
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong>Impacting actions on a management appliance are refused outright — including
+<code>snapshot revert</code> and <code>rm</code>, which had no such guard.</strong> The refusal that already stopped a
+power-off or destroy of the vCenter this session connects through — the one refusal <code>-y</code>
+cannot skip, because the request and the appliance carrying it out are the same one — now
+covers <code>snapshot revert</code> and <code>snapshot rm</code> too (a revert of the running vCenter's own VM
+discards its disks mid-session, worse than the reset that was already guarded), and
+extends to <strong>any</strong> Broadcom/VMware management appliance in the inventory: a second
+vCenter, an NSX or SDDC manager, an Aria node. They are recognised from the OVF product
+they were deployed with — vendor and product name together, not the VM's display name —
+so a reflex <code>revert</code>, <code>off</code>, <code>reset</code>, <code>destroy</code> or hardware upgrade on the control plane
+is stopped rather than left to a confirmation a script skips. Reads are untouched, and
+<code>snapshot create</code> is deliberately allowed — a snapshot before you touch an appliance is
+the safety net, not the hazard. The way through, when it is deliberate, is the vSphere
+Client or the appliance's own lifecycle tooling.</p>
+</li>
+<li>
 <p><strong>A snapshot whose name contains a slash resolves, and confirms by its real name.</strong> <code>rm</code>
 and <code>revert</code> recovered the name to type by splitting the path on <code>/</code> — but vCenter's own
 default name is <code>VM Snapshot 8/20/2026, 4:33:39 PM</code>, so the split handed back

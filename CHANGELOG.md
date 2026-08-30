@@ -126,6 +126,21 @@ if it is stale.
 
 ### Fixed
 
+- **Impacting actions on a management appliance are refused outright — including
+  `snapshot revert` and `rm`, which had no such guard.** The refusal that already stopped a
+  power-off or destroy of the vCenter this session connects through — the one refusal `-y`
+  cannot skip, because the request and the appliance carrying it out are the same one — now
+  covers `snapshot revert` and `snapshot rm` too (a revert of the running vCenter's own VM
+  discards its disks mid-session, worse than the reset that was already guarded), and
+  extends to **any** Broadcom/VMware management appliance in the inventory: a second
+  vCenter, an NSX or SDDC manager, an Aria node. They are recognised from the OVF product
+  they were deployed with — vendor and product name together, not the VM's display name —
+  so a reflex `revert`, `off`, `reset`, `destroy` or hardware upgrade on the control plane
+  is stopped rather than left to a confirmation a script skips. Reads are untouched, and
+  `snapshot create` is deliberately allowed — a snapshot before you touch an appliance is
+  the safety net, not the hazard. The way through, when it is deliberate, is the vSphere
+  Client or the appliance's own lifecycle tooling.
+
 - **A snapshot whose name contains a slash resolves, and confirms by its real name.** `rm`
   and `revert` recovered the name to type by splitting the path on `/` — but vCenter's own
   default name is `VM Snapshot 8/20/2026, 4:33:39 PM`, so the split handed back

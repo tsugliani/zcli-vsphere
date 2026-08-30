@@ -190,23 +190,81 @@ def serves_this_session(vm) -> bool:
     return bool(known & mine)
 
 
-def _refuse_if_it_is_this_vcenter(vm, what: str) -> None:
-    """The one refusal `-y` cannot skip, because consent is not the problem here.
+# Broadcom/VMware management appliances. A revert, a delete or a power operation on one of
+# these takes down infrastructure the whole estate leans on, so the tool refuses them the
+# way it refuses acting on the vCenter it is connected through.
+#
+# Detected from the OVF product the appliance was deployed with — the vendor *and* the
+# product name — not the VM's display name, which an operator controls and a clone repeats.
+# Both signals are required on purpose: `vendor` alone is too broad (a Photon or Tools
+# appliance is VMware-vendored and not infrastructure), and with no override to fall back
+# on, a false positive would block legitimate work with no way through. A missed appliance
+# is not catastrophic — it lands on the ordinary typed-name confirmation instead.
+_APPLIANCE_VENDORS = ("vmware", "broadcom")
+_APPLIANCE_PRODUCTS = (
+    "vcenter", "nsx", "sddc manager", "cloud foundation", "aria", "vrealize", "vrops",
+    "site recovery", "vsphere replication", "log insight", "workspace one",
+    "identity manager", "data services manager", "hcx", "avi load balancer",
+)
 
-    There is no safe way to do this *through this session*: the request and the thing that
-    would carry it out are the same appliance. Connecting to the ESXi host underneath is,
-    which is what the hint says.
+
+def protected_appliance(vm) -> str | None:
+    """The management product this VM *is*, when it is one — otherwise ``None``.
+
+    Read from ``config.vAppConfig.product``, the OVF descriptor an appliance is deployed
+    with, rather than from the name: the name is the operator's to change and a clone
+    carries it unchanged, while the product stamp is the vendor's and says what the guest
+    actually is. A VMware/Broadcom vendor *and* a product name the estate depends on — so
+    an ordinary VMware-vendored appliance that is not infrastructure is not swept in.
     """
-    if not serves_this_session(vm):
-        return
-    endpoint = _endpoint(vm)
-    raise UsageError(
-        f"{vm.name} is the vCenter this session is connected through ({endpoint})",
-        detail=f"a {what} here ends the session carrying it out, and vCenter cannot "
-               "power itself back on afterwards",
-        hint="do it from the ESXi host that runs it — connect to the host with "
-             "`zcli-vsphere env add` and repeat the command there",
-    )
+    products = getattr(getattr(getattr(vm, "config", None), "vAppConfig", None),
+                       "product", None) or []
+    for product in products:
+        name = (getattr(product, "name", "") or "").strip()
+        vendor = (getattr(product, "vendor", "") or "").strip()
+        if (any(v in vendor.lower() for v in _APPLIANCE_VENDORS)
+                and any(p in name.lower() for p in _APPLIANCE_PRODUCTS)):
+            return f"{name} ({vendor})" if vendor else name
+    return None
+
+
+def refuse_if_protected(vm, what: str) -> None:
+    """Refuse an impacting action on infrastructure the estate cannot afford to lose.
+
+    Two cases, one rule — a management appliance is not a workload, and this tool will not
+    be the thing that took one down:
+
+    * **the vCenter this session connects through.** There is no safe way to do it through
+      this session: the request and the appliance that would carry it out are the same one.
+      `-y` cannot consent past it, because consent is not the problem.
+    * **any other Broadcom/VMware management appliance** — a second vCenter, an NSX or SDDC
+      manager, an Aria node — recognised from its OVF product stamp. Acting on it is
+      well-formed and sometimes even wanted, but a reflex `revert` or `off` on the wrong
+      row is an outage, so it is refused outright rather than left to a confirmation a
+      script skips. The way through is the vSphere Client or the appliance's own tooling,
+      where the blast radius is in front of you.
+
+    Both refusals are absolute: no `-y`, no `--non-interactive` skips them.
+    """
+    if serves_this_session(vm):
+        endpoint = _endpoint(vm)
+        raise UsageError(
+            f"{vm.name} is the vCenter this session is connected through ({endpoint})",
+            detail=f"a {what} here ends the session carrying it out, and vCenter cannot "
+                   "power itself back on afterwards",
+            hint="do it from the ESXi host that runs it — connect to the host with "
+                 "`zcli-vsphere env add` and repeat the command there",
+        )
+    appliance = protected_appliance(vm)
+    if appliance:
+        raise UsageError(
+            f"{vm.name} is a protected management appliance — {appliance}",
+            detail=f"a {what} on a management appliance can take down infrastructure the "
+                   "whole estate depends on, so this tool refuses it outright, as it does "
+                   "for its own vCenter",
+            hint="if this is deliberate, do it from the vSphere Client or the appliance's "
+                 "own lifecycle tooling, where the blast radius is in front of you",
+        )
 
 
 def power_on(vm) -> str:
@@ -218,7 +276,7 @@ def power_on(vm) -> str:
 
 def power_off(vm) -> str:
     """Hard power off — the equivalent of pulling the cord."""
-    _refuse_if_it_is_this_vcenter(vm, "hard power off")
+    refuse_if_protected(vm, "hard power off")
     if vm.runtime.powerState == POWER_OFF:
         return "already off"
     task(vm.PowerOffVM_Task())
@@ -227,7 +285,7 @@ def power_off(vm) -> str:
 
 def shutdown(vm, *, wait: int = 300) -> str:
     """Graceful guest shutdown. Refuses without Tools rather than falling back to hard."""
-    _refuse_if_it_is_this_vcenter(vm, "guest shutdown")
+    refuse_if_protected(vm, "guest shutdown")
     if vm.runtime.powerState == POWER_OFF:
         return "already off"
     if not _tools_running(vm):
@@ -250,7 +308,7 @@ def shutdown(vm, *, wait: int = 300) -> str:
 
 def restart(vm) -> str:
     """Graceful guest reboot. Same refusal as shutdown."""
-    _refuse_if_it_is_this_vcenter(vm, "guest reboot")
+    refuse_if_protected(vm, "guest reboot")
     if vm.runtime.powerState != POWER_ON:
         raise UsageError(f"{vm.name} is not powered on")
     if not _tools_running(vm):
@@ -325,7 +383,7 @@ def revert_snapshot(node) -> str:
 
 
 def reset(vm) -> str:
-    _refuse_if_it_is_this_vcenter(vm, "reset")
+    refuse_if_protected(vm, "reset")
     if vm.runtime.powerState != POWER_ON:
         raise UsageError(f"{vm.name} is not powered on")
     task(vm.ResetVM_Task())
@@ -713,7 +771,7 @@ def upgrade_hardware(vm, *, version: str | None = None) -> str:
     later, which is a thing to have asked for explicitly and never a thing to do because a
     command was typed at the wrong time.
     """
-    _refuse_if_it_is_this_vcenter(vm, "hardware upgrade")
+    refuse_if_protected(vm, "hardware upgrade")
     was = getattr(vm.config, "version", "") or "unknown"
     if vm.runtime.powerState != POWER_OFF:
         raise UsageError(
@@ -948,7 +1006,7 @@ def clone(vm, name: str, folder, *, pool=None, datastore=None, host=None,
 
 
 def destroy(vm) -> str:
-    _refuse_if_it_is_this_vcenter(vm, "destroy")
+    refuse_if_protected(vm, "destroy")
     if vm.runtime.powerState == POWER_ON:
         task(vm.PowerOffVM_Task())
     task(vm.Destroy_Task())
