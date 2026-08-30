@@ -8626,6 +8626,46 @@ def test_the_inspector_opens_a_standard_vswitch_through_its_host(monkeypatch):
         "the switches themselves are open under it")
 
 
+def test_the_host_page_lists_every_non_default_setting_under_a_labelled_heading(monkeypatch):
+    """Reported: a host's advanced settings capped at a dozen, and the heading did not say
+    what the list was. Every setting that differs from the shipped default shows now — not a
+    capped handful — under a heading that says as much, muted, beside it.
+    """
+    import asyncio
+    from types import SimpleNamespace as N
+
+    from tests.pilot import settle
+    from zcli_vsphere import hostinfo, inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.settings import Setting
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    # Fifteen — more than the old cap of twelve — each moved off its default so `.changed`
+    # is true. The rest of a host's configuration is empty here; the settings are the point.
+    tunables = [Setting(key=f"UserVars.Tunable{i:02d}", value=str(i + 1), default="0")
+                for i in range(15)]
+    detail = N(pnics=[], vmknics=[], hbas=[], luns=[], switches=[], settings=tunables)
+    monkeypatch.setattr(hostinfo, "gather", lambda _session, _host: detail)
+
+    async def page() -> str:
+        session = DemoSession()
+        host = inventory.rows_for(session, "h")[0]
+        app = ZcliApp(session)
+        async with app.run_test(size=(140, 60)) as pilot:
+            await settle(pilot)
+            app.push_screen(DetailScreen(host))
+            await settle(pilot)
+            await settle(pilot)
+            text = app.screen.query_one("#info").render()
+            return getattr(text, "plain", str(text))
+
+    body = asyncio.run(page())
+    assert body.count("UserVars.Tunable") == 15, "every changed setting, not a capped dozen"
+    assert "ADVANCED SETTINGS" in body
+    assert "non default values" in body, "the heading names what the list is"
+
+
 def test_the_type_rides_with_the_name_rather_than_taking_a_column():
     """Asked for: `rootFolder(Folder)` instead of a middle column of declared types. A
     column of its own is a column's worth of space taken from the values, which are the

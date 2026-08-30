@@ -336,13 +336,6 @@ def config_blocks(detail, *, nics_expanded: bool = False
     ]
 
 
-# How many changed settings a page shows before it stops and names the command that shows
-# the rest. Fifteen is what a nested lab actually has and a real host is not far off, so
-# the cap is rarely reached — but it is stated when it is, because a section that quietly
-# stops at twelve reads as a host with twelve.
-SETTINGS_SHOWN = 12
-
-
 def _one_line(value, cap: int = 40) -> str:
     """A value on one line, short enough for a page. `Config.Etc.motd` is a login banner."""
     text = " ".join(str(value).split())
@@ -350,24 +343,22 @@ def _one_line(value, cap: int = 40) -> str:
 
 
 def _settings_rows(detail) -> list[tuple[str, Text, None]]:
-    """The advanced settings that are not what ESXi ships with.
+    """The advanced settings that are not what ESXi ships with — all of them.
 
-    A host carries thirteen hundred of them, and a page cannot be a list of thirteen
-    hundred values nobody has read. What a page can say is the part that is *news*: the
-    fifteen or so somebody moved, each beside the default it moved from. The whole
-    catalogue, with the ranges and the summaries, is `zcli-vsphere host settings list`.
+    A host carries thirteen hundred, and a page cannot be a list of thirteen hundred values
+    nobody has read. What it *can* be is the part that is news: every one somebody moved,
+    each beside the default it moved from. That is a handful on most hosts and never the
+    whole catalogue; the catalogue, with the ranges and the summaries, is
+    `zcli-vsphere host settings list`.
     """
     changed = [item for item in getattr(detail, "settings", []) if item.changed]
     if not changed:
         return []
-    key_w = max((len(item.key) for item in changed[:SETTINGS_SHOWN]), default=0) + 2
+    key_w = max((len(item.key) for item in changed), default=0) + 2
     rows = []
-    for item in changed[:SETTINGS_SHOWN]:
+    for item in changed:
         line = Text(f"{item.key:<{key_w}}", style=theme.MUTED)
         line.append(_one_line(item.value), style=theme.AMBER)
         line.append(f"  was {_one_line(item.default)}", style=theme.MUTED)
         rows.append(("", line, None))
-    if len(changed) > SETTINGS_SHOWN:
-        rows.append(("", Text(f"{len(changed) - SETTINGS_SHOWN} more · "
-                              "host settings list --changed", style=theme.MUTED), None))
     return rows

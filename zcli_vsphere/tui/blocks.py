@@ -241,6 +241,11 @@ class PageBlocks:
                 title = self._heading_with_hint(
                     title, "b",
                     ("hide" if self._nics_expanded else "show") + " the card names")
+            elif title == "ADVANCED SETTINGS":
+                # Say what the list is, muted beside the heading: every setting a host
+                # carries that is not the shipped default, and only those.
+                title = Text(title, style=f"bold {theme.CYAN}")
+                title.append("  - non default values", style=theme.MUTED)
             blocks.append((title, rows))
         return blocks
     def _evacuation_rows(self, row):

@@ -106,6 +106,13 @@ if it is stale.
 
 ### Fixed
 
+- **A host's advanced settings show every non-default value, not the first dozen.** The
+  page capped the list at twelve and named the command for the rest, which on a host with
+  fifteen changed settings read as a host with twelve. It shows all of them now — every
+  setting that differs from what ESXi ships, each beside the default it moved from — and the
+  section heading says as much, `non default values` muted beside it. The whole catalogue,
+  with ranges and summaries, is still `host settings list`.
+
 - **The object inspector opens a standard vSwitch through its host, instead of failing to
   load.** A standard vSwitch has no managed object — vSphere keeps it as a data object
   inside its host's configuration — so the inspector, which reads VMODL managed objects,
