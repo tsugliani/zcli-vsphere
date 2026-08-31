@@ -348,6 +348,9 @@ def register(vm_app: typer.Typer) -> None:
         session = state.session()
         row = inventory.resolve_one(session, ref, "vm")
         target = inventory.resolve_one(session, network, "pg")
+        # Before the dry run, like the power verbs: a plan to rewire an appliance is a
+        # plan for something the guard always refuses.
+        ops.refuse_protected_rows([row], "NIC change")
 
         if state.dry_run:
             _dry_run(state, f"move {nic} to {target['name']}", [row])
@@ -383,6 +386,7 @@ def register(vm_app: typer.Typer) -> None:
 
         state = state_of(ctx)
         row = inventory.resolve_one(state.session(), ref, "vm")
+        ops.refuse_protected_rows([row], "NIC change")
         _report(state, _bulk(state, [row], lambda r: ops.set_nic_connected(r["obj"], nic, True)),
                 "connect")
 
@@ -393,6 +397,7 @@ def register(vm_app: typer.Typer) -> None:
 
         state = state_of(ctx)
         row = inventory.resolve_one(state.session(), ref, "vm")
+        ops.refuse_protected_rows([row], "NIC change")
         _report(
             state,
             _bulk(state, [row], lambda r: ops.set_nic_connected(r["obj"], nic, False)),
@@ -482,6 +487,7 @@ def register(vm_app: typer.Typer) -> None:
         state = state_of(ctx)
         row = inventory.resolve_one(state.session(), ref, "vm")
         new_gb = _parse_size(size)
+        ops.refuse_protected_rows([row], "disk grow")
 
         if state.dry_run:
             _dry_run(state, f"grow {disk} to {new_gb:g} GB", [row])

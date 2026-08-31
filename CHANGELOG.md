@@ -45,15 +45,20 @@ if it is stale.
 ### Added
 
 - **Protection is visible before it refuses.** A protected VM — this session's own
-  vCenter, or a Broadcom/VMware management appliance recognised from its OVF stamp — now
+  vCenter, a Broadcom/VMware management appliance recognised from its OVF stamp, or any
+  VM whose guest OS is Photon (the appliance OS the unstamped VCF services runtime VMs
+  run on; nobody deploys bare Photon as a workload) — now
   says so everywhere, not only in `vm protected` and in the refusal after the fact. Its
   page leads the flags row with `PROTECTED · <product>`, on the TUI detail page and in
   `vm info` alike; the actions pane greys the guarded verbs with `protected` beside them,
   and they run nothing — not on Enter, not on their accelerator; and the CLI refuses
   before the ceremony: `vm rm`, `vm off`, `vm reset` and `vm upgrade-hw` on a protected
   target are blocked before the plan is drawn or a confirmation asked, the way the
-  snapshot writes already were. The chip and the pane read the OVF stamp the listing
-  already collects, so saying "protected" costs no extra call.
+  snapshot writes already were. The guard also covers the reconfigures that reach the
+  same place with a smaller keystroke — `vm disk grow` and the `vm net` edits (move,
+  connect, disconnect), with `grow disk` and `modify NIC connection` greyed on the pane.
+  The chip and the pane read the OVF stamp the listing already collects, so saying
+  "protected" costs no extra call.
 
 ### Fixed
 

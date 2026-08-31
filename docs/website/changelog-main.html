@@ -23,15 +23,20 @@
       <div class="relbody"><h3>Added</h3>
 <ul>
 <li><strong>Protection is visible before it refuses.</strong> A protected VM — this session's own
-vCenter, or a Broadcom/VMware management appliance recognised from its OVF stamp — now
+vCenter, a Broadcom/VMware management appliance recognised from its OVF stamp, or any
+VM whose guest OS is Photon (the appliance OS the unstamped VCF services runtime VMs
+run on; nobody deploys bare Photon as a workload) — now
 says so everywhere, not only in <code>vm protected</code> and in the refusal after the fact. Its
 page leads the flags row with <code>PROTECTED · &lt;product&gt;</code>, on the TUI detail page and in
 <code>vm info</code> alike; the actions pane greys the guarded verbs with <code>protected</code> beside them,
 and they run nothing — not on Enter, not on their accelerator; and the CLI refuses
 before the ceremony: <code>vm rm</code>, <code>vm off</code>, <code>vm reset</code> and <code>vm upgrade-hw</code> on a protected
 target are blocked before the plan is drawn or a confirmation asked, the way the
-snapshot writes already were. The chip and the pane read the OVF stamp the listing
-already collects, so saying &quot;protected&quot; costs no extra call.</li>
+snapshot writes already were. The guard also covers the reconfigures that reach the
+same place with a smaller keystroke — <code>vm disk grow</code> and the <code>vm net</code> edits (move,
+connect, disconnect), with <code>grow disk</code> and <code>modify NIC connection</code> greyed on the pane.
+The chip and the pane read the OVF stamp the listing already collects, so saying
+&quot;protected&quot; costs no extra call.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>

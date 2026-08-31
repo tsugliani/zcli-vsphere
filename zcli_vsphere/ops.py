@@ -209,10 +209,16 @@ def _guest_addresses(guest) -> set[str]:
 #
 # Detected from the OVF product the appliance was deployed with — the vendor *and* the
 # product name — not the VM's display name, which an operator controls and a clone repeats.
-# Both signals are required on purpose: `vendor` alone is too broad (a Photon or Tools
-# appliance is VMware-vendored and not infrastructure), and with no override to fall back
-# on, a false positive would block legitimate work with no way through. A missed appliance
-# is not catastrophic — it lands on the ordinary typed-name confirmation instead.
+# Both signals are required on purpose: `vendor` alone is too broad, and with no override
+# to fall back on, a false positive would block legitimate work with no way through. A
+# missed appliance is not catastrophic — it lands on the ordinary typed-name confirmation
+# instead.
+#
+# A Photon *guest OS* is a third signal, decided 2026-08-31: the VCF services runtime VMs
+# carry no OVF stamp and are still infrastructure VCF cannot lose, and nobody deploys bare
+# Photon as a workload — it is Broadcom's appliance OS. This deliberately reverses the
+# earlier "Photon is not swept in" restraint, which was written about the OVF *product*
+# name and predates those unstamped runtime VMs.
 _APPLIANCE_VENDORS = ("vmware", "broadcom")
 _APPLIANCE_PRODUCTS = (
     "vcenter", "nsx", "sddc manager", "cloud foundation", "aria", "vrealize", "vrops",
@@ -227,12 +233,12 @@ def protected_appliance(vm) -> str | None:
     Read from ``config.vAppConfig.product``, the OVF descriptor an appliance is deployed
     with, rather than from the name: the name is the operator's to change and a clone
     carries it unchanged, while the product stamp is the vendor's and says what the guest
-    actually is. A VMware/Broadcom vendor *and* a product name the estate depends on — so
-    an ordinary VMware-vendored appliance that is not infrastructure is not swept in.
+    actually is. A Photon guest OS counts on its own — see `_photon_guest`.
     """
-    products = getattr(getattr(getattr(vm, "config", None), "vAppConfig", None),
-                       "product", None)
-    return _appliance_identity(products)
+    config = getattr(vm, "config", None)
+    products = getattr(getattr(config, "vAppConfig", None), "product", None)
+    return (_appliance_identity(products)
+            or _photon_guest(getattr(config, "guestFullName", None)))
 
 
 def _appliance_identity(products) -> str | None:
@@ -251,10 +257,24 @@ def _appliance_identity(products) -> str | None:
     return None
 
 
+def _photon_guest(guest_full_name) -> str | None:
+    """The guest OS name when it is Photon — Broadcom's appliance OS — otherwise ``None``.
+
+    The signal for infrastructure that ships without an OVF stamp: the VCF services
+    runtime VMs are critical to VCF and carry none, and their guest — `VMware Photon OS`
+    — is not an OS anybody deploys as a workload. `Photon CRX` (the vCLS agents) matches
+    too, and should: they run the cluster's own services. `config.guestFullName` is what
+    the VM was *configured* as, which a clone repeats and an operator rarely touches —
+    weaker than the vendor's OVF stamp, stronger than the display name.
+    """
+    name = (guest_full_name or "").strip()
+    return name if "photon" in name.lower() else None
+
+
 # The verbs `refuse_if_protected` stops, named for the listing so a reader learns what
 # "protected" costs them without running one and reading the refusal.
 PROTECTED_VERBS = ("power off", "shutdown", "restart", "reset", "hardware upgrade",
-                   "destroy", "snapshot revert", "snapshot rm")
+                   "destroy", "snapshot revert", "snapshot rm", "disk grow", "NIC change")
 
 
 def protected_in(session, rows: list[dict]) -> list[dict]:
@@ -286,7 +306,8 @@ def protected_in(session, rows: list[dict]) -> list[dict]:
         if known and (known & _guest_addresses(state.get("guest"))):
             found.append({**base, "reason": "this session's vCenter", "product": None})
             continue
-        identity = _appliance_identity(state.get("config.vAppConfig.product"))
+        identity = (_appliance_identity(state.get("config.vAppConfig.product"))
+                    or _photon_guest(row.get("config.guestFullName")))
         if identity:
             found.append({**base, "reason": "management appliance", "product": identity})
     return found
@@ -311,7 +332,8 @@ def protection_of(row: dict) -> str | None:
         mine.discard("")
         if mine & _endpoint_addresses(endpoint):
             return "this session's vCenter"
-    return _appliance_identity(row.get("config.vAppConfig.product"))
+    return (_appliance_identity(row.get("config.vAppConfig.product"))
+            or _photon_guest(row.get("config.guestFullName")))
 
 
 def _session_vcenter_refusal(name: str, endpoint: str, what: str) -> UsageError:
@@ -667,6 +689,9 @@ def set_network(session, vm, nic: str, network_obj, *, connect: bool | None = No
     wrong one is accepted by vCenter and then does nothing, which is the classic silent
     failure this function exists to prevent.
     """
+    # Guarded like the power verbs: moving an appliance's leg to another portgroup — or
+    # a vCenter's, this session's own network path — is an outage with a smaller keystroke.
+    refuse_if_protected(vm, "NIC change")
     device = find_nic(vm, nic)
     was = backing_kind(device)
 
@@ -699,6 +724,9 @@ def set_network(session, vm, nic: str, network_obj, *, connect: bool | None = No
 
 
 def set_nic_connected(vm, nic: str, connected: bool) -> str:
+    # Disconnecting a management appliance's NIC is a power-off as far as the estate is
+    # concerned, and connecting one is half of the same edit — one guard for the pair.
+    refuse_if_protected(vm, "NIC change")
     device = find_nic(vm, nic)
     device.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
         connected=connected, startConnected=connected, allowGuestControl=True
@@ -713,6 +741,9 @@ def set_nic_connected(vm, nic: str, connected: bool) -> str:
 def grow_disk(vm, name: str, new_gb: float) -> dict:
     """Grow a disk. Shrinking is refused: vSphere has no safe shrink, and attempting it
     corrupts the guest filesystem."""
+    # An appliance's disks are the vendor's layout, not spare room: growing one is a
+    # reconfigure of infrastructure, and it is done from the appliance's own tooling.
+    refuse_if_protected(vm, "disk grow")
     device = find_disk(vm, name)
     current_kb = device.capacityInKB
     new_kb = int(new_gb * GB / 1024)

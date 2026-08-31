@@ -161,7 +161,7 @@ VM_ACTIONS = (
            note="move to another vCenter", opens="xvmotion"),
     Action(
         "g", "grow disk", lambda session, row, value: _grow(row["obj"], value),
-        prompt="disk1=80G",
+        prompt="disk1=80G", guarded=True,
     ),
     # Off only, like the command: the alternative vCenter offers is to schedule the change
     # for the next power cycle, which alters a machine hours after anybody asked.
@@ -181,7 +181,7 @@ VM_ACTIONS = (
     # rather than beside the power keys: moving a leg to another portgroup is a
     # reconfigure, not an operation on the running guest.
     Action("n", "modify NIC connection", lambda session, row, value=None: "",
-           note="portgroup per adapter", opens="nics"),
+           note="portgroup per adapter", opens="nics", guarded=True),
     Action(
         "d", "destroy", _vm(ops.destroy),
         # The same sentence the command line's confirmation uses, because it is the same

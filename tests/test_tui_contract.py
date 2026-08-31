@@ -5717,8 +5717,9 @@ def test_a_protected_vm_wears_the_chip_and_its_pane_greys_the_guarded_verbs():
 
     guarded = [a for a in action_table.VM_ACTIONS if a.guarded]
     assert sorted(a.label for a in guarded) == sorted(
-        ("shutdown guest", "restart guest", "power off", "reset",
-         "upgrade hardware", "destroy")), "the guarded set is the guard's own verb list"
+        ("shutdown guest", "restart guest", "power off", "reset", "upgrade hardware",
+         "destroy", "grow disk", "modify NIC connection")), \
+        "the guarded set is the guard's own verb list"
     for action in guarded:
         assert not action_table.available(action, row), action.label
         # One reason per row: `upgrade hardware` on this powered-on VM is blocked by its

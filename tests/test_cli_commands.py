@@ -3250,13 +3250,27 @@ def test_a_management_appliance_is_recognised_by_its_ovf_product():
     assert ops.protected_appliance(vm(("NSX", "Broadcom"))) == "NSX (Broadcom)"
     assert ops.protected_appliance(vm(("VMware SDDC Manager", "VMware, Inc.")))
     assert ops.protected_appliance(vm(("VMware Aria Operations", "Broadcom")))
-    # Both signals required: a VMware-vendored appliance that is not infrastructure, and a
+    # Both OVF signals required: a product name that is not infrastructure, and a
     # management-sounding name from a vendor we do not gate on, are each left alone.
     assert ops.protected_appliance(vm(("VMware Photon OS", "VMware, Inc."))) is None
     assert ops.protected_appliance(vm(("vCenter migration kit", "Acme Corp"))) is None
     # No OVF product at all — an ordinary workload.
     assert ops.protected_appliance(N(name="x", config=N(vAppConfig=None))) is None
     assert ops.protected_appliance(N(name="x", config=None)) is None
+
+    # A Photon *guest OS* protects on its own (decided 2026-08-31): the VCF services
+    # runtime VMs are infrastructure VCF cannot lose and carry no OVF stamp, and bare
+    # Photon is nobody's workload — it is Broadcom's appliance OS. Photon CRX (the vCLS
+    # agents) counts too: they run the cluster's own services.
+    photon = N(name="vcfservicesruntime-7pghv",
+               config=N(vAppConfig=None, guestFullName="VMware Photon OS (64-bit)"))
+    assert ops.protected_appliance(photon) == "VMware Photon OS (64-bit)"
+    crx = N(name="vCLS-1", config=N(vAppConfig=None,
+                                    guestFullName="VMware Photon CRX (64-bit)"))
+    assert ops.protected_appliance(crx) == "VMware Photon CRX (64-bit)"
+    ubuntu = N(name="zbox", config=N(vAppConfig=None,
+                                     guestFullName="Ubuntu Linux (64-bit)"))
+    assert ops.protected_appliance(ubuntu) is None
 
 
 def test_impacting_actions_refuse_a_protected_appliance_outright():
@@ -3287,7 +3301,10 @@ def test_impacting_actions_refuse_a_protected_appliance_outright():
 
     # The same guard is on every impacting verb (ops) and both snapshot writes (the CLI,
     # before the plan is drawn), read off source so a rewrite that drops one is caught.
-    for verb in ("power_off", "shutdown", "restart", "reset", "upgrade_hardware", "destroy"):
+    # The reconfigures are in the list on purpose: growing an appliance's disk or moving
+    # its NIC is an outage with a smaller keystroke.
+    for verb in ("power_off", "shutdown", "restart", "reset", "upgrade_hardware", "destroy",
+                 "grow_disk", "set_network", "set_nic_connected"):
         assert "refuse_if_protected" in inspect.getsource(getattr(ops, verb)), verb
     from zcli_vsphere.cli import snapshot_cmds
     for cmd in (snapshot_cmds.snapshot_rm, snapshot_cmds.snapshot_revert):
@@ -3321,6 +3338,10 @@ def test_protection_is_decided_from_the_row_a_listing_already_holds(monkeypatch)
     workload = {"name": "zbox-01", "obj": N(_stub=N(host="vcsa.lab:443")),
                 "guest.hostName": "zbox-01.lab", "guest.ipAddress": "10.0.0.9"}
     assert ops.protection_of(workload) is None
+    # The Photon-guest signal reads the same collected property the page already shows.
+    photon = {"name": "vcflicense",
+              "config.guestFullName": "VMware Photon OS (64-bit)"}
+    assert ops.protection_of(photon) == "VMware Photon OS (64-bit)"
     # A row collected without the stamp says nothing — the guard at the point of action
     # reads the live object and is the one that must not miss.
     assert ops.protection_of({"name": "bare"}) is None
@@ -3347,6 +3368,17 @@ def test_guarded_commands_refuse_before_the_confirmation(monkeypatch):
     result, done = run(monkeypatch, ["vm", "off", "nsx-mgr-01"], rows=protected,
                        answers=[True])
     assert result.exit_code != 0 and done == [] and result.asked == []
+
+    # The reconfigures refuse the same way, before the dry run plans anything.
+    result, _done = run(monkeypatch, ["vm", "disk", "grow", "nsx-mgr-01", "--size", "80G"],
+                        rows=protected)
+    assert result.exit_code != 0
+    assert "protected management appliance" in result.output
+
+    result, _done = run(monkeypatch, ["vm", "net", "set", "nsx-mgr-01", "--network", "x"],
+                        rows=protected)
+    assert result.exit_code != 0
+    assert "protected management appliance" in result.output
 
     # Power *on* is the direction the estate wants, so it is not guarded.
     result, done = run(monkeypatch, ["vm", "on", "nsx-mgr-01"], rows=protected)

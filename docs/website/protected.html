@@ -58,19 +58,26 @@
           vCenter, an NSX or SDDC manager, a VCF Operations node, an Aria appliance.
           Recognised from the OVF product it was deployed with: the <em>vendor</em> and the
           <em>product name</em> together, never the display name, which an operator renames
-          and a clone repeats. Both signals are required, so an ordinary VMware-vendored
-          appliance that is not infrastructure — a Photon box, a Tools appliance — is not
-          swept into a block it has no way out of. A missed one is not catastrophic: it
-          lands on the ordinary typed-name confirmation, not on nothing.</p>
+          and a clone repeats. A missed one is not catastrophic: it lands on the ordinary
+          typed-name confirmation, not on nothing.</p>
+          <p><strong>Any VM whose guest OS is Photon.</strong> The signal for
+          infrastructure that ships without an OVF stamp — the VCF services runtime VMs
+          are critical to VCF and carry none — and Photon is Broadcom&#x27;s appliance OS,
+          not something anybody deploys as a workload. <code>Photon CRX</code>, the vCLS
+          agents, counts too: they run the cluster&#x27;s own services. Read from
+          <code>config.guestFullName</code> — what the VM was configured as, which a clone
+          repeats and an operator rarely touches.</p>
           </div>
         </section>
         <section class="ref" id="protected-actions">
           <h3>What is refused, and what stays open</h3>
           <div class="prose">
           <p><strong>Refused, absolutely:</strong> power off, guest shutdown, restart,
-          reset, hardware upgrade, destroy, and <code>snapshot revert</code> and
-          <code>snapshot rm</code>. No <code>-y</code> gets past it — consent is not the
-          problem a reflex on the control plane has.</p>
+          reset, hardware upgrade, destroy, <code>snapshot revert</code> and
+          <code>snapshot rm</code> — and the reconfigures that reach the same place with a
+          smaller keystroke: growing a disk, and moving, connecting or disconnecting a NIC.
+          No <code>-y</code> gets past it — consent is not the problem a reflex on the
+          control plane has.</p>
           <p><strong>Open on purpose:</strong> every read, power-on, and <code>snapshot
           create</code> — a snapshot before you touch an appliance is the safety net, not
           the hazard. When a change to an appliance is genuinely intended, it is done from
@@ -91,10 +98,10 @@
           accelerator — exactly the way an action a power state forbids behaves. What the
           guard leaves open stays available.</p>
           <p><strong>On the command line:</strong> the refusal comes before the ceremony.
-          <code>vm rm</code>, <code>vm off</code>, <code>vm reset</code> and the snapshot
-          writes refuse a protected target before the plan is drawn and before anything is
-          asked — nobody types a name into a confirmation the guard was always going to
-          refuse.</p>
+          <code>vm rm</code>, <code>vm off</code>, <code>vm reset</code>, the snapshot
+          writes, <code>vm disk grow</code> and the <code>vm net</code> edits refuse a
+          protected target before the plan is drawn and before anything is asked — nobody
+          types a name into a confirmation the guard was always going to refuse.</p>
           </div>
         </section></div></main>
 </div>
