@@ -42,6 +42,16 @@ if it is stale.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The explorer's Networks lens draws a standard portgroup under every host that runs
+  it.** vCenter folds the per-host copies of a same-named standard portgroup into one
+  network object with a single switch back-reference, and the lens placed the portgroup by
+  that reference — under the first host's copy of the switch only, while `ls --tree`,
+  `network list --tree` and the TUI's network view all showed it on every host it is on.
+  The lens now places portgroups through the same matcher those three share, so all four
+  surfaces agree.
+
 ## [0.3.14] — 2026-08-30
 
 ### Added

@@ -2239,6 +2239,49 @@ def test_a_vapp_owns_its_vms_in_both_lenses():
             "a vApp holds VMs and nothing else")
 
 
+def test_a_standard_portgroup_hangs_under_every_hosts_copy_of_its_switch():
+    """vCenter folds the per-host copies of a standard portgroup into one network object
+    whose `_switch_ref` names a single switch — the first host's, whichever that is — so
+    parenting by it drew a portgroup on three hosts under only one of them. The networks
+    lens places portgroups through `switches.portgroup_children`, the matcher `ls --tree`
+    and the network view already share, and the estate's `lab-isolated` sits on every
+    host's `vSwitch-lab`.
+
+    Built and looked at, like the vApp test above: the tree is driven to the N lens and
+    each drawn switch is read with its children.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.press("N")
+            await settle(pilot)
+
+            found: list[tuple[str, list[str]]] = []
+
+            def walk(node):
+                for child in node.children:
+                    data = child.data or {}
+                    if data.get("tag") == "vss":
+                        found.append((data.get("name", ""),
+                                      [(c.data or {}).get("name") for c in child.children]))
+                    walk(child)
+
+            walk(app.screen.query_one("#tree").root)
+            return found
+
+    switches = asyncio.run(check())
+    labs = [children for name, children in switches if name == "vSwitch-lab"]
+    assert len(labs) == 3, f"one vSwitch-lab per host, not {len(labs)}"
+    assert all("lab-isolated" in children for children in labs), (
+        f"the portgroup is missing under some host's switch: {labs}")
+
+
 def test_hidden_nodes_reparent_their_children_whatever_the_row_order():
     """Hiding a node must re-parent its children, not orphan them.
 
@@ -2284,12 +2327,31 @@ def test_folders_belong_to_one_lens_only():
 
 def test_portgroups_hang_off_their_switch_not_their_folder():
     """A DVPG shares a folder with its switch, so the path makes them siblings; vCenter
-    shows the portgroups inside the switch."""
-    import inspect
+    shows the portgroups inside the switch.
 
+    Asserted on the built index rather than by grepping the source for `_switch_ref` —
+    that version passed on the string being present, and the edge now comes from
+    `switches.portgroup_children`, shared with `ls --tree` and the network view. What
+    matters is where a portgroup lands.
+    """
+    from zcli_vsphere import config, inventory
+    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ExplorerScreen
 
-    assert "_switch_ref" in inspect.getsource(ExplorerScreen._explicit_parent)
+    screen = ExplorerScreen.__new__(ExplorerScreen)
+    screen.lens = "networks"
+    screen.__dict__["_settings"] = config.Settings()
+    session = DemoSession()
+    index = ExplorerScreen._index(screen, session)
+
+    dvpgs = [r for r in inventory.rows_for(session, "pg") if r.get("_kind") == "dvpg"]
+    assert dvpgs, "the estate has no distributed portgroups to place"
+    switches = {r["moref"] for r in inventory.rows_for(session, "vds")}
+    for pg in dvpgs:
+        parents = {parent for parent, children in index.children.items()
+                   if any(child["moref"] == pg["moref"] for child in children)}
+        assert parents and parents <= switches, (
+            f"{pg['name']} is not under its switch: {sorted(parents)}")
 
 
 def test_detail_pages_batch_their_device_reads():

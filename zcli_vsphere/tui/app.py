@@ -1074,6 +1074,22 @@ class ExplorerScreen(RowActions, Screen):
 
         tag_of = {r["moref"]: r["tag"] for r in rows}
         index: dict[str, list[dict]] = {}
+        # A standard portgroup is one network object on several hosts' copies of its
+        # switch, and it belongs under each of them — placed through the one matcher every
+        # tree shares, the same way `ls --tree` and the network view place it. Parenting it
+        # by `_switch_ref` put it under one host only: that field names the first host's
+        # copy of the switch, whichever host that happens to be.
+        claimed: set[str] = set()
+        if self.lens == "networks":
+            from .. import switches
+
+            portgroups = [r for r in rows if r["tag"] == "pg"]
+            for switch in rows:
+                if switch["tag"] not in ("vss", "vds"):
+                    continue
+                for portgroup in switches.portgroup_children(switch, portgroups):
+                    index.setdefault(switch["moref"], []).append(portgroup)
+                    claimed.add(portgroup["moref"])
         # Nodes we do not draw but whose children still need somewhere to go.
         hidden: set[str] = set()
 
@@ -1094,6 +1110,10 @@ class ExplorerScreen(RowActions, Screen):
 
         for row in rows:
             if row["tag"] == "dc" or row["moref"] in hidden:
+                continue
+            # Already under its switch — every copy of it. Its single appearance in the
+            # network folder is deduped, exactly as the CLI tree dedupes it.
+            if row["moref"] in claimed:
                 continue
             # Agent VMs are hidden here and only here: this lens is about what is running
             # where, and two vCLS entries per cluster crowd out what you came to find.
@@ -1151,12 +1171,8 @@ class ExplorerScreen(RowActions, Screen):
             # not, and "which host is it on" is a column, not a place in a tree.
             return cluster_of.get(host._moId, host._moId)
 
-        if self.lens == "networks" and row["tag"] == "pg":
-            # A distributed portgroup lives in the same folder as its switch, so the path
-            # makes them siblings. vCenter shows the portgroups inside the switch.
-            switch = row.get("_switch_ref")
-            if switch:
-                return switch
+        # A portgroup under its switch is not an edge decided here: `_index` places every
+        # portgroup through `switches.portgroup_children` before this is ever asked.
         return None
 
     def _nearest(self, row: dict, by_path: dict[str, dict]) -> str | None:
