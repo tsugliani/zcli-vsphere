@@ -75,6 +75,71 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.15",
+        date="2026-08-31",
+        headline="Protection you can see before it refuses — the chip on the page, the "
+                 "greyed pane, the refusal before the prompt — a Photon guest is protected "
+                 "by default, the explorer's networks lens stops hiding portgroups, and "
+                 "the CLI's vmrc link finally logs you in.",
+        highlights=(
+            Case(
+                slug="rel-0315-chip",
+                title="A protected VM says so, on both surfaces",
+                prose="""The guard was invisible until it refused: nothing on a VM's page
+                said it was a management appliance, and the first sign was the refusal
+                after the verb was picked. The page now leads its flags with
+                <code>PROTECTED</code> and the product it was recognised from — on the
+                TUI's detail page and in <code>vm info</code> alike, drawn by the one
+                renderer they share, from properties the listing already collected.""",
+                tui="detail_screen_protected_vm",
+                cli="protected-info",
+                keys="enter on sddcmgr",
+                command="zcli-vsphere vm info sddcmgr -s identity",
+            ),
+            Case(
+                slug="rel-0315-refusal",
+                title="The refusal comes before the ceremony",
+                prose="""On the pane, the guarded verbs — the power verbs, destroy, the
+                snapshot writes, and now <code>grow disk</code> and the NIC edits — are
+                greyed with <code>protected</code> beside them and run nothing: not on
+                Enter, not on their accelerator. On the command line the same guard fires
+                before anything is asked: <code>vm rm</code> on a protected appliance is
+                refused outright, not after you have read the plan and typed a name into
+                a confirmation the guard was always going to refuse.""",
+                tui="actions_pane_on_a_protected_vm",
+                cli="protected-refused",
+                keys="x",
+                command="zcli-vsphere vm rm sddcmgr",
+            ),
+            Case(
+                slug="rel-0315-photon",
+                title="A Photon guest is protected by default",
+                prose="""The VCF services runtime VMs are critical to VCF and carry no OVF
+                stamp — and Photon is Broadcom's appliance OS, not something anybody
+                deploys as a workload. So a Photon guest OS is now a protecting signal on
+                its own, beside the session's own vCenter and the OVF product stamp: the
+                audit on this lab finds ten protected VMs of twenty-one, four of them
+                caught by the guest OS alone.""",
+                cli="protected-photon",
+                command="zcli-vsphere vm protected",
+            ),
+            Case(
+                slug="rel-0315-lens",
+                title="The networks lens draws a portgroup under every host",
+                prose="""<code>ls --tree</code> and the network view already drew a
+                standard portgroup under every host that runs it; the explorer's N lens
+                still placed it by vCenter's single back-reference — under the first
+                host's copy of the switch, whichever host that happened to be. The lens
+                now places portgroups through the same matcher the other trees share, so
+                the four surfaces finally agree about where a portgroup is.""",
+                tui="explorer_networks_every_host_carries_its_portgroup",
+                cli="net-tree",
+                keys="1 N",
+                command="zcli-vsphere network list --tree",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.14",
         date="2026-08-30",
         headline="A snapshot can be reverted now — guarded harder than the two verbs that "

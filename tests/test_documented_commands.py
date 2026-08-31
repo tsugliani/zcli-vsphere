@@ -108,6 +108,10 @@ DOCUMENTED_FAILURES: dict[str, int] = {
     # The vSAN reference shows the refusal itself: an upload to the root of a vSAN
     # datastore, which vCenter would answer with HTTP 500 after taking the whole transfer.
     "datastore files upload ./zbox-13.6.ova mgmt-domain-cl01-ds-vsan01:/plop": 2,
+    # The 0.3.15 highlight is the refusal: `vm rm` on a protected appliance is blocked
+    # before the plan or the prompt — and the fixture's sddcmgr is protected by its
+    # Photon guest OS, so the guard fires here exactly as it does on the lab.
+    "vm rm sddcmgr": 2,
 }
 
 # 0 did it · 4 no such object in *this* estate · 1 a confirmation nobody answered.

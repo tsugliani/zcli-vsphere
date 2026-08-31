@@ -92,7 +92,7 @@ MAC_OF_ZBOX_35 = "00:50:56:97:7e:af"
 # what makes that checkable is the exit code, so a shot listed here must expect a non-zero
 # one. A refusal capture that expects success is a capture that succeeded in changing
 # something.
-REFUSALS = frozenset({"vm-hw-refused"})
+REFUSALS = frozenset({"vm-hw-refused", "protected-refused"})
 
 STAGED: dict[str, dict[str, list[list[str]]]] = {
     "vm-hw-upgrade": {
@@ -253,6 +253,16 @@ SHOTS: list[tuple] = [
     # `vm protected` reads: the audit of what the guard refuses. vcf910400 runs a full set
     # of appliances — vCenter, NSX, SDDC Manager, VCF Operations — so the picture is real.
     ("protected", ["-e", "vcf910400", "vm", "protected"]),
+    # The same audit on the default lab, where the Photon-guest signal is what fires: the
+    # sddcmgr, vcflicense and vcfservicesruntime-* VMs carry no OVF stamp and are listed
+    # anyway, which is the picture the 0.3.15 rule exists for.
+    ("protected-photon", ["vm", "protected"]),
+    # The page's chip on the CLI: `vm info` on a Photon-guest appliance leads the flags
+    # row with PROTECTED — the same renderer the TUI page draws.
+    ("protected-info", ["vm", "info", "sddcmgr", "-s", "identity"]),
+    # A refusal that comes before the ceremony: `vm rm` on a protected appliance is
+    # blocked before any plan or prompt. Nothing changes, and the exit code proves it.
+    ("protected-refused", ["vm", "rm", "sddcmgr"], 2),
     # The type markers, and the same listing without them.
     ("no-icons", ["--no-icons", "ls", "/"]),
     # Mounting is additive and this one is the read that precedes it; the mount itself is

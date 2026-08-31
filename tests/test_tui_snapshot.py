@@ -247,6 +247,32 @@ def test_explorer_networks(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("N"))
 
 
+def test_explorer_networks_every_host_carries_its_portgroup(snap_compare):
+    """The N lens with the hosts opened: `lab-isolated` under every host's `vSwitch-lab`.
+
+    Hosts and standard switches start collapsed, so the default networks snapshot never
+    reaches this level — and this level is where the lens used to lie, drawing a portgroup
+    on three hosts under only the first. Expanded through the tree's own API rather than
+    by counting `down` presses, for the reason `_named` gives.
+    """
+    async def run(pilot):
+        await pilot.press("N")
+        await settle(pilot)
+        tree = pilot.app.screen.query_one("#tree")
+
+        def open_computes(node):
+            if node is tree.root or (node.data or {}).get("tag") in ("vc", "dc", "cl",
+                                                                    "h", "vss"):
+                node.expand()
+            for child in node.children:
+                open_computes(child)
+
+        open_computes(tree.root)
+        await settle(pilot)
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
 def test_network_list(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("2"))
 
@@ -822,6 +848,37 @@ def test_the_network_view_groups_portgroups_under_their_switch(snap_compare):
     """
     async def run(pilot):
         await pilot.press(_view_key("pg"))
+        await settle(pilot)
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_detail_screen_protected_vm(snap_compare):
+    """sddcmgr's page: a Photon-guest appliance leads its flags with the PROTECTED chip.
+
+    The guard was invisible until it refused; this is the page saying so up front, from
+    the guest OS the listing already collected.
+    """
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        vm = _named(pilot.app, "vm", "sddcmgr")
+        pilot.app.push_screen(DetailScreen(vm))
+        await settle(pilot)
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_actions_pane_on_a_protected_vm(snap_compare):
+    """The pane over sddcmgr: the guarded verbs greyed with `protected` beside them, and
+    what the guard leaves open — power on, the console — still offered."""
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        vm = _named(pilot.app, "vm", "sddcmgr")
+        pilot.app.push_screen(DetailScreen(vm))
+        await settle(pilot)
+        await pilot.press("x")
         await settle(pilot)
 
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
