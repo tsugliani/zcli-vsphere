@@ -40,13 +40,26 @@ The chip and the pane read the OVF stamp the listing already collects, so saying
 </ul>
 <h3>Fixed</h3>
 <ul>
-<li><strong>The explorer's Networks lens draws a standard portgroup under every host that runs
+<li>
+<p><strong>The CLI's vmrc link logs you in now, like the TUI's always did.</strong> The link
+authenticates by cloning the session that issued it, and the CLI's orderly logout at
+process exit killed the ticket before it could be pasted — so VMware Remote Console
+fell back to prompting for credentials. A session that issued a console ticket is now
+left for vCenter's idle timeout instead of being logged out. <code>vm console</code> also grew
+<code>--open-vmrc</code>, which hands the link straight to VMware Remote Console the way the
+TUI's console pane does on <code>v</code>, and <code>--open-vcenter</code> (the old <code>--open</code>, kept as an
+alias) for the vSphere Client page; without <code>--open-vmrc</code> the command states the
+caveat — the link is single use, paste it promptly.</p>
+</li>
+<li>
+<p><strong>The explorer's Networks lens draws a standard portgroup under every host that runs
 it.</strong> vCenter folds the per-host copies of a same-named standard portgroup into one
 network object with a single switch back-reference, and the lens placed the portgroup by
 that reference — under the first host's copy of the switch only, while <code>ls --tree</code>,
 <code>network list --tree</code> and the TUI's network view all showed it on every host it is on.
 The lens now places portgroups through the same matcher those three share, so all four
-surfaces agree.</li>
+surfaces agree.</p>
+</li>
 </ul>
 </div>
     </details></div></main>

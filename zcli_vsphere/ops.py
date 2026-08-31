@@ -1397,6 +1397,12 @@ def console_url(session, vm) -> dict:
     from any browser that can log in, and the console is one click away once you are there.
     """
     ticket = session.content.sessionManager.AcquireCloneTicket()
+    # The ticket logs VMRC in by *cloning this session*, so it dies the moment this
+    # session logs out — which the CLI does at process exit, and which turned every
+    # printed vmrc link into a credentials prompt. Marked here, honoured in
+    # `vsphere.close`: a session that issued a ticket is left for vCenter's idle timeout
+    # to reap instead of being logged out, so the link works when it is pasted.
+    session.holds_live_ticket = True
     host = session.env.host
     moref = vm._moId
     guid = session.content.about.instanceUuid

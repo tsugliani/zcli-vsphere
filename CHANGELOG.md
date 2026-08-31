@@ -62,6 +62,16 @@ if it is stale.
 
 ### Fixed
 
+- **The CLI's vmrc link logs you in now, like the TUI's always did.** The link
+  authenticates by cloning the session that issued it, and the CLI's orderly logout at
+  process exit killed the ticket before it could be pasted — so VMware Remote Console
+  fell back to prompting for credentials. A session that issued a console ticket is now
+  left for vCenter's idle timeout instead of being logged out. `vm console` also grew
+  `--open-vmrc`, which hands the link straight to VMware Remote Console the way the
+  TUI's console pane does on `v`, and `--open-vcenter` (the old `--open`, kept as an
+  alias) for the vSphere Client page; without `--open-vmrc` the command states the
+  caveat — the link is single use, paste it promptly.
+
 - **The explorer's Networks lens draws a standard portgroup under every host that runs
   it.** vCenter folds the per-host copies of a same-named standard portgroup into one
   network object with a single switch back-reference, and the lens placed the portgroup by

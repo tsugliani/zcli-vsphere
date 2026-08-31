@@ -768,5 +768,13 @@ def close(session) -> None:
     if id(si) in _CLOSED:
         return
     _CLOSED.add(id(si))
+    # A session that issued a VMRC clone ticket is not logged out: the ticket
+    # authenticates by cloning it, so `Logout` here is what turned every printed
+    # `vmrc://` link into a credentials prompt. vCenter's idle timeout reaps the session
+    # instead. Added to `_CLOSED` above regardless, so the `atexit` backstop does not
+    # log it out either.
+    if getattr(session, "holds_live_ticket", False):
+        log.info(f"{session.env.name}: session left open — a console ticket clones it")
+        return
     with contextlib.suppress(Exception):
         content.sessionManager.Logout()

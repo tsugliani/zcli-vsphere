@@ -3315,6 +3315,77 @@ def test_impacting_actions_refuse_a_protected_appliance_outright():
     assert "refuse_if_protected" not in inspect.getsource(snapshot_cmds.snapshot_create)
 
 
+def test_a_console_ticket_keeps_its_session_out_of_the_logout():
+    """A VMRC clone ticket authenticates by *cloning the session that issued it*, so the
+    CLI's orderly logout at process exit was what turned every printed vmrc link into a
+    credentials prompt — the ticket was dead before it could be pasted. `console_url`
+    marks the session, and `close` leaves a marked session for vCenter's idle timeout."""
+    from zcli_vsphere import ops, vsphere
+
+    said: list[str] = []
+
+    def fake_session(marked: bool):
+        session = N(
+            si=N(), env=N(name="lab", host="vcsa.lab"),
+            content=N(sessionManager=N(Logout=lambda: said.append("logout"),
+                                       AcquireCloneTicket=lambda: "TICKET"),
+                      about=N(instanceUuid="uuid-1")))
+        if marked:
+            session.holds_live_ticket = True
+        return session
+
+    plain = fake_session(marked=False)
+    vsphere.close(plain)
+    assert said == ["logout"], "an ordinary session is still logged out"
+
+    said.clear()
+    ticketed = fake_session(marked=True)
+    vsphere.close(ticketed)
+    assert said == [], "a session holding a live ticket was logged out"
+    # And the atexit backstop will not log it out either: close() recorded it as closed.
+    assert id(ticketed.si) in vsphere._CLOSED
+
+    # The mark is set where the ticket is acquired, so no caller can forget it.
+    urls = ops.console_url(fake_session(marked=False), N(_moId="vm-1"))
+    assert urls["vmrc"] == "vmrc://clone:TICKET@vcsa.lab/?moid=vm-1"
+    assert "vcsa.lab/ui/app/vm" in urls["ui"]
+
+
+def test_vm_console_states_the_ticket_caveat_and_opens_what_it_is_asked_to(monkeypatch):
+    """The printed vmrc link is single use and session-bound, so the plain command says
+    so; `--open-vmrc` hands it to the platform opener instead (the TUI's own route), and
+    `--open-vcenter` (or the old `--open`) opens the vSphere Client page in a browser."""
+    import subprocess
+    import webbrowser
+
+    from zcli_vsphere import ops
+
+    urls = {"vmrc": "vmrc://clone:TICKET@vcsa.lab/?moid=vm-1",
+            "ui": "https://vcsa.lab/ui/app/vm;nav=h/urn/summary"}
+    monkeypatch.setattr(ops, "console_url", lambda session, vm: dict(urls))
+
+    result, _done = run(monkeypatch, ["vm", "console", "zbox-01"])
+    assert result.exit_code == 0, result.output
+    assert urls["vmrc"] in result.output and urls["ui"] in result.output
+    assert "single use" in result.output and "--open-vmrc" in result.output
+
+    handed: list[list[str]] = []
+    monkeypatch.setattr(subprocess, "run",
+                        lambda cmd, **kw: handed.append(list(cmd)))
+    result, _done = run(monkeypatch, ["vm", "console", "zbox-01", "--open-vmrc"])
+    assert result.exit_code == 0, result.output
+    assert handed and handed[0][-1] == urls["vmrc"]
+    assert "single use" not in result.output, "the caveat is for the link left unpasted"
+
+    opened: list[str] = []
+    monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url) or True)
+    for flag in ("--open-vcenter", "--open"):
+        opened.clear()
+        result, _done = run(monkeypatch, ["vm", "console", "zbox-01", flag])
+        assert result.exit_code == 0, result.output
+        assert opened == [urls["ui"]], flag
+
+
 def test_protection_is_decided_from_the_row_a_listing_already_holds(monkeypatch):
     """`protection_of` is the guard's row-shaped twin: the OVF stamp is collected with the
     VM rows, so the page's chip and the actions pane can say "protected" without a call —

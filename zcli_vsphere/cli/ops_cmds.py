@@ -812,9 +812,20 @@ def register(vm_app: typer.Typer) -> None:
     def vm_console(
         ctx: typer.Context,
         ref: str,
-        open_browser: bool = typer.Option(False, "--open"),
+        open_vmrc: bool = typer.Option(
+            False, "--open-vmrc",
+            help="Hand the vmrc:// link to VMware Remote Console — logged in, no prompt."),
+        open_vcenter: bool = typer.Option(
+            False, "--open-vcenter", "--open",
+            help="Open the VM's page in the vSphere Client in your browser."),
     ) -> None:
-        """Print the VM's console link, and its page in the vSphere Client."""
+        """Print the VM's console link, and its page in the vSphere Client.
+
+        The vmrc link logs in by cloning this command's session — vCenter keeps that
+        session alive for its idle timeout, but the ticket is single use: paste it
+        promptly, or let `--open-vmrc` hand it to VMware Remote Console directly. The
+        vSphere Client link is a plain deep link and asks you to log in, as expected.
+        """
         from . import state_of
 
         state = state_of(ctx)
@@ -831,7 +842,37 @@ def register(vm_app: typer.Typer) -> None:
         for label, url in urls.items():
             out.print(Padding(Text(f"{label:<8}", style="muted") + Text(url), (0, 0, 0, 2)))
         out.print()
-        if open_browser:
+
+        if open_vmrc:
+            # `webbrowser` knows http and nothing else; a custom scheme goes to the
+            # platform opener, which is what has the handler registration — the same
+            # route the TUI's console pane takes on `v`.
+            import os
+            import subprocess
+            import sys as _sys
+
+            opener = ("open" if _sys.platform == "darwin"
+                      else "start" if os.name == "nt" else "xdg-open")
+            try:
+                subprocess.run([opener, urls["vmrc"]], check=True, timeout=10,
+                               capture_output=True, shell=(opener == "start"))
+                render.step(out, "vmrc", "VMware Remote Console", "handed over")
+            except Exception as exc:  # noqa: BLE001 - the printed link is the fallback
+                raise UsageError(
+                    f"{opener} could not hand the link to VMware Remote Console",
+                    detail=str(exc),
+                    hint="is VMRC installed? the printed link is still valid — paste it",
+                ) from exc
+        else:
+            # The caveat only the vmrc link needs: it authenticates by cloning this
+            # session, so it is single use and worth pasting now. The vSphere Client
+            # link asks for a login, which is what a browser link is expected to do.
+            out.print(Padding(
+                Text("the vmrc link is single use and logs in as this session — paste "
+                     "it promptly, or use --open-vmrc to hand it straight to VMware "
+                     "Remote Console", style="muted"), (0, 0, 1, 2)))
+
+        if open_vcenter:
             import webbrowser
 
             webbrowser.open(urls["ui"])
