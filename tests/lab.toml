@@ -9,8 +9,8 @@
 # Two rules follow from that, and they are the point of the file:
 #
 #   * Nothing outside this file is a test target. Not a registered environment, not
-#     `-e something`, not the default. `prod-env-a` and `prod-env-b` are real infrastructure and
-#     are deliberately absent — there is no flag that adds them.
+#     `-e something`, not the default. The production environments are real infrastructure
+#     and are deliberately absent — there is no flag that adds them.
 #   * Everything the suite creates is named `zcli-vsphere-test-<runid>-*` and swept at
 #     teardown; see tests/conftest_live.py, guard 2.
 #

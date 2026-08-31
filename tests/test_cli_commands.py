@@ -6263,7 +6263,7 @@ def test_an_environment_that_answered_is_not_called_unreachable():
     assert "answered" in absent and "nothing matched" in absent
     assert absent.strip().startswith("·"), "a fault mark on a healthy vCenter is the bug"
 
-    down = _fanned([("prod-env-b", "connection refused", UNREACHABLE)])
+    down = _fanned([("cloud", "connection refused", UNREACHABLE)])
     assert "unreachable" in down
     assert down.strip().startswith("!"), "a vCenter that is down still gets the mark"
 

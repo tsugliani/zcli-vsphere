@@ -179,8 +179,8 @@ def _config_rows(cfg) -> list[tuple[str, str, Text | None]]:
         ("templates", str(len(cfg.templates)), None),
         ("macros", str(len(cfg.macros)), None),
     ]
-    # Measured over the environments there are, not a number picked here: a lab called
-    # `vcenter-01.prod-site.example` is a real hostname and so is `vcsa.lab`.
+    # Measured over the environments there are, not a number picked here: a name like
+    # `vcenter-01.some-long-site-name.example` is as real a hostname as `vcsa.lab`.
     envs = list(cfg.environments.values())
     widths = (max((len(f"{e.host}:{e.port}") for e in envs), default=0),
               max((len(e.user or "") for e in envs), default=0))
