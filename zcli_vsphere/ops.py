@@ -20,6 +20,7 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 
 from pyVmomi import vim, vmodl
 
@@ -174,8 +175,14 @@ def serves_this_session(vm) -> bool:
     return bool(_endpoint_addresses(endpoint) & _guest_addresses(getattr(vm, "guest", None)))
 
 
+@lru_cache(maxsize=64)
 def _endpoint_addresses(endpoint: str) -> set[str]:
-    """The endpoint plus every address it resolves to. No DNS is not evidence either way."""
+    """The endpoint plus every address it resolves to. No DNS is not evidence either way.
+
+    Cached per endpoint: the actions pane asks this once per guarded row on every repaint,
+    and a DNS lookup on each arrow key is a network call spent re-learning a fact that
+    does not change within a session.
+    """
     known = {endpoint}
     try:
         import socket
@@ -285,6 +292,67 @@ def protected_in(session, rows: list[dict]) -> list[dict]:
     return found
 
 
+def protection_of(row: dict) -> str | None:
+    """Why this row is protected — or ``None``. Decided from what a listing collected.
+
+    The row-shaped twin of the guard, for the surfaces that *say* rather than act: the
+    page's flags chip and the actions pane. It reads the collected OVF stamp and matches
+    the collected guest addresses against the stub's endpoint, so drawing it costs no
+    call — which also means a VM collected without its stamp shows no chip while the
+    guard at the point of action, which reads the object, still refuses. The two may
+    disagree only in that direction: this one saying less than the guard enforces, never
+    promising a protection the guard does not keep.
+    """
+    obj = row.get("obj")
+    endpoint = _endpoint(obj) if obj is not None else ""
+    if endpoint:
+        mine = {(row.get("guest.hostName") or "").strip().lower(),
+                (row.get("guest.ipAddress") or "").strip()}
+        mine.discard("")
+        if mine & _endpoint_addresses(endpoint):
+            return "this session's vCenter"
+    return _appliance_identity(row.get("config.vAppConfig.product"))
+
+
+def _session_vcenter_refusal(name: str, endpoint: str, what: str) -> UsageError:
+    where = f" ({endpoint})" if endpoint else ""
+    return UsageError(
+        f"{name} is the vCenter this session is connected through{where}",
+        detail=f"a {what} here ends the session carrying it out, and vCenter cannot "
+               "power itself back on afterwards",
+        hint="do it from the ESXi host that runs it — connect to the host with "
+             "`zcli-vsphere env add` and repeat the command there",
+    )
+
+
+def _appliance_refusal(name: str, appliance: str, what: str) -> UsageError:
+    return UsageError(
+        f"{name} is a protected management appliance — {appliance}",
+        detail=f"a {what} on a management appliance can take down infrastructure the "
+               "whole estate depends on, so this tool refuses it outright, as it does "
+               "for its own vCenter",
+        hint="if this is deliberate, do it from the vSphere Client or the appliance's "
+             "own lifecycle tooling, where the blast radius is in front of you",
+    )
+
+
+def refuse_protected_rows(rows: list[dict], what: str) -> None:
+    """Refuse *before* the ceremony, from rows a command already holds.
+
+    The guard inside each ops function still stands — it reads the live object and is the
+    one that must not miss — but it fires after the confirmation, which had an operator
+    type a name and answer a prompt only to be refused. This is the same decision made
+    from the collected rows, raised before anything is asked, with the same words.
+    """
+    for row in rows:
+        reason = protection_of(row)
+        if reason == "this session's vCenter":
+            raise _session_vcenter_refusal(row.get("name", "?"),
+                                           _endpoint(row.get("obj")), what)
+        if reason:
+            raise _appliance_refusal(row.get("name", "?"), reason, what)
+
+
 def refuse_if_protected(vm, what: str) -> None:
     """Refuse an impacting action on infrastructure the estate cannot afford to lose.
 
@@ -304,24 +372,10 @@ def refuse_if_protected(vm, what: str) -> None:
     Both refusals are absolute: no `-y` skips them.
     """
     if serves_this_session(vm):
-        endpoint = _endpoint(vm)
-        raise UsageError(
-            f"{vm.name} is the vCenter this session is connected through ({endpoint})",
-            detail=f"a {what} here ends the session carrying it out, and vCenter cannot "
-                   "power itself back on afterwards",
-            hint="do it from the ESXi host that runs it — connect to the host with "
-                 "`zcli-vsphere env add` and repeat the command there",
-        )
+        raise _session_vcenter_refusal(vm.name, _endpoint(vm), what)
     appliance = protected_appliance(vm)
     if appliance:
-        raise UsageError(
-            f"{vm.name} is a protected management appliance — {appliance}",
-            detail=f"a {what} on a management appliance can take down infrastructure the "
-                   "whole estate depends on, so this tool refuses it outright, as it does "
-                   "for its own vCenter",
-            hint="if this is deliberate, do it from the vSphere Client or the appliance's "
-                 "own lifecycle tooling, where the blast radius is in front of you",
-        )
+        raise _appliance_refusal(vm.name, appliance, what)
 
 
 def power_on(vm) -> str:

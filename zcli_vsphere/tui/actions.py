@@ -49,6 +49,11 @@ class Action:
     # it — the actions pane is a list you arrow through, and every row in one colour is a
     # list where nothing stands out.
     destructive: bool = False
+    # One of the verbs `ops.refuse_if_protected` stops on a management appliance. Marked
+    # for the same reason `destructive` is: the pane greys these on a protected VM and
+    # says why, instead of letting the row run and the operator read the refusal — the
+    # same rule Tools already gets, applied to the guard.
+    guarded: bool = False
 
 
 @dataclass
@@ -74,6 +79,7 @@ class ScreenAction:
     note: str = ""
     requires: str = ""
     destructive: bool = False
+    guarded: bool = False
     opens: str | None = None
     key_label: str = ""
 
@@ -110,17 +116,17 @@ VM_ACTIONS = (
     # answering — a prerequisite stated at somebody it does not apply to.
     Action(
         "s", "shutdown guest", _vm(ops.shutdown), needs="poweredOn", requires="tools",
-        confirm="asks the guest to shut down",
+        confirm="asks the guest to shut down", guarded=True,
     ),
     Action("r", "restart guest", _vm(ops.restart), needs="poweredOn", requires="tools",
-           confirm="asks the guest to reboot"),
+           confirm="asks the guest to reboot", guarded=True),
     Action(
         "o", "power off", _vm(ops.power_off), needs=("poweredOn", "suspended"),
-        confirm="pulls the cord — the guest is not asked to shut down",
+        confirm="pulls the cord — the guest is not asked to shut down", guarded=True,
     ),
     Action(
         "e", "reset", _vm(ops.reset), needs="poweredOn",
-        confirm="hard reset, like the button",
+        confirm="hard reset, like the button", guarded=True,
     ),
     Action(
         "k", "send keys",
@@ -166,7 +172,7 @@ VM_ACTIONS = (
         # screen already binds to something harmless.
         "U", "upgrade hardware", _vm(ops.upgrade_hardware), needs="poweredOff",
         note="newest the host supports",
-        confirm="an upgraded VM will not run on an older host",
+        confirm="an upgraded VM will not run on an older host", guarded=True,
     ),
     # `n` for network. It was `w` for wiring, because `n` had been "new snapshot" before
     # snapshots came off this surface — but that association is years dead, the guard that
@@ -182,7 +188,7 @@ VM_ACTIONS = (
         # decision: two surfaces describing one destroy in two ways is two levels of
         # alarm for one operation.
         confirm="the Virtual Machine and related files will be DELETED",
-        destructive=True,
+        destructive=True, guarded=True,
     ),
 )
 
@@ -389,6 +395,16 @@ def _requirement_ok(action, row: dict) -> bool:
     return True if requirement is None else requirement.holds(row) is not False
 
 
+def _guard_reason(action, row: dict) -> str | None:
+    """Why the guard would refuse this action on this row, or ``None``.
+
+    Asked only of `guarded` entries, and answered from the row the way `protection_of`
+    does everywhere: the pane must grey exactly what `refuse_if_protected` will refuse,
+    or the grey is a promise the guard does not keep.
+    """
+    return ops.protection_of(row) if getattr(action, "guarded", False) else None
+
+
 def available(action: Action, row: dict) -> bool:
     """Whether the preconditions hold, so the screen can grey it out rather than fail.
 
@@ -396,7 +412,8 @@ def available(action: Action, row: dict) -> bool:
     which teaches an operator to distrust the whole pane — so the answer to "can this run"
     is one function, and everything that draws the list asks it.
     """
-    return _state_ok(action, row) and _requirement_ok(action, row)
+    return (_state_ok(action, row) and _requirement_ok(action, row)
+            and _guard_reason(action, row) is None)
 
 
 def blocked_by(action, row: dict) -> str:
@@ -407,10 +424,16 @@ def blocked_by(action, row: dict) -> str:
     when the state is what fails — a VM that is off does not need to be told its Tools is
     not answering, and naming the second reason for a row blocked by the first is how a
     list of operations turns into a list of problems.
+
+    A guarded row on a protected VM says `protected`, and no more: the PROTECTED chip at
+    the top of the page carries the product, and six rows each repeating it would be the
+    third copy the Tools note was written to avoid.
     """
-    if not _state_ok(action, row) or _requirement_ok(action, row):
+    if not _state_ok(action, row):
         return ""
-    return REQUIREMENTS[action.requires].reason
+    if not _requirement_ok(action, row):
+        return REQUIREMENTS[action.requires].reason
+    return "protected" if _guard_reason(action, row) else ""
 
 
 # ── the few actions that need more than a single ops call ────────────────────

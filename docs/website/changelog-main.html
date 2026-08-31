@@ -20,7 +20,20 @@
     <p class="prose">Nothing this release changed shows up in a capture — the pictures are the same as the release before it.</p>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Fixed</h3>
+      <div class="relbody"><h3>Added</h3>
+<ul>
+<li><strong>Protection is visible before it refuses.</strong> A protected VM — this session's own
+vCenter, or a Broadcom/VMware management appliance recognised from its OVF stamp — now
+says so everywhere, not only in <code>vm protected</code> and in the refusal after the fact. Its
+page leads the flags row with <code>PROTECTED · &lt;product&gt;</code>, on the TUI detail page and in
+<code>vm info</code> alike; the actions pane greys the guarded verbs with <code>protected</code> beside them,
+and they run nothing — not on Enter, not on their accelerator; and the CLI refuses
+before the ceremony: <code>vm rm</code>, <code>vm off</code>, <code>vm reset</code> and <code>vm upgrade-hw</code> on a protected
+target are blocked before the plan is drawn or a confirmation asked, the way the
+snapshot writes already were. The chip and the pane read the OVF stamp the listing
+already collects, so saying &quot;protected&quot; costs no extra call.</li>
+</ul>
+<h3>Fixed</h3>
 <ul>
 <li><strong>The explorer's Networks lens draws a standard portgroup under every host that runs
 it.</strong> vCenter folds the per-host copies of a same-named standard portgroup into one

@@ -493,6 +493,11 @@ VM_PROPS = (
     # datacenter for a minute and then jumping.
     "resourcePool",
     "runtime.bootTime",
+    # The OVF product an appliance was deployed with — what `ops.protection_of` reads to
+    # mark a management appliance in the page's flags and the actions pane. Collected with
+    # everything else so saying "protected" costs no call; the guard at the point of
+    # action reads the live object and does not depend on this being here.
+    "config.vAppConfig.product",
     "config.template",
     "config.uuid",
     "config.instanceUuid",

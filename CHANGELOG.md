@@ -42,6 +42,19 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **Protection is visible before it refuses.** A protected VM — this session's own
+  vCenter, or a Broadcom/VMware management appliance recognised from its OVF stamp — now
+  says so everywhere, not only in `vm protected` and in the refusal after the fact. Its
+  page leads the flags row with `PROTECTED · <product>`, on the TUI detail page and in
+  `vm info` alike; the actions pane greys the guarded verbs with `protected` beside them,
+  and they run nothing — not on Enter, not on their accelerator; and the CLI refuses
+  before the ceremony: `vm rm`, `vm off`, `vm reset` and `vm upgrade-hw` on a protected
+  target are blocked before the plan is drawn or a confirmation asked, the way the
+  snapshot writes already were. The chip and the pane read the OVF stamp the listing
+  already collects, so saying "protected" costs no extra call.
+
 ### Fixed
 
 - **The explorer's Networks lens draws a standard portgroup under every host that runs

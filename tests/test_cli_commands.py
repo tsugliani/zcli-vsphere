@@ -3298,6 +3298,62 @@ def test_impacting_actions_refuse_a_protected_appliance_outright():
     assert "refuse_if_protected" not in inspect.getsource(snapshot_cmds.snapshot_create)
 
 
+def test_protection_is_decided_from_the_row_a_listing_already_holds(monkeypatch):
+    """`protection_of` is the guard's row-shaped twin: the OVF stamp is collected with the
+    VM rows, so the page's chip and the actions pane can say "protected" without a call —
+    and without the stamp collected there would be nothing for them to read."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import ops
+    from zcli_vsphere.objects import TYPES
+
+    assert "config.vAppConfig.product" in TYPES["vm"].props
+
+    stamped = {"name": "nsx", "obj": N(_stub=N(host="vcsa.lab:443")),
+               "config.vAppConfig.product": [N(name="NSX", vendor="VMware, Inc.")]}
+    assert ops.protection_of(stamped) == "NSX (VMware, Inc.)"
+
+    monkeypatch.setattr(ops, "_endpoint_addresses", lambda ep: {"vcsa.lab"})
+    itself = {"name": "vcsa", "obj": N(_stub=N(host="vcsa.lab:443")),
+              "guest.hostName": "vcsa.lab", "guest.ipAddress": "10.0.0.1"}
+    assert ops.protection_of(itself) == "this session's vCenter"
+
+    workload = {"name": "zbox-01", "obj": N(_stub=N(host="vcsa.lab:443")),
+                "guest.hostName": "zbox-01.lab", "guest.ipAddress": "10.0.0.9"}
+    assert ops.protection_of(workload) is None
+    # A row collected without the stamp says nothing — the guard at the point of action
+    # reads the live object and is the one that must not miss.
+    assert ops.protection_of({"name": "bare"}) is None
+
+
+def test_guarded_commands_refuse_before_the_confirmation(monkeypatch):
+    """The blocker comes before the ceremony: `vm rm` on a protected appliance is refused
+    outright, not after the operator has read the plan and answered the prompt — and the
+    refusal covers the dry run too, which must not plan a verb the guard always refuses."""
+    protected = [
+        {"name": "nsx-mgr-01", "moref": "vm-9", "path": "/dc/vm/nsx-mgr-01", "tag": "vm",
+         "obj": N(name="nsx-mgr-01"), "summary.storage.committed": 32 * 1024**3,
+         "runtime.powerState": "poweredOn",
+         "config.vAppConfig.product": [N(name="NSX", vendor="VMware, Inc.")]},
+    ]
+
+    result, done = run(monkeypatch, ["vm", "rm", "nsx-mgr-01"], rows=protected,
+                       answers=[True])
+    assert result.exit_code != 0
+    assert done == [], "it destroyed a protected appliance"
+    assert result.asked == [], "the operator was asked before the guard spoke"
+    assert "protected management appliance" in result.output and "NSX" in result.output
+
+    result, done = run(monkeypatch, ["vm", "off", "nsx-mgr-01"], rows=protected,
+                       answers=[True])
+    assert result.exit_code != 0 and done == [] and result.asked == []
+
+    # Power *on* is the direction the estate wants, so it is not guarded.
+    result, done = run(monkeypatch, ["vm", "on", "nsx-mgr-01"], rows=protected)
+    assert result.exit_code == 0, result.output
+    assert done == [1]
+
+
 def test_protected_in_lists_the_self_vcenter_and_appliances(monkeypatch):
     """`vm protected` reads the estate the same way the guard decides one VM: the session's
     own vCenter (matched by address), plus every management appliance (matched by OVF

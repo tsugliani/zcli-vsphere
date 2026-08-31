@@ -1963,6 +1963,25 @@ $ zcli tui</pre>
           the vSphere Client or the appliance's own lifecycle tooling, where the blast
           radius is in front of you.</p>
           </div>
+        </section>
+        <section class="ref" id="protected-visible">
+          <h3>You see it before you try</h3>
+          <div class="prose">
+          <p><strong>On the page:</strong> a protected VM leads its flags with
+          <code>PROTECTED · &lt;product&gt;</code> — the same chip row that carries an old
+          snapshot or an attached CD — on the TUI's detail page and in <code>vm info</code>
+          alike, since both draw from the same renderer. It reads the OVF stamp the listing
+          already collected, so showing it costs nothing.</p>
+          <p><strong>On the actions pane:</strong> the guarded verbs are greyed with
+          <code>protected</code> beside them and do not run — not on Enter, not on their
+          accelerator — exactly the way an action a power state forbids behaves. What the
+          guard leaves open stays available.</p>
+          <p><strong>On the command line:</strong> the refusal comes before the ceremony.
+          <code>vm rm</code>, <code>vm off</code>, <code>vm reset</code> and the snapshot
+          writes refuse a protected target before the plan is drawn and before anything is
+          asked — nobody types a name into a confirmation the guard was always going to
+          refuse.</p>
+          </div>
         </section>""",
     ),
     Page(

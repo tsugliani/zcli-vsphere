@@ -5677,6 +5677,64 @@ def test_a_drs_fault_is_readable_without_being_reworded():
     assert _spaced("NoCompatibleHost") == "No Compatible Host"
 
 
+def test_a_protected_vm_wears_the_chip_and_its_pane_greys_the_guarded_verbs():
+    """The guard was invisible until it refused: nothing on the page or the pane said a VM
+    was a management appliance, so the first sign was the refusal after the verb was
+    picked. The page now leads its flags with `PROTECTED · <product>`, and the pane greys
+    exactly the verbs `refuse_if_protected` stops — saying `protected`, running nothing —
+    while everything unguarded stays available.
+
+    Built and looked at: the detail page is driven for real, `x` opens the pane on it, and
+    both are read back as text.
+    """
+    import asyncio
+    from types import SimpleNamespace as N
+
+    from tests.pilot import open_screen, running, settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.detail import ActionScreen, DetailScreen
+
+    session = DemoSession()
+    row = next(r for r in session.cached("vm")
+               if r.get("runtime.powerState") == "poweredOn")
+    row["config.vAppConfig.product"] = [N(name="NSX", vendor="VMware, Inc.")]
+
+    async def drive() -> tuple[str, str]:
+        async with running(session, size=(110, 40)) as (app, pilot):
+            screen = await open_screen(app, pilot, DetailScreen(row))
+            page = screen._sections().plain
+            await pilot.press("x")
+            await settle(pilot)
+            pane = app.screen
+            assert isinstance(pane, ActionScreen), "x did not open the actions pane"
+            listed = pane.query_one("#actions-list").render().plain
+            return page, listed
+
+    page, pane = asyncio.run(drive())
+    assert "PROTECTED · NSX (VMware, Inc.)" in page
+
+    from zcli_vsphere.tui import actions as action_table
+
+    guarded = [a for a in action_table.VM_ACTIONS if a.guarded]
+    assert sorted(a.label for a in guarded) == sorted(
+        ("shutdown guest", "restart guest", "power off", "reset",
+         "upgrade hardware", "destroy")), "the guarded set is the guard's own verb list"
+    for action in guarded:
+        assert not action_table.available(action, row), action.label
+        # One reason per row: `upgrade hardware` on this powered-on VM is blocked by its
+        # power state first, and the pane's rule is to never name the second reason.
+        expected = "" if action.label == "upgrade hardware" else "protected"
+        assert action_table.blocked_by(action, row) == expected, action.label
+    # And the pane the operator sees says so, without repeating the product six times.
+    assert "protected" in pane
+    # What the guard leaves alone is still offered: powering on is the direction the
+    # estate wants, and a console is how you would look at an appliance.
+    on = next(a for a in action_table.VM_ACTIONS if a.label == "power on")
+    links = next(a for a in action_table.VM_ACTIONS if a.label == "console links")
+    assert action_table.blocked_by(on, row) == ""
+    assert action_table.available(links, row)
+
+
 def test_a_vm_blocked_on_a_question_is_collected_and_flagged():
     """It is powered on, frozen, and looks perfectly healthy in every list — so the
     property has to be collected, or the flag can never fire."""

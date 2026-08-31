@@ -172,7 +172,7 @@ def register(vm_app: typer.Typer) -> None:
     """Attach the mutating commands. Called from the CLI package to keep imports flat."""
 
     # ── power ────────────────────────────────────────────────────────────────
-    def _power(verb: str, fn, *, destructive: bool, warning: str = ""):
+    def _power(verb: str, fn, *, destructive: bool, warning: str = "", guarded: bool = True):
         def command(
             ctx: typer.Context,
             refs: list[str] = typer.Argument(None, help="Name, path, moref or glob."),
@@ -183,6 +183,13 @@ def register(vm_app: typer.Typer) -> None:
 
             state = state_of(ctx)
             rows = _targets(state, refs, filter_)
+            # Before the dry run and the confirmation both: a glob that swept up a
+            # management appliance should be refused here, not after the operator answered
+            # a prompt — and a dry run that plans a verb the guard will always refuse is a
+            # plan for something that cannot happen. The ops call still refuses from the
+            # live object, for the row this screening could not read.
+            if guarded:
+                ops.refuse_protected_rows(rows, verb)
             if state.dry_run:
                 _dry_run(state, verb, rows)
                 return
@@ -193,7 +200,9 @@ def register(vm_app: typer.Typer) -> None:
         command.__doc__ = f"{verb.capitalize()} one or more VMs."
         return command
 
-    vm_app.command("on")(_power("power on", ops.power_on, destructive=False))
+    # `on` is the one power verb the guard leaves alone: starting an appliance is the
+    # direction the estate wants.
+    vm_app.command("on")(_power("power on", ops.power_on, destructive=False, guarded=False))
     vm_app.command("shutdown")(_power("shutdown", ops.shutdown, destructive=False))
     vm_app.command("restart")(_power("restart", ops.restart, destructive=False))
     vm_app.command("off")(
@@ -546,6 +555,9 @@ def register(vm_app: typer.Typer) -> None:
         state = state_of(ctx)
         row = inventory.resolve_one(state.session(), ref, "vm")
         vm = row["obj"]
+        # Before the confirmation, like the other guarded verbs: nobody answers a prompt
+        # for an upgrade the guard will refuse.
+        ops.refuse_protected_rows([row], "hardware upgrade")
         was = getattr(vm.config, "version", "") or "unknown"
 
         _confirm(
@@ -993,6 +1005,9 @@ def register(vm_app: typer.Typer) -> None:
 
         state = state_of(ctx)
         rows = _targets(state, refs, filter_)
+        # Refuse before the ceremony: the confirmation lists what will be lost, and a
+        # protected appliance is not allowed to be on that list at all.
+        ops.refuse_protected_rows(rows, "destroy")
 
         detail_lines = []
         for row in rows:

@@ -1443,6 +1443,13 @@ def vm_flag_rows(row: dict, vm, read) -> list:
         log_absent("vm flag rows", exc)
         info = None
 
+    # First, because it outranks the others: the guard refuses eight verbs on this VM,
+    # and until this chip existed the only places that said so were `vm protected` and
+    # the refusal itself — after the operator had already picked the action.
+    guard = ops.protection_of(row)
+    if guard:
+        out.append((f"PROTECTED · {guard}", theme.AMBER))
+
     if info is not None and info.snapshots:
         oldest = max(snapshot.age_days for snapshot in info.snapshots)
         # Age is the warning, not the snapshot: one taken this morning is a backup, one
