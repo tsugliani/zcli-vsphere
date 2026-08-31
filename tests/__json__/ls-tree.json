@@ -253,14 +253,14 @@
   },
   {
     "depth": 4,
-    "moref": "vm-44",
+    "moref": "vm-450",
     "name": "zbox-35",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
     "type": "vm"
   },
   {
     "depth": 4,
-    "moref": "vm-45",
+    "moref": "vm-451",
     "name": "zbox-36",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
     "type": "vm"
@@ -298,6 +298,13 @@
     "moref": "vm-127",
     "name": "zbox-iso-demo",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-444",
+    "name": "zbox-policy-demo",
+    "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
     "type": "vm"
   },
   {

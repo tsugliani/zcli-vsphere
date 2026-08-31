@@ -84,7 +84,7 @@ STAGED_VM = "zbox-hwshot"
 # The address `zbox-35` answers on, as the lab assigned it. Written out rather than looked
 # up so the shot list stays a list of commands somebody could type — and checked against
 # the recorded estate by a test, which is what stops it going stale in silence.
-MAC_OF_ZBOX_35 = "00:50:56:97:7e:af"
+MAC_OF_ZBOX_35 = "00:50:56:97:0f:19"  # reassigned when zbox-35 was redeployed 2026-08-31
 
 # The other way a capture may name a mutating verb: because the picture *is* the tool
 # refusing it. `vm-hw-refused` upgrades a running VM, which vSphere will not do, and the

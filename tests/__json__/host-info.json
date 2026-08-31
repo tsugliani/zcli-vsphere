@@ -1,6 +1,6 @@
 {
-  "cpu": 10.5,
-  "mem": 76.1,
+  "cpu": 14.6,
+  "mem": 75.4,
   "moref": "host-12",
   "name": "esxi11.zcli-qa.zpod.io",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io",
@@ -9,15 +9,15 @@
       "blocked": [
         {
           "reason": "connected debian-12.11.0-amd64-netinst",
-          "vm": "zbox-04"
+          "vm": "zbox-policy-demo"
         }
       ],
       "fits": false,
-      "memory_free_mb": 62887,
-      "memory_needed_mb": 66560,
+      "memory_free_mb": 63032,
+      "memory_needed_mb": 67072,
       "peer_hosts": 2,
       "vms_off": 1,
-      "vms_running": 4
+      "vms_running": 5
     },
     "hardware": {
       "cpu_cores": 16,
@@ -33,11 +33,11 @@
       "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io"
     },
     "load": {
-      "cpu_usage_mhz": 5177,
+      "cpu_usage_mhz": 7220,
       "datastores": 6,
-      "memory_usage_mb": 99744,
+      "memory_usage_mb": 98799,
       "networks": 9,
-      "vms": 6
+      "vms": 7
     },
     "state": {
       "build": 25370933,
@@ -49,7 +49,7 @@
   },
   "status": "connected",
   "type": "h",
-  "uptime": 763663,
+  "uptime": 972082,
   "ver": "9.1.0",
-  "vms": 6
+  "vms": 7
 }

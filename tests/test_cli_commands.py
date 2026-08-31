@@ -5864,6 +5864,18 @@ def _fake_snaps():
     ]
 
 
+def test_a_named_vm_with_no_snapshots_is_told_no(monkeypatch):
+    """`vm snapshot tree zbox-36` said "zbox-36 has snapshots" — the named form of the
+    empty answer dropped its "no", inverting the answer exactly for the VM somebody asked
+    about, while the estate-wide form said the opposite. Reported from the lab."""
+    from zcli_vsphere import storage
+
+    monkeypatch.setattr(storage, "vm_storage", lambda session, vm: N(snapshots=[]))
+    result, _done = run(monkeypatch, ["vm", "snapshot", "tree", "zbox-01"])
+    assert result.exit_code == 0, result.output
+    assert "zbox-01 has no snapshots" in result.output
+
+
 def test_the_snapshot_tree_is_drawn_as_a_tree():
     """Asked for the old snapshot view back, read-only. A chain is the one place in this
     tool where the *shape* is the information: two children of one parent mean a branch

@@ -1,12 +1,12 @@
 {
   "cpu_limit": 126654,
-  "mem_limit": 249641,
+  "mem_limit": 249474,
   "moref": "resgroup-10",
   "name": "Resources",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
   "sections": {
     "cpu": {
-      "demand_mhz": 16104,
+      "demand_mhz": 32064,
       "expandable": true,
       "limit": 126654,
       "max_usage_mhz": 126654,
@@ -17,7 +17,7 @@
         "shares": 4000
       },
       "unreserved_mhz": 70436,
-      "usage_mhz": 15577
+      "usage_mhz": 30950
     },
     "ids": {
       "moref": "resgroup-10",
@@ -25,20 +25,20 @@
     },
     "memory": {
       "ballooned_mb": 0,
-      "configured_mb": 220160,
+      "configured_mb": 220672,
       "expandable": true,
-      "guest_usage_mb": 35573,
-      "host_usage_mb": 192420,
-      "limit": 249641,
-      "max_usage_bytes": 261767561216,
-      "reservation": 249641,
-      "reserved_bytes": 143312027648,
+      "guest_usage_mb": 44448,
+      "host_usage_mb": 191252,
+      "limit": 249474,
+      "max_usage_bytes": 261579866112,
+      "reservation": 249474,
+      "reserved_bytes": 143379136512,
       "shares": {
         "level": "normal",
         "shares": 163840
       },
       "swapped_mb": 0,
-      "unreserved_bytes": 118455533568
+      "unreserved_bytes": 118200729600
     },
     "pools-and-vapps": [
       {
@@ -158,7 +158,7 @@
         "cpu": 2,
         "ip": "10.60.59.35",
         "memory_mb": 4096,
-        "moref": "vm-44",
+        "moref": "vm-450",
         "name": "zbox-35",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
         "power": "poweredOn"
@@ -167,7 +167,7 @@
         "cpu": 2,
         "ip": "10.60.59.36",
         "memory_mb": 4096,
-        "moref": "vm-45",
+        "moref": "vm-451",
         "name": "zbox-36",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
         "power": "poweredOn"
@@ -216,6 +216,15 @@
         "name": "zbox-iso-demo",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
         "power": "poweredOn"
+      },
+      {
+        "cpu": 1,
+        "ip": null,
+        "memory_mb": 512,
+        "moref": "vm-444",
+        "name": "zbox-policy-demo",
+        "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
+        "power": "poweredOn"
       }
     ]
   },
@@ -223,5 +232,5 @@
     "level": "normal"
   },
   "type": "rp",
-  "vms": 18
+  "vms": 19
 }

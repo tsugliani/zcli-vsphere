@@ -39,40 +39,40 @@
     "per-host": [
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 5177,
+        "cpu_usage_mhz": 7220,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 99744,
+        "memory_usage_mb": 98799,
         "moref": "host-12",
         "name": "esxi11.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 6843,
+        "cpu_usage_mhz": 22737,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 101260,
+        "memory_usage_mb": 101287,
         "moref": "host-26",
         "name": "esxi12.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 9326,
+        "cpu_usage_mhz": 10055,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 97985,
+        "memory_usage_mb": 97813,
         "moref": "host-27",
         "name": "esxi13.zcli-qa.zpod.io"
       }
     ],
     "utilisation": {
       "cpu": {
-        "percent": 14.4,
+        "percent": 27.0,
         "total_mhz": 148464,
-        "used_mhz": 21346
+        "used_mhz": 40012
       },
       "memory": {
         "active_gb": 0.0,
         "active_percent": 0.0,
-        "consumed_gb": 292.0,
-        "consumed_percent": 76.0,
+        "consumed_gb": 290.9,
+        "consumed_percent": 75.8,
         "total_gb": 384.0
       },
       "network_kbps": 0.0
@@ -199,7 +199,7 @@
         "cpu": 2,
         "ip": "10.60.59.35",
         "memory_mb": 4096,
-        "moref": "vm-44",
+        "moref": "vm-450",
         "name": "zbox-35",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
         "power": "poweredOn"
@@ -208,7 +208,7 @@
         "cpu": 2,
         "ip": "10.60.59.36",
         "memory_mb": 4096,
-        "moref": "vm-45",
+        "moref": "vm-451",
         "name": "zbox-36",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
         "power": "poweredOn"
@@ -256,6 +256,15 @@
         "moref": "vm-127",
         "name": "zbox-iso-demo",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
+        "power": "poweredOn"
+      },
+      {
+        "cpu": 1,
+        "ip": null,
+        "memory_mb": 512,
+        "moref": "vm-444",
+        "name": "zbox-policy-demo",
+        "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
         "power": "poweredOn"
       }
     ]

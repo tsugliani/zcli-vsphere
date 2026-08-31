@@ -229,7 +229,9 @@ def snapshot_tree(
     out.print()
     if not found or not any(item["info"].snapshots for item in found):
         where = "these vCenters" if several else "this vCenter"
-        subject = f"{ref} has" if ref else f"nothing on {where} has"
+        # "zbox-36 has no snapshots" — the named form dropped its "no" for two releases,
+        # which inverted the answer precisely for the VM somebody asked about.
+        subject = f"{ref} has no" if ref else f"nothing on {where} has"
         out.print(Padding(Text(f"{subject} snapshots", style="muted"), (0, 0, 1, 2)))
         return
 

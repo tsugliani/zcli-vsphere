@@ -134,7 +134,7 @@
   },
   "collect": 0,
   "collect_for": 1,
-  "collect_for_objs": 4,
+  "collect_for_objs": 5,
   "prefetch": 1
  },
  "host-list": {
@@ -264,7 +264,7 @@
   },
   "collect": 0,
   "collect_for": 1,
-  "collect_for_objs": 20,
+  "collect_for_objs": 21,
   "prefetch": 0
  },
  "snapshot-tree": {

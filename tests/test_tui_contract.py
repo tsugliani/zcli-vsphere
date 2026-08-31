@@ -9874,9 +9874,15 @@ def test_a_guest_action_needs_tools_and_says_so_only_when_it_is_missing():
     from zcli_vsphere.tui.detail import ActionScreen, _action_note
 
     def _vm_with(session, *, tools: bool):
+        # An unprotected VM on purpose: this test is about the Tools requirement, and a
+        # protected appliance is greyed by the guard whatever its Tools is doing — the
+        # re-recorded estate's first tools-running VM was the VCF cloud proxy, which is.
+        from zcli_vsphere import ops
+
         return next(r for r in session.cached("vm")
                     if (r.get("guest.toolsRunningStatus") == "guestToolsRunning") is tools
-                    and r.get("runtime.powerState") == "poweredOn")
+                    and r.get("runtime.powerState") == "poweredOn"
+                    and ops.protection_of(r) is None)
 
     async def press(*, tools: bool):
         app = ZcliApp(shaped(guest_without_tools=True))

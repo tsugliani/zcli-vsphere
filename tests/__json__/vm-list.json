@@ -160,7 +160,7 @@
     "guest": "Debian GNU/Linux 10 (64-bit)",
     "ip_address": "10.60.59.35",
     "mem": 4096,
-    "moref": "vm-44",
+    "moref": "vm-450",
     "name": "zbox-35",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
     "pwr": "poweredOn",
@@ -172,7 +172,7 @@
     "guest": "Debian GNU/Linux 10 (64-bit)",
     "ip_address": "10.60.59.36",
     "mem": 4096,
-    "moref": "vm-45",
+    "moref": "vm-451",
     "name": "zbox-36",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
     "pwr": "poweredOn",
@@ -237,6 +237,18 @@
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
     "pwr": "poweredOn",
     "tools": "guestToolsRunning",
+    "type": "vm"
+  },
+  {
+    "cpu": 1,
+    "guest": "Other (64-bit)",
+    "ip_address": null,
+    "mem": 512,
+    "moref": "vm-444",
+    "name": "zbox-policy-demo",
+    "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
+    "pwr": "poweredOn",
+    "tools": "guestToolsNotRunning",
     "type": "vm"
   }
 ]

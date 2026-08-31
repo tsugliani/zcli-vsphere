@@ -23,13 +23,19 @@ def test_moref_and_path_are_recognised():
     assert inventory.is_glob("/mgmt-domain-dc01/vm/Workloads/paris-prd-*")
 
 
+def _zbox35_moref(session) -> str:
+    """zbox-35's moref by name: a re-recorded estate renumbers its objects, and the
+    literal `vm-44` broke the day the VM was redeployed on the lab."""
+    return next(r["moref"] for r in session.cached("vm") if r["name"] == "zbox-35")
+
+
 def test_resolve_by_name(demo_session):
     hits = inventory.resolve(demo_session, "zbox-35", "vm")
-    assert hits[0]["moref"] == "vm-44"
+    assert hits[0]["moref"] == _zbox35_moref(demo_session)
 
 
 def test_resolve_by_moref(demo_session):
-    assert inventory.resolve(demo_session, "vm-44")[0]["name"] == "zbox-35"
+    assert inventory.resolve(demo_session, _zbox35_moref(demo_session))[0]["name"] == "zbox-35"
 
 
 def test_a_dotted_name_answers_to_its_first_label(demo_session):
@@ -119,12 +125,12 @@ def test_the_rule_is_not_only_for_hosts(demo_session):
 
 def test_resolve_by_absolute_path(demo_session):
     hits = inventory.resolve(demo_session, "/mgmt-domain-dc01/vm/zcli-templates/zbox-35")
-    assert hits[0]["moref"] == "vm-44"
+    assert hits[0]["moref"] == _zbox35_moref(demo_session)
 
 
 def test_resolve_by_relative_path(demo_session):
     hits = inventory.resolve(demo_session, "vm/zcli-templates/zbox-35")
-    assert hits[0]["moref"] == "vm-44"
+    assert hits[0]["moref"] == _zbox35_moref(demo_session)
 
 
 def test_glob_is_scoped_to_its_folder(demo_session):
@@ -200,7 +206,7 @@ def test_search_matches_ip_not_just_name(demo_session):
 def test_json_always_carries_both_identifiers(demo_session):
     row = inventory.resolve(demo_session, "zbox-35", "vm")[0]
     payload = render.json_row(TYPES["vm"], row)
-    assert payload["moref"] == "vm-44"
+    assert payload["moref"] == _zbox35_moref(demo_session)
     assert payload["path"] == "/mgmt-domain-dc01/vm/zcli-templates/zbox-35"
 
 

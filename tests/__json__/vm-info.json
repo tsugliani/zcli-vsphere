@@ -2,10 +2,10 @@
   "annotation": "",
   "cpu": 2,
   "guest": "Debian GNU/Linux 10 (64-bit)",
-  "instanceUuid": "50179538-86ca-612d-0e2c-d361e340e8de",
+  "instanceUuid": "5017e9a9-2cca-7bf1-cfd6-1e73c2d8465e",
   "ip_address": "10.60.59.35",
   "mem": 4096,
-  "moref": "vm-44",
+  "moref": "vm-450",
   "name": "zbox-35",
   "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
   "pwr": "poweredOn",
@@ -30,7 +30,7 @@
       "annotation": null,
       "firmware": "bios",
       "guest_os": "Debian GNU/Linux 10 (64-bit)",
-      "hardware_version": "vmx-21",
+      "hardware_version": "vmx-22",
       "hostname": "zbox-35",
       "ip": "10.60.59.35",
       "iso": null,
@@ -38,7 +38,7 @@
       "template": false
     },
     "ids": {
-      "moref": "vm-44",
+      "moref": "vm-450",
       "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35"
     },
     "network": [
@@ -46,24 +46,24 @@
         "backing": "std",
         "connected": true,
         "label": "nic0",
-        "mac": "00:50:56:97:7e:af",
+        "mac": "00:50:56:97:0f:19",
         "network": "mgmt-domain-cl01-vds01-pg-vm-mgmt"
       }
     ],
     "placement": {
       "folder": "/mgmt-domain-dc01/vm/zcli-templates",
-      "host": "esxi13.zcli-qa.zpod.io",
-      "host_moref": "host-27"
+      "host": "esxi11.zcli-qa.zpod.io",
+      "host_moref": "host-12"
     },
     "resources": {
       "cpu": {
         "cores_per_socket": 2,
         "hot_add": false,
-        "usage_mhz": 30,
+        "usage_mhz": 61,
         "vcpu": 2
       },
       "memory": {
-        "active_mb": 40,
+        "active_mb": 3072,
         "configured_mb": 4096,
         "hot_add": false
       }
@@ -82,14 +82,14 @@
     "utilisation": {
       "cpu": {
         "max_mhz": 6186,
-        "mhz": 30,
-        "percent": 0.5
+        "mhz": 61,
+        "percent": 1.0
       },
       "memory": {
-        "active_mb": 40,
-        "active_percent": 1.0,
-        "consumed_mb": 1415,
-        "consumed_percent": 34.5,
+        "active_mb": 3072,
+        "active_percent": 75.0,
+        "consumed_mb": 413,
+        "consumed_percent": 10.1,
         "total_mb": 4096
       }
     },
@@ -109,5 +109,5 @@
   },
   "tools": "guestToolsRunning",
   "type": "vm",
-  "uuid": "4217f0f1-dcd4-3488-297a-fa608efac4f0"
+  "uuid": "4217d939-5cdc-ea64-11c5-811e72c3f9bb"
 }

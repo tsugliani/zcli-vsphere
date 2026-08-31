@@ -344,7 +344,11 @@ def test_palette_finds_a_mac_address(snap_compare):
     """
     from zcli_vsphere import inventory
 
-    mac = inventory.macs(DemoSession())["vm-44"][0]
+    # zbox-35 by name, not by moref: a re-recorded estate renumbers its objects, and a
+    # hardcoded `vm-44` broke the day the VM was redeployed — the `_named` lesson again.
+    session = DemoSession()
+    zbox = next(r for r in session.cached("vm") if r["name"] == "zbox-35")
+    mac = inventory.macs(session)[zbox["moref"]][0]
     assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+k", *mac))
 
 

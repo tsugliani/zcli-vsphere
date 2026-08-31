@@ -40,6 +40,15 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Fixed
+
+- **`vm snapshot tree <vm>` on a VM with no snapshots says so again.** The named form of
+  the empty answer printed "`zbox-36 has snapshots`" — it had dropped its "no", inverting
+  the answer exactly for the VM somebody asked about, while the estate-wide form said the
+  opposite. Reported from the lab; a test now pins the sentence.
+
 ## [0.3.15] — 2026-08-31
 
 ### Added

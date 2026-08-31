@@ -155,7 +155,7 @@
         "cpu": 2,
         "ip": "10.60.59.35",
         "memory_mb": 4096,
-        "moref": "vm-44",
+        "moref": "vm-450",
         "name": "zbox-35",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
         "power": "poweredOn"
@@ -164,7 +164,7 @@
         "cpu": 2,
         "ip": "10.60.59.36",
         "memory_mb": 4096,
-        "moref": "vm-45",
+        "moref": "vm-451",
         "name": "zbox-36",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
         "power": "poweredOn"
@@ -213,11 +213,20 @@
         "name": "zbox-iso-demo",
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
         "power": "poweredOn"
+      },
+      {
+        "cpu": 1,
+        "ip": null,
+        "memory_mb": 512,
+        "moref": "vm-444",
+        "name": "zbox-policy-demo",
+        "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
+        "power": "poweredOn"
       }
     ]
   },
   "switch": "mgmt-domain-cl01-vds01",
   "type": "pg",
   "vlan": null,
-  "vms": 22
+  "vms": 23
 }
