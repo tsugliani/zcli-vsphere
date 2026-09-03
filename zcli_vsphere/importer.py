@@ -113,6 +113,14 @@ class _Keepalive:
         self._stop.set()
         self._thread.join(timeout=2)
 
+    # The export path holds one across a block a `with` cannot wrap cleanly, so the
+    # pair exists by name as well.
+    def start(self) -> None:
+        self.__enter__()
+
+    def stop(self) -> None:
+        self.__exit__()
+
     def _run(self) -> None:
         while not self._stop.wait(10):
             try:

@@ -23,6 +23,7 @@ import httpx
 from pyVmomi import vim
 
 from .errors import Aborted, TaskFailed, UsageError
+from .importer import _Keepalive
 from .log import mod
 from .ops import POWER_OFF, POWER_ON, task
 
@@ -357,6 +358,16 @@ def _is_drive_media(device) -> bool:
             and Path(urlparse(device.url).path).suffix.lower() in DRIVE_MEDIA)
 
 
+# vCenter's export dialog offers three advanced checkboxes, all off by default, and these
+# are their API names: what `CreateDescriptorParams.exportOption` accepts. Identity that
+# normally stays behind ("Include BIOS UUID", "Include MAC addresses") and the raw
+# `extraConfig` rows ("Include extra configuration") travel only when asked for — an OVA
+# is a machine to be copied, and copies sharing a BIOS UUID or a MAC is the classic way
+# two of them fight.
+EXPORT_OPTIONS = {"uuid": "Include BIOS UUID", "mac": "Include MAC addresses",
+                  "extraconfig": "Include extra configuration"}
+
+
 def export(
     session,
     entity,
@@ -365,6 +376,7 @@ def export(
     is_vapp: bool = False,
     fmt: str | None = None,
     images: bool = True,
+    include: tuple[str, ...] = (),
     on_progress: Callable[[ExportProgress], None] | None = None,
 ) -> dict:
     """Export to a single ``.ova`` or an OVF directory.
@@ -377,6 +389,9 @@ def export(
     — the ISO in a CD-ROM, the image in a floppy — and empties the drive that held it.
     ovftool spells it ``--noImageFiles`` and govc spells it ``-i=false``, which is its
     default. Disks, NVRAM and every other file the lease offers travel either way.
+
+    ``include`` names the advanced options from vCenter's own export dialog — see
+    ``EXPORT_OPTIONS``. Nothing by default, which is also vCenter's default.
 
     It is *not* simply skipping the download: a drive whose image is missing from the
     archive is what the descriptor calls `vmware.cdrom.iso` with nothing to point at, and
@@ -404,6 +419,16 @@ def export(
     name = destination.stem if as_ova else destination.name
     progress = ExportProgress()
     written: list[tuple[str, int, str]] = []  # (filename, size, sha256)
+
+    # The importer's keepalive, pointed the other way: a daemon thread ticks
+    # `HttpNfcLeaseProgress` every 10 seconds whatever the transfer is doing. The
+    # per-chunk tick it replaces went quiet exactly when the transfer did — a stalled
+    # stream, or the minutes `tar.add` spends copying a large disk into the archive —
+    # and vCenter drops an idle lease at 300 s, which on a very large VM is precisely
+    # the export this exists for. It also stops the download loop paying one SOAP round
+    # trip per megabyte, which is what the inline tick cost.
+    keepalive = _Keepalive(lease, progress)
+    keepalive.start()
 
     try:
         info = lease.info
@@ -455,7 +480,7 @@ def export(
                     filename = f"{name}-file{index}{suffix}"
                 progress.item = filename
                 size, digest = _fetch(
-                    session, lease, device.url, filename, destination, tar, progress, on_progress
+                    session, device.url, filename, destination, tar, progress, on_progress
                 )
                 written.append((filename, size, digest))
                 transferred.append((device, filename, size))
@@ -474,7 +499,11 @@ def export(
             ]
             descriptor = session.content.ovfManager.CreateDescriptor(
                 obj=entity,
-                cdp=vim.OvfManager.CreateDescriptorParams(ovfFiles=ovf_files, name=name),
+                cdp=vim.OvfManager.CreateDescriptorParams(
+                    ovfFiles=ovf_files, name=name,
+                    # Only what was asked for; an empty list is vCenter's own default.
+                    exportOption=list(include),
+                ),
             )
             if descriptor.error:
                 raise TaskFailed(
@@ -492,11 +521,21 @@ def export(
             # omitted the manifest, so nothing downstream could confirm it existed.
             written.append((f"{name}.mf", len(manifest), hashlib.sha256(manifest).hexdigest()))
 
+            # The bar's total was disk *capacity*, and a thin disk transfers far less —
+            # which is why vCenter's own dialog also ends in single digits. Done is done:
+            # the total becomes what actually moved, and the bar reads 100.
+            progress.total = progress.sent
+            progress.item = "done"
+            if on_progress:
+                on_progress(progress)
+
+            keepalive.stop()
             lease.HttpNfcLeaseComplete()
         finally:
             if tar is not None:
                 tar.close()
     except BaseException:
+        keepalive.stop()
         _abort(lease)
         # The tar is opened before the first disk is read, so a transfer that dies half way
         # leaves `x.ova` on disk: the right name, the right suffix, a truncated archive
@@ -515,6 +554,7 @@ def export(
         "files": [{"name": f, "bytes": s} for f, s, _ in written],
         "bytes": sum(s for _f, s, _d in written),
         "images_left_out": skipped_images,
+        "seconds": round(time.monotonic() - progress.started, 1),
     }
 
 
@@ -534,8 +574,12 @@ def _empty_drives(xml: str, skipped: int) -> str:
                .replace("vmware.floppy.image", "vmware.floppy.remotedevice"))
 
 
-def _fetch(session, lease, url, filename, destination, tar, progress, on_progress):
-    """Stream one disk out of the lease, hashing as it goes."""
+def _fetch(session, url, filename, destination, tar, progress, on_progress):
+    """Stream one disk out of the lease, hashing as it goes.
+
+    No lease in sight, deliberately: the keepalive thread in `export` owns every tick,
+    so this loop spends its time on bytes rather than on a SOAP round trip per chunk.
+    """
     import hashlib
 
     digest = hashlib.sha256()
@@ -565,9 +609,6 @@ def _fetch(session, lease, url, filename, destination, tar, progress, on_progres
                 progress.sent += len(chunk)
                 if on_progress:
                     on_progress(progress)
-                # Keep the lease alive; a failure here is reported by the transfer itself.
-                with contextlib.suppress(Exception):
-                    lease.HttpNfcLeaseProgress(max(1, min(99, int(progress.percent))))
 
     if tar is not None:
         tar.add(temporary, arcname=filename)

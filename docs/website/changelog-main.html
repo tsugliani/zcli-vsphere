@@ -762,12 +762,48 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Fixed</h3>
+      <div class="relbody"><h3>Added</h3>
 <ul>
-<li><strong><code>vm snapshot tree &lt;vm&gt;</code> on a VM with no snapshots says so again.</strong> The named form of
+<li>
+<p><strong><code>vm import</code> and <code>vm import-spec</code> — the direct counterpart of <code>vm export</code>.</strong>
+<code>vm import &lt;ova&gt;</code> takes a path or an <code>http(s)://</code> URL straight and leaves a VM (not a
+template, the way <code>template sync</code> does), auto-selecting placement where there is one
+candidate; <code>--spec</code>, <code>--network SRC=DST</code>, <code>--props k=v</code>, <code>--disk-mode</code>, <code>--as-template</code>
+and <code>--power-on</code> steer it. <code>vm import-spec &lt;ova&gt;</code> prints a JSON placement skeleton — the
+entity name, the disk provisioning, a slot per declared network and every configurable
+property with its default — the shape govc's <code>import.spec</code> prints, edited and fed back
+with <code>--spec</code>. It reads the OVA and touches no vCenter, so it runs against a URL with
+nothing registered.</p>
+</li>
+<li>
+<p><strong><code>vm export</code> gained vCenter's three advanced checkboxes</strong>, all off by default as they
+are in the vSphere Client: <code>--include-bios-uuid</code>, <code>--include-mac</code> and
+<code>--include-extra-config</code>. Without them an OVA is a clean machine to copy — copies
+sharing a BIOS UUID or a MAC is the classic way two of them fight.</p>
+</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>
+<p><strong>A long export no longer loses its lease.</strong> The keepalive that stops vCenter dropping
+the transfer was tied to the data: it ticked once per megabyte and went silent exactly
+when the transfer stalled — a slow stream, or the minutes spent packing a large disk
+into the archive — which is when the 300-second idle timeout fires on a big VM. It is
+now the importer's own daemon thread, ticking every 10 seconds whatever the transfer is
+doing, and the download loop no longer pays a round trip per megabyte.</p>
+</li>
+<li>
+<p><strong>The export progress bar finishes at 100%.</strong> Its total was disk <em>capacity</em> and a thin
+disk transfers far less, so a successful export stopped in single digits — the same
+place vCenter's own dialog stops. Done is done: the bar completes, and the summary line
+now reads the size, the elapsed time and the average speed over the whole export.</p>
+</li>
+<li>
+<p><strong><code>vm snapshot tree &lt;vm&gt;</code> on a VM with no snapshots says so again.</strong> The named form of
 the empty answer printed &quot;<code>zbox-36 has snapshots</code>&quot; — it had dropped its &quot;no&quot;, inverting
 the answer exactly for the VM somebody asked about, while the estate-wide form said the
-opposite. Reported from the lab; a test now pins the sentence.</li>
+opposite. Reported from the lab; a test now pins the sentence.</p>
+</li>
 </ul>
 </div>
     </details></div></main>

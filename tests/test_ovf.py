@@ -373,7 +373,7 @@ def test_an_export_carries_the_cd_rom_image_it_was_holding(tmp_path, monkeypatch
 
     monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
     monkeypatch.setattr(vapps, "_fetch",
-                        lambda *_a, **_kw: (1051417600 if "vmdk" in _a[3] else 921600, "x"))
+                        lambda *_a, **_kw: (1051417600 if "vmdk" in _a[2] else 921600, "x"))
 
     result = vapps.export(session, entity, tmp_path / "zbox-export-test.ova")
 
@@ -473,3 +473,30 @@ def test_an_export_can_leave_a_mounted_image_behind(tmp_path, monkeypatch):
     assert "vmware.cdrom.remotepassthrough" in written and "cdrom.iso" not in written, (
         "a drive still declared as holding an ISO sends the import looking for the "
         "source's own copy of it")
+
+
+def test_import_spec_prints_the_placement_skeleton_govc_style(tmp_path, monkeypatch):
+    """`vm import-spec <ova>` reads the OVA and prints a JSON skeleton — the entity name,
+    the disk provisioning, a slot per declared network, and every configurable property
+    with its default — the shape govc's `import.spec` prints and `vm import --spec` reads
+    back. It touches no vCenter, so it runs against a path with nothing registered."""
+    import json
+
+    from tests.clirun import OK, invoke
+
+    ova = make_ova(tmp_path / "appliance.ova", descriptor(properties=PROPS))
+
+    result, output = invoke(monkeypatch, ["vm", "import-spec", str(ova)])
+    assert result.exit_code == OK, output
+
+    spec = json.loads(output[output.index("{"):output.rindex("}") + 1])
+    assert spec["Name"] == "test-vm"
+    assert spec["DiskProvisioning"] == "thin"
+    assert spec["NetworkMapping"] == [{"Name": "VM Network", "Network": ""}]
+    keys = {p["Key"] for p in spec["PropertyMapping"]}
+    # The configurable ones, with the internal non-configurable property left out.
+    assert "guestinfo.hostname" in keys and "internal.locked" not in keys
+    by_key = {p["Key"]: p["Value"] for p in spec["PropertyMapping"]}
+    assert by_key["guestinfo.netprefix"] == "24", "a default is carried into the spec"
+    assert by_key["guestinfo.ipaddress"] == "", "an empty default stays empty to be filled"
+

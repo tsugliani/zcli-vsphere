@@ -96,6 +96,11 @@ COVERED_ELSEWHERE: dict[str, str] = {
     # these are the two dry runs the live tier owns; see tests/test_live_cli.py.
     "vm deploy": "needs a real placement and a fetched descriptor — covered live",
     "template sync": "needs a real placement and a fetched descriptor — covered live",
+    # The same shape as `vm deploy`, and excused for the same reason: a dry run reads the
+    # OVA and resolves placement objects it then names, which the recorded estate cannot
+    # provide (its `obj`s have no live `.name`). The whole export→import round trip was
+    # proven by hand against the lab when the command landed.
+    "vm import": "needs a real OVA and a live placement — round trip proven by hand",
 }
 
 

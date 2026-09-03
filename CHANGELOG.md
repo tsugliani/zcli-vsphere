@@ -42,7 +42,36 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **`vm import` and `vm import-spec` — the direct counterpart of `vm export`.**
+  `vm import <ova>` takes a path or an `http(s)://` URL straight and leaves a VM (not a
+  template, the way `template sync` does), auto-selecting placement where there is one
+  candidate; `--spec`, `--network SRC=DST`, `--props k=v`, `--disk-mode`, `--as-template`
+  and `--power-on` steer it. `vm import-spec <ova>` prints a JSON placement skeleton — the
+  entity name, the disk provisioning, a slot per declared network and every configurable
+  property with its default — the shape govc's `import.spec` prints, edited and fed back
+  with `--spec`. It reads the OVA and touches no vCenter, so it runs against a URL with
+  nothing registered.
+
+- **`vm export` gained vCenter's three advanced checkboxes**, all off by default as they
+  are in the vSphere Client: `--include-bios-uuid`, `--include-mac` and
+  `--include-extra-config`. Without them an OVA is a clean machine to copy — copies
+  sharing a BIOS UUID or a MAC is the classic way two of them fight.
+
 ### Fixed
+
+- **A long export no longer loses its lease.** The keepalive that stops vCenter dropping
+  the transfer was tied to the data: it ticked once per megabyte and went silent exactly
+  when the transfer stalled — a slow stream, or the minutes spent packing a large disk
+  into the archive — which is when the 300-second idle timeout fires on a big VM. It is
+  now the importer's own daemon thread, ticking every 10 seconds whatever the transfer is
+  doing, and the download loop no longer pays a round trip per megabyte.
+
+- **The export progress bar finishes at 100%.** Its total was disk *capacity* and a thin
+  disk transfers far less, so a successful export stopped in single digits — the same
+  place vCenter's own dialog stops. Done is done: the bar completes, and the summary line
+  now reads the size, the elapsed time and the average speed over the whole export.
 
 - **`vm snapshot tree <vm>` on a VM with no snapshots says so again.** The named form of
   the empty answer printed "`zbox-36 has snapshots`" — it had dropped its "no", inverting

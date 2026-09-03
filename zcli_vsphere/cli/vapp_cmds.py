@@ -395,6 +395,17 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             shutdown: bool = typer.Option(False, "--shutdown", help="Power off first."),
             restore_power: bool = typer.Option(False, "--restore-power",
                                                help="Power back on afterwards."),
+            # vCenter's own advanced checkboxes, and its default too: none of them.
+            # "Enable advanced options" is only the dialog's gate and has no flag.
+            include_bios_uuid: bool = typer.Option(
+                False, "--include-bios-uuid",
+                help="Carry the BIOS UUID into the OVF (vCenter leaves it out)."),
+            include_mac: bool = typer.Option(
+                False, "--include-mac",
+                help="Carry the NIC MAC addresses (vCenter leaves them out)."),
+            include_extra_config: bool = typer.Option(
+                False, "--include-extra-config",
+                help="Carry the raw extraConfig rows (vCenter leaves them out)."),
         ) -> None:
             from . import state_of
 
@@ -471,9 +482,12 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                         f"  {human_bytes(progress.rate)}/s",
                     )
 
+                include = tuple(option for option, wanted in (
+                    ("uuid", include_bios_uuid), ("mac", include_mac),
+                    ("extraconfig", include_extra_config)) if wanted)
                 result = vapps.export(
                     session, entity, output, is_vapp=is_vapp, fmt=fmt,
-                    images=not no_images, on_progress=update
+                    images=not no_images, include=include, on_progress=update
                 )
 
             for item in result["files"]:
@@ -485,6 +499,12 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                             "--no-images · only what was in a drive; the drive is empty "
                             "in the descriptor")
             render.step(out, "manifest", "SHA-256 per file", "verifies on re-import")
+            if include:
+                # Named in the output because each is identity an OVA normally leaves
+                # behind — a reader of the transcript should see it travelled.
+                render.step(out, "included",
+                            ", ".join(vapps.EXPORT_OPTIONS[o] for o in include),
+                            "advanced options")
 
             if restore_power and stopped:
                 vapps.restore_power(session, entity, stopped, is_vapp=is_vapp)
@@ -493,9 +513,14 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             if state.as_json:
                 render.print_json(result)
                 return
+            # The whole export in one line: what, how big, how long, and the average the
+            # two of those make — the number to quote when somebody asks how slow it was.
+            seconds = result.get("seconds") or 0
+            rate = f" · {human_bytes(result['bytes'] / seconds)}/s" if seconds >= 1 else ""
             out.print(
                 Padding(
-                    Text(f"{result['format']} · {human_bytes(result['bytes'])} · {result['path']}",
+                    Text(f"{result['format']} · {human_bytes(result['bytes'])}"
+                         f" in {theme.human_duration(seconds)}{rate} · {result['path']}",
                          style="muted"),
                     (1, 0, 1, 2),
                 )

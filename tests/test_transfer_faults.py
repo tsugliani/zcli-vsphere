@@ -182,10 +182,87 @@ def test_a_finished_export_is_a_readable_archive(monkeypatch, tmp_path):
     monkeypatch.setattr(vapps, "_fetch", lambda *_a, **_kw: (1024, "digest"))
 
     archive = tmp_path / "whole.ova"
-    vapps.export(a_session(), entity, archive)
+    result = vapps.export(a_session(), entity, archive)
 
     assert archive.exists() and tarfile.is_tarfile(archive)
     assert lease.completed and not lease.aborted
+    # The whole export in one line: how long it took, so the CLI can print an average.
+    assert "seconds" in result and result["seconds"] >= 0
+
+
+def test_the_progress_bar_finishes_at_100(monkeypatch, tmp_path):
+    """The bar's total is disk *capacity* and a thin disk transfers far less, so it used
+    to stop in single digits on a successful export — the same place vCenter's dialog
+    stops. Done is done: the last progress callback reports total == sent, i.e. 100%."""
+    lease = FakeLease([a_disk()])
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+
+    def fetch(session, url, filename, destination, tar, progress, on_progress):
+        progress.sent += 1024  # far short of the declared capacity
+        return 1024, "digest"
+
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch", fetch)
+
+    seen: list[float] = []
+    vapps.export(a_session(), entity, tmp_path / "whole.ova",
+                 on_progress=lambda p: seen.append(p.percent))
+
+    assert seen, "the bar was never updated"
+    assert seen[-1] == 100.0, f"the bar stopped at {seen[-1]:.0f}% on a finished export"
+
+
+def test_the_export_ticks_the_lease_on_a_thread_not_per_chunk(monkeypatch, tmp_path):
+    """The importer's keepalive, pointed the other way: a daemon thread ticks the lease
+    regardless of what the transfer is doing — a stall, or the minutes tar spends copying
+    a large disk into the archive — where the old per-chunk tick went silent exactly when
+    the transfer did, and vCenter drops an idle lease at 300s. `_fetch` no longer touches
+    the lease at all."""
+    import inspect
+
+    # The signature dropped its `lease` argument — the loop spends its time on bytes, not
+    # on a SOAP round trip per megabyte.
+    assert "lease" not in inspect.signature(vapps._fetch).parameters
+
+    lease = FakeLease([a_disk()])
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+
+    started: list[bool] = []
+    monkeypatch.setattr(vapps._Keepalive, "start",
+                        lambda self: started.append(True))
+    monkeypatch.setattr(vapps._Keepalive, "stop", lambda self: None)
+    monkeypatch.setattr(vapps, "_fetch", lambda *_a, **_kw: (1024, "digest"))
+
+    vapps.export(a_session(), entity, tmp_path / "whole.ova")
+    assert started, "the export never started its keepalive thread"
+
+
+def test_export_options_reach_the_descriptor_and_default_to_none(monkeypatch, tmp_path):
+    """vCenter's three advanced checkboxes are off by default, and so is this: an export
+    with no `include` passes `exportOption=[]`, and one that asks passes the API names."""
+    lease = FakeLease([a_disk()])
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch", lambda *_a, **_kw: (1024, "digest"))
+
+    seen: list[list[str]] = []
+
+    def create_descriptor(obj, cdp):
+        seen.append(list(cdp.exportOption or []))
+        return SimpleNamespace(error=None, ovfDescriptor="<Envelope/>")
+
+    session = SimpleNamespace(content=SimpleNamespace(
+        ovfManager=SimpleNamespace(CreateDescriptor=create_descriptor)))
+
+    vapps.export(session, entity, tmp_path / "plain.ova")
+    assert seen[-1] == [], "the default export must not opt into any advanced option"
+
+    vapps.export(session, entity, tmp_path / "ids.ova", include=("uuid", "mac"))
+    assert seen[-1] == ["uuid", "mac"], "the asked-for options must reach the descriptor"
 
 
 # ── import ───────────────────────────────────────────────────────────────────

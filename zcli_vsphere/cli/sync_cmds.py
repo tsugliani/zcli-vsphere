@@ -19,6 +19,22 @@ from ..errors import Aborted, TaskFailed, UsageError
 from ..objects import human_bytes
 
 
+def _import_source_url(url: str) -> str:
+    """An absolute `file://` URI for a local OVA, the URL untouched for a remote one.
+
+    `build_plan` builds a throwaway `Template` from the import source, and a relative path
+    in one is only right from the directory it was typed in — same rule `template add`
+    keeps, without reaching into that module for the private helper.
+    """
+    from pathlib import Path
+    from urllib.parse import urlparse
+
+    if urlparse(url).scheme in ("http", "https"):
+        return url
+    raw = url[len("file://"):] if url.startswith("file://") else url
+    return Path(raw).expanduser().resolve().as_uri()
+
+
 def _parse_kv(pairs: list[str] | None, what: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for pair in pairs or []:
@@ -542,6 +558,141 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
             raise Partial(f"{len(failed)} of {len(names)} failed")
         if failed:
             raise failed[0][1]
+
+    # ── import, the direct counterpart of `vm export` ────────────────────────
+    @vm_app.command("import-spec")
+    def vm_import_spec(
+        ctx: typer.Context,
+        source: str = typer.Argument(..., help="OVA/OVF path or http(s):// URL."),
+    ) -> None:
+        """Print an import spec for an OVA — the placement and properties `vm import` fills.
+
+        The shape govc's `import.spec` prints: a JSON skeleton of everything an import
+        decides — the entity name, the disk provisioning, the network each declared one
+        maps to, and every configurable OVF property with its default. Read the OVA,
+        redirect this to a file, edit the values, and feed it back with
+        `vm import <ova> --spec file.json`. No vCenter is touched: it reads the OVA and
+        prints, so it works against a URL with nothing registered.
+        """
+        from .. import ovf
+
+        # No vCenter and no config: import-spec reads the OVA and prints. `ctx` is kept in
+        # the signature because every command in this app takes it.
+        del ctx
+        with render.working(f"reading the OVF descriptor from {source.split('/')[-1]}"):
+            desc = ovf.fetch(source)
+
+        spec = {
+            "Name": desc.name or None,
+            "DiskProvisioning": "thin",
+            "NetworkMapping": [{"Name": n, "Network": ""} for n in desc.networks],
+            "PropertyMapping": [
+                {"Key": p.key, "Value": (p.value or p.ova_default or "")}
+                for p in desc.configurable
+            ],
+        }
+        # Always JSON: this is a machine artefact meant to be saved, edited and fed back,
+        # so it ignores the global text/JSON switch and prints the object either way.
+        render.print_json(spec)
+
+    @vm_app.command("import")
+    def vm_import(
+        ctx: typer.Context,
+        source: str = typer.Argument(..., help="OVA/OVF path or http(s):// URL."),
+        name: str = typer.Option(None, "--name", help="Entity name (default: the OVA's)."),
+        spec: typer.FileText = typer.Option(
+            None, "--spec", help="An import spec from `vm import-spec`, edited."),
+        cluster: str = typer.Option(None, "--cluster"),
+        pool: str = typer.Option(None, "--pool"),
+        host: str = typer.Option(None, "--host"),
+        datastore: str = typer.Option(None, "--datastore"),
+        folder: str = typer.Option(None, "--folder"),
+        network: list[str] = typer.Option(None, "--network", help="SRC=DST."),
+        props: list[str] = typer.Option(None, "--props", help="k=v, repeatable."),
+        disk_mode: str = typer.Option("thin", "--disk-mode",
+                                      help="thin, thick or eagerZeroedThick."),
+        as_template: bool = typer.Option(
+            False, "--as-template", help="Mark the result as a template, like a sync."),
+        power_on: bool = typer.Option(False, "--power-on"),
+    ) -> None:
+        """Import an OVA/OVF into this vCenter — the direct counterpart of `vm export`.
+
+        Where `template sync` imports a *catalogued* OVA and marks it a template, this
+        takes a path or URL directly and leaves the result a VM. Placement is auto-chosen
+        when there is exactly one candidate; a spec from `vm import-spec` (edited, fed with
+        `--spec`) answers the networks and properties, and `--network`/`--props` on the
+        command line win over it.
+        """
+        from .. import ovf
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+
+        if disk_mode not in ("thin", "thick", "eagerZeroedThick"):
+            raise UsageError(f"unknown disk mode: {disk_mode}",
+                             hint="one of: thin, thick, eagerZeroedThick")
+
+        net_map = _parse_kv(network, "--network")
+        overrides = _parse_kv(props, "--props")
+        # A spec fills what the flags do not; the flags win over it. Read first so a bad
+        # file fails before the descriptor is fetched.
+        if spec is not None:
+            import json
+
+            loaded = json.load(spec)
+            name = name or loaded.get("Name") or None
+            disk_mode = disk_mode if disk_mode != "thin" else loaded.get(
+                "DiskProvisioning", "thin")
+            for pair in loaded.get("NetworkMapping", []):
+                net_map.setdefault(pair.get("Name", ""), pair.get("Network", ""))
+            for pair in loaded.get("PropertyMapping", []):
+                overrides.setdefault(pair.get("Key", ""), pair.get("Value", ""))
+            # An unfilled network in the spec is not a mapping — drop the blanks so the
+            # planner's own auto-selection still runs for them.
+            net_map = {k: v for k, v in net_map.items() if v}
+
+        with render.working(f"reading the OVF descriptor from {source.split('/')[-1]}"):
+            desc = ovf.fetch(source)
+        template = config.Template(name=name or desc.name or "imported",
+                                   url=_import_source_url(source))
+        ovf.merge_into(template, desc)
+
+        folder_path = folder or config.template_folder_for(
+            state.cfg, session.env, session.datacenter_name())
+        plan = importer.build_plan(
+            session, template, cluster=cluster, pool=pool, host=host, datastore=datastore,
+            folder_path=folder_path, network_map=net_map or None,
+            props=_resolve_props(template, overrides) if overrides else None,
+            disk_mode=disk_mode, entity_name=name or None,
+        )
+
+        if state.dry_run:
+            if state.as_json:
+                render.print_json({
+                    "dry_run": True, "action": "import",
+                    "name": plan.entity_name, "source": source,
+                    "datastore": plan.datastore.name, "folder": plan.folder_path,
+                    "disk_mode": plan.disk_mode,
+                    "networks": {d: n.name for d, n in plan.network_map.items()},
+                })
+                return
+            _print_plan(plan, title=f"import {template.name} → {session.env.name}")
+            render.console().print(
+                Padding(Text("nothing was written", style="muted"), (1, 0, 1, 2)))
+            return
+
+        _print_plan(plan, title=f"import {template.name} → {session.env.name}")
+
+        entity = _transfer(plan, session, mark=as_template)
+        out = render.console()
+        render.step(out, "imported", plan.entity_name,
+                    "template" if as_template else "vm")
+        if power_on and not as_template:
+            ops.power_on(entity)
+            render.step(out, "power", "poweredOn", "")
+        out.print(Padding(Text(f"{theme.OK} {plan.entity_name} is on {session.env.name}",
+                               style="ok"), (1, 0, 1, 2)))
 
 
 def _warn_replace(plan: importer.Plan, *, yes: bool) -> None:
