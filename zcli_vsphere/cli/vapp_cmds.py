@@ -550,19 +550,26 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                     bar.update(handle, completed=progress.percent,
                                pct=f"{progress.percent:.0f}%", clock=_clock(progress.elapsed),
                                **_fields(progress.sent, progress.rate))
-                    files = progress.files
-                    if len(files) <= 1:
+                    planned = progress.planned
+                    if len(planned) <= 1:
                         return  # one file needs no child — the global bar is already it
                     with tasks_lock:
-                        for fname, fp in list(files.items()):
-                            if fname not in file_tasks:
-                                # Just the disk's own name, not the archive prefix.
+                        if not file_tasks:
+                            # All rows up front, in the lease's disk order — so they read
+                            # disk-0, disk-1, … however the concurrent transfers race. A
+                            # row starts as an empty bar (queued) and only moves once its
+                            # transfer begins.
+                            for fname in planned:
                                 short = fname.split("-", 1)[-1] if "-" in fname else fname
                                 file_tasks[fname] = bar.add_task(
-                                    fname, total=None, label=f"  {short}", indent=2,
-                                    pct="·", size="", speed="", clock="")
+                                    fname, total=100, completed=0, label=f"  {short}",
+                                    indent=2, pct="·", size="", speed="", clock="")
+                        for fname, task_id in file_tasks.items():
+                            fp = progress.files.get(fname)
+                            if fp is None:
+                                continue  # not started — stays the empty queued row
                             total, completed, pct = _bar_state(fp)
-                            bar.update(file_tasks[fname], total=total, completed=completed,
+                            bar.update(task_id, total=total, completed=completed,
                                        pct=pct, clock="", **_fields(fp.sent, fp.rate))
 
                 result = vapps.export(

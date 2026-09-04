@@ -348,6 +348,10 @@ class ExportProgress:
     # How many files the export will transfer, known from the lease before any starts —
     # the denominator for the global bar. Set by `export`.
     file_count: int = 0
+    # The files in the lease's own order — disk-0, disk-1, …, nvram — so the child rows can
+    # be drawn in that order rather than in the arbitrary order concurrent transfers start
+    # and finish. Set by `export` before any transfer begins.
+    planned: list[str] = field(default_factory=list)
     started: float = field(default_factory=time.monotonic)
     # One entry per file being transferred, keyed by its archive filename. Several are in
     # flight at once under `--max-concurrent`, so the aggregate below and these are both
@@ -567,8 +571,11 @@ def export(
                     filename = f"{name}-file{index}{suffix}"
                 plan.append((device, filename))
 
-            # The global bar's denominator: how many files, known before any starts.
+            # The global bar's denominator, and the row order — both known before any
+            # transfer starts, so the child bars draw disk-0, disk-1, … however the
+            # concurrent transfers race.
             progress.file_count = len(plan)
+            progress.planned = [filename for _device, filename in plan]
 
             def fetch_one(device, filename):
                 size, digest = _fetch(session, device.url, filename, destination, tar,

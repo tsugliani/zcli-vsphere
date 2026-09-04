@@ -361,8 +361,15 @@ def test_several_disks_transfer_at_once_and_the_archive_is_deterministic(monkeyp
     monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
     monkeypatch.setattr(vapps, "_fetch", fetch)
 
-    result = vapps.export(a_session(), entity, tmp_path / "multi.ova", max_concurrent=4)
+    seen_planned: list[list[str]] = []
+    result = vapps.export(a_session(), entity, tmp_path / "multi.ova", max_concurrent=4,
+                          on_progress=lambda p: seen_planned.append(list(p.planned)))
     assert peak > 1, f"the disks did not overlap — peak in flight was {peak}"
+
+    # The rows draw in the lease's disk order, not the order the transfers raced — so the
+    # planned list the child bars are built from is disk-0, disk-1, disk-2, disk-3.
+    assert seen_planned and seen_planned[-1] == [
+        "multi-disk-0.vmdk", "multi-disk-1.vmdk", "multi-disk-2.vmdk", "multi-disk-3.vmdk"]
 
     # Deterministic order: the four disks in the lease's order, whatever finished first.
     def suffixes(res, stem):
