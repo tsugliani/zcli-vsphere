@@ -765,6 +765,16 @@
       <div class="relbody"><h3>Added</h3>
 <ul>
 <li>
+<p><strong><code>host settings set</code> sets several keys in one form.</strong> <code>--set KEY=VALUE</code>, repeated,
+applies several advanced settings across a host or a whole cluster in one command:
+<code>--set Mem.ShareForceSalting=2 --set Mem.AllocGuestLargePage=1</code>. Each value is still
+typed and range-checked per key, each key is written and read back on its own (so a
+refusal names which one), the confirmation lists every change with the old values that
+put it back, and the dry run reads each key against every host first. The positional
+single-key form (<code>set REF KEY VALUE</code>) is unchanged; the two forms do not mix in one
+call. Pairs with the multi-term <code>--filter</code> above — set both, read both back.</p>
+</li>
+<li>
 <p><strong><code>host settings list --filter</code> takes several comma-separated terms.</strong> Auditing two
 specific keys across a cluster took two runs; now
 <code>-f &quot;Mem.ShareForceSalting, Mem.AllocGuestLargePage&quot;</code> lists both — a union of the terms,

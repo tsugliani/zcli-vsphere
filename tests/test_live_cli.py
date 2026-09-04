@@ -1201,6 +1201,53 @@ def test_a_setting_is_written_across_a_cluster_and_put_back(monkeypatch, live_se
         ["host", "settings", "list", cluster, "-f", key])} == {was}
 
 
+def test_two_settings_are_written_across_a_cluster_in_one_form_and_put_back(
+        monkeypatch, live_session):
+    """`--set K=V` twice sets both keys on every host of the cluster in one command — the
+    union `--filter` reads back — and the teardown restores each to what it was."""
+    from zcli_vsphere import inventory
+
+    clusters = inventory.rows_for(live_session, "cl")
+    if not clusters:
+        pytest.skip("no cluster in this lab")
+    cluster = clusters[0]["name"]
+    keys = ["Mem.ShareForceSalting", "Mem.AllocGuestLargePage"]
+
+    before = {}
+    for key in keys:
+        vals = {row["host"]: row["value"] for row in payload(
+            monkeypatch, live_session, ["host", "settings", "list", cluster, "-f", key])}
+        if len(set(vals.values())) != 1:
+            pytest.skip(f"the lab's hosts already disagree about {key}: {vals}")
+        before[key] = next(iter(vals.values()))
+
+    # A value away from where each key sits now, inside its 0-2 / 0-1 range.
+    wanted = {"Mem.ShareForceSalting": 2 if before["Mem.ShareForceSalting"] != 2 else 1,
+              "Mem.AllocGuestLargePage": 1 if before["Mem.AllocGuestLargePage"] != 1 else 0}
+    try:
+        result, out = cli(monkeypatch, live_session,
+                          ["host", "settings", "set", cluster,
+                           "--set", f"Mem.ShareForceSalting={wanted['Mem.ShareForceSalting']}",
+                           "--set", f"Mem.AllocGuestLargePage={wanted['Mem.AllocGuestLargePage']}"],
+                          answers=[True])
+        assert result.exit_code == 0, out[-500:]
+        for key in keys:
+            after = payload(monkeypatch, live_session,
+                            ["host", "settings", "list", cluster, "-f", key])
+            assert {row["value"] for row in after} == {wanted[key]}, (key, after)
+        # Both keys in one filter, the union — the reason the two go together.
+        both = payload(monkeypatch, live_session,
+                       ["host", "settings", "list", cluster, "-f", ", ".join(keys)])
+        assert {row["key"] for row in both} == set(keys)
+    finally:
+        restore, text = cli(monkeypatch, live_session,
+                            ["host", "settings", "set", cluster,
+                             "--set", f"Mem.ShareForceSalting={before['Mem.ShareForceSalting']}",
+                             "--set", f"Mem.AllocGuestLargePage={before['Mem.AllocGuestLargePage']}"],
+                            answers=[True])
+        assert restore.exit_code == 0, f"the lab was left changed: {text[-300:]}"
+
+
 def test_a_listing_scoped_to_a_real_cluster(monkeypatch, live_session):
     """`--cluster` against a vCenter, where the hierarchy is vCenter's rather than a
     recording's: the hosts of a cluster, and the VMs running on them."""

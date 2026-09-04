@@ -532,37 +532,66 @@ def settings_set(
     ctx: typer.Context,
     ref: str = typer.Argument(..., help="A host, a cluster — every host in it — a glob, "
                                         "or a comma-separated list of any of those."),
-    key: str = typer.Argument(..., help="Setting key, e.g. Mem.ShareScanTime."),
-    value: str = typer.Argument(..., help="The new value. Typed for you from the key's "
-                                          "declared type."),
+    key: str = typer.Argument(None, help="Setting key, e.g. Mem.ShareScanTime. Omit when "
+                                         "using --set."),
+    value: str = typer.Argument(None, help="The new value. Typed for you from the key's "
+                                           "declared type."),
+    pairs: list[str] = typer.Option(None, "--set", metavar="KEY=VALUE",
+                                    help="A key and its value, repeatable — set several in "
+                                         "one form: `--set Mem.ShareForceSalting=2 --set "
+                                         "Mem.AllocGuestLargePage=1`."),
 ) -> None:
-    """Set one advanced setting, on one host or on every host in a cluster.
+    """Set one or several advanced settings, on one host or on every host in a cluster.
 
-    The value is converted to the type the host declares for that key before it is sent —
+    Each value is converted to the type the host declares for that key before it is sent —
     a `long` option handed the string `"60"` is refused by vCenter with a fault that names
     nothing — and a number outside the declared range is refused here, with the range:
 
         zcli-vsphere host settings set esxi11 Mem.ShareScanTime 90
         zcli-vsphere host settings set mgmt-domain-cl01 Mem.ShareForceSalting 0
+        zcli-vsphere host settings set mgmt-domain-cl01 --set Mem.ShareForceSalting=2 --set Mem.AllocGuestLargePage=1
         zcli-vsphere --dry-run host settings set 'esxi1*' Mem.AllocGuestLargePage 0
 
-    A cluster is the shape this is usually wanted in: a memory tunable applied to one host
-    of three is a cluster whose hosts behave differently under pressure, which is worse
-    than not having applied it at all.
+    One key is the positional `KEY VALUE`; several are `--set KEY=VALUE`, repeated — the
+    two forms do not mix in one call. A cluster is the shape this is usually wanted in: a
+    memory tunable applied to one host of three is a cluster whose hosts behave differently
+    under pressure, which is worse than not having applied it at all.
 
     One key at a time, and one host at a time on the wire: `UpdateOptions` takes a list and
     applies it whole, so a batch that fails names the fault rather than which key caused
-    it. A host that refuses is reported and the rest still run — the exit code is 7 when
-    some of them landed, which is the code for *partly*.
+    it. A key or a host that refuses is reported and the rest still run — the exit code is
+    7 when some of them landed, which is the code for *partly*.
 
-    Hosts that already hold the value are said and not written. This changes how a host
-    behaves and nothing reverts it — there is no `rm` for an advanced setting — so the old
-    value is in the confirmation: it is what you type to put it back.
+    Settings already at the value asked for are said and not written. This changes how a
+    host behaves and nothing reverts it — there is no `rm` for an advanced setting — so the
+    old values are in the confirmation: they are what you type to put it back.
     """
     from .. import settings as settings_mod
-    from ..errors import Partial
+    from ..errors import Partial, UsageError
     from . import state_of
     from .ops_cmds import _confirm
+
+    # Resolve the (key, value) pairs from whichever form was used — never both, never
+    # neither. A key without a value, or a `--set` with no `=`, is caught here rather than
+    # sent to the host as a nonsense option.
+    if pairs and (key is not None or value is not None):
+        raise UsageError("use the positional KEY VALUE or --set, not both",
+                         hint="one key: `set REF KEY VALUE` · several: `--set K=V --set K2=V2`")
+    if pairs:
+        wanted_pairs: list[tuple[str, str]] = []
+        for pair in pairs:
+            if "=" not in pair:
+                raise UsageError(f"expected KEY=VALUE, got {pair!r}",
+                                 hint="--set Mem.ShareForceSalting=2")
+            k, _, v = pair.partition("=")
+            if not k.strip():
+                raise UsageError(f"no key in {pair!r}", hint="--set KEY=VALUE")
+            wanted_pairs.append((k.strip(), v))
+    elif key is not None and value is not None:
+        wanted_pairs = [(key, value)]
+    else:
+        raise UsageError("give a key and a value",
+                         hint="`set REF KEY VALUE`, or `set REF --set K=V --set K2=V2`")
 
     state = state_of(ctx)
     session = state.session()
@@ -571,9 +600,12 @@ def settings_set(
 
     plan, already = [], []
     for row in hosts:
-        item = settings_mod.one(settings_mod.read(session, row["obj"]), key)
-        wanted = settings_mod.parse(item, value)
-        (already if wanted == item.value else plan).append((row, item, wanted))
+        # One read per host, reused for every key — not one read per (host, key).
+        every = settings_mod.read(session, row["obj"])
+        for k, v in wanted_pairs:
+            item = settings_mod.one(every, k)
+            target = settings_mod.parse(item, v)
+            (already if target == item.value else plan).append((row, item, target))
 
     out = render.console()
 
@@ -593,14 +625,31 @@ def settings_set(
         out.print()
         return
 
+    # The distinct keys and hosts in the plan, for the counts and for whether a row needs
+    # to name its key — one key reads fine without it, several do not.
+    keys = list(dict.fromkeys(item.key for _r, item, _w in plan))
+    host_names = list(dict.fromkeys(row.get("name", "?") for row, _i, _w in plan))
+    show_key = len(keys) > 1
+
+    def revert_hint() -> str:
+        """The command that puts it back. One key keeps the positional form; several use
+        `--set`, taking each key's old value from the first host that is changing it."""
+        if len(keys) == 1:
+            return f"{keys[0]} {plan[0][1].value}"
+        first_old = {}
+        for _row, item, _wanted in plan:
+            first_old.setdefault(item.key, item.value)
+        return " ".join(f"--set {k}={v}" for k, v in first_old.items())
+
     if state.dry_run:
         if state.as_json:
             answer([{"host": row.get("name"), "key": item.key, "from": item.value,
                      "to": wanted, "dry_run": True} for row, item, wanted in plan])
             return
         out.print()
-        out.print(Padding(Text(f"would set {plan[0][1].key} on "
-                               f"{len(plan)} host(s)", style="ink"), (0, 0, 0, 2)))
+        head = (f"would set {keys[0]} on {len(host_names)} host(s)" if len(keys) == 1
+                else f"would set {len(keys)} setting(s) across {len(host_names)} host(s)")
+        out.print(Padding(Text(head, style="ink"), (0, 0, 0, 2)))
         # Measured over the names about to be printed, not a number picked here: a host
         # called `esxi-mgmt-04.datacenter.example.com` ran straight into the value beside
         # it everywhere this codebase guessed at a width.
@@ -608,21 +657,24 @@ def settings_set(
                                   minimum=20)
         for row, item, wanted in plan:
             line = Text(f"{row.get('name', '?'):<{width}}", style="ink")
+            if show_key:
+                line.append(f"{item.key}  ", style="muted")
             line.append(f"{item.value}  →  {wanted}", style="val")
             out.print(Padding(line, (0, 0, 0, 4)))
         for row, item, _wanted in already:
-            out.print(Padding(Text(f"{row.get('name', '?'):<{width}}already {item.value}",
-                                   style="muted"), (0, 0, 0, 4)))
+            line = Text(f"{row.get('name', '?'):<{width}}", style="muted")
+            if show_key:
+                line.append(f"{item.key}  ", style="muted")
+            line.append(f"already {item.value}", style="muted")
+            out.print(Padding(line, (0, 0, 0, 4)))
         out.print(Padding(Text("nothing was changed", style="muted"), (1, 0, 1, 2)))
         return
 
-    subject = plan[0][1].key
     _confirm(state,
-             f"CHANGE — {len(plan)} host(s) behave differently after this",
-             [{"name": row.get("name", "?"), "path": f"{subject}  {item.value}  →  {wanted}"}
+             f"CHANGE — {len(host_names)} host(s) behave differently after this",
+             [{"name": row.get("name", "?"), "path": f"{item.key}  {item.value}  →  {wanted}"}
               for row, item, wanted in plan],
-             detail=f"to put it back: zcli-vsphere host settings set {ref} {subject} "
-                    f"{plan[0][1].value}")
+             detail=f"to put it back: zcli-vsphere host settings set {ref} {revert_hint()}")
 
     from ..errors import fault_text
 
@@ -631,7 +683,8 @@ def settings_set(
         try:
             settings_mod.write(session, row["obj"], item, wanted)
         except Exception as exc:  # noqa: BLE001 - one host refusing is not the answer
-            failed.append(row.get("name"))
+            failed.append(f"{row.get('name')} ({item.key})" if show_key
+                          else row.get("name"))
             results.append({"host": row.get("name"), "key": item.key,
                             "from": item.value, "value": item.value, "changed": False,
                             "error": fault_text(exc)})
@@ -660,7 +713,9 @@ def settings_set(
         out.print()
         for result in results:
             if result.get("error"):
-                line = Text(f"{theme.FAIL} {result['host']}: ", style="crit")
+                where = f"{result['host']}: {result['key']} " if show_key \
+                    else f"{result['host']}: "
+                line = Text(f"{theme.FAIL} {where}", style="crit")
                 line.append(result["error"], style="crit")
             else:
                 line = Text(f"{theme.OK} {result['host']}: {result['key']} ", style="ok")
@@ -674,7 +729,8 @@ def settings_set(
         out.print()
 
     if failed:
-        raise Partial(f"{len(failed)} of {len(plan)} hosts did not take it",
+        unit = "changes" if show_key else "hosts"
+        raise Partial(f"{len(failed)} of {len(plan)} {unit} did not take it",
                       detail=", ".join(name or "?" for name in failed))
 
 

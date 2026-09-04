@@ -44,6 +44,15 @@ if it is stale.
 
 ### Added
 
+- **`host settings set` sets several keys in one form.** `--set KEY=VALUE`, repeated,
+  applies several advanced settings across a host or a whole cluster in one command:
+  `--set Mem.ShareForceSalting=2 --set Mem.AllocGuestLargePage=1`. Each value is still
+  typed and range-checked per key, each key is written and read back on its own (so a
+  refusal names which one), the confirmation lists every change with the old values that
+  put it back, and the dry run reads each key against every host first. The positional
+  single-key form (`set REF KEY VALUE`) is unchanged; the two forms do not mix in one
+  call. Pairs with the multi-term `--filter` above — set both, read both back.
+
 - **`host settings list --filter` takes several comma-separated terms.** Auditing two
   specific keys across a cluster took two runs; now
   `-f "Mem.ShareForceSalting, Mem.AllocGuestLargePage"` lists both — a union of the terms,

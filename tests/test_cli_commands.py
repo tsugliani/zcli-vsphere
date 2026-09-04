@@ -7020,6 +7020,49 @@ def test_the_health_colours_read_as_a_set():
     assert not hasattr(theme, "WARN_C")
 
 
+def test_settings_set_takes_several_keys_through_repeatable_set(monkeypatch):
+    """`--set K=V` repeated sets several advanced settings in one form, keeping the
+    positional single-key form working. The dry run reads each key against the host and
+    names both, and the two forms are refused together."""
+    from tests.clirun import demo_session, invoke
+
+    # Both keys, on one host, dry-run so nothing is written against the demo estate.
+    result, out = invoke(monkeypatch, [
+        "--dry-run", "host", "settings", "set", "esxi11",
+        "--set", "Mem.ShareForceSalting=2", "--set", "Mem.AllocGuestLargePage=1"],
+        session=demo_session())
+    assert result.exit_code == 0, out
+    assert "Mem.ShareForceSalting" in out and "Mem.AllocGuestLargePage" in out
+    assert "2 setting(s)" in out and "nothing was changed" in out
+
+    # The single positional form is untouched.
+    single, out = invoke(monkeypatch, [
+        "--dry-run", "host", "settings", "set", "esxi11", "Mem.ShareScanTime", "90"],
+        session=demo_session())
+    assert single.exit_code == 0, out
+    assert "Mem.ShareScanTime" in out and "nothing was changed" in out
+
+
+def test_settings_set_refuses_a_mixed_or_empty_or_malformed_form(monkeypatch):
+    """The guards on the two forms: not both at once, not neither, and a `--set` without an
+    `=` is caught here rather than sent to the host as a nonsense option."""
+    from tests.clirun import demo_session, invoke
+
+    both, _out = invoke(monkeypatch, [
+        "host", "settings", "set", "esxi11", "Mem.ShareScanTime", "90",
+        "--set", "Mem.AllocGuestLargePage=1"], session=demo_session())
+    assert both.exit_code == 2, "positional and --set together must be refused"
+
+    neither, _out = invoke(monkeypatch, ["host", "settings", "set", "esxi11"],
+                           session=demo_session())
+    assert neither.exit_code == 2, "no key and no --set must be refused"
+
+    malformed, _out = invoke(monkeypatch, [
+        "host", "settings", "set", "esxi11", "--set", "Mem.AllocGuestLargePage"],
+        session=demo_session())
+    assert malformed.exit_code == 2, "a --set with no '=' must be refused"
+
+
 def test_a_settings_listing_cuts_nothing_a_wide_terminal_can_hold(monkeypatch):
     """Reported against `host settings list --changed`: a scratch location came out as
     `/vmfs/volumes/6a04fffe-e1a57e61-d…` on a terminal with eighty cells to spare.
