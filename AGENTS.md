@@ -34,6 +34,7 @@ often invalidates three files you did not touch.**
 | a command's name, flags or help | `tools/readme_commands.py`, `tools/agent_skill.py` |
 | `CHANGELOG.md` | `tools/build_site.py` |
 | a TUI screen | `pytest -m snapshot --snapshot-update`, then `tools/readme_shots.py` |
+| a fresh lab (env reset) needs its standing objects back | `tools/lab_setup.py <env>` — idempotent; rebuilds the `zbox-*` VMs, their data sets and the `zbox-lab` vApp from the template. Then `tools/record_estate.py <env>` if captures are being refreshed |
 | the lab estate itself | `tools/record_estate.py <env>`, then everything for a TUI screen |
 | a CLI capture (needs a live vCenter) | `tools/cli_shots.py <env>`, then `tools/readme_shots.py` |
 | anything a command *prints as JSON* | `tools/json_shots.py` — no vCenter; it reads the recorded estate |

@@ -245,3 +245,35 @@ def test_the_package_needs_nothing_but_pip():
     # And the readme the upload renders from is the one in the repository.
     assert data["project"]["readme"] == "README.md"
     assert (root / "README.md").exists()
+
+
+def test_the_lab_setup_spec_is_coherent():
+    """`tools/lab_setup.py` rebuilds the standing test objects after an env reset. The
+    orchestration needs a live vCenter, but the spec it drives is pure data and worth
+    pinning: unique names and addresses, well-formed data sets, and the vApp members
+    naming the vApp the run creates."""
+    import sys
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import lab_setup
+
+    names = [vm.name for vm in lab_setup.VMS]
+    assert len(names) == len(set(names)), "two VMs share a name in the spec"
+
+    ips = [vm.ip for vm in lab_setup.VMS]
+    assert len(ips) == len(set(ips)), "two VMs share an address in the spec"
+
+    for vm in lab_setup.VMS:
+        assert vm.cpu >= 1 and vm.mem_mb >= 256, f"{vm.name} has an implausible size"
+        if vm.vapp is not None:
+            assert vm.vapp == lab_setup.VAPP, (
+                f"{vm.name} names a vApp the run does not create: {vm.vapp}")
+        for entry in vm.datasets:
+            assert len(entry) == 6, f"{vm.name} has a malformed data-set row: {entry}"
+            _ds, _key, _value, host_access, guest_access, _desc = entry
+            assert host_access in ("NONE", "READ_ONLY", "READ_WRITE")
+            assert guest_access in ("NONE", "READ_ONLY", "READ_WRITE")
+
+    # The template it clones from is the one the lab config catalogues.
+    lab = tomllib.loads((ROOT / "tests" / "lab.toml").read_text())
+    assert lab["env"]["zcli-qa"]["template"]["name"] == lab_setup.TEMPLATE
