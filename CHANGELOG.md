@@ -52,7 +52,11 @@ if it is stale.
   waits on them interruptibly, and on Ctrl+C the lease is aborted (which drops the
   connections and frees the reads) and the cancel flag stops any worker between chunks. The
   interrupt is reported as the tool's own `aborted` (exit 6) with the lease released and
-  the partial archive removed, rather than the shell's bare 130.
+  the partial archive removed, rather than the shell's bare 130. Everything the run wrote
+  is cleaned up now, not just the archive — the per-disk temp files beside an OVA (which an
+  abandoned worker left behind) and, for an OVF directory export, the descriptor, manifest,
+  disk files and the directory itself when the run created it — so an interrupted export
+  leaves nothing useless on disk. A pre-existing archive or directory is never touched.
 
 ### Added
 

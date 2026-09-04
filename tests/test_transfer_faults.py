@@ -386,6 +386,40 @@ def test_several_disks_transfer_at_once_and_the_archive_is_deterministic(monkeyp
     assert suffixes(result1, "serial") == order
 
 
+def test_an_aborted_export_removes_every_file_it_wrote(tmp_path):
+    """A Ctrl+C must leave nothing useless on disk: not the truncated archive, not the
+    per-disk temp files beside it (which an abandoned worker leaves), and not an OVF
+    directory this run created — but never a file or a directory that was there first."""
+    # ── OVA: the archive and the per-disk temps beside it ────────────────────
+    (tmp_path / "x-disk-0.vmdk").write_bytes(b"partial")
+    (tmp_path / "x-disk-1.vmdk").write_bytes(b"partial")
+    archive = tmp_path / "x.ova"
+    archive.write_bytes(b"truncated tar")
+    plan = [(SimpleNamespace(), "x-disk-0.vmdk"), (SimpleNamespace(), "x-disk-1.vmdk")]
+
+    vapps._remove_partial(archive, "x", plan, as_ova=True, existed=False)
+    assert not archive.exists()
+    assert not (tmp_path / "x-disk-0.vmdk").exists()
+    assert not (tmp_path / "x-disk-1.vmdk").exists()
+
+    # ── OVF directory: the descriptor, the manifest, the disks, and the dir ──
+    outdir = tmp_path / "out"
+    outdir.mkdir()
+    (outdir / "out-disk-0.vmdk").write_bytes(b"d")
+    (outdir / "out.ovf").write_bytes(b"o")
+    (outdir / "out.mf").write_bytes(b"m")
+
+    vapps._remove_partial(outdir, "out", [(SimpleNamespace(), "out-disk-0.vmdk")],
+                          as_ova=False, existed=False)
+    assert not outdir.exists(), "the directory this run created is removed too"
+
+    # ── a pre-existing target is left alone ──────────────────────────────────
+    kept = tmp_path / "keep.ova"
+    kept.write_bytes(b"someone else's archive")
+    vapps._remove_partial(kept, "keep", [], as_ova=True, existed=True)
+    assert kept.exists(), "a pre-existing archive must not be deleted"
+
+
 def test_a_failing_disk_tears_the_export_down_without_waiting_on_the_others(monkeypatch, tmp_path):
     """A Ctrl+C, or one disk refusing, must not leave the command hung while the other
     workers finish reads that will not return — the shape that let a second Ctrl+C escape

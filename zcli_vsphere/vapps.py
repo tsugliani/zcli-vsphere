@@ -509,6 +509,11 @@ def export(
     name = destination.stem if as_ova else destination.name
     progress = ExportProgress()
     written: list[tuple[str, int, str]] = []  # (filename, size, sha256)
+    # Every file this run puts on disk, so an abort can remove exactly them — hoisted here
+    # so it is in scope for the cleanup even if the interrupt lands before the plan is
+    # built. For an OVA these are the per-disk temp files beside the archive; for an OVF
+    # directory they are the final files in it.
+    plan: list[tuple[object, str]] = []
 
     # The importer's keepalive, pointed the other way: a daemon thread ticks
     # `HttpNfcLeaseProgress` every 10 seconds whatever the transfer is doing. The
@@ -550,7 +555,6 @@ def export(
             # `<rasd:HostResource>ovf:/file/file1</rasd:HostResource>` against a file
             # inside the archive, which is what makes the OVA self-contained.
             skipped_images = 0
-            plan: list[tuple[object, str]] = []
             for index, device in enumerate(info.deviceUrl):
                 if not images and _is_drive_media(device):
                     # Not fetched, not declared, and the drive is emptied below. Counted,
@@ -655,15 +659,14 @@ def export(
     except BaseException:
         keepalive.stop()
         _abort(lease)
-        # The tar is opened before the first disk is read, so a transfer that dies half way
-        # leaves `x.ova` on disk: the right name, the right suffix, a truncated archive
-        # inside. `template add` on one says *this archive contains no .ovf descriptor*,
-        # which sends somebody looking at the OVA rather than at the export that failed.
-        # Only what this run created, and only the single-file form — an OVF directory can
-        # hold files that were there first.
-        if as_ova and not existed:
-            with contextlib.suppress(OSError):
-                destination.unlink(missing_ok=True)
+        # Everything this run wrote, gone — a half-read export leaves nothing useless on
+        # disk. For an OVA that is the archive itself (the right name and suffix over a
+        # truncated tar is the trap this began as) *and* the per-disk temp files beside it,
+        # which a Ctrl+C leaves behind when a worker is abandoned mid-copy. For an OVF
+        # directory it is the descriptor, the manifest and every disk file in it, and the
+        # directory too when this run is what created it — but never a directory or a file
+        # that was there first.
+        _remove_partial(destination, name, plan, as_ova=as_ova, existed=existed)
         raise
 
     return {
@@ -921,6 +924,34 @@ def _await_lease(lease, *, timeout: int = 300) -> None:
         if time.monotonic() > deadline:
             raise TaskFailed(f"the lease was not ready within {timeout}s")
         time.sleep(0.5)
+
+
+def _remove_partial(destination: Path, name: str, plan, *, as_ova: bool,
+                    existed: bool) -> None:
+    """Delete what an aborted export left on disk, and only that.
+
+    The per-disk files are named from ``plan`` rather than globbed, so nothing that merely
+    shares a prefix is touched. Unlinking a file a daemon worker still holds open is fine
+    on POSIX — the name goes now and the worker's writes fall into the void, which is what
+    an abandoned transfer should do; a platform that refuses is caught and left alone.
+    """
+    if as_ova:
+        staging = destination.parent
+        victims = [staging / filename for _device, filename in plan]
+        if not existed:
+            victims.append(destination)
+    else:
+        victims = [destination / filename for _device, filename in plan]
+        victims += [destination / f"{name}.ovf", destination / f"{name}.mf"]
+
+    for path in victims:
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)
+
+    # The output directory too, but only if this run is what created it and it is now empty.
+    if not as_ova and not existed:
+        with contextlib.suppress(OSError):
+            destination.rmdir()
 
 
 def _abort(lease) -> None:
