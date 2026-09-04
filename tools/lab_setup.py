@@ -67,7 +67,11 @@ class Vm:
     mem_gb: int
     folder: str = FOLDER
     vapp: str | None = None        # placed in this vApp instead of a folder
-    power_on: bool = True
+    # Off by default: a box is only powered on when a test or a capture reads its
+    # guest-reported state — the IP, the hostname, the VMware Tools section — which needs
+    # the guest running. The rest sit off, so the lab carries no load it is not being
+    # asked for, and a size slip can never thrash a host it was never started on.
+    power_on: bool = False
     # Data set entries: (dataset, key, value, host_access, guest_access, description).
     datasets: list[tuple] = field(default_factory=list)
     note: str = ""                 # printed after it is built, for the objects with a catch
@@ -89,15 +93,22 @@ DS_36 = DS_35[:5]  # zbox-36 has the beacon and fw sets, not the audit one
 
 
 VMS: list[Vm] = [
-    Vm("zbox-35", 35, 2, 4, datasets=DS_35),
+    # On: `vm info zbox-35 -s "identity, utilisation, vmware-tools"` and the IP/MAC search
+    # captures all read what a running guest reports.
+    Vm("zbox-35", 35, 2, 4, power_on=True, datasets=DS_35),
+    # Off: its capture is `vm guest get-all -d com.zpod.fw`, and data sets are read through
+    # vCenter, not the guest — they answer the same with the box powered off.
     Vm("zbox-36", 36, 2, 4, datasets=DS_36),
+    # Off: no test or capture reads its guest state.
     Vm("zbox-41", 59, 1, 2),
-    Vm("zbox-42", 42, 1, 2, power_on=False,
-       note="the multi-disk export tests use vcsa-export-test, not this; this is the "
-            "single-disk box, left off"),
-    Vm("zbox-03", 58, 2, 4, folder=FOLDER, vapp="zbox-lab"),
-    Vm("zbox-04", 51, 2, 4, folder=FOLDER, vapp="zbox-lab"),
-    Vm("zbox-iso-demo", 60, 2, 4,
+    # Off: the multi-disk export tests use vcsa-export-test, not this single-disk box.
+    Vm("zbox-42", 42, 1, 2,
+       note="the export round trips build their own VM; this box is a spare, left off"),
+    # On: the two DHCP boxes the `vapp-info` capture shows with their addresses.
+    Vm("zbox-03", 58, 2, 4, power_on=True, folder=FOLDER, vapp="zbox-lab"),
+    Vm("zbox-04", 51, 2, 4, power_on=True, folder=FOLDER, vapp="zbox-lab"),
+    # On: `vm info zbox-iso-demo -s identity` shows the address a running guest reports.
+    Vm("zbox-iso-demo", 60, 2, 4, power_on=True,
        note="attach an ISO to its CD-ROM for the vm-iso-attached capture — the drive is "
             "empty until you do (tests/lab.toml's `iso`)"),
 ]
