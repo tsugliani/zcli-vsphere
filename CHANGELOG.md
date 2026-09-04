@@ -113,12 +113,15 @@ if it is stale.
   still moving. The global bar is now weighted by files: it climbs as disks finish and
   reaches 100 only when the last does. A finished disk reads 100% and turns green whether
   or not its size was known; one still streaming with no declared size pulses in blue
-  rather than sitting at a false 0; and one not yet started is a dim queued row. The child
-  bars are drawn in the lease's disk order — disk-0, disk-1, …, nvram — however the
-  concurrent transfers race, inset under the global one, with the percent / size / speed
-  columns right-aligned at a fixed width so they no longer jitter as the numbers change;
-  the global row carries the elapsed clock (`hh:mm:ss`) in blue. The summary line reads the
-  size, the elapsed time and the `~MB/s` average over the whole export.
+  rather than sitting at a false 0; and one not yet started reads `in queue` on a static
+  bar, the wave reserved for a disk that is actually moving. The child bars are drawn in
+  the lease's disk order — disk-0, disk-1, …, nvram — however the concurrent transfers
+  race, inset under the global one, with the percent / size / speed columns right-aligned
+  at a fixed width so they no longer jitter as the numbers change; the global row carries
+  the elapsed clock (`hh:mm:ss`) in blue. A compact line above the bars states the run —
+  the form, the parallelism, whether mounted media travels, and any advanced option that
+  is on — and the summary below reads the size, the elapsed time and the `~MB/s` average
+  over the whole export.
 
 - **`vm snapshot tree <vm>` on a VM with no snapshots says so again.** The named form of
   the empty answer printed "`zbox-36 has snapshots`" — it had dropped its "no", inverting

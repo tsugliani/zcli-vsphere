@@ -30,11 +30,20 @@ class _NestBar(ProgressColumn):
 
     def render(self, task):
         indent = int(task.fields.get("indent", 0) or 0)
+        # A row that has not started (a disk queued above the concurrency limit) is a
+        # static empty bar, not a pulse: the wave is reserved for a disk that is actually
+        # streaming with a size the host will not declare.
+        if not task.fields.get("active", True):
+            total, completed, pulse = 100, 0, False
+        else:
+            total = task.total if task.total is None else max(0, task.total)
+            completed = max(0, task.completed)
+            pulse = task.total is None
         bar = ProgressBar(
-            total=task.total if task.total is None else max(0, task.total),
-            completed=max(0, task.completed),
+            total=total,
+            completed=completed,
             width=self.base_width - indent,
-            pulse=task.total is None,
+            pulse=pulse,
             animation_time=task.get_time(),
             style=theme.hexed(theme.LINE),
             complete_style=theme.hexed(theme.GREEN),
@@ -503,6 +512,29 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 render.step(out, "shutdown", ", ".join(running), "waiting for poweredOff")
                 stopped = vapps.shutdown_for_export(session, entity, is_vapp=is_vapp)
 
+            include = tuple(option for option, wanted in (
+                ("uuid", include_bios_uuid), ("mac", include_mac),
+                ("extraconfig", include_extra_config)) if wanted)
+
+            # One compact line of what this run is doing, before the bars: the form, how
+            # many disks transfer at once, whether mounted media travels, and any advanced
+            # option that is on. Everything the flags decided, in the order they matter.
+            fmt_shown = fmt or ("ova" if output.suffix.lower() == ".ova" else "ovf")
+            short_opt = {"uuid": "BIOS UUID", "mac": "MAC", "extraconfig": "extra config"}
+            summary = Text("  ")
+            summary.append(f"{row.get('name', '?')} ", style="bold")
+            summary.append(f"→ {output.name}", style="muted")
+            details = Text("    ")
+            details.append(fmt_shown, style="accent")
+            details.append(f"  ·  {max_concurrent} parallel", style="muted")
+            details.append(f"  ·  images {'packed' if not no_images else 'left out'}",
+                           style="muted")
+            details.append("  ·  options: ", style="muted")
+            details.append(", ".join(short_opt[o] for o in include) or "none",
+                           style="accent" if include else "muted")
+            out.print(summary)
+            out.print(Padding(details, (0, 0, 1, 0)))
+
             # A global bar, and one child bar per file when there is more than one — the
             # vSphere Client's own shape. The child bars are inset with `_NestBar`, which
             # keeps the bar column a constant width whatever the indent so the columns to
@@ -516,9 +548,6 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 TextColumn("[dim]{task.fields[speed]:>11}[/dim]"),
                 TextColumn("{task.fields[clock]}"),
             ]
-            include = tuple(option for option, wanted in (
-                ("uuid", include_bios_uuid), ("mac", include_mac),
-                ("extraconfig", include_extra_config)) if wanted)
             blue = theme.hexed(theme.BLUE)
 
             def _clock(seconds: float) -> str:
@@ -528,7 +557,8 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             try:
               with Progress(*columns, console=out) as bar:
                 handle = bar.add_task("export", total=100, label="export", indent=0,
-                                      pct="0%", size="", speed="", clock=_clock(0))
+                                      active=True, pct="0%", size="", speed="",
+                                      clock=_clock(0))
                 file_tasks: dict[str, int] = {}
                 tasks_lock = _threading.Lock()
 
@@ -547,11 +577,12 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                     would pin it and kill the wave, which is exactly the bug that hid it.
                     """
                     if fp.done:
-                        return {"total": 100, "completed": 100, "pct": "100%"}
+                        return {"active": True, "total": 100, "completed": 100, "pct": "100%"}
                     if fp.total:
-                        return {"total": 100, "completed": fp.percent,
+                        return {"active": True, "total": 100, "completed": fp.percent,
                                 "pct": f"{fp.percent:.0f}%"}
-                    return {"pct": "·"}  # total left None -> the bar pulses
+                    # active + total left None -> the bar pulses (the wave)
+                    return {"active": True, "pct": "·"}
 
                 def update(progress: vapps.ExportProgress) -> None:
                     # Called from every worker thread; Rich's own updates are thread-safe,
@@ -570,16 +601,19 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                             # transfer begins.
                             for fname in planned:
                                 short = fname.split("-", 1)[-1] if "-" in fname else fname
-                                # total=None so the row pulses from the start — a queued
-                                # disk and one streaming with no declared size both wave,
-                                # and a size or a finish is what pins the bar later.
+                                # A queued row: `active=False` draws it as a static empty
+                                # bar and it says so, until its transfer begins and the
+                                # update below flips it to a pulse or a fill. `total=None`
+                                # is set now so an unknown-size disk can pulse without a
+                                # later `total` — which Rich would ignore — being needed.
                                 file_tasks[fname] = bar.add_task(
                                     fname, total=None, completed=0, label=f"  {short}",
-                                    indent=2, pct="·", size="", speed="", clock="")
+                                    indent=2, active=False, pct="", size="in queue",
+                                    speed="", clock="")
                         for fname, task_id in file_tasks.items():
                             fp = progress.files.get(fname)
                             if fp is None:
-                                continue  # not started — stays the pulsing queued row
+                                continue  # not started — stays the static "in queue" row
                             bar.update(task_id, clock="", **_bar_update(fp),
                                        **_fields(fp.sent, fp.rate))
 
@@ -593,7 +627,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 # whole export is written.
                 bar.update(handle, total=100, completed=100, pct="100%")
                 for task_id in file_tasks.values():
-                    bar.update(task_id, total=100, completed=100, pct="100%")
+                    bar.update(task_id, active=True, total=100, completed=100, pct="100%")
             except KeyboardInterrupt:
                 # `vapps.export` has already aborted the lease and cleared the partial
                 # archive on its way out; this turns the interrupt into the tool's own
