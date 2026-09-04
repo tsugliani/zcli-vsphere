@@ -265,7 +265,11 @@ def test_the_lab_setup_spec_is_coherent():
     assert all(1 < o < 255 for o in octets), "an octet is out of range"
 
     for vm in lab_setup.VMS:
-        assert vm.cpu >= 1 and vm.mem_gb >= 1, f"{vm.name} has an implausible size"
+        # The upper bound is the guard that matters: `--memory` takes gigabytes, and a
+        # bare `4096` meant to be megabytes once set a VM to 4 TB and thrashed a host into
+        # the ground. A zbox is a 2-4 GB box; anything past 64 is a unit slip, not a spec.
+        assert 1 <= vm.cpu <= 16, f"{vm.name} has an implausible CPU count"
+        assert 1 <= vm.mem_gb <= 64, f"{vm.name} has an implausible memory size (GB)"
         if vm.vapp is not None:
             assert vm.vapp == lab_setup.VAPP, (
                 f"{vm.name} names a vApp the run does not create: {vm.vapp}")
