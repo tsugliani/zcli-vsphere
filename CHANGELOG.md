@@ -44,6 +44,18 @@ if it is stale.
 
 ### Added
 
+- **`vm export` transfers several disks at once, the way the vSphere Client does.**
+  `--max-concurrent` (default 4) overlaps the disks of a multi-disk VM — where a
+  per-connection QoS cap makes one stream slower than several, that is a real win; it is
+  bounded by the disk count, so a single-disk VM is unaffected. The progress display is
+  now a global bar with a child bar per file when there is more than one, each showing the
+  same percentage / size / speed. There is **no resume**, and cannot be: the NFC export
+  endpoint ignores HTTP Range and streams each disk whole from the start, the lease that
+  names the URLs is single-use, and a live VM has no immutable point to resume against —
+  an interrupted export starts over. On the OVA form, `--max-concurrent` disks are staged
+  to temp at once, so the extra local space scales with it; the OVF-directory form still
+  needs none.
+
 - **`vm import` and `vm import-spec` — the direct counterpart of `vm export`.**
   `vm import <ova>` takes a path or an `http(s)://` URL straight and leaves a VM (not a
   template, the way `template sync` does), auto-selecting placement where there is one
@@ -68,10 +80,12 @@ if it is stale.
   now the importer's own daemon thread, ticking every 10 seconds whatever the transfer is
   doing, and the download loop no longer pays a round trip per megabyte.
 
-- **The export progress bar finishes at 100%.** Its total was disk *capacity* and a thin
-  disk transfers far less, so a successful export stopped in single digits — the same
-  place vCenter's own dialog stops. Done is done: the bar completes, and the summary line
-  now reads the size, the elapsed time and the average speed over the whole export.
+- **The export progress bar reaches 100%, tracking the real transfer.** Its denominator
+  was disk *capacity* and a thin disk transfers far less, so a successful export crawled in
+  single digits and jumped to done — the same place vCenter's own dialog stops. It is now
+  the size each file's own transfer declares, so the bar tracks the bytes that actually
+  move and the summary line reads the size, the elapsed time and the `~MB/s` average over
+  the whole export.
 
 - **`vm snapshot tree <vm>` on a VM with no snapshots says so again.** The named form of
   the empty answer printed "`zbox-36 has snapshots`" — it had dropped its "no", inverting

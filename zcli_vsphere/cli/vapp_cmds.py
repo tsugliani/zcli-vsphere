@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading as _threading
 from pathlib import Path
 
 import typer
@@ -406,6 +407,11 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             include_extra_config: bool = typer.Option(
                 False, "--include-extra-config",
                 help="Carry the raw extraConfig rows (vCenter leaves them out)."),
+            max_concurrent: int = typer.Option(
+                4, "--max-concurrent", min=1, max=16,
+                help="How many files to transfer at once, as the vSphere Client does. "
+                     "Bounded by the disk count; a per-connection QoS cap is where "
+                     "several streams beat one."),
         ) -> None:
             from . import state_of
 
@@ -465,30 +471,57 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 render.step(out, "shutdown", ", ".join(running), "waiting for poweredOff")
                 stopped = vapps.shutdown_for_export(session, entity, is_vapp=is_vapp)
 
+            # A global bar, and one child bar per file when there is more than one — the
+            # vSphere Client's own shape. Each row is `label  bar  pct  size · speed`, the
+            # same columns whether it is the whole export or one disk of it.
             columns = [
-                TextColumn("   [dim]export    [/dim]"),
-                BarColumn(bar_width=28, complete_style=theme.GREEN),
+                TextColumn("   [dim]{task.fields[label]:<16}[/dim]"),
+                BarColumn(bar_width=24, complete_style=theme.GREEN),
                 TextColumn("[bold]{task.percentage:>3.0f}%[/bold]"),
                 TextColumn("[dim]{task.fields[note]}[/dim]"),
             ]
+            include = tuple(option for option, wanted in (
+                ("uuid", include_bios_uuid), ("mac", include_mac),
+                ("extraconfig", include_extra_config)) if wanted)
             with Progress(*columns, console=out) as bar:
-                handle = bar.add_task("x", total=100, note="")
+                handle = bar.add_task("export", total=100, label="export", note="")
+                file_tasks: dict[str, int] = {}
+                tasks_lock = _threading.Lock()
+
+                def _row_note(sent: int, total: int, rate: float) -> str:
+                    size = (f"{human_bytes(sent)} / {human_bytes(total)}" if total
+                            else human_bytes(sent))
+                    return f"{size}  ~{human_bytes(rate)}/s"
 
                 def update(progress: vapps.ExportProgress) -> None:
-                    bar.update(
-                        handle,
-                        completed=progress.percent,
-                        note=f"{progress.item}  {human_bytes(progress.sent)}"
-                        f"  {human_bytes(progress.rate)}/s",
-                    )
+                    # Called from every worker thread; Rich's own updates are thread-safe,
+                    # and the one dict this mutates is guarded.
+                    bar.update(handle, completed=progress.percent, label="export",
+                               note=_row_note(progress.sent, progress.total, progress.rate))
+                    files = progress.files
+                    if len(files) <= 1:
+                        return  # one file needs no child — the global bar is already it
+                    with tasks_lock:
+                        for fname, fp in list(files.items()):
+                            if fname not in file_tasks:
+                                # Just the disk's own name, not the archive prefix.
+                                short = fname.split("-", 1)[-1] if "-" in fname else fname
+                                file_tasks[fname] = bar.add_task(
+                                    fname, total=100, label=f"  {short}", note="")
+                            bar.update(file_tasks[fname],
+                                       completed=fp.percent if fp.total else 0,
+                                       note=_row_note(fp.sent, fp.total, fp.rate))
 
-                include = tuple(option for option, wanted in (
-                    ("uuid", include_bios_uuid), ("mac", include_mac),
-                    ("extraconfig", include_extra_config)) if wanted)
                 result = vapps.export(
                     session, entity, output, is_vapp=is_vapp, fmt=fmt,
-                    images=not no_images, include=include, on_progress=update
+                    images=not no_images, include=include,
+                    max_concurrent=max_concurrent, on_progress=update,
                 )
+                # Snap every bar to 100 — a child whose last callback landed at 99 should
+                # not be left there once the whole export is done.
+                bar.update(handle, completed=100)
+                for task_id in file_tasks.values():
+                    bar.update(task_id, completed=100)
 
             for item in result["files"]:
                 render.step(out, "wrote", item["name"], human_bytes(item["bytes"]))
@@ -535,10 +568,14 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 )
             )
 
+        noun = "vApp" if is_vapp else "VM"
+        must = "Everything" if is_vapp else "The VM"
         command.__doc__ = (
-            "Export a vApp to OVA or OVF. Everything must be powered off."
-            if is_vapp
-            else "Export a VM to OVA or OVF. The VM must be powered off."
+            f"Export a {noun} to OVA or OVF. {must} must be powered off.\n\n"
+            "Several disks transfer at once (--max-concurrent), the way the vSphere Client\n"
+            "does. There is no resume: the NFC export endpoint ignores HTTP Range and\n"
+            "streams each disk whole from the start, and the lease that names the URLs is\n"
+            "single-use — an interrupted export starts over."
         )
         return command
 

@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import contextlib
 import tarfile
+import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
@@ -306,11 +308,19 @@ def destroy(session, vapp, *, keep_vms: bool = False, relocate_pool=None) -> dic
 
 
 @dataclass
-class ExportProgress:
+class FileProgress:
+    """One file's own transfer, for the child bar beside the global one.
+
+    ``total`` is the file's size when the host declared it in a ``Content-Length`` — which
+    it does for a disk export — and 0 when it did not, in which case the child bar shows
+    bytes and a rate but no percentage rather than a bar wedged at zero.
+    """
+
+    name: str
     total: int = 0
     sent: int = 0
-    item: str = ""
     started: float = field(default_factory=time.monotonic)
+    done: bool = False
 
     @property
     def percent(self) -> float:
@@ -320,6 +330,51 @@ class ExportProgress:
     def rate(self) -> float:
         elapsed = time.monotonic() - self.started
         return self.sent / elapsed if elapsed > 0.5 else 0.0
+
+
+@dataclass
+class ExportProgress:
+    total: int = 0
+    sent: int = 0
+    item: str = ""
+    started: float = field(default_factory=time.monotonic)
+    # One entry per file being transferred, keyed by its archive filename. Several are in
+    # flight at once under `--max-concurrent`, so the aggregate below and these are both
+    # written from worker threads — `advance` takes the lock, and the properties read a
+    # single int each, which is atomic enough for a progress bar.
+    files: dict[str, FileProgress] = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
+
+    @property
+    def percent(self) -> float:
+        # Capped: a file the host gave no Content-Length streams bytes the denominator did
+        # not count, which could carry a live bar past 100 before the final snap.
+        return min(100.0, self.sent / self.total * 100) if self.total else 0.0
+
+    @property
+    def rate(self) -> float:
+        elapsed = time.monotonic() - self.started
+        return self.sent / elapsed if elapsed > 0.5 else 0.0
+
+    def start_file(self, name: str, total: int) -> FileProgress:
+        with self._lock:
+            fp = FileProgress(name=name, total=total)
+            self.files[name] = fp
+            # The global denominator is the sum of the sizes the host actually declares as
+            # each file starts — not `totalDiskCapacityInKB`, which is provisioned capacity
+            # and left the bar crawling at 2% while a thin disk streamed its real size.
+            self.total += total
+            self.item = name
+            return fp
+
+    def advance(self, fp: FileProgress, sent: int) -> None:
+        with self._lock:
+            fp.sent += sent
+            self.sent += sent
+
+    def finish_file(self, fp: FileProgress) -> None:
+        with self._lock:
+            fp.done = True
 
 
 def export_guard(session, entity, *, is_vapp: bool) -> list[str]:
@@ -377,6 +432,7 @@ def export(
     fmt: str | None = None,
     images: bool = True,
     include: tuple[str, ...] = (),
+    max_concurrent: int = 4,
     on_progress: Callable[[ExportProgress], None] | None = None,
 ) -> dict:
     """Export to a single ``.ova`` or an OVF directory.
@@ -393,13 +449,18 @@ def export(
     ``include`` names the advanced options from vCenter's own export dialog — see
     ``EXPORT_OPTIONS``. Nothing by default, which is also vCenter's default.
 
-    **Disk space.** The OVA form transiently needs about the archive size *plus the largest
-    single disk*: a disk is streamed to a temporary file beside the archive and then copied
-    into the tar, because a tar member has to exist as a file before it can be added. On a
-    single-disk VM that is roughly double the disk for the length of one copy. The OVF
-    *directory* form (a directory destination, or ``fmt="ovf"``) writes each disk straight
-    to its final file and needs no extra space — the form to reach for on a very large VM
-    with a tight local disk.
+    ``max_concurrent`` is how many files transfer at once, the way the vSphere Client
+    exports several disks in parallel. It is bounded by the number of files, so a
+    single-disk VM transfers serially whatever this is; a multi-disk one overlaps its
+    disks, which wins where a per-connection QoS cap makes one stream slower than several.
+
+    **Disk space.** The OVA form transiently needs about the archive size *plus the disks
+    in flight*: each disk is streamed to a temporary file beside the archive and then
+    copied into the tar, because a tar member has to exist as a file before it can be
+    added. Serially that is the largest single disk; with ``max_concurrent`` disks in
+    flight it is up to that many at once. The OVF *directory* form (a directory
+    destination, or ``fmt="ovf"``) writes each disk straight to its final file and needs
+    no extra space — the form to reach for on a very large VM with a tight local disk.
 
     It is *not* simply skipping the download: a drive whose image is missing from the
     archive is what the descriptor calls `vmware.cdrom.iso` with nothing to point at, and
@@ -440,19 +501,22 @@ def export(
 
     try:
         info = lease.info
-        # The disks, plus whatever the device files weigh: `totalDiskCapacityInKB` is the
-        # disks alone, and an ISO transferred after them took the bar past 100%.
-        progress.total = (info.totalDiskCapacityInKB * 1024
-                          if info.totalDiskCapacityInKB else 0)
-        progress.total += sum(device.fileSize or 0
-                              for device in info.deviceUrl if not device.disk)
+        # No capacity-based seed: the global bar's denominator is the sum of the sizes each
+        # file's own transfer declares, accumulated in `progress.start_file`. Seeding it
+        # with `totalDiskCapacityInKB` — provisioned, not streamed — is what pinned the bar
+        # at 2% on a thin disk for the whole export.
 
         if as_ova:
             destination.parent.mkdir(parents=True, exist_ok=True)
             tar = tarfile.open(destination, "w")  # noqa: SIM115 - closed in finally
+            # The tar is a single append stream and not thread-safe: several disks download
+            # at once, but each is added under this lock, one at a time. The add is local
+            # and quick; the download is the part that overlaps.
+            tar_lock: threading.Lock | None = threading.Lock()
         else:
             destination.mkdir(parents=True, exist_ok=True)
             tar = None
+            tar_lock = None
 
         try:
             # Every device the lease offers, not only the disks. A CD-ROM with an ISO
@@ -464,11 +528,8 @@ def export(
             # was not found`. Fetched and declared, the same drive comes out as
             # `<rasd:HostResource>ovf:/file/file1</rasd:HostResource>` against a file
             # inside the archive, which is what makes the OVA self-contained.
-            #
-            # Sizes first, in transfer order: the descriptor must record what each stream
-            # actually produced, which is only known once it has finished.
-            transferred: list[tuple[object, str, int]] = []
             skipped_images = 0
+            plan: list[tuple[object, str]] = []
             for index, device in enumerate(info.deviceUrl):
                 if not images and _is_drive_media(device):
                     # Not fetched, not declared, and the drive is emptied below. Counted,
@@ -486,12 +547,36 @@ def export(
                     # over the wire, which is a name no reader of the archive would guess.
                     suffix = Path(urlparse(device.url).path).suffix or ".iso"
                     filename = f"{name}-file{index}{suffix}"
-                progress.item = filename
-                size, digest = _fetch(
-                    session, device.url, filename, destination, tar, progress, on_progress
-                )
-                written.append((filename, size, digest))
-                transferred.append((device, filename, size))
+                plan.append((device, filename))
+
+            def fetch_one(device, filename):
+                size, digest = _fetch(session, device.url, filename, destination, tar,
+                                      progress, on_progress, tar_lock=tar_lock)
+                return device.key, filename, size, digest
+
+            # Bounded by the file count: one disk is one stream however high this is.
+            workers = max(1, min(max_concurrent, len(plan)))
+            done: dict[str, tuple[str, int, str]] = {}
+            if workers == 1:
+                for device, filename in plan:
+                    key, fn, size, digest = fetch_one(device, filename)
+                    done[key] = (fn, size, digest)
+            else:
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    futures = [pool.submit(fetch_one, d, f) for d, f in plan]
+                    # The first failure re-raises here; the pool's __exit__ waits for the
+                    # rest, then the outer except aborts the lease and clears the archive.
+                    for future in as_completed(futures):
+                        key, fn, size, digest = future.result()
+                        done[key] = (fn, size, digest)
+
+            # Reassembled in the lease's own order, not the order they finished: the
+            # descriptor and the manifest must read the same every run, whatever the
+            # network did to the race.
+            transferred = [(device, done[device.key][0], done[device.key][1])
+                           for device, _f in plan]
+            written = [(done[device.key][0], done[device.key][1], done[device.key][2])
+                       for device, _f in plan]
 
             disks = [d for d, _f, _s in transferred if d.disk]
             capacities = dict(zip([d.key for d in disks], _disk_capacities(entity, disks),
@@ -582,11 +667,16 @@ def _empty_drives(xml: str, skipped: int) -> str:
                .replace("vmware.floppy.image", "vmware.floppy.remotedevice"))
 
 
-def _fetch(session, url, filename, destination, tar, progress, on_progress):
+def _fetch(session, url, filename, destination, tar, progress, on_progress, *,
+           tar_lock=None):
     """Stream one disk out of the lease, hashing as it goes.
 
     No lease in sight, deliberately: the keepalive thread in `export` owns every tick,
     so this loop spends its time on bytes rather than on a SOAP round trip per chunk.
+
+    Called from a worker thread under ``--max-concurrent``; ``progress`` is shared and
+    thread-safe, and ``tar_lock`` serialises the one non-thread-safe step — appending to
+    the single tar stream — while the downloads overlap.
     """
     import hashlib
 
@@ -610,19 +700,27 @@ def _fetch(session, url, filename, destination, tar, progress, on_progress):
                     f"export of {filename} was refused",
                     detail=f"HTTP {response.status_code} {response.text.strip()[:160]}",
                 )
+            # The host declares the disk's transfer size here, which is what gives the
+            # child bar a denominator — the aggregate `totalDiskCapacityInKB` cannot, it
+            # is the disks' *capacity*, not what a thin one actually streams.
+            declared = int(response.headers.get("content-length") or 0)
+            file_progress = progress.start_file(filename, declared)
             with temporary.open("wb") as handle:
                 for chunk in response.iter_bytes(CHUNK):
                     handle.write(chunk)
                     digest.update(chunk)
                     total += len(chunk)
-                    progress.sent += len(chunk)
+                    progress.advance(file_progress, len(chunk))
                     if on_progress:
                         on_progress(progress)
+            progress.finish_file(file_progress)
 
         if tar is not None:
             # For the OVA form the temp file exists only to be copied into the tar; a disk
-            # that made it into the archive does not also need to sit beside it.
-            tar.add(temporary, arcname=filename)
+            # that made it into the archive does not also need to sit beside it. Under the
+            # lock, because a tar is one append stream and several of these run at once.
+            with (tar_lock or contextlib.nullcontext()):
+                tar.add(temporary, arcname=filename)
             temporary.unlink()
     except BaseException:
         # A stream that died mid-disk leaves a partial temp file beside the archive. The

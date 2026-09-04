@@ -20,6 +20,7 @@ things that decide whether an operator is left with a mess:
 from __future__ import annotations
 
 import tarfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -198,8 +199,9 @@ def test_the_progress_bar_finishes_at_100(monkeypatch, tmp_path):
     entity = a_vm()
     entity.ExportVm = lambda: lease
 
-    def fetch(session, url, filename, destination, tar, progress, on_progress):
-        progress.sent += 1024  # far short of the declared capacity
+    def fetch(session, url, filename, destination, tar, progress, on_progress,
+              *, tar_lock=None):
+        progress.sent += 1024  # a file with no declared size — total stays 0
         return 1024, "digest"
 
     monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
@@ -251,6 +253,7 @@ def test_a_disk_that_dies_mid_stream_leaves_no_temp_beside_the_archive(monkeypat
 
     class _DyingStream:
         status_code = 200
+        headers = {"content-length": "8192"}
 
         def __enter__(self):
             return self
@@ -286,6 +289,58 @@ def test_a_disk_that_dies_mid_stream_leaves_no_temp_beside_the_archive(monkeypat
 
     assert not (tmp_path / "x-disk-0.vmdk").exists(), (
         "a partial temp disk was left beside the archive after the stream died")
+
+
+def test_several_disks_transfer_at_once_and_the_archive_is_deterministic(monkeypatch, tmp_path):
+    """`--max-concurrent` overlaps the disks the way the vSphere Client does, and the
+    archive it produces reads the same however the race finished: the descriptor and the
+    manifest list files in the lease's order, not the order they completed."""
+    import threading
+
+    disks = [a_disk(key=f"/vm-1/scsi0:{i}", url=f"https://esxi/nfc/x/disk-{i}.vmdk")
+             for i in range(4)]
+    for i, d in enumerate(disks):
+        d.targetId = f"disk-{i}.vmdk"
+    lease = FakeLease(disks)
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+
+    live = 0
+    peak = 0
+    gate = threading.Lock()
+
+    def fetch(session, url, filename, destination, tar, progress, on_progress,
+              *, tar_lock=None):
+        nonlocal live, peak
+        with gate:
+            live += 1
+            peak = max(peak, live)
+        time.sleep(0.02)  # long enough that serial would never overlap
+        with gate:
+            live -= 1
+        fp = progress.start_file(filename, 1024)
+        progress.advance(fp, 1024)
+        return 1024, f"d-{filename}"
+
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch", fetch)
+
+    result = vapps.export(a_session(), entity, tmp_path / "multi.ova", max_concurrent=4)
+    assert peak > 1, f"the disks did not overlap — peak in flight was {peak}"
+
+    # Deterministic order: the four disks in the lease's order, whatever finished first.
+    def suffixes(res, stem):
+        return [f["name"][len(stem):] for f in res["files"]]
+
+    order = suffixes(result, "multi")
+    assert order == [".ovf", "-disk-0.vmdk", "-disk-1.vmdk", "-disk-2.vmdk",
+                     "-disk-3.vmdk", ".mf"], order
+
+    # And one concurrency is honoured as plain serial — no overlap, same order out.
+    peak = 0
+    result1 = vapps.export(a_session(), entity, tmp_path / "serial.ova", max_concurrent=1)
+    assert peak == 1, f"max_concurrent=1 still overlapped: {peak}"
+    assert suffixes(result1, "serial") == order
 
 
 def test_export_options_reach_the_descriptor_and_default_to_none(monkeypatch, tmp_path):
