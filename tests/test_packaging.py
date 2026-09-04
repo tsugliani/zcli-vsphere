@@ -260,11 +260,12 @@ def test_the_lab_setup_spec_is_coherent():
     names = [vm.name for vm in lab_setup.VMS]
     assert len(names) == len(set(names)), "two VMs share a name in the spec"
 
-    ips = [vm.ip for vm in lab_setup.VMS]
-    assert len(ips) == len(set(ips)), "two VMs share an address in the spec"
+    octets = [vm.octet for vm in lab_setup.VMS]
+    assert len(octets) == len(set(octets)), "two VMs share an address in the spec"
+    assert all(1 < o < 255 for o in octets), "an octet is out of range"
 
     for vm in lab_setup.VMS:
-        assert vm.cpu >= 1 and vm.mem_mb >= 256, f"{vm.name} has an implausible size"
+        assert vm.cpu >= 1 and vm.mem_gb >= 1, f"{vm.name} has an implausible size"
         if vm.vapp is not None:
             assert vm.vapp == lab_setup.VAPP, (
                 f"{vm.name} names a vApp the run does not create: {vm.vapp}")

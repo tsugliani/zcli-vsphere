@@ -35,21 +35,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# The template every zbox is a clone of, and the network answers they all share. The
-# per-VM address is the one thing that differs, so it lives on the spec.
+# The template every zbox is a clone of. The network answers are composed per env, from
+# the subnet and domain this run discovers — so the tool is right on whatever lab it is
+# pointed at, not just the one the addresses were written against.
 TEMPLATE = "zbox-13.6"
-NET = {
-    "guestinfo.netprefix": "26",
-    "guestinfo.gateway": "10.60.59.1",
-    "guestinfo.dns": "10.60.59.2",
-    "guestinfo.domain": "zcli-qa.zpod.io",
-    "guestinfo.password": "VMware1!",
-}
+NETPREFIX = "26"
+ROOT_PASSWORD = "VMware1!"
 # Where most of them live. `zcli-templates` is the folder the deploy creates on first use.
 FOLDER = "/mgmt-domain-dc01/vm/zcli-templates"
 # The lab has several datastores, so neither the sync nor the deploy can auto-pick — the
 # running estate lives on the vSAN one.
 DATASTORE = "mgmt-domain-cl01-ds-vsan01"
+
+# The VCF management portgroup, the same name on every lab, and the network the OVA's
+# declared "VM Network" is mapped onto when the template is synced. `vm deploy` inherits it
+# from the synced template and so needs no mapping of its own.
+DVPG = "mgmt-domain-cl01-vds01-pg-vm-mgmt"
 
 # The custom vSAN storage policy zbox-policy-demo's second disk sits on — a policy this
 # tool checks for and cannot create.
@@ -61,9 +62,9 @@ class Vm:
     """One standing VM: a clone of the template, resized, addressed, and maybe more."""
 
     name: str
-    ip: str
+    octet: int          # the host part of its address; the subnet is discovered per env
     cpu: int
-    mem_mb: int
+    mem_gb: int
     folder: str = FOLDER
     vapp: str | None = None        # placed in this vApp instead of a folder
     power_on: bool = True
@@ -88,15 +89,15 @@ DS_36 = DS_35[:5]  # zbox-36 has the beacon and fw sets, not the audit one
 
 
 VMS: list[Vm] = [
-    Vm("zbox-35", "10.60.59.35", 2, 4096, datasets=DS_35),
-    Vm("zbox-36", "10.60.59.36", 2, 4096, datasets=DS_36),
-    Vm("zbox-41", "10.60.59.59", 1, 2048),
-    Vm("zbox-42", "10.60.59.42", 1, 2048, power_on=False,
+    Vm("zbox-35", 35, 2, 4, datasets=DS_35),
+    Vm("zbox-36", 36, 2, 4, datasets=DS_36),
+    Vm("zbox-41", 59, 1, 2),
+    Vm("zbox-42", 42, 1, 2, power_on=False,
        note="the multi-disk export tests use vcsa-export-test, not this; this is the "
             "single-disk box, left off"),
-    Vm("zbox-03", "10.60.59.58", 2, 4096, folder=FOLDER, vapp="zbox-lab"),
-    Vm("zbox-04", "10.60.59.51", 2, 4096, folder=FOLDER, vapp="zbox-lab"),
-    Vm("zbox-iso-demo", "10.60.59.60", 2, 4096,
+    Vm("zbox-03", 58, 2, 4, folder=FOLDER, vapp="zbox-lab"),
+    Vm("zbox-04", 51, 2, 4, folder=FOLDER, vapp="zbox-lab"),
+    Vm("zbox-iso-demo", 60, 2, 4,
        note="attach an ISO to its CD-ROM for the vm-iso-attached capture — the drive is "
             "empty until you do (tests/lab.toml's `iso`)"),
 ]
@@ -123,6 +124,30 @@ class Runner:
         if check and result.returncode != 0:
             raise SystemExit(f"! {' '.join(args)}\n{result.stdout}{result.stderr}")
         return result.stdout
+
+    def discover(self) -> tuple[str, str]:
+        """The target's (subnet, domain), read from the env rather than hardcoded.
+
+        The subnet is the /24 of vCenter's own appliance — every VCF lab puts its estate on
+        one management network — and the domain is the vCenter's own, the host minus its
+        `vcsa.` prefix. So the addresses a box is deployed with are right on whatever lab
+        this is, which is the difference between rebuilding zcli-qa and quietly building it
+        with another lab's IPs.
+        """
+        import json
+
+        out = self.run("--json", "vm", "info", "vcsa", "-s", "identity",
+                       capture=True, check=False)
+        ip = json.loads(out).get("ip_address") if out.strip() else None
+        if not ip:
+            raise SystemExit("! could not read vCenter's own address to find the subnet")
+        subnet = ip.rsplit(".", 1)[0]
+
+        envs = self.run("--json", "env", "list", capture=True, check=False)
+        host = next((e.get("host", "") for e in json.loads(envs)
+                     if e.get("name") == self.env), "")
+        domain = host.split(".", 1)[1] if "." in host else self.env
+        return subnet, domain
 
     def exists(self, tag: str, name: str) -> bool:
         """Whether a VM (or vApp) of this name is already on the target."""
@@ -151,7 +176,8 @@ def ensure_template(run: Runner) -> None:
         print("  ✓ already synced")
         return
     print(f"  syncing {TEMPLATE} to {DATASTORE}")
-    run.run("template", "sync", TEMPLATE, "--datastore", DATASTORE, "-y")
+    run.run("template", "sync", TEMPLATE, "--datastore", DATASTORE,
+            "--network", f"VM Network={DVPG}", "-y")
 
 
 def ensure_vapp(run: Runner) -> None:
@@ -163,26 +189,42 @@ def ensure_vapp(run: Runner) -> None:
     run.run("vapp", "create", VAPP, "--folder", FOLDER)
 
 
-def ensure_vm(run: Runner, vm: Vm) -> None:
+def ensure_vm(run: Runner, vm: Vm, subnet: str, domain: str) -> None:
     print(f"vm {vm.name}")
     if run.exists("vm", vm.name):
         print("  ✓ already there")
         return
 
-    props = {"guestinfo.hostname": vm.name, "guestinfo.ipaddress": vm.ip, **NET}
+    # The gateway and resolver follow the lab's own convention — first and second host on
+    # the management subnet — the same shape zcli-qa uses.
+    props = {
+        "guestinfo.hostname": vm.name,
+        "guestinfo.ipaddress": f"{subnet}.{vm.octet}",
+        "guestinfo.netprefix": NETPREFIX,
+        "guestinfo.gateway": f"{subnet}.1",
+        "guestinfo.dns": f"{subnet}.2",
+        "guestinfo.domain": domain,
+        "guestinfo.password": ROOT_PASSWORD,
+    }
+    # Always to a folder: the CLI resolves `--pool` as a resource pool, and a vApp is a
+    # different kind of object it will not find there — placing a VM inside a vApp has no
+    # command yet, so the two vApp members are deployed here and moved in by hand (noted
+    # at the end).
     deploy = ["vm", "deploy", "--template", TEMPLATE, "--name", vm.name,
-              "--datastore", DATASTORE, "-y"]
-    if vm.vapp:
-        deploy += ["--pool", vm.vapp]
-    else:
-        deploy += ["--folder", vm.folder]
+              "--datastore", DATASTORE, "--folder", vm.folder, "-y"]
     for key, value in props.items():
         deploy += ["--props", f"{key}={value}"]
     print(f"  deploying from {TEMPLATE}")
     run.run(*deploy)
 
     # The template is one size; each box is resized to what its test expects.
-    run.run("vm", "hw", "set", vm.name, "--cpu", str(vm.cpu), "--memory", str(vm.mem_mb), "-y")
+    run.run("vm", "hw", "set", vm.name, "--cpu", str(vm.cpu), "--memory", f"{vm.mem_gb}G", "-y")
+
+    if vm.datasets:
+        # Data sets need virtual hardware ≥ vmx-20; the template clones to vmx-14, so the
+        # box is upgraded first (it is still powered off from the deploy, which is what the
+        # upgrade wants).
+        run.run("vm", "hw", "upgrade", vm.name, "-y")
 
     for dataset, key, value, host_access, guest_access, description in vm.datasets:
         args = ["vm", "guest", "set", vm.name, key, value, "-d", dataset,
@@ -192,7 +234,13 @@ def ensure_vm(run: Runner, vm: Vm) -> None:
         run.run(*args)
 
     if vm.power_on:
-        run.run("vm", "on", vm.name)
+        # Non-fatal: a box that will not power on because the lab is short on memory is a
+        # capacity problem, not a reason to abandon the rest of the rebuild. The object is
+        # there; it can be started when there is room.
+        out = run.run("vm", "on", vm.name, check=False)
+        if "task failed" in out.lower() or "✗" in out:
+            print(f"  ! could not power on {vm.name} (lab capacity?) — it is built, "
+                  "start it when there is room")
 
     if vm.note:
         print(f"  note: {vm.note}")
@@ -213,19 +261,26 @@ def main() -> None:
         raise SystemExit(f"no object named {args.only!r} — have: "
                          + ", ".join(vm.name for vm in VMS))
 
+    subnet, domain = run.discover()
+    print(f"target {args.env}: subnet {subnet}.0/24, domain {domain}\n")
+
     if not args.only or args.only == TEMPLATE:
         ensure_template(run)
     if not args.only or args.only == VAPP or any(vm.vapp for vm in wanted):
         ensure_vapp(run)
     for vm in wanted:
-        ensure_vm(run, vm)
+        ensure_vm(run, vm, subnet, domain)
 
     print()
-    print("standing objects ensured. Not built here, because the tool cannot:")
+    print("standing objects ensured. Left to do by hand, because the CLI has no command:")
+    vapp_members = [vm.name for vm in wanted if vm.vapp]
+    if vapp_members:
+        print(f"  · move {', '.join(vapp_members)} into the {VAPP} vApp (no "
+              "'add VM to vApp' command — do it in the vSphere client)")
     print(f"  · zbox-policy-demo needs the vSAN policy {POLICY_DEMO_POLICY!r} (SPBM, "
           "vCenter-side) and two disks on different policies")
-    print("  · the ISO on zbox-iso-demo's drive, and the file datastores (NFS-02/05) — "
-          "see tests/lab.toml")
+    print("  · attach the ISO to zbox-iso-demo's drive, and mount the file datastores "
+          "(NFS-02/05) — see tests/lab.toml")
 
 
 if __name__ == "__main__":
