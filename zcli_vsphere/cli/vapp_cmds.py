@@ -535,17 +535,23 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 def _fields(sent: int, rate: float) -> dict:
                     return {"size": human_bytes(sent), "speed": f"~{human_bytes(rate)}/s"}
 
-                def _bar_state(fp: vapps.FileProgress):
-                    """(total, completed, pct-text) for one *active* file's bar. A finished
-                    disk is a solid green bar; one still transferring pulses — the wave is
-                    what says "this disk is live now", one of the few within
-                    `--max-concurrent` actually moving, as against the queued rows below it
-                    sitting still. The percent column still carries the exact figure when
-                    the host declared a size; when it did not, a `·` stands in."""
+                def _bar_update(fp: vapps.FileProgress) -> dict:
+                    """The `bar.update` keywords for one file's bar.
+
+                    A finished disk is a solid green bar (total and completed both full). A
+                    disk whose size the host declared fills as it goes. One with no declared
+                    size pulses — the wave that says "this disk is live, size unknown" — and
+                    the way to keep it pulsing is to **not** pass `total`: Rich reads
+                    `total=None` as "leave it unchanged", and the task was created with
+                    `total=None`, which is what makes a bar indeterminate. Passing a number
+                    would pin it and kill the wave, which is exactly the bug that hid it.
+                    """
                     if fp.done:
-                        return 100, 100, "100%"
-                    # total=None makes Rich pulse the bar whether or not a size is known.
-                    return None, 0, (f"{fp.percent:.0f}%" if fp.total else "·")
+                        return {"total": 100, "completed": 100, "pct": "100%"}
+                    if fp.total:
+                        return {"total": 100, "completed": fp.percent,
+                                "pct": f"{fp.percent:.0f}%"}
+                    return {"pct": "·"}  # total left None -> the bar pulses
 
                 def update(progress: vapps.ExportProgress) -> None:
                     # Called from every worker thread; Rich's own updates are thread-safe,
@@ -564,16 +570,18 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                             # transfer begins.
                             for fname in planned:
                                 short = fname.split("-", 1)[-1] if "-" in fname else fname
+                                # total=None so the row pulses from the start — a queued
+                                # disk and one streaming with no declared size both wave,
+                                # and a size or a finish is what pins the bar later.
                                 file_tasks[fname] = bar.add_task(
-                                    fname, total=100, completed=0, label=f"  {short}",
+                                    fname, total=None, completed=0, label=f"  {short}",
                                     indent=2, pct="·", size="", speed="", clock="")
                         for fname, task_id in file_tasks.items():
                             fp = progress.files.get(fname)
                             if fp is None:
-                                continue  # not started — stays the empty queued row
-                            total, completed, pct = _bar_state(fp)
-                            bar.update(task_id, total=total, completed=completed,
-                                       pct=pct, clock="", **_fields(fp.sent, fp.rate))
+                                continue  # not started — stays the pulsing queued row
+                            bar.update(task_id, clock="", **_bar_update(fp),
+                                       **_fields(fp.sent, fp.rate))
 
                 result = vapps.export(
                     session, entity, output, is_vapp=is_vapp, fmt=fmt,
