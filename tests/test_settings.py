@@ -118,6 +118,25 @@ def test_the_filter_is_a_substring_until_it_looks_like_a_glob():
     assert len(settings.matching(every, None)) == len(every)
 
 
+def test_the_filter_takes_several_comma_separated_terms_as_a_union():
+    """The two exact keys an operator audits together, asked for in one filter — the union
+    of the terms, and in the host's own order rather than the order they were typed."""
+    every = rows()
+
+    got = [item.key for item in settings.matching(
+        every, "Mem.ShareForceSalting, Mem.ShareScanGHz")]
+    assert set(got) == {"Mem.ShareForceSalting", "Mem.ShareScanGHz"}, got
+    # Host order, not ask order: whichever the fixture lists first comes first.
+    ordering = [item.key for item in every]
+    assert got == sorted(got, key=ordering.index)
+
+    # Substring and glob terms mix freely, and whitespace around a comma is ignored.
+    mixed = {item.key for item in settings.matching(every, "ShareScanTime , Mem.ShareForce*")}
+    assert "Mem.ShareScanTime" in mixed and "Mem.ShareForceSalting" in mixed
+    # An empty term (a trailing comma) is not "match everything".
+    assert len(settings.matching(every, "Mem.ShareScanTime,")) == 1
+
+
 # ── typing a value ───────────────────────────────────────────────────────────
 
 

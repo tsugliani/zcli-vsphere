@@ -325,7 +325,9 @@ def settings_list(
                                         "or a comma-separated list of any of those."),
     pattern: str = typer.Option(None, "--filter", "-f",
                                 help="Only keys containing this, or matching this glob: "
-                                     "`mem`, `Mem.*`, `*.ShareScan*`."),
+                                     "`mem`, `Mem.*`, `*.ShareScan*`. Several, "
+                                     "comma-separated, are a union: "
+                                     "`Mem.ShareForceSalting, Mem.AllocGuestLargePage`."),
     changed: bool = typer.Option(False, "--changed",
                                  help="Only what differs from the host's own default."),
 ) -> None:
@@ -338,6 +340,7 @@ def settings_list(
 
         zcli-vsphere host settings list esxi11.zcli-qa.zpod.io
         zcli-vsphere host settings list mgmt-domain-cl01 --filter Mem.Share
+        zcli-vsphere host settings list mgmt-domain-cl01 -f "Mem.ShareForceSalting, Mem.AllocGuestLargePage"
         zcli-vsphere host settings list mgmt-domain-cl01 --changed
         zcli-vsphere --json host settings list 'esxi1*' -f Mem. | jq -r '"\\(.host) \\(.key)=\\(.value)"'
 

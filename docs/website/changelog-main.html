@@ -765,6 +765,13 @@
       <div class="relbody"><h3>Added</h3>
 <ul>
 <li>
+<p><strong><code>host settings list --filter</code> takes several comma-separated terms.</strong> Auditing two
+specific keys across a cluster took two runs; now
+<code>-f &quot;Mem.ShareForceSalting, Mem.AllocGuestLargePage&quot;</code> lists both — a union of the terms,
+each still a substring or a glob, in the host's own order. A comma is safe because a
+setting key never contains one.</p>
+</li>
+<li>
 <p><strong><code>vm export</code> transfers several disks at once, the way the vSphere Client does.</strong>
 <code>--max-concurrent</code> (default 4) overlaps the disks of a multi-disk VM — where a
 per-connection QoS cap makes one stream slower than several, that is a real win; it is

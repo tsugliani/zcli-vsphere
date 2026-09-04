@@ -174,20 +174,29 @@ def read(session, host, *, fresh: bool = False) -> list[Setting]:
 
 
 def matching(rows: list[Setting], pattern: str | None) -> list[Setting]:
-    """The rows whose key matches, case-insensitively.
+    """The rows whose key matches any of the comma-separated terms, case-insensitively.
 
     A bare word is a substring — `zcli-vsphere host settings list esxi11 --filter mem` is
     what somebody types — and anything carrying a glob character is a glob, so `Mem.*` and
-    `*.ShareScan*` mean what they look like.
+    `*.ShareScan*` mean what they look like. Several terms separated by commas are a union:
+    `--filter "Mem.ShareForceSalting, Mem.AllocGuestLargePage"` lists both keys, in the
+    host's own order rather than the order they were asked for — a comma is safe to split
+    on because a setting key never contains one.
     """
     if not pattern:
         return rows
     import fnmatch
 
-    wanted = pattern.lower()
-    if any(char in pattern for char in "*?["):
-        return [row for row in rows if fnmatch.fnmatch(row.key.lower(), wanted)]
-    return [row for row in rows if wanted in row.key.lower()]
+    terms = [term.strip().lower() for term in pattern.split(",") if term.strip()]
+    if not terms:
+        return rows
+
+    def hit(key: str) -> bool:
+        return any(fnmatch.fnmatch(key, term) if any(c in term for c in "*?[")
+                   else term in key
+                   for term in terms)
+
+    return [row for row in rows if hit(row.key.lower())]
 
 
 def one(rows: list[Setting], key: str) -> Setting:

@@ -44,6 +44,12 @@ if it is stale.
 
 ### Added
 
+- **`host settings list --filter` takes several comma-separated terms.** Auditing two
+  specific keys across a cluster took two runs; now
+  `-f "Mem.ShareForceSalting, Mem.AllocGuestLargePage"` lists both — a union of the terms,
+  each still a substring or a glob, in the host's own order. A comma is safe because a
+  setting key never contains one.
+
 - **`vm export` transfers several disks at once, the way the vSphere Client does.**
   `--max-concurrent` (default 4) overlaps the disks of a multi-disk VM — where a
   per-connection QoS cap makes one stream slower than several, that is a real win; it is
