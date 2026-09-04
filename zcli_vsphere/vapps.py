@@ -393,6 +393,14 @@ def export(
     ``include`` names the advanced options from vCenter's own export dialog — see
     ``EXPORT_OPTIONS``. Nothing by default, which is also vCenter's default.
 
+    **Disk space.** The OVA form transiently needs about the archive size *plus the largest
+    single disk*: a disk is streamed to a temporary file beside the archive and then copied
+    into the tar, because a tar member has to exist as a file before it can be added. On a
+    single-disk VM that is roughly double the disk for the length of one copy. The OVF
+    *directory* form (a directory destination, or ``fmt="ovf"``) writes each disk straight
+    to its final file and needs no extra space — the form to reach for on a very large VM
+    with a tight local disk.
+
     It is *not* simply skipping the download: a drive whose image is missing from the
     archive is what the descriptor calls `vmware.cdrom.iso` with nothing to point at, and
     vCenter resolves that on import to the source's own datastore path. So the drive comes
@@ -591,28 +599,39 @@ def _fetch(session, url, filename, destination, tar, progress, on_progress):
     staging.mkdir(parents=True, exist_ok=True)
     temporary = staging / filename
 
-    # The host presents its own certificate for the NFC leg, as on import.
-    with (
-        httpx.Client(verify=False, timeout=TIMEOUT) as client,
-        client.stream("GET", url, headers=headers) as response,
-    ):
-        if response.status_code != 200:
-            raise TaskFailed(
-                f"export of {filename} was refused",
-                detail=f"HTTP {response.status_code} {response.text.strip()[:160]}",
-            )
-        with temporary.open("wb") as handle:
-            for chunk in response.iter_bytes(CHUNK):
-                handle.write(chunk)
-                digest.update(chunk)
-                total += len(chunk)
-                progress.sent += len(chunk)
-                if on_progress:
-                    on_progress(progress)
+    try:
+        # The host presents its own certificate for the NFC leg, as on import.
+        with (
+            httpx.Client(verify=False, timeout=TIMEOUT) as client,
+            client.stream("GET", url, headers=headers) as response,
+        ):
+            if response.status_code != 200:
+                raise TaskFailed(
+                    f"export of {filename} was refused",
+                    detail=f"HTTP {response.status_code} {response.text.strip()[:160]}",
+                )
+            with temporary.open("wb") as handle:
+                for chunk in response.iter_bytes(CHUNK):
+                    handle.write(chunk)
+                    digest.update(chunk)
+                    total += len(chunk)
+                    progress.sent += len(chunk)
+                    if on_progress:
+                        on_progress(progress)
 
-    if tar is not None:
-        tar.add(temporary, arcname=filename)
-        temporary.unlink()
+        if tar is not None:
+            # For the OVA form the temp file exists only to be copied into the tar; a disk
+            # that made it into the archive does not also need to sit beside it.
+            tar.add(temporary, arcname=filename)
+            temporary.unlink()
+    except BaseException:
+        # A stream that died mid-disk leaves a partial temp file beside the archive. The
+        # OVA form's temp is this run's alone and always goes; the OVF form's temp *is* the
+        # output file, and a truncated one under the final name is the trap the OVA path
+        # already guards against, so it goes too.
+        with contextlib.suppress(OSError):
+            temporary.unlink(missing_ok=True)
+        raise
     return total, digest.hexdigest()
 
 

@@ -240,6 +240,54 @@ def test_the_export_ticks_the_lease_on_a_thread_not_per_chunk(monkeypatch, tmp_p
     assert started, "the export never started its keepalive thread"
 
 
+def test_a_disk_that_dies_mid_stream_leaves_no_temp_beside_the_archive(monkeypatch, tmp_path):
+    """The OVA form streams each disk to a temp file beside the archive and copies it in;
+    a stream that dies half way used to leave that partial temp behind. The archive is
+    already deleted on failure — the temp beside it should go too, or a retry finds a
+    stale file under the disk's name."""
+    import httpx
+
+    from zcli_vsphere import vapps
+
+    class _DyingStream:
+        status_code = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return False
+
+        def iter_bytes(self, _n):
+            yield b"x" * 4096
+            raise httpx.ReadError("connection dropped mid-disk")
+
+    class _Client:
+        def __init__(self, *_a, **_kw):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return False
+
+        def stream(self, *_a, **_kw):
+            return _DyingStream()
+
+    monkeypatch.setattr(httpx, "Client", _Client)
+    session = SimpleNamespace(
+        si=SimpleNamespace(_stub=SimpleNamespace(cookie="c")),
+        env=SimpleNamespace(host="vcsa"))
+
+    with tarfile.open(tmp_path / "x.ova", "w") as tar, pytest.raises(httpx.ReadError):
+        vapps._fetch(session, "https://esxi/nfc/x/disk-0.vmdk", "x-disk-0.vmdk",
+                     tmp_path, tar, vapps.ExportProgress(), None)
+
+    assert not (tmp_path / "x-disk-0.vmdk").exists(), (
+        "a partial temp disk was left beside the archive after the stream died")
+
+
 def test_export_options_reach_the_descriptor_and_default_to_none(monkeypatch, tmp_path):
     """vCenter's three advanced checkboxes are off by default, and so is this: an export
     with no `include` passes `exportOption=[]`, and one that asks passes the API names."""

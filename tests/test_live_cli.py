@@ -1422,7 +1422,10 @@ def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, 
     # ── 6 · import the same OVA directly, the counterpart of step 1 ───────────
     # `vm import-spec` reads the archive and prints the placement skeleton; `vm import`
     # takes the path straight and leaves a VM (not a template, unlike sync). This is the
-    # export's own output going back in through the direct command rather than the catalog.
+    # export's own output going back in through the direct command rather than the catalog,
+    # and it is driven through an *edited spec file* — the govc `import.spec` → edit →
+    # `import.ova -options` flow — so a value written into the spec is proven to reach the
+    # resulting VM, not just the command line.
     import json as _json
 
     result, out = cli(monkeypatch, live_session, ["vm", "import-spec", str(archive)])
@@ -1431,16 +1434,22 @@ def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, 
     assert spec["DiskProvisioning"] and "NetworkMapping" in spec
 
     imported = named("roundtrip-import")
+    spec["Name"] = imported
+    spec["NetworkMapping"][0]["Network"] = live_config["network"]["dvportgroup"]
+    spec_file = tmp_path / "import-spec.json"
+    spec_file.write_text(_json.dumps(spec))
+
+    # No --name and no --network: the spec file alone carries them, which is what proves it
+    # was read and applied.
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "import", str(archive), "--name", imported,
-                       "--datastore", datastore,
-                       "--network", f"{spec['NetworkMapping'][0]['Name']}="
-                                    f"{live_config['network']['dvportgroup']}"])
+                      ["vm", "import", str(archive), "--spec", str(spec_file),
+                       "--datastore", datastore])
     assert result.exit_code == 0, out[-600:]
     live_session.invalidate("vm")
     brought_in = inventory.resolve_one(live_session, imported, "vm")
     track("vm", brought_in["obj"])
     assert brought_in["config.template"] is False, "vm import leaves a VM, not a template"
+    assert brought_in["name"] == imported, "the spec file's Name did not reach the VM"
 
 
 # ── the commands that hang off objects this run already builds ───────────────

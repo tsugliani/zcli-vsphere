@@ -516,7 +516,9 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             # The whole export in one line: what, how big, how long, and the average the
             # two of those make — the number to quote when somebody asks how slow it was.
             seconds = result.get("seconds") or 0
-            rate = f" · {human_bytes(result['bytes'] / seconds)}/s" if seconds >= 1 else ""
+            # `~` because it is bytes over wall-clock for the whole export, not an
+            # instantaneous reading — the average, and it should read as one.
+            rate = f" · ~{human_bytes(result['bytes'] / seconds)}/s" if seconds >= 1 else ""
             out.print(
                 Padding(
                     Text(f"{result['format']} · {human_bytes(result['bytes'])}"
