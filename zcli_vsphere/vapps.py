@@ -16,7 +16,6 @@ import tarfile
 import threading
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
@@ -577,9 +576,13 @@ def export(
             progress.file_count = len(plan)
             progress.planned = [filename for _device, filename in plan]
 
+            # Set when the export is giving up — a Ctrl+C or a disk that failed — so a
+            # worker between chunks stops rather than streaming a disk nobody will keep.
+            cancel = threading.Event()
+
             def fetch_one(device, filename):
                 size, digest = _fetch(session, device.url, filename, destination, tar,
-                                      progress, on_progress, tar_lock=tar_lock)
+                                      progress, on_progress, tar_lock=tar_lock, cancel=cancel)
                 return device.key, filename, size, digest
 
             # Bounded by the file count: one disk is one stream however high this is.
@@ -590,13 +593,7 @@ def export(
                     key, fn, size, digest = fetch_one(device, filename)
                     done[key] = (fn, size, digest)
             else:
-                with ThreadPoolExecutor(max_workers=workers) as pool:
-                    futures = [pool.submit(fetch_one, d, f) for d, f in plan]
-                    # The first failure re-raises here; the pool's __exit__ waits for the
-                    # rest, then the outer except aborts the lease and clears the archive.
-                    for future in as_completed(futures):
-                        key, fn, size, digest = future.result()
-                        done[key] = (fn, size, digest)
+                done = _parallel_fetch(plan, fetch_one, workers, cancel, lease)
 
             # Reassembled in the lease's own order, not the order they finished: the
             # descriptor and the manifest must read the same every run, whatever the
@@ -695,8 +692,74 @@ def _empty_drives(xml: str, skipped: int) -> str:
                .replace("vmware.floppy.image", "vmware.floppy.remotedevice"))
 
 
+def _parallel_fetch(plan, fetch_one, workers, cancel, lease) -> dict:
+    """Run ``fetch_one`` over ``plan`` on daemon threads, ``workers`` at a time.
+
+    Daemon threads on purpose, not a ``ThreadPoolExecutor``: a worker on Ctrl+C is parked
+    in a socket read that will not return, and the executor's threads are non-daemon, so
+    the interpreter's own shutdown joined them and hung — a second Ctrl+C then escaped as a
+    ``KeyboardInterrupt`` out of that join. Daemon threads are abandoned when the process
+    exits, which is exactly right for an export nobody is keeping.
+
+    The main thread waits on them with a short timed join rather than a plain one, because
+    a plain join holds the ``KeyboardInterrupt`` until the thread returns — the interrupt
+    has to reach *here* to abort the lease. On the way out, whatever the reason, the lease
+    is aborted (which drops the connections and lets a stuck read fail) and ``cancel`` is
+    set (which stops a worker that is between chunks); the first worker error is re-raised
+    once the threads are done, in the lease's order the caller reassembles anyway.
+    """
+    from queue import Empty, Queue
+
+    work: Queue = Queue()
+    for item in plan:
+        work.put(item)
+
+    results: dict[str, tuple[str, int, str]] = {}
+    first_error: list[BaseException] = []
+    guard = threading.Lock()
+
+    def worker() -> None:
+        while not cancel.is_set():
+            try:
+                device, filename = work.get_nowait()
+            except Empty:
+                return
+            try:
+                key, fname, size, digest = fetch_one(device, filename)
+            except BaseException as exc:  # noqa: BLE001 - recorded and re-raised in order
+                with guard:
+                    if not first_error:
+                        first_error.append(exc)
+                cancel.set()
+                return
+            with guard:
+                results[key] = (fname, size, digest)
+
+    threads = [threading.Thread(target=worker, name=f"export-{i}", daemon=True)
+               for i in range(workers)]
+    for thread in threads:
+        thread.start()
+
+    try:
+        while any(thread.is_alive() for thread in threads):
+            for thread in threads:
+                thread.join(0.2)
+    except BaseException:
+        # Ctrl+C landed here, in the interruptible join. Stop the workers and drop the
+        # lease so their reads fail; the threads are daemon, so a read that will not fail
+        # cannot hold the process open past this.
+        cancel.set()
+        with contextlib.suppress(Exception):
+            _abort(lease)
+        raise
+
+    if first_error:
+        raise first_error[0]
+    return results
+
+
 def _fetch(session, url, filename, destination, tar, progress, on_progress, *,
-           tar_lock=None):
+           tar_lock=None, cancel=None):
     """Stream one disk out of the lease, hashing as it goes.
 
     No lease in sight, deliberately: the keepalive thread in `export` owns every tick,
@@ -704,7 +767,8 @@ def _fetch(session, url, filename, destination, tar, progress, on_progress, *,
 
     Called from a worker thread under ``--max-concurrent``; ``progress`` is shared and
     thread-safe, and ``tar_lock`` serialises the one non-thread-safe step — appending to
-    the single tar stream — while the downloads overlap.
+    the single tar stream — while the downloads overlap. ``cancel`` is an event checked
+    each chunk, so a worker gives up promptly when the export is abandoned.
     """
     import hashlib
 
@@ -735,6 +799,8 @@ def _fetch(session, url, filename, destination, tar, progress, on_progress, *,
             file_progress = progress.start_file(filename, declared)
             with temporary.open("wb") as handle:
                 for chunk in response.iter_bytes(CHUNK):
+                    if cancel is not None and cancel.is_set():
+                        raise Aborted("export cancelled")
                     handle.write(chunk)
                     digest.update(chunk)
                     total += len(chunk)

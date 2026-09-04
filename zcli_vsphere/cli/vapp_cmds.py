@@ -525,7 +525,8 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 s = int(seconds)
                 return f"[{blue}]{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}[/{blue}]"
 
-            with Progress(*columns, console=out) as bar:
+            try:
+              with Progress(*columns, console=out) as bar:
                 handle = bar.add_task("export", total=100, label="export", indent=0,
                                       pct="0%", size="", speed="", clock=_clock(0))
                 file_tasks: dict[str, int] = {}
@@ -535,14 +536,16 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                     return {"size": human_bytes(sent), "speed": f"~{human_bytes(rate)}/s"}
 
                 def _bar_state(fp: vapps.FileProgress):
-                    """(total, completed, pct-text) for one file's bar — 100 and done when
-                    finished, a real percent when the size is known, a pulse (total None)
-                    while it streams with no declared size, never a false 0."""
+                    """(total, completed, pct-text) for one *active* file's bar. A finished
+                    disk is a solid green bar; one still transferring pulses — the wave is
+                    what says "this disk is live now", one of the few within
+                    `--max-concurrent` actually moving, as against the queued rows below it
+                    sitting still. The percent column still carries the exact figure when
+                    the host declared a size; when it did not, a `·` stands in."""
                     if fp.done:
                         return 100, 100, "100%"
-                    if fp.total:
-                        return 100, fp.percent, f"{fp.percent:.0f}%"
-                    return None, 0, "·"  # streaming, size unknown — the bar pulses
+                    # total=None makes Rich pulse the bar whether or not a size is known.
+                    return None, 0, (f"{fp.percent:.0f}%" if fp.total else "·")
 
                 def update(progress: vapps.ExportProgress) -> None:
                     # Called from every worker thread; Rich's own updates are thread-safe,
@@ -583,6 +586,13 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 bar.update(handle, total=100, completed=100, pct="100%")
                 for task_id in file_tasks.values():
                     bar.update(task_id, total=100, completed=100, pct="100%")
+            except KeyboardInterrupt:
+                # `vapps.export` has already aborted the lease and cleared the partial
+                # archive on its way out; this turns the interrupt into the tool's own
+                # `aborted` (exit 6) rather than the shell's bare 130 and Click's own
+                # `Aborted!` printed over the top of the half-drawn bars.
+                raise Aborted("export interrupted — the lease was released and nothing "
+                              "was kept") from None
 
             for item in result["files"]:
                 render.step(out, "wrote", item["name"], human_bytes(item["bytes"]))

@@ -29,7 +29,7 @@ import pytest
 from pyVmomi import vim
 
 from zcli_vsphere import config, importer, ovf, vapps
-from zcli_vsphere.errors import TaskFailed
+from zcli_vsphere.errors import Aborted, TaskFailed
 
 pytestmark = pytest.mark.unit
 
@@ -228,7 +228,7 @@ def test_the_progress_bar_finishes_at_100_even_with_no_declared_size(monkeypatch
     entity.ExportVm = lambda: lease
 
     def fetch(session, url, filename, destination, tar, progress, on_progress,
-              *, tar_lock=None):
+              *, tar_lock=None, cancel=None):
         # The real _fetch lifecycle, minus the wire: start with no declared size (0),
         # stream some bytes, finish. A finished file with total 0 must still read 100.
         fp = progress.start_file(filename, 0)
@@ -346,7 +346,7 @@ def test_several_disks_transfer_at_once_and_the_archive_is_deterministic(monkeyp
     gate = threading.Lock()
 
     def fetch(session, url, filename, destination, tar, progress, on_progress,
-              *, tar_lock=None):
+              *, tar_lock=None, cancel=None):
         nonlocal live, peak
         with gate:
             live += 1
@@ -384,6 +384,56 @@ def test_several_disks_transfer_at_once_and_the_archive_is_deterministic(monkeyp
     result1 = vapps.export(a_session(), entity, tmp_path / "serial.ova", max_concurrent=1)
     assert peak == 1, f"max_concurrent=1 still overlapped: {peak}"
     assert suffixes(result1, "serial") == order
+
+
+def test_a_failing_disk_tears_the_export_down_without_waiting_on_the_others(monkeypatch, tmp_path):
+    """A Ctrl+C, or one disk refusing, must not leave the command hung while the other
+    workers finish reads that will not return — the shape that let a second Ctrl+C escape
+    as a KeyboardInterrupt out of the interpreter's thread shutdown. The lease is aborted
+    (which drops the connections) and the pool torn down without waiting, and the cancel
+    flag stops the still-streaming workers promptly, so the whole thing unwinds fast."""
+    import threading
+    import time as _time
+
+    disks = [a_disk(key=f"/vm-1/scsi0:{i}", url=f"https://esxi/nfc/x/disk-{i}.vmdk")
+             for i in range(4)]
+    for i, d in enumerate(disks):
+        d.targetId = f"disk-{i}.vmdk"
+    lease = FakeLease(disks)
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+
+    def fetch(session, url, filename, destination, tar, progress, on_progress,
+              *, tar_lock=None, cancel=None):
+        if "disk-0" in filename:
+            raise TaskFailed("disk-0 refused", detail="HTTP 500")
+        # The others stream until told to stop — the chunk loop's cancel check, sped up.
+        fp = progress.start_file(filename, 0)
+        for _ in range(2000):
+            if cancel is not None and cancel.is_set():
+                raise Aborted("export cancelled")
+            progress.advance(fp, 1)
+            _time.sleep(0.005)
+        return 2000, "digest"
+
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+    monkeypatch.setattr(vapps, "_fetch", fetch)
+
+    start = _time.monotonic()
+    with pytest.raises(TaskFailed):
+        vapps.export(a_session(), entity, tmp_path / "x.ova", max_concurrent=4)
+    elapsed = _time.monotonic() - start
+
+    assert lease.aborted, "the lease was not aborted when a disk failed"
+    assert elapsed < 3.0, (
+        f"the export waited on the other workers ({elapsed:.1f}s) instead of tearing down")
+    # No worker thread is left running, so the interpreter's shutdown has nothing to hang on.
+    export_threads = [t for t in threading.enumerate() if "ThreadPoolExecutor" in t.name]
+    for _ in range(200):
+        if not any(t.is_alive() for t in export_threads):
+            break
+        _time.sleep(0.01)
+    assert not any(t.is_alive() for t in export_threads), "a worker outlived the teardown"
 
 
 def test_export_options_reach_the_descriptor_and_default_to_none(monkeypatch, tmp_path):

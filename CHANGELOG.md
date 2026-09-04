@@ -42,6 +42,18 @@ if it is stale.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ctrl+C during an export stops cleanly.** Interrupting a parallel export left the
+  command hung — the download workers were parked in socket reads that never returned, and
+  the thread pool's own shutdown waited on them, so a second Ctrl+C escaped as a
+  `KeyboardInterrupt` traceback out of the interpreter's thread shutdown. The workers are
+  daemon threads now, so a stuck read can never hold the process open; the main thread
+  waits on them interruptibly, and on Ctrl+C the lease is aborted (which drops the
+  connections and frees the reads) and the cancel flag stops any worker between chunks. The
+  interrupt is reported as the tool's own `aborted` (exit 6) with the lease released and
+  the partial archive removed, rather than the shell's bare 130.
+
 ### Added
 
 - **`host settings set` sets several keys in one form.** `--set KEY=VALUE`, repeated,
