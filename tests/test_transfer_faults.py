@@ -191,17 +191,51 @@ def test_a_finished_export_is_a_readable_archive(monkeypatch, tmp_path):
     assert "seconds" in result and result["seconds"] >= 0
 
 
-def test_the_progress_bar_finishes_at_100(monkeypatch, tmp_path):
-    """The bar's total is disk *capacity* and a thin disk transfers far less, so it used
-    to stop in single digits on a successful export — the same place vCenter's dialog
-    stops. Done is done: the last progress callback reports total == sent, i.e. 100%."""
+def test_a_finished_file_reads_100_and_the_global_bar_weights_by_file():
+    """The percentages the bars draw, decided in the model rather than the renderer: a
+    finished file is 100 whether or not its size was known; one still streaming with no
+    size has no percentage (its bar pulses); and the global bar is the mean of the files,
+    so it climbs as disks finish and reaches 100 only when the last does."""
+    prog = vapps.ExportProgress(file_count=2)
+
+    a = prog.start_file("disk-0.vmdk", 0)   # no declared size
+    b = prog.start_file("disk-1.vmdk", 1000)
+    prog.advance(a, 5_000)
+    prog.advance(b, 500)
+
+    # A streaming file with no size has no percentage; one with a size has a real one.
+    assert a.percent == 0.0 and a.known is False, "an unknown-size stream is not a false 0"
+    assert b.percent == 50.0 and b.known is True
+    # Global is the file-weighted mean: (0 + 0.5) / 2 = 25%.
+    assert prog.percent == 25.0
+
+    prog.finish_file(a)
+    assert a.percent == 100.0 and a.known is True, "a finished file is 100 without a size"
+    # (1.0 + 0.5) / 2 = 75%.
+    assert prog.percent == 75.0
+
+    prog.finish_file(b)
+    assert prog.percent == 100.0, "every file done is a full global bar"
+
+
+def test_the_progress_bar_finishes_at_100_even_with_no_declared_size(monkeypatch, tmp_path):
+    """A disk the host streams with no Content-Length has no byte denominator, so a
+    byte-based bar sat at 0 the whole export and a finished one showed 0% — the bug the
+    multi-disk export surfaced. The global bar is weighted by files instead, and a file is
+    100 once done whether or not its size was ever known, so a finished export reads 100."""
     lease = FakeLease([a_disk()])
     entity = a_vm()
     entity.ExportVm = lambda: lease
 
     def fetch(session, url, filename, destination, tar, progress, on_progress,
               *, tar_lock=None):
-        progress.sent += 1024  # a file with no declared size — total stays 0
+        # The real _fetch lifecycle, minus the wire: start with no declared size (0),
+        # stream some bytes, finish. A finished file with total 0 must still read 100.
+        fp = progress.start_file(filename, 0)
+        progress.advance(fp, 1024)
+        if on_progress:
+            on_progress(progress)
+        progress.finish_file(fp)
         return 1024, "digest"
 
     monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
@@ -212,6 +246,8 @@ def test_the_progress_bar_finishes_at_100(monkeypatch, tmp_path):
                  on_progress=lambda p: seen.append(p.percent))
 
     assert seen, "the bar was never updated"
+    # Mid-stream it was not a false 100 (the old byte-based bug in reverse), and the end is.
+    assert seen[0] < 100.0, "the bar jumped to 100 before the only file finished"
     assert seen[-1] == 100.0, f"the bar stopped at {seen[-1]:.0f}% on a finished export"
 
 

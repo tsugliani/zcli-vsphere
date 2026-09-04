@@ -311,9 +311,10 @@ def destroy(session, vapp, *, keep_vms: bool = False, relocate_pool=None) -> dic
 class FileProgress:
     """One file's own transfer, for the child bar beside the global one.
 
-    ``total`` is the file's size when the host declared it in a ``Content-Length`` — which
-    it does for a disk export — and 0 when it did not, in which case the child bar shows
-    bytes and a rate but no percentage rather than a bar wedged at zero.
+    ``total`` is the file's size when the host declared it in a ``Content-Length`` — some
+    hosts do for a disk export and some do not — and 0 when it did not. A finished file
+    reads 100 whether or not its size was ever known; an unfinished one with no declared
+    size has no meaningful percentage and its bar pulses rather than sitting at a false 0.
     """
 
     name: str
@@ -324,7 +325,14 @@ class FileProgress:
 
     @property
     def percent(self) -> float:
-        return (self.sent / self.total * 100) if self.total else 0.0
+        if self.done:
+            return 100.0
+        return min(100.0, self.sent / self.total * 100) if self.total else 0.0
+
+    @property
+    def known(self) -> bool:
+        """Whether a real percentage exists — a declared size, or simply finished."""
+        return self.done or self.total > 0
 
     @property
     def rate(self) -> float:
@@ -337,6 +345,9 @@ class ExportProgress:
     total: int = 0
     sent: int = 0
     item: str = ""
+    # How many files the export will transfer, known from the lease before any starts —
+    # the denominator for the global bar. Set by `export`.
+    file_count: int = 0
     started: float = field(default_factory=time.monotonic)
     # One entry per file being transferred, keyed by its archive filename. Several are in
     # flight at once under `--max-concurrent`, so the aggregate below and these are both
@@ -347,22 +358,29 @@ class ExportProgress:
 
     @property
     def percent(self) -> float:
-        # Capped: a file the host gave no Content-Length streams bytes the denominator did
-        # not count, which could carry a live bar past 100 before the final snap.
-        return min(100.0, self.sent / self.total * 100) if self.total else 0.0
+        # Weighted by files, not bytes: a thin disk streamed with no Content-Length has no
+        # byte denominator, so a byte-based bar sat at zero even as gigabytes moved and
+        # disks finished. Each file contributes its own fraction — a full 1 once done — so
+        # the global bar advances as disks complete and reaches 100 when the last does.
+        count = self.file_count or len(self.files)
+        if not count:
+            return 0.0
+        done = sum(fp.percent / 100 for fp in self.files.values())
+        return min(100.0, done / count * 100)
 
     @property
     def rate(self) -> float:
         elapsed = time.monotonic() - self.started
         return self.sent / elapsed if elapsed > 0.5 else 0.0
 
+    @property
+    def elapsed(self) -> float:
+        return time.monotonic() - self.started
+
     def start_file(self, name: str, total: int) -> FileProgress:
         with self._lock:
             fp = FileProgress(name=name, total=total)
             self.files[name] = fp
-            # The global denominator is the sum of the sizes the host actually declares as
-            # each file starts — not `totalDiskCapacityInKB`, which is provisioned capacity
-            # and left the bar crawling at 2% while a thin disk streamed its real size.
             self.total += total
             self.item = name
             return fp
@@ -548,6 +566,9 @@ def export(
                     suffix = Path(urlparse(device.url).path).suffix or ".iso"
                     filename = f"{name}-file{index}{suffix}"
                 plan.append((device, filename))
+
+            # The global bar's denominator: how many files, known before any starts.
+            progress.file_count = len(plan)
 
             def fetch_one(device, filename):
                 size, digest = _fetch(session, device.url, filename, destination, tar,

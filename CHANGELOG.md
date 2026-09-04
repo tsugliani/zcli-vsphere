@@ -95,12 +95,17 @@ if it is stale.
   now the importer's own daemon thread, ticking every 10 seconds whatever the transfer is
   doing, and the download loop no longer pays a round trip per megabyte.
 
-- **The export progress bar reaches 100%, tracking the real transfer.** Its denominator
-  was disk *capacity* and a thin disk transfers far less, so a successful export crawled in
-  single digits and jumped to done — the same place vCenter's own dialog stops. It is now
-  the size each file's own transfer declares, so the bar tracks the bytes that actually
-  move and the summary line reads the size, the elapsed time and the `~MB/s` average over
-  the whole export.
+- **The export progress display reads right on a multi-disk VM.** Some hosts stream a disk
+  with no `Content-Length`, so a byte-based bar sat at 0 the whole export and a *finished*
+  disk still showed 0% — worse, the global bar could read a false 100% while gigabytes were
+  still moving. The global bar is now weighted by files: it climbs as disks finish and
+  reaches 100 only when the last does. A finished disk reads 100% and turns green whether
+  or not its size was known; one still streaming with no declared size pulses in blue
+  rather than sitting at a false 0. The child bars are inset under the global one and the
+  percent / size / speed columns are right-aligned at a fixed width so they no longer
+  jitter as the numbers change; the global row carries the elapsed clock (`hh:mm:ss`) in
+  blue. The summary line reads the size, the elapsed time and the `~MB/s` average over the
+  whole export.
 
 - **`vm snapshot tree <vm>` on a VM with no snapshots says so again.** The named form of
   the empty answer printed "`zbox-36 has snapshots`" — it had dropped its "no", inverting

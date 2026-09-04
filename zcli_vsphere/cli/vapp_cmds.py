@@ -7,12 +7,44 @@ from pathlib import Path
 
 import typer
 from rich.padding import Padding
-from rich.progress import BarColumn, Progress, TextColumn
+from rich.progress import Progress, ProgressBar, ProgressColumn, TextColumn
 from rich.text import Text
 
 from .. import inventory, render, theme, vapps
 from ..errors import Aborted, UsageError
 from ..objects import human_bytes
+
+
+class _NestBar(ProgressColumn):
+    """A progress bar that insets a child row while keeping the column width constant.
+
+    An ``indent`` field of N draws the bar N cells narrower and pads it N cells on the
+    left, so the bar's right edge — and therefore every column after it — sits at the same
+    place on the global row and on the disks beneath it. ``total is None`` pulses, which is
+    how a disk the host streams with no declared size shows it is moving rather than stuck.
+    """
+
+    def __init__(self, base_width: int):
+        self.base_width = base_width
+        super().__init__()
+
+    def render(self, task):
+        indent = int(task.fields.get("indent", 0) or 0)
+        bar = ProgressBar(
+            total=task.total if task.total is None else max(0, task.total),
+            completed=max(0, task.completed),
+            width=self.base_width - indent,
+            pulse=task.total is None,
+            animation_time=task.get_time(),
+            style=theme.hexed(theme.LINE),
+            complete_style=theme.hexed(theme.GREEN),
+            finished_style=theme.hexed(theme.GREEN),
+            # Rich pulses red by default, which reads as a fault; a disk whose size the
+            # host will not declare is working, not failing — blue, the colour the clock
+            # already uses for "unknown".
+            pulse_style=theme.hexed(theme.BLUE),
+        )
+        return Padding(bar, (0, 0, 0, indent)) if indent else bar
 
 
 def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
@@ -472,32 +504,52 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 stopped = vapps.shutdown_for_export(session, entity, is_vapp=is_vapp)
 
             # A global bar, and one child bar per file when there is more than one — the
-            # vSphere Client's own shape. Each row is `label  bar  pct  size · speed`, the
-            # same columns whether it is the whole export or one disk of it.
+            # vSphere Client's own shape. The child bars are inset with `_NestBar`, which
+            # keeps the bar column a constant width whatever the indent so the columns to
+            # its right — percent, size, speed — line up down the page and do not jitter as
+            # the numbers change width. Only the global row carries the elapsed clock.
             columns = [
                 TextColumn("   [dim]{task.fields[label]:<16}[/dim]"),
-                BarColumn(bar_width=24, complete_style=theme.GREEN),
-                TextColumn("[bold]{task.percentage:>3.0f}%[/bold]"),
-                TextColumn("[dim]{task.fields[note]}[/dim]"),
+                _NestBar(24),
+                TextColumn("[bold]{task.fields[pct]:>4}[/bold]"),
+                TextColumn("[dim]{task.fields[size]:>9}[/dim]"),
+                TextColumn("[dim]{task.fields[speed]:>11}[/dim]"),
+                TextColumn("{task.fields[clock]}"),
             ]
             include = tuple(option for option, wanted in (
                 ("uuid", include_bios_uuid), ("mac", include_mac),
                 ("extraconfig", include_extra_config)) if wanted)
+            blue = theme.hexed(theme.BLUE)
+
+            def _clock(seconds: float) -> str:
+                s = int(seconds)
+                return f"[{blue}]{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}[/{blue}]"
+
             with Progress(*columns, console=out) as bar:
-                handle = bar.add_task("export", total=100, label="export", note="")
+                handle = bar.add_task("export", total=100, label="export", indent=0,
+                                      pct="0%", size="", speed="", clock=_clock(0))
                 file_tasks: dict[str, int] = {}
                 tasks_lock = _threading.Lock()
 
-                def _row_note(sent: int, total: int, rate: float) -> str:
-                    size = (f"{human_bytes(sent)} / {human_bytes(total)}" if total
-                            else human_bytes(sent))
-                    return f"{size}  ~{human_bytes(rate)}/s"
+                def _fields(sent: int, rate: float) -> dict:
+                    return {"size": human_bytes(sent), "speed": f"~{human_bytes(rate)}/s"}
+
+                def _bar_state(fp: vapps.FileProgress):
+                    """(total, completed, pct-text) for one file's bar — 100 and done when
+                    finished, a real percent when the size is known, a pulse (total None)
+                    while it streams with no declared size, never a false 0."""
+                    if fp.done:
+                        return 100, 100, "100%"
+                    if fp.total:
+                        return 100, fp.percent, f"{fp.percent:.0f}%"
+                    return None, 0, "·"  # streaming, size unknown — the bar pulses
 
                 def update(progress: vapps.ExportProgress) -> None:
                     # Called from every worker thread; Rich's own updates are thread-safe,
                     # and the one dict this mutates is guarded.
-                    bar.update(handle, completed=progress.percent, label="export",
-                               note=_row_note(progress.sent, progress.total, progress.rate))
+                    bar.update(handle, completed=progress.percent,
+                               pct=f"{progress.percent:.0f}%", clock=_clock(progress.elapsed),
+                               **_fields(progress.sent, progress.rate))
                     files = progress.files
                     if len(files) <= 1:
                         return  # one file needs no child — the global bar is already it
@@ -507,21 +559,23 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                                 # Just the disk's own name, not the archive prefix.
                                 short = fname.split("-", 1)[-1] if "-" in fname else fname
                                 file_tasks[fname] = bar.add_task(
-                                    fname, total=100, label=f"  {short}", note="")
-                            bar.update(file_tasks[fname],
-                                       completed=fp.percent if fp.total else 0,
-                                       note=_row_note(fp.sent, fp.total, fp.rate))
+                                    fname, total=None, label=f"  {short}", indent=2,
+                                    pct="·", size="", speed="", clock="")
+                            total, completed, pct = _bar_state(fp)
+                            bar.update(file_tasks[fname], total=total, completed=completed,
+                                       pct=pct, clock="", **_fields(fp.sent, fp.rate))
 
                 result = vapps.export(
                     session, entity, output, is_vapp=is_vapp, fmt=fmt,
                     images=not no_images, include=include,
                     max_concurrent=max_concurrent, on_progress=update,
                 )
-                # Snap every bar to 100 — a child whose last callback landed at 99 should
-                # not be left there once the whole export is done.
-                bar.update(handle, completed=100)
+                # Snap every bar to 100 and green — a child whose last callback landed
+                # mid-stream, or never got a done tick, should not be left short once the
+                # whole export is written.
+                bar.update(handle, total=100, completed=100, pct="100%")
                 for task_id in file_tasks.values():
-                    bar.update(task_id, completed=100)
+                    bar.update(task_id, total=100, completed=100, pct="100%")
 
             for item in result["files"]:
                 render.step(out, "wrote", item["name"], human_bytes(item["bytes"]))
