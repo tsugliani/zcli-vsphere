@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>v0.3.16 · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css">
+</head><body data-page="changelog-0-3-16">
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em class="version"></em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">Released 2026-09-04</p>
+      <h1>v0.3.16</h1>
+      <div class="prose">An export pulls every disk at once and draws a bar for each — a keepalive on its own thread so a long one keeps its lease, a clean stop on Ctrl+C — with a matching import and import-spec, vCenter&#x27;s three advanced checkboxes as flags, and host settings that set and filter several keys in one command.</div>
+    </header>
+    <article class="case" id="rel-0316-export" data-surface="cli">
+      <h3>Every disk at once, and a bar for each</h3>
+      <div class="prose"><code>vm export</code> now overlaps the disks of a multi-disk VM —
+                <code>--max-concurrent</code> (default 4), the way the vSphere Client does,
+                which wins where a per-connection cap makes one stream slower than several.
+                A compact line states the run — the form, the parallelism, whether mounted
+                media travels, which of vCenter's three advanced options are on — then a bar
+                per disk in the lease's order: a finished one solid green, one streaming
+                with a size the host will not declare pulsing in blue, one queued reading
+                <em>in queue</em>. A keepalive on its own thread ticks whatever the transfer
+                is doing, so a long export no longer loses its lease; Ctrl+C aborts the
+                lease, removes every file the run wrote, and exits clean.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm export vcsa-export-test -o vcsa.ova --max-concurrent 8</span>
+
+  <span style="font-weight: bold">vcsa-export-test </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">→ vcsa.ova</span>
+    <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">ova</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  ·  8 parallel  ·  images packed  ·  options: none</span>                                  
+                                                                                            
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">export          </span> <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">━━━━━━━━━━━━━━╸</span>          <span style="font-weight: bold"> 62%</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  21.2 GB</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   ~58 MB/s</span> <span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">00:04:12</span>
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  disk-0.vmdk   </span>   <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">━━━━━━━━━━━━━━━━━━━━━━</span> <span style="font-weight: bold">100%</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   8.4 GB</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   ~13 MB/s</span>         
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  disk-1.vmdk   </span>   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">━━━</span><span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">━━━━━━━━━━</span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">━━━━━━━━━</span> <span style="font-weight: bold">   ·</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   6.3 GB</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   ~14 MB/s</span>         
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  disk-2.vmdk   </span>   <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">━━━━━━━━━━━━━━━━━━━━━━</span> <span style="font-weight: bold">100%</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   203 MB</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">    ~4 MB/s</span>         
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  disk-3.vmdk   </span>   <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">━━━━━━━━━━━━╸</span>          <span style="font-weight: bold"> 57%</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   2.9 GB</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   ~11 MB/s</span>         
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  disk-4.vmdk   </span>   <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">━━━━━━━━━━━━━━━━━━━━━━</span> <span style="font-weight: bold">100%</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   1.5 GB</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">    ~3 MB/s</span>         
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  disk-5.vmdk   </span>   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">━━━</span><span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">━━━━━━━━━━</span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">━━━━━━━━━</span> <span style="font-weight: bold">   ·</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">   2.0 GB</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">    ~8 MB/s</span>         
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  disk-6.vmdk   </span>                          <span style="font-weight: bold">    </span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)"> in queue</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">           </span>         
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  disk-7.vmdk   </span>                          <span style="font-weight: bold">    </span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)"> in queue</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">           </span>         
+   <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">  file8.nvram   </span>                          <span style="font-weight: bold">    </span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)"> in queue</span> <span style="color: var(--c-7f7f7f); text-decoration-color: var(--c-7f7f7f)">           </span>         
+</pre></div></div>
+      
+    </article><article class="case" id="rel-0316-options" data-surface="cli">
+      <h3>vCenter&#x27;s checkboxes, and a plan that says what travels</h3>
+      <div class="prose">The three checkboxes the vSphere Client offers are flags now, all
+                off by default as they are there: <code>--include-bios-uuid</code>,
+                <code>--include-mac</code> and <code>--include-extra-config</code> — without
+                them an OVA is a clean machine to copy, where copies sharing a BIOS UUID or
+                a MAC are the classic way two of them fight. <code>--dry-run</code> reads the
+                VM and prints exactly what the OVA would carry before a byte moves, and
+                <code>vm import</code> / <code>vm import-spec</code> are the counterpart —
+                a path or a URL back to a VM, with the same JSON placement skeleton govc's
+                <code>import.spec</code> prints, edited and fed back with
+                <code>--spec</code>.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run vm export zbox-13.6 -o zbox-13.6.ova --no-images</span>
+
+  <span style="font-weight: bold">would export zbox-13.6</span>                                                            
+                                                                                    
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">format          </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">ova</span>
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">output          </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-13.6.ova</span>
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mounted images  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">left out</span>
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">shutdown first  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—</span>
+                                                                                    
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">nothing was written</span>                                                               
+                                                                                    
+</pre></div></div>
+      
+    </article><article class="case" id="rel-0316-settings" data-surface="cli">
+      <h3>Several settings, several filters, one command</h3>
+      <div class="prose">Reading back what you changed is one run now:
+                <code>host settings list --filter</code> takes several comma-separated terms
+                and <code>--changed</code> keeps the ones off their default, so a two-key
+                audit across a cluster is a single command rather than two. The write side
+                matches — <code>host settings set --set KEY=VALUE</code>, repeated, applies
+                several advanced settings across a host or a whole cluster in one form
+                (<code>--set Mem.ShareForceSalting=2 --set Mem.AllocGuestLargePage=1</code>),
+                each still typed and range-checked per key, each written and read back on its
+                own so a refusal names which one, the confirmation listing every change with
+                the value that puts it back.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host settings list esxi11.zcli-qa.zpod.io --filter Mem. --changed</span>
+
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                          VALUE    DEFAULT       TYPE    RANGE       </span>                 
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Mem.AllocGuestLargePage  </span>    <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">0    </span>    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">1         </span>    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">long</span>    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">0-1         </span>                 
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Mem.ShareForceSalting    </span>    <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">0    </span>    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2         </span>    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">long</span>    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">0-2         </span>                 
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Mem.VMOverheadGrowthLimit</span>    <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">0    </span>    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">4294967295</span>    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">long</span>    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">0-4294967295</span>                 
+                                                                                           
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">3 of 1319 settings · </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">3 not the default</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)"> · filter: Mem.</span>                                    
+                                                                                           
+</pre></div></div>
+      
+    </article>
+    
+    <details class="relrest">
+      <summary>Everything in v0.3.16</summary>
+      <div class="relbody"><h3>Added</h3>
+<ul>
+<li>
+<p><strong><code>host settings set</code> sets several keys in one form.</strong> <code>--set KEY=VALUE</code>, repeated,
+applies several advanced settings across a host or a whole cluster in one command:
+<code>--set Mem.ShareForceSalting=2 --set Mem.AllocGuestLargePage=1</code>. Each value is still
+typed and range-checked per key, each key is written and read back on its own (so a
+refusal names which one), the confirmation lists every change with the old values that
+put it back, and the dry run reads each key against every host first. The positional
+single-key form (<code>set REF KEY VALUE</code>) is unchanged; the two forms do not mix in one
+call. Pairs with the multi-term <code>--filter</code> above — set both, read both back.</p>
+</li>
+<li>
+<p><strong><code>host settings list --filter</code> takes several comma-separated terms.</strong> Auditing two
+specific keys across a cluster took two runs; now
+<code>-f &quot;Mem.ShareForceSalting, Mem.AllocGuestLargePage&quot;</code> lists both — a union of the terms,
+each still a substring or a glob, in the host's own order. A comma is safe because a
+setting key never contains one.</p>
+</li>
+<li>
+<p><strong><code>vm export</code> transfers several disks at once, the way the vSphere Client does.</strong>
+<code>--max-concurrent</code> (default 4) overlaps the disks of a multi-disk VM — where a
+per-connection QoS cap makes one stream slower than several, that is a real win; it is
+bounded by the disk count, so a single-disk VM is unaffected. The progress display is
+now a global bar with a child bar per file when there is more than one, each showing the
+same percentage / size / speed. There is <strong>no resume</strong>, and cannot be: the NFC export
+endpoint ignores HTTP Range and streams each disk whole from the start, the lease that
+names the URLs is single-use, and a live VM has no immutable point to resume against —
+an interrupted export starts over. On the OVA form, <code>--max-concurrent</code> disks are staged
+to temp at once, so the extra local space scales with it; the OVF-directory form still
+needs none.</p>
+</li>
+<li>
+<p><strong><code>vm import</code> and <code>vm import-spec</code> — the direct counterpart of <code>vm export</code>.</strong>
+<code>vm import &lt;ova&gt;</code> takes a path or an <code>http(s)://</code> URL straight and leaves a VM (not a
+template, the way <code>template sync</code> does), auto-selecting placement where there is one
+candidate; <code>--spec</code>, <code>--network SRC=DST</code>, <code>--props k=v</code>, <code>--disk-mode</code>, <code>--as-template</code>
+and <code>--power-on</code> steer it. <code>vm import-spec &lt;ova&gt;</code> prints a JSON placement skeleton — the
+entity name, the disk provisioning, a slot per declared network and every configurable
+property with its default — the shape govc's <code>import.spec</code> prints, edited and fed back
+with <code>--spec</code>. It reads the OVA and touches no vCenter, so it runs against a URL with
+nothing registered.</p>
+</li>
+<li>
+<p><strong><code>vm export</code> gained vCenter's three advanced checkboxes</strong>, all off by default as they
+are in the vSphere Client: <code>--include-bios-uuid</code>, <code>--include-mac</code> and
+<code>--include-extra-config</code>. Without them an OVA is a clean machine to copy — copies
+sharing a BIOS UUID or a MAC is the classic way two of them fight.</p>
+</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>
+<p><strong>Ctrl+C during an export stops cleanly.</strong> Interrupting a parallel export left the
+command hung — the download workers were parked in socket reads that never returned, and
+the thread pool's own shutdown waited on them, so a second Ctrl+C escaped as a
+<code>KeyboardInterrupt</code> traceback out of the interpreter's thread shutdown. The workers are
+daemon threads now, so a stuck read can never hold the process open; the main thread
+waits on them interruptibly, and on Ctrl+C the lease is aborted (which drops the
+connections and frees the reads) and the cancel flag stops any worker between chunks. The
+interrupt is reported as the tool's own <code>aborted</code> (exit 6) with the lease released and
+the partial archive removed, rather than the shell's bare 130. Everything the run wrote
+is cleaned up now, not just the archive — the per-disk temp files beside an OVA (which an
+abandoned worker left behind) and, for an OVF directory export, the descriptor, manifest,
+disk files and the directory itself when the run created it — so an interrupted export
+leaves nothing useless on disk. A pre-existing archive or directory is never touched.</p>
+</li>
+<li>
+<p><strong>A long export no longer loses its lease.</strong> The keepalive that stops vCenter dropping
+the transfer was tied to the data: it ticked once per megabyte and went silent exactly
+when the transfer stalled — a slow stream, or the minutes spent packing a large disk
+into the archive — which is when the 300-second idle timeout fires on a big VM. It is
+now the importer's own daemon thread, ticking every 10 seconds whatever the transfer is
+doing, and the download loop no longer pays a round trip per megabyte.</p>
+</li>
+<li>
+<p><strong>The export progress display reads right on a multi-disk VM.</strong> Some hosts stream a disk
+with no <code>Content-Length</code>, so a byte-based bar sat at 0 the whole export and a <em>finished</em>
+disk still showed 0% — worse, the global bar could read a false 100% while gigabytes were
+still moving. The global bar is now weighted by files: it climbs as disks finish and
+reaches 100 only when the last does. A finished disk reads 100% and turns green whether
+or not its size was known; one still streaming with no declared size pulses in blue
+rather than sitting at a false 0; and one not yet started reads <code>in queue</code> on a static
+bar, the wave reserved for a disk that is actually moving. The child bars are drawn in
+the lease's disk order — disk-0, disk-1, …, nvram — however the concurrent transfers
+race, inset under the global one, with the percent / size / speed columns right-aligned
+at a fixed width so they no longer jitter as the numbers change; the global row carries
+the elapsed clock (<code>hh:mm:ss</code>) in blue. A compact line above the bars states the run —
+the form, the parallelism, whether mounted media travels, and any advanced option that
+is on — and the summary below reads the size, the elapsed time and the <code>~MB/s</code> average
+over the whole export.</p>
+</li>
+<li>
+<p><strong><code>vm snapshot tree &lt;vm&gt;</code> on a VM with no snapshots says so again.</strong> The named form of
+the empty answer printed &quot;<code>zbox-36 has snapshots</code>&quot; — it had dropped its &quot;no&quot;, inverting
+the answer exactly for the VM somebody asked about, while the estate-wide form said the
+opposite. Reported from the lab; a test now pins the sentence.</p>
+</li>
+</ul>
+</div>
+    </details></div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
+</body></html>

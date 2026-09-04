@@ -75,6 +75,68 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.16",
+        date="2026-09-04",
+        headline="An export pulls every disk at once and draws a bar for each — a "
+                 "keepalive on its own thread so a long one keeps its lease, a clean stop "
+                 "on Ctrl+C — with a matching import and import-spec, vCenter's three "
+                 "advanced checkboxes as flags, and host settings that set and filter "
+                 "several keys in one command.",
+        highlights=(
+            Case(
+                slug="rel-0316-export",
+                title="Every disk at once, and a bar for each",
+                prose="""<code>vm export</code> now overlaps the disks of a multi-disk VM —
+                <code>--max-concurrent</code> (default 4), the way the vSphere Client does,
+                which wins where a per-connection cap makes one stream slower than several.
+                A compact line states the run — the form, the parallelism, whether mounted
+                media travels, which of vCenter's three advanced options are on — then a bar
+                per disk in the lease's order: a finished one solid green, one streaming
+                with a size the host will not declare pulsing in blue, one queued reading
+                <em>in queue</em>. A keepalive on its own thread ticks whatever the transfer
+                is doing, so a long export no longer loses its lease; Ctrl+C aborts the
+                lease, removes every file the run wrote, and exits clean.""",
+                cli="vm-export",
+                command="zcli-vsphere vm export vcsa-export-test -o vcsa.ova "
+                        "--max-concurrent 8",
+            ),
+            Case(
+                slug="rel-0316-options",
+                title="vCenter's checkboxes, and a plan that says what travels",
+                prose="""The three checkboxes the vSphere Client offers are flags now, all
+                off by default as they are there: <code>--include-bios-uuid</code>,
+                <code>--include-mac</code> and <code>--include-extra-config</code> — without
+                them an OVA is a clean machine to copy, where copies sharing a BIOS UUID or
+                a MAC are the classic way two of them fight. <code>--dry-run</code> reads the
+                VM and prints exactly what the OVA would carry before a byte moves, and
+                <code>vm import</code> / <code>vm import-spec</code> are the counterpart —
+                a path or a URL back to a VM, with the same JSON placement skeleton govc's
+                <code>import.spec</code> prints, edited and fed back with
+                <code>--spec</code>.""",
+                cli="vm-export-no-images",
+                command="zcli-vsphere vm export zbox-13.6 -o zbox-13.6.ova "
+                        "--no-images --dry-run",
+            ),
+            Case(
+                slug="rel-0316-settings",
+                title="Several settings, several filters, one command",
+                prose="""Reading back what you changed is one run now:
+                <code>host settings list --filter</code> takes several comma-separated terms
+                and <code>--changed</code> keeps the ones off their default, so a two-key
+                audit across a cluster is a single command rather than two. The write side
+                matches — <code>host settings set --set KEY=VALUE</code>, repeated, applies
+                several advanced settings across a host or a whole cluster in one form
+                (<code>--set Mem.ShareForceSalting=2 --set Mem.AllocGuestLargePage=1</code>),
+                each still typed and range-checked per key, each written and read back on its
+                own so a refusal names which one, the confirmation listing every change with
+                the value that puts it back.""",
+                cli="host-settings-mem-after",
+                command="zcli-vsphere host settings list esxi11.zcli-qa.zpod.io "
+                        "--filter Mem. --changed",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.15",
         date="2026-08-31",
         headline="Protection you can see before it refuses — the chip on the page, the "
@@ -3198,6 +3260,32 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
                 command="zcli-vsphere --dry-run vm export zbox-13.6 -o zbox-13.6.ova --no-images",
                 note="No short flag on purpose: `-i` reads as `--moref` elsewhere, and a "
                      "letter that means two things is worse than a word.",
+            ),
+            Case(
+                slug="parallel",
+                title="Every disk at once, and a bar for each",
+                prose="""When the plan is right you drop <code>--dry-run</code> and it runs.
+                A multi-disk VM transfers its disks at once — <code>--max-concurrent</code>
+                (default 4), the way the vSphere Client does, which wins where a
+                per-connection cap makes one stream slower than several. A compact line
+                states the run — the form, the parallelism, whether mounted media travels,
+                and which of vCenter&#x27;s three advanced options are on — then a bar per
+                disk in the lease&#x27;s own order: a finished disk is solid green, one still
+                streaming with a size the host will not declare pulses in blue, one whose
+                size is known fills, and one still queued reads <em>in queue</em>. The global
+                bar carries the elapsed clock, and the summary below reads the total size,
+                the time and the <code>~MB/s</code> average. A keepalive on its own thread
+                ticks every ten seconds whatever the transfer is doing, so a long export does
+                not lose its lease to the idle timeout; there is <strong>no resume</strong> —
+                the NFC endpoint ignores HTTP Range and the lease is single-use, so an
+                interrupted export starts over — and Ctrl+C aborts the lease, removes every
+                file the run wrote, and exits clean.""",
+                cli="vm-export",
+                command="zcli-vsphere vm export vcsa-export-test -o vcsa.ova "
+                        "--max-concurrent 8",
+                note="The three vCenter checkboxes are flags, all off by default as they "
+                     "are there: `--include-bios-uuid`, `--include-mac`, "
+                     "`--include-extra-config`.",
             ),
             Case(
                 slug="back-in",

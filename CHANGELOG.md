@@ -40,23 +40,7 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
-## [Unreleased]
-
-### Fixed
-
-- **Ctrl+C during an export stops cleanly.** Interrupting a parallel export left the
-  command hung — the download workers were parked in socket reads that never returned, and
-  the thread pool's own shutdown waited on them, so a second Ctrl+C escaped as a
-  `KeyboardInterrupt` traceback out of the interpreter's thread shutdown. The workers are
-  daemon threads now, so a stuck read can never hold the process open; the main thread
-  waits on them interruptibly, and on Ctrl+C the lease is aborted (which drops the
-  connections and frees the reads) and the cancel flag stops any worker between chunks. The
-  interrupt is reported as the tool's own `aborted` (exit 6) with the lease released and
-  the partial archive removed, rather than the shell's bare 130. Everything the run wrote
-  is cleaned up now, not just the archive — the per-disk temp files beside an OVA (which an
-  abandoned worker left behind) and, for an OVF directory export, the descriptor, manifest,
-  disk files and the directory itself when the run created it — so an interrupted export
-  leaves nothing useless on disk. A pre-existing archive or directory is never touched.
+## [0.3.16] — 2026-09-04
 
 ### Added
 
@@ -103,6 +87,20 @@ if it is stale.
   sharing a BIOS UUID or a MAC is the classic way two of them fight.
 
 ### Fixed
+
+- **Ctrl+C during an export stops cleanly.** Interrupting a parallel export left the
+  command hung — the download workers were parked in socket reads that never returned, and
+  the thread pool's own shutdown waited on them, so a second Ctrl+C escaped as a
+  `KeyboardInterrupt` traceback out of the interpreter's thread shutdown. The workers are
+  daemon threads now, so a stuck read can never hold the process open; the main thread
+  waits on them interruptibly, and on Ctrl+C the lease is aborted (which drops the
+  connections and frees the reads) and the cancel flag stops any worker between chunks. The
+  interrupt is reported as the tool's own `aborted` (exit 6) with the lease released and
+  the partial archive removed, rather than the shell's bare 130. Everything the run wrote
+  is cleaned up now, not just the archive — the per-disk temp files beside an OVA (which an
+  abandoned worker left behind) and, for an OVF directory export, the descriptor, manifest,
+  disk files and the directory itself when the run created it — so an interrupted export
+  leaves nothing useless on disk. A pre-existing archive or directory is never touched.
 
 - **A long export no longer loses its lease.** The keepalive that stops vCenter dropping
   the transfer was tied to the data: it ticked once per megabyte and went silent exactly
