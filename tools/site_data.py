@@ -3749,6 +3749,83 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
         the client nobody does until after the rebuild.</p>
         </div>""",
     ),
+    Page(
+        slug="uc-ftt0",
+        title="An FTT=0 policy for a single-node zPod",
+        blurb="Make the vSAN storage policy a nested lab wants, from the command line",
+        intro="""<p>A zPod — a nested vСenter with one vSAN host — has nowhere to put a
+        second copy of anything, so its disks want a policy that asks for none:
+        <em>FTT=0</em>, primary failures to tolerate zero, RAID-0. The vSphere client makes
+        one through a five-page wizard of vSAN capabilities; from here it is one line, and
+        the reads and the guards around it are the same object the client is editing.</p>
+        <p><code>policy</code> is the counterpart to the policy column two pages up: that one
+        reads the policy behind a disk, this one makes and manages the policies themselves —
+        <code>list</code>, <code>get</code>, <code>create</code>, <code>update</code>,
+        <code>rm</code>, with <code>--json</code> and <code>--dry-run</code> throughout.</p>""",
+        cases=(
+            Case(
+                slug="ftt0-get",
+                title="The FTT=0 policy a zPod runs on",
+                prose="""<code>zpod-ftt0</code> is the policy the lab makes for itself:
+                <code>hostFailuresToTolerate = 0</code>, no redundancy, which is exactly
+                right for one host and exactly wrong for anything with data to lose.
+                <code>policy get</code> names its rules and — the field that decides whether
+                it is safe to touch — everything that references it. Here, nothing.""",
+                cli="policy-ftt0",
+                command="zcli-vsphere policy get zpod-ftt0",
+                note="`--vsan-ftt N` is the headline; `--rule KEY=VALUE` reaches any other "
+                     "vSAN capability, each validated and typed against what vCenter declares.",
+            ),
+            Case(
+                slug="ftt0-list",
+                title="Every policy on the vCenter, and which are its own",
+                prose="""<code>policy list</code> is the whole set: the lab's
+                <code>zpod-ftt0</code> beside vCenter's built-in vSAN and management
+                policies, each with its rule summary and whether it is a <em>user</em> or a
+                <em>system</em> policy. The distinction is a guard, not a label — a
+                system-created policy is vCenter's own, and <code>update</code> and
+                <code>rm</code> refuse it by name rather than failing mid-call.""",
+                cli="policy-list",
+                command="zcli-vsphere policy list",
+            ),
+        ),
+        extra="""<div class="prose">
+        <h3>Making it</h3>
+        <p>One line, and the policy the lab's <code>zbox-policy-demo</code> disk sits on
+        exists — <code>tools/lab_setup.py</code> runs exactly this to rebuild the standing
+        object after an env reset:</p>
+        <pre class="term">$ zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 -d &quot;zPod single-node vSAN&quot;
+
+   <span class="g">✓</span> created   zpod-ftt0                             <span class="m">vSAN storage policy</span>
+   <span class="g">✓</span> rule      FTT=0</pre>
+        <p><code>--dry-run</code> prints that plan without writing it, and <code>--json</code>
+        gives the rule set back as a payload — so a policy is a thing a pipeline declares,
+        not a wizard somebody clicks.</p>
+        <h3>The two guards</h3>
+        <p><strong>A policy in use is never deleted.</strong> <code>rm</code> reads what
+        references the policy first, and refuses while anything does — naming the VMs, so the
+        next step is obvious rather than a surprise:</p>
+        <pre class="term">$ zcli-vsphere policy rm zpod-ftt0
+  <span class="r">✗ usage</span>  'zpod-ftt0' is in use by 1 disk (zbox-policy-demo) — reassign it first; a
+          policy is never deleted while something depends on it</pre>
+        <p><strong>A system policy is vCenter's own.</strong> The built-in vSAN and
+        management policies are read but never written, so a verb that would change one is
+        refused before it is attempted — not after a task fails halfway:</p>
+        <pre class="term">$ zcli-vsphere policy rm &quot;vSAN Default Storage Policy&quot;
+  <span class="r">✗ usage</span>  'vSAN Default Storage Policy' is a system policy — vCenter owns it,
+          it cannot be removed</pre>
+        <p><code>update</code> carries the third: because changing a policy makes vCenter
+        <em>reapply</em> it to everything on it, an update to a policy in use says how many
+        VMs and disks that is and asks for the name typed back before it moves.</p>
+        <h3>What it saved</h3>
+        <p><strong>A rebuild that does not stop for the client.</strong> Standing up a fresh
+        zPod's storage policy was a wizard nobody could script, so it was the one manual step
+        between an env reset and a working lab. It is a line in <code>lab_setup.py</code>
+        now, idempotent, run with everything else — and the guards mean the same command is
+        safe to hand to a pipeline that runs it against a vCenter that already has the
+        policy, or one where something is using it.</p>
+        </div>""",
+    ),
 )
 
 

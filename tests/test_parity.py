@@ -1144,6 +1144,10 @@ ONE_SURFACE_ONLY = {
     # commands. Until then this page is CLI only and honest about it.
     "uc-iso": "the datastore file commands have no TUI pane yet — see design/tui.md",
     "uc-policy": "datastore file listings have no TUI pane yet — see design/tui.md",
+    # Storage-policy management is a CLI feature by decision: like esxcli and data sets, it
+    # is driven by a pipeline rebuilding a lab, and a create/update/rm pane is a fourth kind
+    # of thing `design/tui.md` does not describe.
+    "uc-ftt0": "storage-policy CRUD is CLI-driven by decision — no pane is owed",
     # Snapshots are read on the VM's detail page and taken from the command line. A pane
     # that takes and removes them is a fourth kind of thing to design — what it lists, what
     # it asks before removing a subtree, how it shows two nodes of the same name — and

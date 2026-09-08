@@ -160,6 +160,11 @@ SHOTS: list[tuple] = [
     # The same VM from its detail page: each disk's policy in the disk list, and a maximum
     # summed per disk — the FTT=0 disk counted once, so the two disks read "mixed policies".
     ("vm-storage-policies", ["vm", "info", "zbox-policy-demo", "-s", "storage"]),
+    # The policy side of the same story: every requirement policy on the vCenter, which are
+    # its own, and the lab's `zpod-ftt0` (FTT=0, made with `policy create`) among them. Its
+    # detail names the rules and reports what uses it.
+    ("policy-list", ["policy", "list"]),
+    ("policy-ftt0", ["policy", "get", "zpod-ftt0"]),
     # The cluster with its hosts under it, and which one HA elected — the question this
     # listing was grown for, and one nothing else in the tool answers in a line.
     ("cluster-tree", ["cluster", "list", "--tree"]),

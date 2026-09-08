@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -52,9 +53,22 @@ DATASTORE = "mgmt-domain-cl01-ds-vsan01"
 # from the synced template and so needs no mapping of its own.
 DVPG = "mgmt-domain-cl01-vds01-pg-vm-mgmt"
 
-# The custom vSAN storage policy zbox-policy-demo's second disk sits on — a policy this
-# tool checks for and cannot create.
-POLICY_DEMO_POLICY = "Lab-wedontcare-FTT=0"
+# The vSAN storage policy the lab makes for itself: an FTT=0 policy, the redundancy a
+# single-node zPod's vSAN wants, created idempotently with `policy create` since 0.3.17.
+# zbox-policy-demo's second disk sits on it — the disk-to-policy assignment is still done in
+# the client, but the policy itself is no longer a manual prerequisite.
+FTT0_POLICY = "zpod-ftt0"
+
+# A real, public installer image for the ISO tests, small enough to fetch on every rebuild
+# and cache between them: Debian 13 "trixie", the netboot mini.iso (~64 MB). Uploaded to the
+# files datastore with `datastore files upload` and attached to zbox-iso-demo — the whole
+# point of item 4 is that the test's ISO is a genuine public image put there by the tool.
+ISO_URL = ("https://deb.debian.org/debian/dists/trixie/main/installer-amd64/"
+           "current/images/netboot/mini.iso")
+ISO_NAME = "debian-13-trixie-mini.iso"
+ISO_DATASTORE = "NFS-05"      # tests/lab.toml's files_datastore for the zpod labs
+ISO_DIR = "ISOS"
+ISO_CACHE = Path.home() / ".cache" / "zcli-vsphere" / ISO_NAME
 
 
 @dataclass
@@ -74,6 +88,7 @@ class Vm:
     power_on: bool = False
     # Data set entries: (dataset, key, value, host_access, guest_access, description).
     datasets: list[tuple] = field(default_factory=list)
+    iso: bool = False              # attach the lab's Debian ISO to this box's CD-ROM
     note: str = ""                 # printed after it is built, for the objects with a catch
 
 
@@ -108,9 +123,8 @@ VMS: list[Vm] = [
     Vm("zbox-03", 58, 2, 4, power_on=True, folder=FOLDER, vapp="zbox-lab"),
     Vm("zbox-04", 51, 2, 4, power_on=True, folder=FOLDER, vapp="zbox-lab"),
     # On: `vm info zbox-iso-demo -s identity` shows the address a running guest reports.
-    Vm("zbox-iso-demo", 60, 2, 4, power_on=True,
-       note="attach an ISO to its CD-ROM for the vm-iso-attached capture — the drive is "
-            "empty until you do (tests/lab.toml's `iso`)"),
+    # The Debian ISO is fetched, uploaded and attached for it — see `ensure_iso`.
+    Vm("zbox-iso-demo", 60, 2, 4, power_on=True, iso=True),
 ]
 
 VAPP = "zbox-lab"  # holds zbox-03 and zbox-04
@@ -200,6 +214,59 @@ def ensure_vapp(run: Runner) -> None:
     run.run("vapp", "create", VAPP, "--folder", FOLDER)
 
 
+def ensure_vapp_members(run: Runner, members: list[str]) -> None:
+    """Move the vApp's VMs into it — `vapp vm add`, the command lab_setup used to punt on.
+
+    A VM is deployed to the folder (the CLI resolves `--pool` as a resource pool and will
+    not place into a vApp at deploy time), then moved in here. vCenter treats moving a VM
+    already in the target as a no-op, so this is safe to run on every rebuild.
+    """
+    if not members:
+        return
+    print(f"vApp {VAPP}: members")
+    run.run("vapp", "vm", "add", VAPP, *members)
+    for name in members:
+        print(f"  ✓ {name} in {VAPP}")
+
+
+def ensure_policy(run: Runner) -> None:
+    """Create the lab's FTT=0 vSAN policy with `policy create`, once it does not exist."""
+    print(f"policy {FTT0_POLICY}")
+    listing = run.run("policy", "list", capture=True, check=False)
+    if FTT0_POLICY in listing:
+        print("  ✓ already there")
+        return
+    print(f"  creating {FTT0_POLICY} (vSAN FTT=0)")
+    run.run("policy", "create", FTT0_POLICY, "--vsan-ftt", "0",
+            "-d", "zPod single-node vSAN — no redundancy")
+
+
+def ensure_iso(run: Runner) -> str:
+    """Fetch the Debian ISO, upload it with `datastore files upload`, return its path.
+
+    Idempotent both ways: the download is cached under ~/.cache, and the upload is skipped
+    when the datastore already lists the file. The returned path is what `vm hw iso` mounts.
+    """
+    ds_dir = f"{ISO_DATASTORE}:/{ISO_DIR}"
+    ds_path = f"{ds_dir}/{ISO_NAME}"
+    print(f"iso {ISO_NAME}")
+    if run.dry_run:
+        print(f"  would fetch {ISO_URL}")
+        print(f"  would upload to {ds_path}")
+        return ds_path
+    listing = run.run("datastore", "files", "list", ds_dir, capture=True, check=False)
+    if ISO_NAME in listing:
+        print("  ✓ already on the datastore")
+        return ds_path
+    if not ISO_CACHE.exists():
+        print(f"  fetching {ISO_URL}")
+        ISO_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(ISO_URL, ISO_CACHE)  # noqa: S310 - a pinned https URL
+    print(f"  uploading to {ds_path}")
+    run.run("datastore", "files", "upload", str(ISO_CACHE), ds_dir)
+    return ds_path
+
+
 def ensure_vm(run: Runner, vm: Vm, subnet: str, domain: str) -> None:
     print(f"vm {vm.name}")
     if run.exists("vm", vm.name):
@@ -257,6 +324,23 @@ def ensure_vm(run: Runner, vm: Vm, subnet: str, domain: str) -> None:
         print(f"  note: {vm.note}")
 
 
+def attach_iso(run: Runner, name: str, iso_path: str) -> None:
+    """Mount the lab ISO on a box's CD-ROM — its own step, so it runs whether the VM was
+    just built or was already there (mounting the same ISO again is a no-op).
+
+    Non-fatal: the host connecting the CD needs the ISO's datastore mounted on it, and that
+    mount is the one manual step this tool cannot do. A failure here says so rather than
+    abandoning the rest of the rebuild.
+    """
+    print(f"vm {name}: iso")
+    out = run.run("vm", "hw", "iso", name, "--iso", iso_path, check=False)
+    if "task failed" in out.lower() or "✗" in out:
+        print(f"  ! could not attach {ISO_NAME} — the host needs {ISO_DATASTORE} mounted "
+              "to connect the CD (see the note below)")
+    else:
+        print(f"  ✓ {ISO_NAME} attached")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -268,7 +352,7 @@ def main() -> None:
 
     run = Runner(args.env, dry_run=args.dry_run)
     wanted = [vm for vm in VMS if not args.only or vm.name == args.only]
-    if args.only and not wanted and args.only not in (VAPP, TEMPLATE):
+    if args.only and not wanted and args.only not in (VAPP, TEMPLATE, FTT0_POLICY):
         raise SystemExit(f"no object named {args.only!r} — have: "
                          + ", ".join(vm.name for vm in VMS))
 
@@ -279,19 +363,31 @@ def main() -> None:
         ensure_template(run)
     if not args.only or args.only == VAPP or any(vm.vapp for vm in wanted):
         ensure_vapp(run)
+    if not args.only or args.only == FTT0_POLICY:
+        ensure_policy(run)
+
+    # The ISO is fetched and uploaded once, before the box that mounts it is built.
+    iso_path = None
+    if any(vm.iso for vm in wanted):
+        iso_path = ensure_iso(run)
+
     for vm in wanted:
         ensure_vm(run, vm, subnet, domain)
 
+    # The ISO is mounted after the boxes exist, its own idempotent step.
+    if iso_path:
+        for vm in wanted:
+            if vm.iso:
+                attach_iso(run, vm.name, iso_path)
+
+    # The vApp members are deployed to the folder, then moved in — no longer by hand.
+    ensure_vapp_members(run, [vm.name for vm in wanted if vm.vapp])
+
     print()
     print("standing objects ensured. Left to do by hand, because the CLI has no command:")
-    vapp_members = [vm.name for vm in wanted if vm.vapp]
-    if vapp_members:
-        print(f"  · move {', '.join(vapp_members)} into the {VAPP} vApp (no "
-              "'add VM to vApp' command — do it in the vSphere client)")
-    print(f"  · zbox-policy-demo needs the vSAN policy {POLICY_DEMO_POLICY!r} (SPBM, "
-          "vCenter-side) and two disks on different policies")
-    print("  · attach the ISO to zbox-iso-demo's drive, and mount the file datastores "
-          "(NFS-02/05) — see tests/lab.toml")
+    print(f"  · zbox-policy-demo's two disks onto different policies — {FTT0_POLICY!r} is "
+          "created for you, but assigning a policy to a disk is a client action")
+    print("  · mount the file datastores (NFS-02/05) on the hosts — see tests/lab.toml")
 
 
 if __name__ == "__main__":
