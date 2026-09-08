@@ -238,7 +238,7 @@ def ensure_policy(run: Runner) -> None:
         return
     print(f"  creating {FTT0_POLICY} (vSAN FTT=0)")
     run.run("policy", "create", FTT0_POLICY, "--vsan-ftt", "0",
-            "-d", "zPod single-node vSAN — no redundancy")
+            "-d", "DANGER: no redundancy — a single disk or host failure loses the data")
 
 
 def ensure_iso(run: Runner) -> str:

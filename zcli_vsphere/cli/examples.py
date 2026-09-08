@@ -121,7 +121,8 @@ EXAMPLES: dict[str, tuple[tuple[str, str], ...]] = {
         ("one of them in full — its rules and everything that uses it",
          "zcli-vsphere policy get zpod-ftt0"),
         ("a zPod's single-node vSAN wants no redundancy — an FTT=0 policy",
-         "zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 -d 'zPod single-node vSAN'"),
+         "zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 "
+         "-d 'DANGER: no redundancy — one disk failure loses the data'"),
         ("`policy rm` refuses while anything uses it — `--dry-run` says what would go",
          "zcli-vsphere --dry-run policy rm zpod-ftt0"),
     ),

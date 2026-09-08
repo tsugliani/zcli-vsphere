@@ -37,13 +37,13 @@
       <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa policy get zpod-ftt0</span>
 
   <span style="font-weight: bold">zpod-ftt0</span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user policy</span>
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">zPod single-node vSAN — no redundancy</span>       
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">DANGER: no redundancy — a single disk or host failure loses the data</span>
 
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">CAPABILITY                    VALUE</span>         
-  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">FTT                         </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">0    </span>         
-                                              
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">in use by nothing</span>                           
-                                              
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">CAPABILITY                    VALUE</span>                                 
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">FTT                         </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">0    </span>                                 
+                                                                      
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">in use by nothing</span>                                                   
+                                                                      
 </pre></div></div>
       <p class="note">`--vsan-ftt N` is the headline; `--rule KEY=VALUE` reaches any other vSAN capability, each validated and typed against what vCenter declares.</p>
     </article>
@@ -97,7 +97,8 @@
         <p>One line, and the policy the lab's <code>zbox-policy-demo</code> disk sits on
         exists — <code>tools/lab_setup.py</code> runs exactly this to rebuild the standing
         object after an env reset:</p>
-        <pre class="term">$ zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 -d &quot;zPod single-node vSAN&quot;
+        <pre class="term">$ zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 \
+    -d &quot;DANGER: no redundancy — a single disk or host failure loses the data&quot;
 
    <span class="g">✓</span> created   zpod-ftt0                             <span class="m">vSAN storage policy</span>
    <span class="g">✓</span> rule      FTT=0</pre>

@@ -3831,7 +3831,8 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
         <p>One line, and the policy the lab's <code>zbox-policy-demo</code> disk sits on
         exists — <code>tools/lab_setup.py</code> runs exactly this to rebuild the standing
         object after an env reset:</p>
-        <pre class="term">$ zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 -d &quot;zPod single-node vSAN&quot;
+        <pre class="term">$ zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 \\
+    -d &quot;DANGER: no redundancy — a single disk or host failure loses the data&quot;
 
    <span class="g">✓</span> created   zpod-ftt0                             <span class="m">vSAN storage policy</span>
    <span class="g">✓</span> rule      FTT=0</pre>
