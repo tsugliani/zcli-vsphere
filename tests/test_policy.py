@@ -122,12 +122,26 @@ def test_list_json_is_the_rules_and_the_builtin_flag(monkeypatch, spbm):
     assert {"id": "hostFailuresToTolerate", "value": 0} in payload[0]["rules"]
 
 
-def test_get_reports_what_uses_the_policy(monkeypatch, spbm):
+def test_get_lists_the_parent_vms_using_the_policy(monkeypatch, spbm):
+    # A VM with a home and two disks on the policy is one VM to reassign, listed once.
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0)])
     spbm.used["zpod-ftt0"] = {"homes": 1, "disks": 2, "count": 3, "vms": ["zbox-policy-demo"]}
     result, out = _run(monkeypatch, ["policy", "get", "zpod-ftt0"])
     assert result.exit_code == 0, out
-    assert "zbox-policy-demo" in out and "disk" in out
+    assert "in use by 1 VM" in out            # VMs, not "1 home and 2 disks"
+    assert "• zbox-policy-demo" in out        # bulleted, not "(zbox-policy-demo)"
+
+
+def test_the_in_use_vm_list_is_bulleted_and_capped(monkeypatch, spbm):
+    spbm.store["big"] = _content("big", [("hostFailuresToTolerate", 0)])
+    vms = [f"zbox-{n:02d}" for n in range(20)]
+    spbm.used["big"] = {"homes": 20, "disks": 40, "count": 60, "vms": vms}
+    result, out = _run(monkeypatch, ["policy", "get", "big"])
+    assert result.exit_code == 0, out
+    assert "in use by 20 VMs" in out
+    assert "• zbox-00" in out and "• zbox-11" in out   # first twelve shown
+    assert "and 8 more" in out                          # the rest summarised
+    assert "• zbox-19" not in out
 
 
 # ── create ───────────────────────────────────────────────────────────────────

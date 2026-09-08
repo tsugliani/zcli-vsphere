@@ -88,16 +88,31 @@ def register(policy_app: typer.Typer) -> None:
             raise UsageError("a policy needs at least one rule — e.g. --vsan-ftt 0")
         return list(rules.items())
 
-    def _used_note(used: dict) -> str:
-        """`3 VM homes and 5 disks (zbox-35, zbox-policy-demo)` — what references a policy."""
-        bits = []
-        if used["homes"]:
-            bits.append(f"{used['homes']} VM home" + ("" if used["homes"] == 1 else "s"))
-        if used["disks"]:
-            bits.append(f"{used['disks']} disk" + ("" if used["disks"] == 1 else "s"))
-        head = " and ".join(bits) if bits else "nothing"
-        vms = f" ({', '.join(used['vms'])})" if used["vms"] else ""
-        return head + vms
+    # What references a policy is reported by its parent VMs, not by disk: a VM with three
+    # disks on the policy is one thing to reassign, and a comma list of them all is what the
+    # `(a, b, c)` form became unreadable at. The VMs are a bulleted list; the count is VMs.
+    _IN_USE_CAP = 12   # bullets before "… and N more"; --json still carries every one
+
+    def _in_use_headline(used: dict) -> str:
+        """`3 VMs`, or `2 objects` when a reference would not resolve to a name."""
+        count = len(used["vms"]) or used["count"]
+        noun = "VM" if used["vms"] else "object"
+        return f"{count} {noun}" + ("" if count == 1 else "s")
+
+    def _vm_bullets(used: dict) -> str:
+        """The VMs as a newline-joined bulleted block, for an error's ``detail`` field."""
+        lines = [f"• {name}" for name in used["vms"][:_IN_USE_CAP]]
+        if len(used["vms"]) > _IN_USE_CAP:
+            lines.append(f"… and {len(used['vms']) - _IN_USE_CAP} more (see --json)")
+        return "\n".join(lines)
+
+    def _print_in_use(out, used: dict) -> None:
+        """The same bulleted VMs, for a console rather than an error — `get` and `update`."""
+        for name in used["vms"][:_IN_USE_CAP]:
+            out.print(Padding(Text(f"• {name}", style="muted"), (0, 0, 0, 4)))
+        if len(used["vms"]) > _IN_USE_CAP:
+            out.print(Padding(Text(f"… and {len(used['vms']) - _IN_USE_CAP} more (see --json)",
+                                   style="muted"), (0, 0, 0, 4)))
 
     # ── read ─────────────────────────────────────────────────────────────────
     @policy_app.command("list")
@@ -178,7 +193,13 @@ def register(policy_app: typer.Typer) -> None:
             grid.add_row(Text(_FRIENDLY.get(rule["id"], rule["id"]), style="ink"),
                          Text(str(rule["value"]), style="accent"))
         out.print(Padding(grid, (0, 0, 1, 2)))
-        out.print(Padding(Text(f"in use by {_used_note(used)}", style="muted"), (0, 0, 1, 2)))
+        if used["vms"] or used["count"]:
+            out.print(Padding(Text(f"in use by {_in_use_headline(used)}", style="muted"),
+                              (0, 0, 0, 2)))
+            _print_in_use(out, used)
+            out.print()
+        else:
+            out.print(Padding(Text("in use by nothing", style="muted"), (0, 0, 1, 2)))
 
     # ── write ────────────────────────────────────────────────────────────────
     def _plan_lines(out, verb: str, name: str, rules, description: str) -> None:
@@ -263,14 +284,22 @@ def register(policy_app: typer.Typer) -> None:
                                                     "disks": used["disks"]}})
                 return
             _plan_lines(out, "would update", content.name, rules, "")
-            out.print(Padding(Text(f"{theme.WARN} reapplies to {_used_note(used)}",
-                                   style="warn" if used["count"] else "muted"), (0, 0, 1, 2)))
+            if used["count"]:
+                out.print(Padding(Text(f"{theme.WARN} reapplies to {_in_use_headline(used)}",
+                                       style="warn"), (0, 0, 0, 2)))
+                _print_in_use(out, used)
+                out.print()
+            else:
+                out.print(Padding(Text("reapplies to nothing — used by no VM",
+                                       style="muted"), (0, 0, 1, 2)))
             return
 
         if used["count"]:
             out.print()
             out.print(Padding(Text(f"{theme.WARN} this reapplies the policy to "
-                                   f"{_used_note(used)}", style="warn"), (0, 0, 1, 2)))
+                                   f"{_in_use_headline(used)}", style="warn"), (0, 0, 0, 2)))
+            _print_in_use(out, used)
+            out.print()
             if not (state.yes or yes):
                 confirm_by_name(content.name,
                                 confirm or typer.prompt(f"  Type the policy name ({content.name})"))
@@ -305,8 +334,10 @@ def register(policy_app: typer.Typer) -> None:
         used = policies.entities_using(session, content)
         if used["count"]:
             raise UsageError(
-                f"{name!r} is in use by {_used_note(used)} — reassign them first; a policy "
-                "is never deleted while something depends on it")
+                f"{name!r} is in use by {_in_use_headline(used)} — reassign them onto "
+                "another policy first; a policy is never deleted while something depends "
+                "on it",
+                detail=_vm_bullets(used))
 
         if state.dry_run:
             if state.as_json:
