@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1919%20unit%20%C2%B7%20107%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1938%20unit%20%C2%B7%20107%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -613,6 +613,7 @@ both spellings invites you to wonder how they differ.
 | `vapp vm` | `add` · `rm` |  |
 | `vapp props` | `list` · `set` | the container's own inherited property set |
 | `pool` | `list` · `info` | resource pools |
+| `policy` | `list` · `get` · `create` · `update` · `rm` |  |
 | `folder` | `list` · `create` · `rm` |  |
 | `alarm` | `list` · `ack` · `clear` | what is red, and acknowledging it |
 | `tag` | `list` · `vms` · `add` · `rm` | the tag catalogue itself |

@@ -40,6 +40,30 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Added
+
+- **`policy` — storage policies (SPBM), with CRUD.** The tool read a datastore file's
+  policy in a column; it can now make and manage the policies themselves. `policy list` and
+  `policy get` show every requirement policy on the vCenter, its rules, and which are
+  vCenter's own; `policy create NAME --vsan-ftt 0` makes a vSAN policy — the FTT=0 policy a
+  single-node zPod's storage wants — with `--rule KEY=VALUE` reaching any other vSAN
+  capability, each validated and typed against what vCenter declares rather than a
+  hard-coded list. Two guards are the point of it: a **system-created** policy (vCenter's
+  own) is read but never written, so `update`/`rm` refuse it by name; and a policy **in
+  use** is never deleted — `rm` refuses while any VM home or disk references it and names
+  them, and `update`, which makes vCenter reapply the policy to everything on it, says how
+  many that is and asks for the name typed back first. `--dry-run` and `--json` throughout.
+
+### Fixed
+
+- **The storage-policy side channel no longer breaks on its second use in one command.**
+  The cached PBM manager was compared against a string sentinel with `!=`, which a warm
+  cache answered by dereferencing the string's `_moId` — an `AttributeError`. It never
+  showed because the datastore column asked for the manager once per command; the new
+  `policy` verbs ask repeatedly. The sentinel is compared by identity now.
+
 ## [0.3.16] — 2026-09-04
 
 ### Added

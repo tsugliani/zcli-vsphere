@@ -23,15 +23,20 @@ from .log import mod
 
 log = mod("policies")
 _lock = threading.Lock()
+# A distinct sentinel, compared with `is`: the cached value can be a pyVmomi managed object
+# whose `!=` dereferences the other operand's `_moId`, so `pm != "unset"` raised once the
+# cache was warm. Harmless while the column called this once per command; the CRUD path
+# calls it many times.
+_UNSET = object()
 
 
 def _pbm(session):
     """A cached PBM profile manager for this session, or ``None`` if it cannot be reached."""
-    cached = getattr(session, "_pbm_pm", "unset")
-    if cached != "unset":
+    cached = getattr(session, "_pbm_pm", _UNSET)
+    if cached is not _UNSET:
         return cached
     with _lock:
-        if getattr(session, "_pbm_pm", "unset") != "unset":
+        if getattr(session, "_pbm_pm", _UNSET) is not _UNSET:
             return session._pbm_pm
         pm = None
         try:
@@ -144,3 +149,189 @@ def of(policy_map: dict[str, str], entry) -> str:
     return (policy_map.get(entry.path.vsphere)
             or policy_map.get(entry.name)
             or "")
+
+
+# ── management (SPBM CRUD) ───────────────────────────────────────────────────
+#
+# The read side above is best-effort — a missing policy column never fails a listing. The
+# management side is the opposite: `policy create` that silently did nothing because SPBM
+# was unreachable would be worse than an error, so these raise rather than return empty.
+# vSAN is the only capability namespace exposed: it is the one a zPod's storage answers to,
+# and `--vsan-ftt` plus `--rule` cover its knobs. A built-in (system-created) policy is read
+# but never written — the guard is `systemCreatedProfileType`, which vCenter sets on its own
+# profiles and leaves empty on yours.
+
+from .errors import UsageError  # noqa: E402
+
+_VSAN = "VSAN"                      # the capability namespace vSAN rules live under
+_VSAN_SUBPROFILE = "VSAN sub-profile"   # the label vCenter gives its own — matched so a
+#                                         created policy reads the same in the client
+
+
+def manager(session):
+    """The PBM profile manager, or a `UsageError` — for the write path, which must not be
+    silent the way the policy column is."""
+    pm = _pbm(session)
+    if pm is None:
+        raise UsageError(
+            "storage-policy management needs SPBM (the /pbm/sdk endpoint), which this "
+            "vCenter did not answer — an older vCenter, or an account without the privilege")
+    return pm
+
+
+def _requirement_ids(pm):
+    from pyVmomi import pbm
+    rt = pbm.profile.ResourceType(resourceType=pbm.profile.ResourceTypeEnum.STORAGE)
+    return pm.PbmQueryProfile(resourceType=rt, profileCategory="REQUIREMENT")
+
+
+def _rules_of(content) -> list[dict]:
+    """Every capability set on a profile, flattened to `{subprofile, id, value}` rows."""
+    out: list[dict] = []
+    for sub in getattr(getattr(content, "constraints", None), "subProfiles", None) or []:
+        for cap in sub.capability or []:
+            for con in cap.constraint or []:
+                for prop in con.propertyInstance or []:
+                    out.append({"subprofile": sub.name, "id": prop.id, "value": prop.value})
+    return out
+
+
+def _builtin(content) -> bool:
+    """A system-created profile — vCenter's own, read but never written here."""
+    return bool(getattr(content, "systemCreatedProfileType", None))
+
+
+def _describe(content) -> dict:
+    return {"id": content.profileId.uniqueId, "name": content.name,
+            "description": getattr(content, "description", "") or "",
+            "builtin": _builtin(content), "rules": _rules_of(content)}
+
+
+def catalog(session) -> list[dict]:
+    """Every requirement (storage) policy on this vCenter, name-sorted, with its rules."""
+    pm = manager(session)
+    ids = _requirement_ids(pm)
+    contents = pm.PbmRetrieveContent(profileIds=ids) if ids else []
+    return sorted((_describe(c) for c in contents), key=lambda d: d["name"].lower())
+
+
+def find(session, name: str):
+    """The profile content object for `name` — exact match, then case-insensitive, and a
+    `UsageError` when there is no single answer, so a typo never resolves to the wrong one."""
+    pm = manager(session)
+    ids = _requirement_ids(pm)
+    contents = list(pm.PbmRetrieveContent(profileIds=ids) if ids else [])
+    exact = [c for c in contents if c.name == name]
+    if len(exact) == 1:
+        return pm, exact[0]
+    if len(exact) > 1:
+        raise UsageError(f"{name!r} names {len(exact)} policies — vCenter allows duplicate "
+                         "names; delete or rename in the client first")
+    loose = [c for c in contents if c.name.lower() == name.lower()]
+    if len(loose) == 1:
+        return pm, loose[0]
+    if not loose:
+        raise UsageError(f"no storage policy named {name!r}")
+    raise UsageError(f"{name!r} matches {len(loose)} policies by case — name it exactly")
+
+
+def vsan_capabilities(session) -> dict[str, tuple[str, str]]:
+    """`{capability id: (xsd type, label)}` for the vSAN namespace — what `--rule` may set
+    and how each value is typed, read from vCenter rather than hard-coded."""
+    pm = manager(session)
+    from pyVmomi import pbm
+    rt = pbm.profile.ResourceType(resourceType=pbm.profile.ResourceTypeEnum.STORAGE)
+    out: dict[str, tuple[str, str]] = {}
+    for meta in pm.PbmFetchCapabilityMetadata(resourceType=rt):
+        for cap in meta.capabilityMetadata:
+            if cap.id.namespace == _VSAN:
+                typ = cap.propertyMetadata[0].type.typeName if cap.propertyMetadata \
+                    else "XSD_STRING"
+                out[cap.id.id] = (typ, cap.summary.label if cap.summary else "")
+    return out
+
+
+def coerce(type_name: str, raw) -> object:
+    """A `--rule` value string turned into the type the capability expects."""
+    if isinstance(raw, bool):
+        return raw
+    if type_name == "XSD_INT":
+        try:
+            return int(str(raw))
+        except ValueError:
+            raise UsageError(f"{raw!r} is not a whole number") from None
+    if type_name == "XSD_BOOLEAN":
+        low = str(raw).strip().lower()
+        if low in ("1", "true", "yes", "on"):
+            return True
+        if low in ("0", "false", "no", "off"):
+            return False
+        raise UsageError(f"{raw!r} is not a true/false value")
+    return str(raw)
+
+
+def _vsan_constraints(rules: list[tuple[str, object]]):
+    """A vSAN subprofile from `(capability id, value)` pairs."""
+    from pyVmomi import pbm
+    caps = [pbm.capability.CapabilityInstance(
+        id=pbm.capability.CapabilityMetadata.UniqueId(namespace=_VSAN, id=cid),
+        constraint=[pbm.capability.ConstraintInstance(propertyInstance=[
+            pbm.capability.PropertyInstance(id=cid, value=val)])])
+        for cid, val in rules]
+    sub = pbm.profile.SubProfileCapabilityConstraints.SubProfile(
+        name=_VSAN_SUBPROFILE, capability=caps)
+    return pbm.profile.SubProfileCapabilityConstraints(subProfiles=[sub])
+
+
+def create_vsan(session, name: str, description: str, rules: list[tuple[str, object]]) -> str:
+    """Create a vSAN requirement policy from `(id, value)` rules; returns the new profile id."""
+    pm = manager(session)
+    from pyVmomi import pbm
+    rt = pbm.profile.ResourceType(resourceType=pbm.profile.ResourceTypeEnum.STORAGE)
+    spec = pbm.profile.CapabilityBasedProfileCreateSpec(
+        name=name, description=description or "", resourceType=rt, category="REQUIREMENT",
+        constraints=_vsan_constraints(rules))
+    return pm.PbmCreate(createSpec=spec).uniqueId
+
+
+def update_vsan(session, content, rules: list[tuple[str, object]]) -> None:
+    """Replace a policy's constraints. vCenter reapplies it to everything using it."""
+    pm = manager(session)
+    from pyVmomi import pbm
+    spec = pbm.profile.CapabilityBasedProfileUpdateSpec(
+        name=content.name, description=getattr(content, "description", "") or "",
+        constraints=_vsan_constraints(rules))
+    pm.PbmUpdate(profileId=content.profileId, updateSpec=spec)
+
+
+def delete(session, content) -> None:
+    pm = manager(session)
+    pm.PbmDelete(profileId=[content.profileId])
+
+
+def entities_using(session, content) -> dict:
+    """What references this policy: VM homes and individual disks, with the VMs named.
+
+    The count is the delete guard — a policy in use is never removed — and the reapply
+    warning on update. Names are best-effort: a stale reference resolves to its moref.
+    """
+    pm = manager(session)
+    from pyVmomi import vim
+    homes, disks = [], []
+    for etype, bucket in (("virtualMachine", homes), ("virtualDiskId", disks)):
+        try:
+            bucket += [ref.key for ref in pm.PbmQueryAssociatedEntity(
+                profile=content.profileId, entityType=etype)]
+        except Exception as exc:  # noqa: BLE001 - a query fault must not hide the guard
+            log.debug(f"in-use query {etype} failed: {exc}")
+    morefs = sorted(set(homes) | {key.split(":", 1)[0] for key in disks})
+    names: dict[str, str] = {}
+    if morefs:
+        try:
+            objs = [vim.VirtualMachine(moref, session.si._stub) for moref in morefs]
+            got = session.collect_for(objs, ("name",))
+            names = {moref: got.get(moref, {}).get("name", moref) for moref in morefs}
+        except Exception as exc:  # noqa: BLE001 - names are a nicety, the count is the guard
+            log.debug(f"name resolution for in-use policy failed: {exc}")
+    return {"homes": len(homes), "disks": len(disks), "count": len(homes) + len(disks),
+            "vms": [names.get(moref, moref) for moref in morefs]}

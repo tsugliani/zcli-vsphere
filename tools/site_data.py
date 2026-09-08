@@ -3928,7 +3928,7 @@ CHAPTERS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("objects", ("read",), ()),
     ("vm", ("operate",), ("vm",)),
     ("hosts", (), ("host", "cluster", "pool")),
-    ("storage", ("storage",), ("datastore",)),
+    ("storage", ("storage",), ("datastore", "policy")),
     ("vsan", (), ()),
     ("network", ("network",), ("network",)),
     ("organise", (), ("folder", "vapp", "tag")),

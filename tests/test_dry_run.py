@@ -101,6 +101,13 @@ COVERED_ELSEWHERE: dict[str, str] = {
     # provide (its `obj`s have no live `.name`). The whole export→import round trip was
     # proven by hand against the lab when the command landed.
     "vm import": "needs a real OVA and a live placement — round trip proven by hand",
+    # Every `policy` write resolves through SPBM before it reaches the flag — create reads
+    # the catalog to refuse a taken name, update and rm resolve the profile — and the
+    # recorded estate has no /pbm/sdk endpoint. The CRUD dry runs are asserted live, in
+    # tests/test_live_cli.py's create→update→rm lifecycle.
+    "policy create": "resolves through SPBM, which the fixture has no endpoint for — live",
+    "policy update": "resolves through SPBM, which the fixture has no endpoint for — live",
+    "policy rm": "resolves through SPBM, which the fixture has no endpoint for — live",
 }
 
 

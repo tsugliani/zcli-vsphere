@@ -115,6 +115,16 @@ EXAMPLES: dict[str, tuple[tuple[str, str], ...]] = {
         ("the pools of one cluster",
          "zcli-vsphere pool list --cluster mgmt-domain-cl01"),
     ),
+    "policy": (
+        ("every storage policy on this vCenter, with its rules",
+         "zcli-vsphere policy list"),
+        ("one of them in full — its rules and everything that uses it",
+         "zcli-vsphere policy get zpod-ftt0"),
+        ("a zPod's single-node vSAN wants no redundancy — an FTT=0 policy",
+         "zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 -d 'zPod single-node vSAN'"),
+        ("`policy rm` refuses while anything uses it — `--dry-run` says what would go",
+         "zcli-vsphere --dry-run policy rm zpod-ftt0"),
+    ),
     "folder": (
         ("the VM folder tree, with what each holds",
          "zcli-vsphere folder list"),

@@ -151,3 +151,4 @@ max-statements = 120
 "zcli_vsphere/cli/sync_cmds.py" = ["C901", "PLR0915"]
 "zcli_vsphere/cli/tag_cmds.py" = ["C901", "PLR0915"]
 "zcli_vsphere/cli/keys_cmds.py" = ["C901", "PLR0915"]
+"zcli_vsphere/cli/policy_cmds.py" = ["C901", "PLR0915"]

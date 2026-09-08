@@ -364,6 +364,7 @@ from . import (  # noqa: E402
     lifecycle_cmds,
     ops_cmds,
     pages,
+    policy_cmds,
     snapshot_cmds,  # noqa: F401 - registers `vm snapshot` on import
     sync_cmds,
     tag_cmds,
@@ -388,6 +389,8 @@ app.add_typer(apps.vapp_app, name="vapp",
               help=examples.help_for("vapp", "vApps (VirtualApp containers)."))
 app.add_typer(apps.pool_app, name="pool",
               help=examples.help_for("pool", "Resource pools."))
+app.add_typer(apps.policy_app, name="policy",
+              help=examples.help_for("policy", "Storage policies (SPBM)."))
 app.add_typer(folder_cmds.app, name="folder",
               help=examples.help_for(
                   "folder",
@@ -400,6 +403,7 @@ ops_cmds.register(apps.vm_app)
 keys_cmds.register(apps.vm_app, env_cmds.config_app)
 sync_cmds.register(template_cmds.app, apps.vm_app)
 vapp_cmds.register(apps.vapp_app, apps.vm_app)
+policy_cmds.register(apps.policy_app)
 tag_cmds.register(app, apps.vm_app)
 app.add_typer(template_cmds.app, name="template",
               help=examples.help_for("template", "Your OVA template catalog."))
