@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>v0.3.17 · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css">
+</head><body data-page="changelog-0-3-17">
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em class="version"></em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">Released 2026-09-08</p>
+      <h1>v0.3.17</h1>
+      <div class="prose">Storage policies stopped being read-only: a `policy` group that makes and manages vSAN policies — the FTT=0 policy a single-node zPod wants, in one line — guarded so a system policy is never written and a policy in use is never deleted.</div>
+    </header>
+    <article class="case" id="rel-0317-ftt0" data-surface="cli">
+      <h3>An FTT=0 policy for a zPod, made and inspected</h3>
+      <div class="prose">The tool read a datastore file's policy in a column; it can now
+                make the policies themselves. <code>policy create zpod-ftt0 --vsan-ftt 0</code>
+                is the FTT=0 policy a one-host vSAN wants, with <code>--rule KEY=VALUE</code>
+                reaching any other vSAN capability, each validated and typed against what
+                vCenter declares. <code>policy get</code> names its rules and — the field
+                that decides whether it is safe to touch — everything that references it.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa policy get zpod-ftt0</span>
+
+  <span style="font-weight: bold">zpod-ftt0</span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user policy</span>
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">zPod single-node vSAN — no redundancy</span>       
+
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">CAPABILITY                    VALUE</span>         
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">FTT                         </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">0    </span>         
+                                              
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">in use by nothing</span>                           
+                                              
+</pre></div></div>
+      
+    </article><article class="case" id="rel-0317-guards" data-surface="cli">
+      <h3>Guarded: vCenter&#x27;s own, and anything in use</h3>
+      <div class="prose">Two refusals are the point of it. <code>policy list</code> marks
+                each policy <em>user</em> or <em>system</em>, and a system-created one —
+                vCenter's own vSAN and management policies — is read but never written, so
+                <code>update</code>/<code>rm</code> refuse it by name before anything is
+                attempted. And a policy <strong>in use</strong> is never deleted:
+                <code>rm</code> refuses while any VM home or disk references it and names
+                them, while <code>update</code>, which makes vCenter reapply the policy to
+                everything on it, says how many that is and asks for the name typed back
+                first.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa policy list</span>
+
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">NAME                                      KIND     RULES                                                                                                                                                                             </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Host-local PMem Default Storage Policy  </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">PMemType=LocalPMem                                                                                                                                                                </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Lab-wedontcare-FTT=0                    </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=0 · storage type=Allflash                                                                                                                                                     </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Management Storage policy - Encryption  </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · FTT method=RAID-1 (Mirroring) - Performance · object reservation %=100 · ad5a249d-cbc2-43af-9366-694d7664fa52=ad5a249d-cbc2-43af-9366-694d7664fa52                        </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Management Storage Policy - Large       </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=2 · FTT method=RAID-1 (Mirroring) - Performance · object reservation %=100                                                                                                    </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Management Storage Policy - Regular     </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · FTT method=RAID-1 (Mirroring) - Performance · object reservation %=100                                                                                                    </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Management Storage Policy - Single Node </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=0 · object reservation %=100                                                                                                                                                  </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Management Storage Policy - Stretched   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · sub-FTT=1 · FTT method=RAID-1 (Mirroring) - Performance · object reservation %=100                                                                                        </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Management Storage Policy - Stretched   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · sub-FTT=1 · stripes=1 · force provisioning=no · FTT method=RAID-5/6 (Erasure Coding) - Capacity · object reservation %=100 · storage type=Allflash · cache reservation %=0</span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">ESA                                     </span>                                                                                                                                                                                             
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Management Storage Policy - Stretched   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · sub-FTT=0 · stripes=1 · force provisioning=no · FTT method=RAID-1 (Mirroring) - Performance · object reservation %=100                                                    </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Lite                                    </span>                                                                                                                                                                                             
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Management Storage policy - Thin        </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · FTT method=RAID-1 (Mirroring) - Performance · object reservation %=0                                                                                                      </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01 - Optimal Datastore    </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">autoManagedRAID=yes                                                                                                                                                               </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Default Policy - AutoRAID               </span>                                                                                                                                                                                             
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">VM Encryption Policy                    </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">ad5a249d-cbc2-43af-9366-694d7664fa52=ad5a249d-cbc2-43af-9366-694d7664fa52                                                                                                         </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN Default Storage Policy             </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · stripes=1 · force provisioning=no · object reservation %=0 · cache reservation %=0                                                                                        </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN ESA Auto RAID Policy               </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">autoManagedRAID=yes                                                                                                                                                               </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN ESA Default Policy - RAID5         </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · stripes=1 · force provisioning=no · object reservation %=0 · cache reservation %=0 · FTT method=RAID-5/6 (Erasure Coding) - Capacity · storage type=Allflash              </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN ESA Default Policy - RAID6         </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=2 · stripes=1 · force provisioning=no · object reservation %=0 · cache reservation %=0 · FTT method=RAID-5/6 (Erasure Coding) - Capacity · storage type=Allflash              </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN Stretched ESA Default Policy       </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · sub-FTT=1 · stripes=1 · force provisioning=no · FTT method=RAID-1 (Mirroring) - Performance · object reservation %=0 · storage type=Allflash · cache reservation %=0      </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN Stretched ESA Default Policy -     </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · sub-FTT=1 · stripes=1 · force provisioning=no · FTT method=RAID-5/6 (Erasure Coding) - Capacity · object reservation %=0 · storage type=Allflash · cache reservation %=0  </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">RAID5                                   </span>                                                                                                                                                                                             
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN Stretched ESA Default Policy -     </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · sub-FTT=2 · stripes=1 · force provisioning=no · FTT method=RAID-5/6 (Erasure Coding) - Capacity · object reservation %=0 · storage type=Allflash · cache reservation %=0  </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">RAID6                                   </span>                                                                                                                                                                                             
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">VVol No Requirements Policy             </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—                                                                                                                                                                                 </span>
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zpod-ftt0                               </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=0                                                                                                                                                                             </span>
+                                                                                                                                                                                                                                       
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">21 policies · 4 user-defined · system policies are vCenter&#x27;s own and are not editable here</span>                                                                                                                                           
+                                                                                                                                                                                                                                       
+</pre></div></div>
+      
+    </article>
+    
+    <details class="relrest">
+      <summary>Everything in v0.3.17</summary>
+      <div class="relbody"><h3>Added</h3>
+<ul>
+<li><strong><code>policy</code> — storage policies (SPBM), with CRUD.</strong> The tool read a datastore file's
+policy in a column; it can now make and manage the policies themselves. <code>policy list</code> and
+<code>policy get</code> show every requirement policy on the vCenter, its rules, and which are
+vCenter's own; <code>policy create NAME --vsan-ftt 0</code> makes a vSAN policy — the FTT=0 policy a
+single-node zPod's storage wants — with <code>--rule KEY=VALUE</code> reaching any other vSAN
+capability, each validated and typed against what vCenter declares rather than a
+hard-coded list. Two guards are the point of it: a <strong>system-created</strong> policy (vCenter's
+own) is read but never written, so <code>update</code>/<code>rm</code> refuse it by name; and a policy <strong>in
+use</strong> is never deleted — <code>rm</code> refuses while any VM home or disk references it and names
+them, and <code>update</code>, which makes vCenter reapply the policy to everything on it, says how
+many that is and asks for the name typed back first. <code>--dry-run</code> and <code>--json</code> throughout.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>The storage-policy side channel no longer breaks on its second use in one command.</strong>
+The cached PBM manager was compared against a string sentinel with <code>!=</code>, which a warm
+cache answered by dereferencing the string's <code>_moId</code> — an <code>AttributeError</code>. It never
+showed because the datastore column asked for the manager once per command; the new
+<code>policy</code> verbs ask repeatedly. The sentinel is compared by identity now.</li>
+</ul>
+</div>
+    </details></div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
+</body></html>

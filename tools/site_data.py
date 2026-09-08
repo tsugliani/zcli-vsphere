@@ -75,6 +75,43 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.17",
+        date="2026-09-08",
+        headline="Storage policies stopped being read-only: a `policy` group that makes and "
+                 "manages vSAN policies — the FTT=0 policy a single-node zPod wants, in one "
+                 "line — guarded so a system policy is never written and a policy in use is "
+                 "never deleted.",
+        highlights=(
+            Case(
+                slug="rel-0317-ftt0",
+                title="An FTT=0 policy for a zPod, made and inspected",
+                prose="""The tool read a datastore file's policy in a column; it can now
+                make the policies themselves. <code>policy create zpod-ftt0 --vsan-ftt 0</code>
+                is the FTT=0 policy a one-host vSAN wants, with <code>--rule KEY=VALUE</code>
+                reaching any other vSAN capability, each validated and typed against what
+                vCenter declares. <code>policy get</code> names its rules and — the field
+                that decides whether it is safe to touch — everything that references it.""",
+                cli="policy-ftt0",
+                command="zcli-vsphere policy get zpod-ftt0",
+            ),
+            Case(
+                slug="rel-0317-guards",
+                title="Guarded: vCenter's own, and anything in use",
+                prose="""Two refusals are the point of it. <code>policy list</code> marks
+                each policy <em>user</em> or <em>system</em>, and a system-created one —
+                vCenter's own vSAN and management policies — is read but never written, so
+                <code>update</code>/<code>rm</code> refuse it by name before anything is
+                attempted. And a policy <strong>in use</strong> is never deleted:
+                <code>rm</code> refuses while any VM home or disk references it and names
+                them, while <code>update</code>, which makes vCenter reapply the policy to
+                everything on it, says how many that is and asks for the name typed back
+                first.""",
+                cli="policy-list",
+                command="zcli-vsphere policy list",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.16",
         date="2026-09-04",
         headline="An export pulls every disk at once and draws a bar for each — a "

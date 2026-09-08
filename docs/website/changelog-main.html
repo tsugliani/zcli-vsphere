@@ -386,29 +386,7 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Added</h3>
-<ul>
-<li><strong><code>policy</code> — storage policies (SPBM), with CRUD.</strong> The tool read a datastore file's
-policy in a column; it can now make and manage the policies themselves. <code>policy list</code> and
-<code>policy get</code> show every requirement policy on the vCenter, its rules, and which are
-vCenter's own; <code>policy create NAME --vsan-ftt 0</code> makes a vSAN policy — the FTT=0 policy a
-single-node zPod's storage wants — with <code>--rule KEY=VALUE</code> reaching any other vSAN
-capability, each validated and typed against what vCenter declares rather than a
-hard-coded list. Two guards are the point of it: a <strong>system-created</strong> policy (vCenter's
-own) is read but never written, so <code>update</code>/<code>rm</code> refuse it by name; and a policy <strong>in
-use</strong> is never deleted — <code>rm</code> refuses while any VM home or disk references it and names
-them, and <code>update</code>, which makes vCenter reapply the policy to everything on it, says how
-many that is and asks for the name typed back first. <code>--dry-run</code> and <code>--json</code> throughout.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li><strong>The storage-policy side channel no longer breaks on its second use in one command.</strong>
-The cached PBM manager was compared against a string sentinel with <code>!=</code>, which a warm
-cache answered by dereferencing the string's <code>_moId</code> — an <code>AttributeError</code>. It never
-showed because the datastore column asked for the manager once per command; the new
-<code>policy</code> verbs ask repeatedly. The sentinel is compared by identity now.</li>
-</ul>
-</div>
+      <div class="relbody"><p>Nothing yet.</p></div>
     </details></div></main>
 </div>
 <script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>

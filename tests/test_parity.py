@@ -1177,6 +1177,8 @@ ONE_SURFACE_ONLY = {
     # operations with no TUI pane, so its highlights are CLI captures with none to pair.
     "changelog-0-3-16": "parallel export, import and bulk host settings — CLI-only "
                         "features, so CLI-only highlights",
+    "changelog-0-3-17": "storage-policy CRUD is a CLI-only feature (no policy pane), so "
+                        "its highlights are CLI captures with none to pair",
     # The changelog door mirrors the latest release's highlights, so it carries whatever
     # surfaces that release has — both when the release has both, one when the release is a
     # CLI-only feature like 0.3.12. A door that loses *both* surfaces still fails the bare
