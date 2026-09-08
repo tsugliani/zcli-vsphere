@@ -54,7 +54,12 @@ if it is stale.
   own) is read but never written, so `update`/`rm` refuse it by name; and a policy **in
   use** is never deleted — `rm` refuses while any VM home or disk references it and names
   them, and `update`, which makes vCenter reapply the policy to everything on it, says how
-  many that is and asks for the name typed back first. `--dry-run` and `--json` throughout.
+  many that is and asks for the name typed back first. `policy vms NAME` answers the reverse
+  of the policy column — which VMs a policy is on — deduplicated to the parent VM, with
+  `--tree` expanding each to the home and the individual disks that sit on it, named by
+  their file. What references a policy is reported by VM everywhere now, as a bulleted list
+  rather than a per-disk count, capped in the terminal and whole in `--json`. `--dry-run`
+  and `--json` throughout.
 
 ### Fixed
 

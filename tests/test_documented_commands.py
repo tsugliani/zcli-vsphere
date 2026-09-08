@@ -64,6 +64,7 @@ NOT_RUN: dict[str, str] = {
     # resolves the policy through SPBM — is covered live in tests/test_live_cli.py.
     "policy list": "reads SPBM, which the fixture has no endpoint for — covered live",
     "policy get": "reads SPBM, which the fixture has no endpoint for — covered live",
+    "policy vms": "reads SPBM, which the fixture has no endpoint for — covered live",
     "policy create": "writes to SPBM, which the fixture has no endpoint for — covered live",
     "policy rm": "resolves through SPBM, which the fixture has no endpoint for — covered live",
 }

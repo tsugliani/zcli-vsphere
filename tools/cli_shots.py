@@ -165,6 +165,9 @@ SHOTS: list[tuple] = [
     # detail names the rules and reports what uses it.
     ("policy-list", ["policy", "list"]),
     ("policy-ftt0", ["policy", "get", "zpod-ftt0"]),
+    # The reverse of the policy column: which VMs are on a policy, each broken down to the
+    # disks that sit on it — zbox-policy-demo's second disk, on the no-redundancy one.
+    ("policy-vms-tree", ["policy", "vms", "Lab-wedontcare-FTT=0", "--tree"]),
     # The cluster with its hosts under it, and which one HA elected — the question this
     # listing was grown for, and one nothing else in the tool answers in a line.
     ("cluster-tree", ["cluster", "list", "--tree"]),

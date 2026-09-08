@@ -403,6 +403,13 @@ def test_a_storage_policy_is_created_inspected_updated_and_removed(monkeypatch, 
         listing = payload(monkeypatch, live_session, ["policy", "list"])
         assert any(policy["name"] == name for policy in listing), "the new policy is not listed"
 
+        # `policy vms`, flat and as a tree — nothing is on this fresh policy, which is a
+        # valid answer the command has to give without erroring.
+        for extra in ([], ["--tree"]):
+            result, out = cli(monkeypatch, live_session, ["policy", "vms", name, *extra])
+            assert result.exit_code == 0, out[-400:]
+        assert payload(monkeypatch, live_session, ["policy", "vms", name])["count"] == 0
+
         # Not in use, so update needs no confirmation.
         result, out = cli(monkeypatch, live_session,
                           ["policy", "update", name, "--vsan-ftt", "0", "--rule", "stripeWidth=2"])

@@ -310,28 +310,52 @@ def delete(session, content) -> None:
 
 
 def entities_using(session, content) -> dict:
-    """What references this policy: VM homes and individual disks, with the VMs named.
+    """What references this policy, grouped by the parent VM.
 
-    The count is the delete guard — a policy in use is never removed — and the reapply
-    warning on update. Names are best-effort: a stale reference resolves to its moref.
+    The flat counts (`homes`, `disks`, `count`) are the delete guard and the reapply
+    warning; `vms` is the deduplicated parent-VM names those reduce to; and `by_vm` carries
+    the breakdown a tree wants — for each VM, whether its home is on the policy and which of
+    its disks are, named by their file. One property read resolves names and disks together;
+    it is best-effort, and a reference that will not resolve keeps its moref.
     """
     pm = manager(session)
     from pyVmomi import vim
-    homes, disks = [], []
-    for etype, bucket in (("virtualMachine", homes), ("virtualDiskId", disks)):
+    home_morefs, disk_refs = [], []
+    for etype, bucket in (("virtualMachine", home_morefs), ("virtualDiskId", disk_refs)):
         try:
             bucket += [ref.key for ref in pm.PbmQueryAssociatedEntity(
                 profile=content.profileId, entityType=etype)]
         except Exception as exc:  # noqa: BLE001 - a query fault must not hide the guard
             log.debug(f"in-use query {etype} failed: {exc}")
-    morefs = sorted(set(homes) | {key.split(":", 1)[0] for key in disks})
+
+    disks_by_vm: dict[str, list] = {}
+    for ref in disk_refs:
+        moref, _, key = ref.partition(":")
+        disks_by_vm.setdefault(moref, []).append(int(key) if key.isdigit() else key)
+
+    morefs = sorted(set(home_morefs) | set(disks_by_vm))
     names: dict[str, str] = {}
+    disk_files: dict[str, dict] = {}
     if morefs:
         try:
             objs = [vim.VirtualMachine(moref, session.si._stub) for moref in morefs]
-            got = session.collect_for(objs, ("name",))
-            names = {moref: got.get(moref, {}).get("name", moref) for moref in morefs}
+            got = session.collect_for(objs, ("name", "config.hardware.device"))
+            for moref in morefs:
+                data = got.get(moref, {})
+                names[moref] = data.get("name", moref)
+                disk_files[moref] = {
+                    dev.key: (getattr(dev.backing, "fileName", "") or "").rsplit("/", 1)[-1]
+                    for dev in data.get("config.hardware.device", []) or []
+                    if isinstance(dev, vim.vm.device.VirtualDisk)}
         except Exception as exc:  # noqa: BLE001 - names are a nicety, the count is the guard
-            log.debug(f"name resolution for in-use policy failed: {exc}")
-    return {"homes": len(homes), "disks": len(disks), "count": len(homes) + len(disks),
-            "vms": [names.get(moref, moref) for moref in morefs]}
+            log.debug(f"name/device resolution for in-use policy failed: {exc}")
+
+    by_vm = [{
+        "name": names.get(moref, moref), "moref": moref,
+        "home": moref in home_morefs,
+        "disks": [{"key": key, "file": disk_files.get(moref, {}).get(key, "")}
+                  for key in disks_by_vm.get(moref, [])],
+    } for moref in morefs]
+    return {"homes": len(home_morefs), "disks": len(disk_refs),
+            "count": len(home_morefs) + len(disk_refs),
+            "vms": [entry["name"] for entry in by_vm], "by_vm": by_vm}

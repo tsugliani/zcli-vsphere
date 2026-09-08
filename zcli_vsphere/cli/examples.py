@@ -120,6 +120,8 @@ EXAMPLES: dict[str, tuple[tuple[str, str], ...]] = {
          "zcli-vsphere policy list"),
         ("one of them in full — its rules and everything that uses it",
          "zcli-vsphere policy get zpod-ftt0"),
+        ("which VMs a policy is on — `--tree` breaks each down to the disks on it",
+         "zcli-vsphere policy vms zpod-ftt0 --tree"),
         ("a zPod's single-node vSAN wants no redundancy — an FTT=0 policy",
          "zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 "
          "-d 'DANGER: no redundancy — one disk failure loses the data'"),

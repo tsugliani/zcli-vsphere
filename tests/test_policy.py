@@ -63,7 +63,7 @@ def spbm(monkeypatch):
 
     def entities_using(_session, content):
         return state.used.get(content.name,
-                              {"homes": 0, "disks": 0, "count": 0, "vms": []})
+                              {"homes": 0, "disks": 0, "count": 0, "vms": [], "by_vm": []})
 
     def create_vsan(_session, name, description, rules):
         state.created.append((name, description, rules))
@@ -130,6 +130,46 @@ def test_get_lists_the_parent_vms_using_the_policy(monkeypatch, spbm):
     assert result.exit_code == 0, out
     assert "in use by 1 VM" in out            # VMs, not "1 home and 2 disks"
     assert "• zbox-policy-demo" in out        # bulleted, not "(zbox-policy-demo)"
+
+
+def test_vms_lists_the_parent_vms_flat(monkeypatch, spbm):
+    spbm.store["p"] = _content("p", [("hostFailuresToTolerate", 0)])
+    spbm.used["p"] = {"homes": 0, "disks": 2, "count": 2, "vms": ["zbox-a"],
+                      "by_vm": [{"name": "zbox-a", "moref": "vm-1", "home": False,
+                                 "disks": [{"key": 2000, "file": "a.vmdk"},
+                                           {"key": 2001, "file": "a_1.vmdk"}]}]}
+    result, out = _run(monkeypatch, ["policy", "vms", "p"])
+    assert result.exit_code == 0, out
+    # One VM, though two of its disks are on the policy — deduped to the parent.
+    assert "1 VM on p" in out and "• zbox-a" in out
+
+
+def test_vms_tree_shows_which_disks_and_the_home(monkeypatch, spbm):
+    spbm.store["p"] = _content("p", [("hostFailuresToTolerate", 0)])
+    spbm.used["p"] = {"homes": 1, "disks": 1, "count": 2, "vms": ["zbox-a"],
+                      "by_vm": [{"name": "zbox-a", "moref": "vm-1", "home": True,
+                                 "disks": [{"key": 2000, "file": "a.vmdk"}]}]}
+    result, out = _run(monkeypatch, ["policy", "vms", "p", "--tree"])
+    assert result.exit_code == 0, out
+    assert "zbox-a" in out and "a.vmdk" in out and "home" in out
+
+
+def test_vms_json_is_the_by_vm_breakdown(monkeypatch, spbm):
+    spbm.store["p"] = _content("p", [("hostFailuresToTolerate", 0)])
+    spbm.used["p"] = {"homes": 0, "disks": 1, "count": 1, "vms": ["zbox-a"],
+                      "by_vm": [{"name": "zbox-a", "moref": "vm-1", "home": False,
+                                 "disks": [{"key": 2000, "file": "a.vmdk"}]}]}
+    result, out = _run(monkeypatch, ["--json", "policy", "vms", "p"])
+    assert result.exit_code == 0, out
+    payload = jsonlib.loads(out)
+    assert payload["policy"] == "p" and payload["count"] == 1
+    assert payload["vms"][0]["disks"][0]["file"] == "a.vmdk"
+
+
+def test_vms_says_when_nothing_uses_the_policy(monkeypatch, spbm):
+    spbm.store["p"] = _content("p", [("hostFailuresToTolerate", 0)])
+    result, out = _run(monkeypatch, ["policy", "vms", "p"])
+    assert result.exit_code == 0 and "no VM uses p" in out
 
 
 def test_the_in_use_vm_list_is_bulleted_and_capped(monkeypatch, spbm):

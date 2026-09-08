@@ -201,6 +201,58 @@ def register(policy_app: typer.Typer) -> None:
         else:
             out.print(Padding(Text("in use by nothing", style="muted"), (0, 0, 1, 2)))
 
+    @policy_app.command("vms")
+    def policy_vms(
+        ctx: typer.Context,
+        name: str,
+        tree: bool = typer.Option(False, "--tree",
+                                  help="Expand each VM to the home and disks on the policy."),
+    ) -> None:
+        """The VMs a policy is on — a flat list, or a policy → VM → disk tree with --tree."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        _pm, content = policies.find(session, name)
+        used = policies.entities_using(session, content)
+
+        if state.as_json:
+            render.print_json({"policy": content.name, "count": len(used["vms"]),
+                               "vms": used["by_vm"]})
+            return
+
+        out = render.console()
+        out.print()
+        if not used["by_vm"]:
+            out.print(Padding(Text(f"no VM uses {content.name}", style="muted"), (0, 0, 1, 2)))
+            return
+
+        if tree:
+            # policy (header) → VM (depth 0) → the home and disks on it (depth 1). The disk
+            # is named by its file, which is the identifier that tells two disks of one VM
+            # apart — the detail the flat list drops on purpose and the tree exists to show.
+            head = Text("  ")
+            head.append(content.name, style="bold")
+            head.append(f"  {_summary(policies._rules_of(content))}", style="muted")
+            out.print(head)
+            rows: list[tuple[int, str]] = []
+            for vm in used["by_vm"]:
+                rows.append((0, vm["name"]))
+                for disk in vm["disks"]:
+                    rows.append((1, disk["file"] or f"disk {disk['key']}"))
+                if vm["home"]:
+                    rows.append((1, "home (VM directory)"))
+            stems = render.tree_prefixes([depth for depth, _label in rows], indent="  ")
+            for (depth, label), stem in zip(rows, stems, strict=True):
+                line = Text(stem, style=theme.LINE)
+                line.append(label, style="ink" if depth == 0 else "muted")
+                out.print(line)
+        else:
+            out.print(Padding(Text(f"{_in_use_headline(used)} on {content.name}",
+                                   style="muted"), (0, 0, 0, 2)))
+            _print_in_use(out, used)
+        out.print()
+
     # ── write ────────────────────────────────────────────────────────────────
     def _plan_lines(out, verb: str, name: str, rules, description: str) -> None:
         out.print()

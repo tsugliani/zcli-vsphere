@@ -163,7 +163,7 @@
       records the 258 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 1939 unit &middot; 71 live read-only &middot; 62 live mutating</span>
+      <span><b>tests</b> 1944 unit &middot; 71 live read-only &middot; 62 live mutating</span>
       <span><b>screens</b> 46, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -4409,7 +4409,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">1939</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">1944</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">71</td><td>a lab named in <code>tests/lab.toml</code></td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">62</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

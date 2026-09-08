@@ -467,7 +467,12 @@ hard-coded list. Two guards are the point of it: a <strong>system-created</stron
 own) is read but never written, so <code>update</code>/<code>rm</code> refuse it by name; and a policy <strong>in
 use</strong> is never deleted — <code>rm</code> refuses while any VM home or disk references it and names
 them, and <code>update</code>, which makes vCenter reapply the policy to everything on it, says how
-many that is and asks for the name typed back first. <code>--dry-run</code> and <code>--json</code> throughout.</li>
+many that is and asks for the name typed back first. <code>policy vms NAME</code> answers the reverse
+of the policy column — which VMs a policy is on — deduplicated to the parent VM, with
+<code>--tree</code> expanding each to the home and the individual disks that sit on it, named by
+their file. What references a policy is reported by VM everywhere now, as a bulleted list
+rather than a per-disk count, capped in the terminal and whole in <code>--json</code>. <code>--dry-run</code>
+and <code>--json</code> throughout.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
