@@ -69,6 +69,13 @@ def _policy_names(pm) -> dict[str, str]:
     return {p.profileId.uniqueId: p.name for p in profiles}
 
 
+def _store_of(path: str) -> str:
+    """The datastore name out of a `[datastore] dir/file` path — where the object sits now."""
+    if path.startswith("[") and "]" in path:
+        return path[1:path.index("]")]
+    return ""
+
+
 def _home_dir(vm_path: str) -> str:
     """The object-UUID directory a VM's home sits in, from its `vmPathName`.
 
@@ -335,16 +342,20 @@ def entities_using(session, content) -> dict:
 
     morefs = sorted(set(home_morefs) | set(disks_by_vm))
     names: dict[str, str] = {}
-    disk_files: dict[str, dict] = {}
+    home_stores: dict[str, str] = {}
+    disk_backing: dict[str, dict] = {}   # moref -> {key: (file, datastore)}
     if morefs:
         try:
             objs = [vim.VirtualMachine(moref, session.si._stub) for moref in morefs]
-            got = session.collect_for(objs, ("name", "config.hardware.device"))
+            got = session.collect_for(
+                objs, ("name", "config.files.vmPathName", "config.hardware.device"))
             for moref in morefs:
                 data = got.get(moref, {})
                 names[moref] = data.get("name", moref)
-                disk_files[moref] = {
-                    dev.key: (getattr(dev.backing, "fileName", "") or "").rsplit("/", 1)[-1]
+                home_stores[moref] = _store_of(data.get("config.files.vmPathName", "") or "")
+                disk_backing[moref] = {
+                    dev.key: ((getattr(dev.backing, "fileName", "") or "").rsplit("/", 1)[-1],
+                              _store_of(getattr(dev.backing, "fileName", "") or ""))
                     for dev in data.get("config.hardware.device", []) or []
                     if isinstance(dev, vim.vm.device.VirtualDisk)}
         except Exception as exc:  # noqa: BLE001 - names are a nicety, the count is the guard
@@ -352,8 +363,10 @@ def entities_using(session, content) -> dict:
 
     by_vm = [{
         "name": names.get(moref, moref), "moref": moref,
-        "home": moref in home_morefs,
-        "disks": [{"key": key, "file": disk_files.get(moref, {}).get(key, "")}
+        "home": moref in home_morefs, "home_datastore": home_stores.get(moref, ""),
+        "disks": [{"key": key,
+                   "file": disk_backing.get(moref, {}).get(key, ("", ""))[0],
+                   "datastore": disk_backing.get(moref, {}).get(key, ("", ""))[1]}
                   for key in disks_by_vm.get(moref, [])],
     } for moref in morefs]
     return {"homes": len(home_morefs), "disks": len(disk_refs),

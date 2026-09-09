@@ -3755,10 +3755,12 @@ $ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset li
                 direction — <em>what is on this policy</em> — is <code>policy vms</code>. It
                 deduplicates to the parent VM, so a VM with several disks on the policy is one
                 line, not several; <code>--tree</code> expands each VM to the home and the
-                individual disks that actually sit on it, named by their file. Here the
-                no-redundancy policy carries one disk of one VM —
-                <code>zbox-policy-demo_1.vmdk</code>, the scratch disk, exactly the object
-                whose exposure the column was written to surface.""",
+                individual disks that actually sit on it, named by their file and the
+                <strong>datastore they are on now</strong>, so the tree is a full reference
+                rather than only a name. Here the no-redundancy policy carries one disk of
+                one VM — <code>zbox-policy-demo_1.vmdk</code> on the vSAN datastore, the
+                scratch disk, exactly the object whose exposure the column was written to
+                surface.""",
                 cli="policy-vms-tree",
                 command="zcli-vsphere policy vms Lab-wedontcare-FTT=0 --tree",
                 note="`policy get` names the same VMs under its rules; `policy vms --json` "

@@ -144,26 +144,32 @@ def test_vms_lists_the_parent_vms_flat(monkeypatch, spbm):
     assert "1 VM on p" in out and "• zbox-a" in out
 
 
-def test_vms_tree_shows_which_disks_and_the_home(monkeypatch, spbm):
+def test_vms_tree_shows_the_disk_its_datastore_and_the_home(monkeypatch, spbm):
     spbm.store["p"] = _content("p", [("hostFailuresToTolerate", 0)])
     spbm.used["p"] = {"homes": 1, "disks": 1, "count": 2, "vms": ["zbox-a"],
                       "by_vm": [{"name": "zbox-a", "moref": "vm-1", "home": True,
-                                 "disks": [{"key": 2000, "file": "a.vmdk"}]}]}
+                                 "home_datastore": "vsan01",
+                                 "disks": [{"key": 2000, "file": "a.vmdk",
+                                            "datastore": "vsan01"}]}]}
     result, out = _run(monkeypatch, ["policy", "vms", "p", "--tree"])
     assert result.exit_code == 0, out
     assert "zbox-a" in out and "a.vmdk" in out and "home" in out
+    assert "vsan01" in out           # the datastore the disk sits on, for reference
 
 
 def test_vms_json_is_the_by_vm_breakdown(monkeypatch, spbm):
     spbm.store["p"] = _content("p", [("hostFailuresToTolerate", 0)])
     spbm.used["p"] = {"homes": 0, "disks": 1, "count": 1, "vms": ["zbox-a"],
                       "by_vm": [{"name": "zbox-a", "moref": "vm-1", "home": False,
-                                 "disks": [{"key": 2000, "file": "a.vmdk"}]}]}
+                                 "home_datastore": "",
+                                 "disks": [{"key": 2000, "file": "a.vmdk",
+                                            "datastore": "nfs-01"}]}]}
     result, out = _run(monkeypatch, ["--json", "policy", "vms", "p"])
     assert result.exit_code == 0, out
     payload = jsonlib.loads(out)
     assert payload["policy"] == "p" and payload["count"] == 1
-    assert payload["vms"][0]["disks"][0]["file"] == "a.vmdk"
+    assert payload["vms"][0]["disks"][0] == {"key": 2000, "file": "a.vmdk",
+                                             "datastore": "nfs-01"}
 
 
 def test_vms_says_when_nothing_uses_the_policy(monkeypatch, spbm):

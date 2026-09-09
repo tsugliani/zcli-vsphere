@@ -57,7 +57,8 @@ if it is stale.
   many that is and asks for the name typed back first. `policy vms NAME` answers the reverse
   of the policy column — which VMs a policy is on — deduplicated to the parent VM, with
   `--tree` expanding each to the home and the individual disks that sit on it, named by
-  their file. What references a policy is reported by VM everywhere now, as a bulleted list
+  their file and the datastore they are on now, for reference. What references a policy is
+  reported by VM everywhere now, as a bulleted list
   rather than a per-disk count, capped in the terminal and whole in `--json`. `--dry-run`
   and `--json` throughout.
 

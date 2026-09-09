@@ -235,17 +235,25 @@ def register(policy_app: typer.Typer) -> None:
             head.append(content.name, style="bold")
             head.append(f"  {_summary(policies._rules_of(content))}", style="muted")
             out.print(head)
-            rows: list[tuple[int, str]] = []
+            # (depth, label, datastore) — the datastore is where the object sits now, shown
+            # for each disk and home so the tree is a full reference, not only a name.
+            rows: list[tuple[int, str, str]] = []
             for vm in used["by_vm"]:
-                rows.append((0, vm["name"]))
+                rows.append((0, vm["name"], ""))
                 for disk in vm["disks"]:
-                    rows.append((1, disk["file"] or f"disk {disk['key']}"))
+                    rows.append((1, disk["file"] or f"disk {disk['key']}", disk["datastore"]))
                 if vm["home"]:
-                    rows.append((1, "home (VM directory)"))
-            stems = render.tree_prefixes([depth for depth, _label in rows], indent="  ")
-            for (depth, label), stem in zip(rows, stems, strict=True):
+                    rows.append((1, "home (VM directory)", vm["home_datastore"]))
+            stems = render.tree_prefixes([depth for depth, *_rest in rows], indent="  ")
+            labels = [label for _depth, label, _ds in rows]
+            column = render.tree_column(stems, labels) + 3
+            for (depth, label, datastore), stem in zip(rows, stems, strict=True):
                 line = Text(stem, style=theme.LINE)
-                line.append(label, style="ink" if depth == 0 else "muted")
+                if datastore:
+                    line.append(f"{label:<{column - len(stem)}}", style="muted")
+                    line.append(f"· {datastore}", style="accent")
+                else:
+                    line.append(label, style="ink" if depth == 0 else "muted")
                 out.print(line)
         else:
             out.print(Padding(Text(f"{_in_use_headline(used)} on {content.name}",
