@@ -105,9 +105,9 @@ COVERED_ELSEWHERE: dict[str, str] = {
     # the catalog to refuse a taken name, update and rm resolve the profile — and the
     # recorded estate has no /pbm/sdk endpoint. The CRUD dry runs are asserted live, in
     # tests/test_live_cli.py's create→update→rm lifecycle.
-    "policy create": "resolves through SPBM, which the fixture has no endpoint for — live",
-    "policy update": "resolves through SPBM, which the fixture has no endpoint for — live",
-    "policy rm": "resolves through SPBM, which the fixture has no endpoint for — live",
+    "policy storage create": "resolves through SPBM, which the fixture has no endpoint for — live",
+    "policy storage update": "resolves through SPBM, which the fixture has no endpoint for — live",
+    "policy storage rm": "resolves through SPBM, which the fixture has no endpoint for — live",
 }
 
 

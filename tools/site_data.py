@@ -86,18 +86,18 @@ RELEASES: tuple[Release, ...] = (
                 slug="rel-0317-ftt0",
                 title="An FTT=0 policy for a zPod, made and inspected",
                 prose="""The tool read a datastore file's policy in a column; it can now
-                make the policies themselves. <code>policy create zpod-ftt0 --vsan-ftt 0</code>
+                make the policies themselves. <code>policy storage create zpod-ftt0 --vsan-ftt 0</code>
                 is the FTT=0 policy a one-host vSAN wants, with <code>--rule KEY=VALUE</code>
                 reaching any other vSAN capability, each validated and typed against what
-                vCenter declares. <code>policy get</code> names its rules and — the field
+                vCenter declares. <code>policy storage get</code> names its rules and — the field
                 that decides whether it is safe to touch — everything that references it.""",
                 cli="policy-ftt0",
-                command="zcli-vsphere policy get zpod-ftt0",
+                command="zcli-vsphere policy storage get zpod-ftt0",
             ),
             Case(
                 slug="rel-0317-guards",
                 title="Guarded: vCenter's own, and anything in use",
-                prose="""Two refusals are the point of it. <code>policy list</code> marks
+                prose="""Two refusals are the point of it. <code>policy storage list</code> marks
                 each policy <em>user</em> or <em>system</em>, and a system-created one —
                 vCenter's own vSAN and management policies — is read but never written, so
                 <code>update</code>/<code>rm</code> refuse it by name before anything is
@@ -107,7 +107,7 @@ RELEASES: tuple[Release, ...] = (
                 everything on it, says how many that is and asks for the name typed back
                 first.""",
                 cli="policy-list",
-                command="zcli-vsphere policy list",
+                command="zcli-vsphere policy storage list",
             ),
         ),
     ),
@@ -3752,7 +3752,7 @@ $ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset li
                 slug="which-vms",
                 title="Or the reverse — which VMs are on a policy",
                 prose="""The column answers <em>what policy is this disk on</em>; the other
-                direction — <em>what is on this policy</em> — is <code>policy vms</code>. It
+                direction — <em>what is on this policy</em> — is <code>policy storage vms</code>. It
                 deduplicates to the parent VM, so a VM with several disks on the policy is one
                 line, not several; <code>--tree</code> expands each VM to the home and the
                 individual disks that actually sit on it, named by their file and the
@@ -3762,8 +3762,8 @@ $ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset li
                 scratch disk, exactly the object whose exposure the column was written to
                 surface.""",
                 cli="policy-vms-tree",
-                command="zcli-vsphere policy vms Lab-wedontcare-FTT=0 --tree",
-                note="`policy get` names the same VMs under its rules; `policy vms --json` "
+                command="zcli-vsphere policy storage vms Lab-wedontcare-FTT=0 --tree",
+                note="`policy storage get` names the same VMs under its rules; `policy storage vms --json` "
                      "gives the per-VM, per-disk breakdown for a check that runs on a schedule.",
             ),
         ),
@@ -3824,24 +3824,24 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
                 prose="""<code>zpod-ftt0</code> is the policy the lab makes for itself:
                 <code>hostFailuresToTolerate = 0</code>, no redundancy, which is exactly
                 right for one host and exactly wrong for anything with data to lose.
-                <code>policy get</code> names its rules and — the field that decides whether
+                <code>policy storage get</code> names its rules and — the field that decides whether
                 it is safe to touch — everything that references it. Here, nothing.""",
                 cli="policy-ftt0",
-                command="zcli-vsphere policy get zpod-ftt0",
+                command="zcli-vsphere policy storage get zpod-ftt0",
                 note="`--vsan-ftt N` is the headline; `--rule KEY=VALUE` reaches any other "
                      "vSAN capability, each validated and typed against what vCenter declares.",
             ),
             Case(
                 slug="ftt0-list",
                 title="Every policy on the vCenter, and which are its own",
-                prose="""<code>policy list</code> is the whole set: the lab's
+                prose="""<code>policy storage list</code> is the whole set: the lab's
                 <code>zpod-ftt0</code> beside vCenter's built-in vSAN and management
                 policies, each with its rule summary and whether it is a <em>user</em> or a
                 <em>system</em> policy. The distinction is a guard, not a label — a
                 system-created policy is vCenter's own, and <code>update</code> and
                 <code>rm</code> refuse it by name rather than failing mid-call.""",
                 cli="policy-list",
-                command="zcli-vsphere policy list",
+                command="zcli-vsphere policy storage list",
             ),
         ),
         extra="""<div class="prose">
@@ -3849,7 +3849,7 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
         <p>One line, and the policy the lab's <code>zbox-policy-demo</code> disk sits on
         exists — <code>tools/lab_setup.py</code> runs exactly this to rebuild the standing
         object after an env reset:</p>
-        <pre class="term">$ zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 \\
+        <pre class="term">$ zcli-vsphere policy storage create zpod-ftt0 --vsan-ftt 0 \\
     -d &quot;DANGER: no redundancy — a single disk or host failure loses the data&quot;
 
    <span class="g">✓</span> created   zpod-ftt0                             <span class="m">vSAN storage policy</span>
@@ -3861,13 +3861,13 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
         <p><strong>A policy in use is never deleted.</strong> <code>rm</code> reads what
         references the policy first, and refuses while anything does — naming the VMs, so the
         next step is obvious rather than a surprise:</p>
-        <pre class="term">$ zcli-vsphere policy rm zpod-ftt0
+        <pre class="term">$ zcli-vsphere policy storage rm zpod-ftt0
   <span class="r">✗ usage</span>  'zpod-ftt0' is in use by 1 disk (zbox-policy-demo) — reassign it first; a
           policy is never deleted while something depends on it</pre>
         <p><strong>A system policy is vCenter's own.</strong> The built-in vSAN and
         management policies are read but never written, so a verb that would change one is
         refused before it is attempted — not after a task fails halfway:</p>
-        <pre class="term">$ zcli-vsphere policy rm &quot;vSAN Default Storage Policy&quot;
+        <pre class="term">$ zcli-vsphere policy storage rm &quot;vSAN Default Storage Policy&quot;
   <span class="r">✗ usage</span>  'vSAN Default Storage Policy' is a system policy — vCenter owns it,
           it cannot be removed</pre>
         <p><code>update</code> carries the third: because changing a policy makes vCenter

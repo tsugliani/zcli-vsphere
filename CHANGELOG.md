@@ -44,17 +44,19 @@ if it is stale.
 
 ### Added
 
-- **`policy` — storage policies (SPBM), with CRUD.** The tool read a datastore file's
-  policy in a column; it can now make and manage the policies themselves. `policy list` and
-  `policy get` show every requirement policy on the vCenter, its rules, and which are
-  vCenter's own; `policy create NAME --vsan-ftt 0` makes a vSAN policy — the FTT=0 policy a
+- **`policy storage` — storage policies (SPBM), with CRUD.** The tool read a datastore
+  file's policy in a column; it can now make and manage the policies themselves. Under
+  `policy storage` rather than `policy`, leaving `policy compute` free for the compute
+  policies vCenter also keeps. `policy storage list` and `policy storage get` show every
+  requirement policy on the vCenter, its rules, and which are vCenter's own;
+  `policy storage create NAME --vsan-ftt 0` makes a vSAN policy — the FTT=0 policy a
   single-node zPod's storage wants — with `--rule KEY=VALUE` reaching any other vSAN
   capability, each validated and typed against what vCenter declares rather than a
   hard-coded list. Two guards are the point of it: a **system-created** policy (vCenter's
   own) is read but never written, so `update`/`rm` refuse it by name; and a policy **in
   use** is never deleted — `rm` refuses while any VM home or disk references it and names
   them, and `update`, which makes vCenter reapply the policy to everything on it, says how
-  many that is and asks for the name typed back first. `policy vms NAME` answers the reverse
+  many that is and asks for the name typed back first. `policy storage vms NAME` answers the reverse
   of the policy column — which VMs a policy is on — deduplicated to the parent VM, with
   `--tree` expanding each to the home and the individual disks that sit on it, named by
   their file and the datastore they are on now, for reference. What references a policy is

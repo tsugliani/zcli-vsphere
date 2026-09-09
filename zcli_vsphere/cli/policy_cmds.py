@@ -1,4 +1,7 @@
-"""``policy`` — storage policies (SPBM): list, inspect, and CRUD for vSAN requirement policies.
+"""``policy storage`` — storage policies (SPBM): list, inspect, and CRUD for vSAN policies.
+
+Under `policy storage` rather than `policy`, so `policy compute` (VM-host affinity and the
+other compute policies vCenter keeps) has a home if it is ever added.
 
 The read verbs (`list`, `get`) join what SPBM knows to the names on this vCenter; the write
 verbs (`create`, `update`, `rm`) are the counterpart the tool did not have — a zPod's FTT=0
@@ -61,6 +64,11 @@ def _summary(rules: list[dict]) -> str:
 
 
 def register(policy_app: typer.Typer) -> None:
+    # `policy storage`, not `policy`: vCenter has compute policies too (VM-host affinity and
+    # the like), and leaving `policy compute` free for them keeps the storage verbs from
+    # having to move once they land. Everything here hangs off the `storage` sub-group.
+    storage = typer.Typer(no_args_is_help=True)
+
     def _collect_rules(session, vsan_ftt, rule_opts) -> list[tuple[str, object]]:
         """The `(id, value)` rules for a create/update, from `--vsan-ftt` and each `--rule`.
 
@@ -115,7 +123,7 @@ def register(policy_app: typer.Typer) -> None:
                                    style="muted"), (0, 0, 0, 4)))
 
     # ── read ─────────────────────────────────────────────────────────────────
-    @policy_app.command("list")
+    @storage.command("list")
     def policy_list(ctx: typer.Context) -> None:
         """Every storage policy on this vCenter, with its rules and which are vCenter's own."""
         from . import state_of
@@ -155,7 +163,7 @@ def register(policy_app: typer.Typer) -> None:
                  "system policies are vCenter's own and are not editable here", style="muted"),
             (0, 0, 1, 2)))
 
-    @policy_app.command("get")
+    @storage.command("get")
     def policy_get(ctx: typer.Context, name: str) -> None:
         """One policy in full — its rules, and everything that uses it."""
         from . import state_of
@@ -201,7 +209,7 @@ def register(policy_app: typer.Typer) -> None:
         else:
             out.print(Padding(Text("in use by nothing", style="muted"), (0, 0, 1, 2)))
 
-    @policy_app.command("vms")
+    @storage.command("vms")
     def policy_vms(
         ctx: typer.Context,
         name: str,
@@ -271,7 +279,7 @@ def register(policy_app: typer.Typer) -> None:
             render.step(out, "rule", _rule_label(rule_id, value), "")
         out.print()
 
-    @policy_app.command("create")
+    @storage.command("create")
     def policy_create(
         ctx: typer.Context,
         name: str,
@@ -313,7 +321,7 @@ def register(policy_app: typer.Typer) -> None:
             render.step(out, "rule", _rule_label(rule_id, value), "")
         out.print()
 
-    @policy_app.command("update")
+    @storage.command("update")
     def policy_update(
         ctx: typer.Context,
         name: str,
@@ -375,7 +383,7 @@ def register(policy_app: typer.Typer) -> None:
             render.step(out, "rule", _rule_label(rule_id, value), "")
         out.print()
 
-    @policy_app.command("rm")
+    @storage.command("rm")
     def policy_rm(
         ctx: typer.Context,
         name: str,
@@ -421,3 +429,7 @@ def register(policy_app: typer.Typer) -> None:
         out.print()
         render.step(out, "deleted", content.name, "")
         out.print()
+
+    policy_app.add_typer(
+        storage, name="storage",
+        help="Storage policies (SPBM): the rules a datastore must satisfy to hold a disk.")

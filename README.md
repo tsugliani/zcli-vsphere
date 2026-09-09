@@ -613,7 +613,7 @@ both spellings invites you to wonder how they differ.
 | `vapp vm` | `add` · `rm` |  |
 | `vapp props` | `list` · `set` | the container's own inherited property set |
 | `pool` | `list` · `info` | resource pools |
-| `policy` | `list` · `get` · `vms` · `create` · `update` · `rm` |  |
+| `policy storage` | `list` · `get` · `vms` · `create` · `update` · `rm` |  |
 | `folder` | `list` · `create` · `rm` |  |
 | `alarm` | `list` · `ack` · `clear` | what is red, and acknowledging it |
 | `tag` | `list` · `vms` · `add` · `rm` | the tag catalogue itself |

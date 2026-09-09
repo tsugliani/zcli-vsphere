@@ -384,46 +384,46 @@ def test_a_vapp_is_created_filled_and_removed_from_the_command_line(monkeypatch,
 def test_a_storage_policy_is_created_inspected_updated_and_removed(monkeypatch, live_session):
     """The whole `policy` CRUD, on a vSAN policy this run creates.
 
-    `policy create --vsan-ftt 0`, `policy get`, `policy list`, `policy update`, `policy rm` —
+    x —
     the FTT=0 policy a single-node zPod's storage wants, made and removed against a real
     SPBM endpoint, which no stub answers for. Wrapped so a failure mid-way still removes the
     named profile rather than leaving it on the vCenter.
     """
     name = named("policy-ftt0")
     result, out = cli(monkeypatch, live_session,
-                      ["policy", "create", name, "--vsan-ftt", "0", "--rule", "stripeWidth=1",
+                      ["policy", "storage", "create", name, "--vsan-ftt", "0", "--rule", "stripeWidth=1",
                        "-d", "made by the live tier"])
     assert result.exit_code == 0, out[-400:]
     try:
-        got = payload(monkeypatch, live_session, ["policy", "get", name])
+        got = payload(monkeypatch, live_session, ["policy", "storage", "get", name])
         assert got["builtin"] is False
         assert {"id": "hostFailuresToTolerate", "value": 0} in got["rules"]
         assert got["in_use"]["count"] == 0
 
-        listing = payload(monkeypatch, live_session, ["policy", "list"])
+        listing = payload(monkeypatch, live_session, ["policy", "storage", "list"])
         assert any(policy["name"] == name for policy in listing), "the new policy is not listed"
 
-        # `policy vms`, flat and as a tree — nothing is on this fresh policy, which is a
+        # `policy storage vms`, flat and as a tree — nothing is on this fresh policy, which is a
         # valid answer the command has to give without erroring.
         for extra in ([], ["--tree"]):
-            result, out = cli(monkeypatch, live_session, ["policy", "vms", name, *extra])
+            result, out = cli(monkeypatch, live_session, ["policy", "storage", "vms", name, *extra])
             assert result.exit_code == 0, out[-400:]
-        assert payload(monkeypatch, live_session, ["policy", "vms", name])["count"] == 0
+        assert payload(monkeypatch, live_session, ["policy", "storage", "vms", name])["count"] == 0
 
         # Not in use, so update needs no confirmation.
         result, out = cli(monkeypatch, live_session,
-                          ["policy", "update", name, "--vsan-ftt", "0", "--rule", "stripeWidth=2"])
+                          ["policy", "storage", "update", name, "--vsan-ftt", "0", "--rule", "stripeWidth=2"])
         assert result.exit_code == 0, out[-400:]
-        after = payload(monkeypatch, live_session, ["policy", "get", name])
+        after = payload(monkeypatch, live_session, ["policy", "storage", "get", name])
         assert {"id": "stripeWidth", "value": 2} in after["rules"], "the update did not take"
 
-        result, out = cli(monkeypatch, live_session, ["policy", "rm", name, "-y"])
+        result, out = cli(monkeypatch, live_session, ["policy", "storage", "rm", name, "-y"])
         assert result.exit_code == 0, out[-400:]
-        remaining = payload(monkeypatch, live_session, ["policy", "list"])
+        remaining = payload(monkeypatch, live_session, ["policy", "storage", "list"])
         assert not any(policy["name"] == name for policy in remaining), "rm left it behind"
     finally:
         # Best-effort: if an assertion above bailed before `rm`, take the profile out anyway.
-        cli(monkeypatch, live_session, ["policy", "rm", name, "-y"])
+        cli(monkeypatch, live_session, ["policy", "storage", "rm", name, "-y"])
 
 
 @mutating

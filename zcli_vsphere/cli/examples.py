@@ -117,16 +117,16 @@ EXAMPLES: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     "policy": (
         ("every storage policy on this vCenter, with its rules",
-         "zcli-vsphere policy list"),
+         "zcli-vsphere policy storage list"),
         ("one of them in full — its rules and everything that uses it",
-         "zcli-vsphere policy get zpod-ftt0"),
+         "zcli-vsphere policy storage get zpod-ftt0"),
         ("which VMs a policy is on — `--tree` breaks each down to the disks on it",
-         "zcli-vsphere policy vms zpod-ftt0 --tree"),
+         "zcli-vsphere policy storage vms zpod-ftt0 --tree"),
         ("a zPod's single-node vSAN wants no redundancy — an FTT=0 policy",
-         "zcli-vsphere policy create zpod-ftt0 --vsan-ftt 0 "
+         "zcli-vsphere policy storage create zpod-ftt0 --vsan-ftt 0 "
          "-d 'DANGER: no redundancy — one disk failure loses the data'"),
-        ("`policy rm` refuses while anything uses it — `--dry-run` says what would go",
-         "zcli-vsphere --dry-run policy rm zpod-ftt0"),
+        ("`storage rm` refuses while anything uses it — `--dry-run` says what would go",
+         "zcli-vsphere --dry-run policy storage rm zpod-ftt0"),
     ),
     "folder": (
         ("the VM folder tree, with what each holds",

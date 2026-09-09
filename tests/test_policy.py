@@ -105,7 +105,7 @@ def test_list_shows_rules_and_which_are_the_vcenters_own(monkeypatch, spbm):
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0)])
     spbm.store["vSAN Default"] = _content("vSAN Default", [("hostFailuresToTolerate", 1)],
                                           builtin=True)
-    result, out = _run(monkeypatch, ["policy", "list"])
+    result, out = _run(monkeypatch, ["policy", "storage", "list"])
     assert result.exit_code == 0, out
     assert "zpod-ftt0" in out and "FTT=0" in out
     assert "user" in out and "system" in out
@@ -114,7 +114,7 @@ def test_list_shows_rules_and_which_are_the_vcenters_own(monkeypatch, spbm):
 def test_list_json_is_the_rules_and_the_builtin_flag(monkeypatch, spbm):
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0),
                                                      ("stripeWidth", 2)])
-    result, out = _run(monkeypatch, ["--json", "policy", "list"])
+    result, out = _run(monkeypatch, ["--json", "policy", "storage", "list"])
     assert result.exit_code == 0, out
     payload = jsonlib.loads(out)
     assert payload[0]["name"] == "zpod-ftt0"
@@ -126,7 +126,7 @@ def test_get_lists_the_parent_vms_using_the_policy(monkeypatch, spbm):
     # A VM with a home and two disks on the policy is one VM to reassign, listed once.
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0)])
     spbm.used["zpod-ftt0"] = {"homes": 1, "disks": 2, "count": 3, "vms": ["zbox-policy-demo"]}
-    result, out = _run(monkeypatch, ["policy", "get", "zpod-ftt0"])
+    result, out = _run(monkeypatch, ["policy", "storage", "get", "zpod-ftt0"])
     assert result.exit_code == 0, out
     assert "in use by 1 VM" in out            # VMs, not "1 home and 2 disks"
     assert "• zbox-policy-demo" in out        # bulleted, not "(zbox-policy-demo)"
@@ -138,7 +138,7 @@ def test_vms_lists_the_parent_vms_flat(monkeypatch, spbm):
                       "by_vm": [{"name": "zbox-a", "moref": "vm-1", "home": False,
                                  "disks": [{"key": 2000, "file": "a.vmdk"},
                                            {"key": 2001, "file": "a_1.vmdk"}]}]}
-    result, out = _run(monkeypatch, ["policy", "vms", "p"])
+    result, out = _run(monkeypatch, ["policy", "storage", "vms", "p"])
     assert result.exit_code == 0, out
     # One VM, though two of its disks are on the policy — deduped to the parent.
     assert "1 VM on p" in out and "• zbox-a" in out
@@ -151,7 +151,7 @@ def test_vms_tree_shows_the_disk_its_datastore_and_the_home(monkeypatch, spbm):
                                  "home_datastore": "vsan01",
                                  "disks": [{"key": 2000, "file": "a.vmdk",
                                             "datastore": "vsan01"}]}]}
-    result, out = _run(monkeypatch, ["policy", "vms", "p", "--tree"])
+    result, out = _run(monkeypatch, ["policy", "storage", "vms", "p", "--tree"])
     assert result.exit_code == 0, out
     assert "zbox-a" in out and "a.vmdk" in out and "home" in out
     assert "vsan01" in out           # the datastore the disk sits on, for reference
@@ -164,7 +164,7 @@ def test_vms_json_is_the_by_vm_breakdown(monkeypatch, spbm):
                                  "home_datastore": "",
                                  "disks": [{"key": 2000, "file": "a.vmdk",
                                             "datastore": "nfs-01"}]}]}
-    result, out = _run(monkeypatch, ["--json", "policy", "vms", "p"])
+    result, out = _run(monkeypatch, ["--json", "policy", "storage", "vms", "p"])
     assert result.exit_code == 0, out
     payload = jsonlib.loads(out)
     assert payload["policy"] == "p" and payload["count"] == 1
@@ -174,7 +174,7 @@ def test_vms_json_is_the_by_vm_breakdown(monkeypatch, spbm):
 
 def test_vms_says_when_nothing_uses_the_policy(monkeypatch, spbm):
     spbm.store["p"] = _content("p", [("hostFailuresToTolerate", 0)])
-    result, out = _run(monkeypatch, ["policy", "vms", "p"])
+    result, out = _run(monkeypatch, ["policy", "storage", "vms", "p"])
     assert result.exit_code == 0 and "no VM uses p" in out
 
 
@@ -182,7 +182,7 @@ def test_the_in_use_vm_list_is_bulleted_and_capped(monkeypatch, spbm):
     spbm.store["big"] = _content("big", [("hostFailuresToTolerate", 0)])
     vms = [f"zbox-{n:02d}" for n in range(20)]
     spbm.used["big"] = {"homes": 20, "disks": 40, "count": 60, "vms": vms}
-    result, out = _run(monkeypatch, ["policy", "get", "big"])
+    result, out = _run(monkeypatch, ["policy", "storage", "get", "big"])
     assert result.exit_code == 0, out
     assert "in use by 20 VMs" in out
     assert "• zbox-00" in out and "• zbox-11" in out   # first twelve shown
@@ -192,7 +192,7 @@ def test_the_in_use_vm_list_is_bulleted_and_capped(monkeypatch, spbm):
 
 # ── create ───────────────────────────────────────────────────────────────────
 def test_create_coerces_each_rule_to_its_declared_type(monkeypatch, spbm):
-    result, out = _run(monkeypatch, ["policy", "create", "zpod-ftt0", "--vsan-ftt", "0",
+    result, out = _run(monkeypatch, ["policy", "storage", "create", "zpod-ftt0", "--vsan-ftt", "0",
                                      "--rule", "stripeWidth=2",
                                      "--rule", "checksumDisabled=true"])
     assert result.exit_code == 0, out
@@ -204,24 +204,24 @@ def test_create_coerces_each_rule_to_its_declared_type(monkeypatch, spbm):
 
 def test_create_refuses_a_name_that_exists(monkeypatch, spbm):
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0)])
-    result, out = _run(monkeypatch, ["policy", "create", "zpod-ftt0", "--vsan-ftt", "0"])
+    result, out = _run(monkeypatch, ["policy", "storage", "create", "zpod-ftt0", "--vsan-ftt", "0"])
     assert result.exit_code == 2 and "already exists" in out
     assert not spbm.created
 
 
 def test_create_refuses_an_unknown_capability(monkeypatch, spbm):
-    result, out = _run(monkeypatch, ["policy", "create", "p", "--rule", "notAThing=1"])
+    result, out = _run(monkeypatch, ["policy", "storage", "create", "p", "--rule", "notAThing=1"])
     assert result.exit_code == 2 and "not a vSAN capability" in out
     assert not spbm.created
 
 
 def test_create_needs_at_least_one_rule(monkeypatch, spbm):
-    result, out = _run(monkeypatch, ["policy", "create", "p"])
+    result, out = _run(monkeypatch, ["policy", "storage", "create", "p"])
     assert result.exit_code == 2 and "at least one rule" in out
 
 
 def test_create_dry_run_writes_nothing(monkeypatch, spbm):
-    result, out = _run(monkeypatch, ["--dry-run", "policy", "create", "zpod-ftt0",
+    result, out = _run(monkeypatch, ["--dry-run", "policy", "storage", "create", "zpod-ftt0",
                                      "--vsan-ftt", "0"])
     assert result.exit_code == 0 and "would create" in out
     assert not spbm.created
@@ -231,7 +231,7 @@ def test_create_dry_run_writes_nothing(monkeypatch, spbm):
 def test_update_refuses_a_system_policy(monkeypatch, spbm):
     spbm.store["vSAN Default"] = _content("vSAN Default", [("hostFailuresToTolerate", 1)],
                                           builtin=True)
-    result, out = _run(monkeypatch, ["policy", "update", "vSAN Default", "--vsan-ftt", "0"])
+    result, out = _run(monkeypatch, ["policy", "storage", "update", "vSAN Default", "--vsan-ftt", "0"])
     assert result.exit_code == 2 and "system policy" in out
     assert not spbm.updated
 
@@ -240,7 +240,7 @@ def test_update_warns_and_confirms_when_the_policy_is_in_use(monkeypatch, spbm):
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0)])
     spbm.used["zpod-ftt0"] = {"homes": 2, "disks": 3, "count": 5, "vms": ["a", "b"]}
     # The name typed back — here through --confirm, the non-interactive form of the prompt.
-    result, out = _run(monkeypatch, ["policy", "update", "zpod-ftt0", "--vsan-ftt", "1",
+    result, out = _run(monkeypatch, ["policy", "storage", "update", "zpod-ftt0", "--vsan-ftt", "1",
                                      "--confirm", "zpod-ftt0"])
     assert result.exit_code == 0, out
     assert "reapplies" in out and spbm.updated == [("zpod-ftt0", [("hostFailuresToTolerate", 1)])]
@@ -249,7 +249,7 @@ def test_update_warns_and_confirms_when_the_policy_is_in_use(monkeypatch, spbm):
 def test_rm_refuses_while_the_policy_is_in_use(monkeypatch, spbm):
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0)])
     spbm.used["zpod-ftt0"] = {"homes": 1, "disks": 0, "count": 1, "vms": ["zbox-policy-demo"]}
-    result, out = _run(monkeypatch, ["-y", "policy", "rm", "zpod-ftt0"])
+    result, out = _run(monkeypatch, ["-y", "policy", "storage", "rm", "zpod-ftt0"])
     assert result.exit_code == 2 and "in use" in out
     assert not spbm.deleted
 
@@ -257,20 +257,20 @@ def test_rm_refuses_while_the_policy_is_in_use(monkeypatch, spbm):
 def test_rm_refuses_a_system_policy(monkeypatch, spbm):
     spbm.store["vSAN Default"] = _content("vSAN Default", [("hostFailuresToTolerate", 1)],
                                           builtin=True)
-    result, out = _run(monkeypatch, ["-y", "policy", "rm", "vSAN Default"])
+    result, out = _run(monkeypatch, ["-y", "policy", "storage", "rm", "vSAN Default"])
     assert result.exit_code == 2 and "system policy" in out
     assert not spbm.deleted
 
 
 def test_rm_deletes_an_unused_policy(monkeypatch, spbm):
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0)])
-    result, out = _run(monkeypatch, ["-y", "policy", "rm", "zpod-ftt0"])
+    result, out = _run(monkeypatch, ["-y", "policy", "storage", "rm", "zpod-ftt0"])
     assert result.exit_code == 0, out
     assert spbm.deleted == ["zpod-ftt0"]
 
 
 def test_rm_dry_run_deletes_nothing(monkeypatch, spbm):
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0)])
-    result, out = _run(monkeypatch, ["--dry-run", "policy", "rm", "zpod-ftt0"])
+    result, out = _run(monkeypatch, ["--dry-run", "policy", "storage", "rm", "zpod-ftt0"])
     assert result.exit_code == 0 and "would delete" in out
     assert not spbm.deleted

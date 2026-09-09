@@ -54,7 +54,7 @@ DATASTORE = "mgmt-domain-cl01-ds-vsan01"
 DVPG = "mgmt-domain-cl01-vds01-pg-vm-mgmt"
 
 # The vSAN storage policy the lab makes for itself: an FTT=0 policy, the redundancy a
-# single-node zPod's vSAN wants, created idempotently with `policy create` since 0.3.17.
+# single-node zPod's vSAN wants, created idempotently with `policy storage create` since 0.3.17.
 # zbox-policy-demo's second disk sits on it — the disk-to-policy assignment is still done in
 # the client, but the policy itself is no longer a manual prerequisite.
 FTT0_POLICY = "zpod-ftt0"
@@ -230,14 +230,14 @@ def ensure_vapp_members(run: Runner, members: list[str]) -> None:
 
 
 def ensure_policy(run: Runner) -> None:
-    """Create the lab's FTT=0 vSAN policy with `policy create`, once it does not exist."""
+    """Create the lab's FTT=0 vSAN policy with `policy storage create`, once it does not exist."""
     print(f"policy {FTT0_POLICY}")
-    listing = run.run("policy", "list", capture=True, check=False)
+    listing = run.run("policy", "storage", "list", capture=True, check=False)
     if FTT0_POLICY in listing:
         print("  ✓ already there")
         return
     print(f"  creating {FTT0_POLICY} (vSAN FTT=0)")
-    run.run("policy", "create", FTT0_POLICY, "--vsan-ftt", "0",
+    run.run("policy", "storage", "create", FTT0_POLICY, "--vsan-ftt", "0",
             "-d", "DANGER: no redundancy — a single disk or host failure loses the data")
 
 

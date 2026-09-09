@@ -62,11 +62,11 @@ NOT_RUN: dict[str, str] = {
     # SPBM is a side endpoint (/pbm/sdk) the recorded estate has no answer for, so every
     # `policy` verb — the reads and the CRUD alike, `rm` included because its dry run still
     # resolves the policy through SPBM — is covered live in tests/test_live_cli.py.
-    "policy list": "reads SPBM, which the fixture has no endpoint for — covered live",
-    "policy get": "reads SPBM, which the fixture has no endpoint for — covered live",
-    "policy vms": "reads SPBM, which the fixture has no endpoint for — covered live",
-    "policy create": "writes to SPBM, which the fixture has no endpoint for — covered live",
-    "policy rm": "resolves through SPBM, which the fixture has no endpoint for — covered live",
+    "policy storage list": "reads SPBM, which the fixture has no endpoint for — covered live",
+    "policy storage get": "reads SPBM, which the fixture has no endpoint for — covered live",
+    "policy storage vms": "reads SPBM, which the fixture has no endpoint for — covered live",
+    "policy storage create": "writes to SPBM, which the fixture has no endpoint for — covered live",
+    "policy storage rm": "resolves through SPBM, which the fixture has no endpoint for — covered live",
 }
 
 # By line, for the ones whose *arguments* are what the fixture cannot serve.
