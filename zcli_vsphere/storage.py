@@ -305,8 +305,22 @@ class VmStorage:
 
     @property
     def ceiling(self) -> int:
-        """The most this VM can occupy: what it has, plus what it could still take."""
-        return max(self.committed + self.uncommitted, self.configured)
+        """The most this VM can occupy: what it has, plus what it could still take.
+
+        A thin disk's replica space is not reserved until it is written, so vCenter's
+        ``uncommitted`` counts a single copy — and the per-disk replicated sum (a thin FTT=1
+        disk at ×2, or a mirrored disk beside an FTT=0 one) can exceed that. Left alone it
+        made the maximum smaller than its own disks term: "24 GB disks = 16.5 GB". Where the
+        replicated disks are the larger figure, the ceiling is them plus the non-disk
+        overhead (``base − configured``: swap, namespace, logs), so the total is never less
+        than the disks that make it up. Where vCenter already counts the replicas — thick
+        disks, whose ``committed`` includes them — ``base`` wins and this changes nothing.
+        """
+        base = max(self.committed + self.uncommitted, self.configured)
+        replicated = self.per_disk_replicated
+        if replicated > base:
+            return replicated + max(0, base - self.configured)
+        return base
 
     @property
     def measured_factor(self) -> float:

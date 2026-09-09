@@ -75,6 +75,15 @@ if it is stale.
   showed because the datastore column asked for the manager once per command; the new
   `policy` verbs ask repeatedly. The sentinel is compared by identity now.
 
+- **A VM's storage `maximum` no longer comes out smaller than the disks that make it up.**
+  A thin disk's replica space is not reserved until it is written, so vCenter's ceiling
+  counts a single copy — but the per-disk sum counts a thin FTT=1 disk at ×2. With a
+  mirrored disk beside an un-mirrored one, the disks term (24&nbsp;GB) exceeded the ceiling
+  (16.5&nbsp;GB), the remainder went negative, the swap and other-objects terms fell off it,
+  and the line read `24 GB disks = 16.5 GB` — a total below its own first term. Where the
+  replicated disks are the larger figure the ceiling is lifted to them plus the non-disk
+  overhead, so nothing is dropped and the terms add up. Surfaced by the mixed-policy demo.
+
 ## [0.3.16] — 2026-09-04
 
 ### Added

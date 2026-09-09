@@ -356,6 +356,26 @@ def test_a_snapshot_is_a_part_of_the_maximum_like_swap_is():
     assert round(info.written / GB) == 28, "55 GB of base disk, halved by the mirror"
 
 
+def test_a_thin_mirrored_disk_does_not_make_the_maximum_smaller_than_its_disks():
+    """The bug the mixed-policy demo surfaced: a thin FTT=1 disk's replica is not reserved
+    until it is written, so vCenter's ceiling counts one copy — 16.5 GB for two 8 GB disks —
+    while the per-disk sum counts the mirror at 24 GB. The maximum read "24 GB disks =
+    16.5 GB", a total smaller than its own first term, and the trailing terms fell off a
+    negative remainder. The ceiling is lifted to the replicated disks plus the non-disk
+    overhead now, so nothing is dropped and the terms add up.
+    """
+    mirror = Policy("vSAN Default Storage Policy", VSAN_DEFAULT)   # FTT=1, ×2
+    single = Policy("nfs-standard", {})                            # a tag policy, ×1
+    info = storage_for(configured=16 * GB, committed=GB // 2, uncommitted=16 * GB,
+                       disk_specs=[(8 * GB, mirror), (8 * GB, single)])
+
+    assert info.per_disk_replicated == 24 * GB               # 8×2 + 8×1
+    assert info.ceiling >= 24 * GB                           # never below the disks term
+    parts = {part: amount for _what, amount, part in info.ceiling_terms()}
+    assert parts["disks"] == 24 * GB and "other" in parts    # the mixed sum, plus overhead
+    assert sum(parts.values()) == info.ceiling               # and the terms add up
+
+
 def test_a_partition_is_hosts_disagreeing_about_who_is_in_the_cluster():
     """The condition that halves your availability while every VM keeps running. Every
     node should see every other; one that sees fewer is on the wrong side of it."""
