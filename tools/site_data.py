@@ -77,10 +77,10 @@ RELEASES: tuple[Release, ...] = (
     Release(
         version="0.3.17",
         date="2026-09-08",
-        headline="Storage policies stopped being read-only: a `policy` group that makes and "
-                 "manages vSAN policies — the FTT=0 policy a single-node zPod wants, in one "
-                 "line — guarded so a system policy is never written and a policy in use is "
-                 "never deleted.",
+        headline="Storage policies stopped being read-only: a `policy storage` group that "
+                 "makes and manages them — vSAN rules (the FTT=0 policy a single-node zPod "
+                 "wants) and tag rules that match any datastore, NFS as readily as vSAN — "
+                 "guarded so a system policy is never written and one in use is never deleted.",
         highlights=(
             Case(
                 slug="rel-0317-ftt0",
@@ -3705,27 +3705,27 @@ $ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset li
         title="A disk that is not as protected as its neighbours",
         blurb="The SPBM storage policy behind every file on a vSAN datastore, joined onto the "
               "listing",
-        intro="""<p>Two disks in one VM's folder look identical in any file browser — same
-        size, same kind, same folder. On vSAN they need not be: one can be mirrored and one
-        left with no redundancy at all, and the difference is the <em>storage policy</em>,
-        which lives in SPBM and not in the file. A datastore browser cannot see it, the
-        vSphere client shows it one disk at a time behind a few clicks, and the moment you
-        want it is the moment something is wrong — a VM at risk, a datastore filling up,
-        an audit of what is actually protected.</p>
+        intro="""<p>Two disks of one VM look identical in any file browser — same size,
+        same kind. What differs is the <em>storage policy</em> behind each, which lives in
+        SPBM and not in the file: one disk can be an FTT=0 object on vSAN and the other a
+        tag-matched disk on NFS, and a datastore browser sees neither. The vSphere client
+        shows it one disk at a time behind a few clicks, and the moment you want it is the
+        moment something is wrong — a VM at risk, a datastore filling up, an audit of what is
+        actually protected.</p>
         <p><code>datastore files list</code> joins it on as the last column. One read of the
-        datastore, one call to SPBM, and every disk carries the policy behind it — so a disk
-        on <code>FTT=0</code> in a folder of mirrored ones is a value you can see rather than
-        a thing you go looking for.</p>""",
+        datastore, one call to SPBM, and every disk carries the policy behind it — wherever
+        that disk lives.</p>""",
         cases=(
             Case(
                 slug="per-disk",
-                title="The policy behind each disk, in one listing",
-                prose="""Here the two disks of one VM sit on two policies: the data disk on
-                the vSAN default, and a second disk on <code>Lab-wedontcare-FTT=0</code> —
-                no data redundancy, which is fine for scratch and a problem for anything
-                else. The column is only there when there is a policy to show, so a VMFS or
-                NFS listing is unchanged, and a vCenter without SPBM (or an account without
-                the privilege) simply does not grow the column.""",
+                title="The policy behind each file, in one listing",
+                prose="""Here is <code>zbox-policy-demo</code>'s folder on the vSAN
+                datastore: its home objects, which carry no requirement policy and read a
+                dash, and its data disk on <code>zpod-ftt0</code> — FTT=0, no redundancy. Its
+                other disk is not in this folder at all; it lives on NFS-01 under a tag
+                policy, which the VM page below shows beside this one. The column appears only
+                when there is a policy to show, so a plain listing is unchanged, and a vCenter
+                without SPBM (or an account without the privilege) simply does not grow it.""",
                 cli="ds-files-policies",
                 command="zcli-vsphere datastore files list mgmt-domain-cl01-ds-vsan01:zbox-policy-demo",
                 note="The policy is joined by VM and disk through SPBM, the service that "
@@ -3734,15 +3734,15 @@ $ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset li
             ),
             Case(
                 slug="on-the-page",
-                title="And the maximum that follows from it",
-                prose="""The same VM from its detail page: each disk names its policy in a
-                column of its own, and the <code>maximum</code> is summed from them rather
-                than from one whole-VM factor. The <code>FTT=0</code> disk keeps one copy, so
-                it is counted once — <code>8&nbsp;GB × 2 + 8&nbsp;GB × 1 = 24&nbsp;GB</code>,
-                read as <code>mixed policies</code> — where charging both at the home policy's
-                mirror would have projected 32&nbsp;GB. The measured figures were always
-                right; it was the projection that used to over-count the disk with no
-                redundancy.""",
+                title="Two disks, two policies, two datastores",
+                prose="""The same VM from its detail page, and here the two halves meet:
+                <code>disk1</code> on the vSAN datastore under <code>zpod-ftt0</code>, and
+                <code>disk2</code> on <code>NFS-01</code> under <code>nfs-standard</code> — a
+                vSAN capability rule and a tag rule, two datastore types, one VM. Each disk
+                names both its policy and the datastore it sits on, and the
+                <code>maximum</code> is summed per disk from what each policy actually costs
+                rather than from one whole-VM factor — so a disk moved to a different policy
+                or a different datastore is a line that changed, not a number you re-derive.""",
                 cli="vm-storage-policies",
                 command="zcli-vsphere vm info zbox-policy-demo -s storage",
                 note="Both surfaces read the policies from one SPBM call, cached per VM for "
@@ -3752,17 +3752,16 @@ $ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset li
                 slug="which-vms",
                 title="Or the reverse — which VMs are on a policy",
                 prose="""The column answers <em>what policy is this disk on</em>; the other
-                direction — <em>what is on this policy</em> — is <code>policy storage vms</code>. It
+                direction — <em>what is on this policy</em> — is
+                <code>policy storage vms</code>. Here the tag-based <code>nfs-standard</code>
+                carries one disk of one VM, and <code>--tree</code> names both the disk and
+                the datastore it sits on: <code>zbox-policy-demo_1.vmdk</code> on
+                <code>NFS-01</code>, which is exactly what the tag put it there. It
                 deduplicates to the parent VM, so a VM with several disks on the policy is one
-                line, not several; <code>--tree</code> expands each VM to the home and the
-                individual disks that actually sit on it, named by their file and the
-                <strong>datastore they are on now</strong>, so the tree is a full reference
-                rather than only a name. Here the no-redundancy policy carries one disk of
-                one VM — <code>zbox-policy-demo_1.vmdk</code> on the vSAN datastore, the
-                scratch disk, exactly the object whose exposure the column was written to
-                surface.""",
+                line; the tree expands each to the home and the individual disks on it, named
+                by file and datastore, a full reference rather than only a name.""",
                 cli="policy-vms-tree",
-                command="zcli-vsphere policy storage vms Lab-wedontcare-FTT=0 --tree",
+                command="zcli-vsphere policy storage vms nfs-standard --tree",
                 note="`policy storage get` names the same VMs under its rules; `policy storage vms --json` "
                      "gives the per-VM, per-disk breakdown for a check that runs on a schedule.",
             ),
@@ -3785,12 +3784,11 @@ $ zcli-vsphere host esxcli esxi11.zcli-qa.zpod.io -- network firewall ruleset li
         <pre class="term">$ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01:zbox-policy-demo \\
     | jq -r '.[] | select(.storage_policy) | "\\(.storage_policy)  \\(.name)"'
 
-  vSAN Default Storage Policy  zbox-policy-demo.vmdk
-  Lab-wedontcare-FTT=0         zbox-policy-demo_1.vmdk
+  zpod-ftt0  zbox-policy-demo.vmdk
 
-<span class="m"># or, across a whole datastore, everything on the risky one:</span>
+<span class="m"># or, across a whole datastore, everything on the no-redundancy one:</span>
 $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
-    | jq -r '.[] | select(.storage_policy == "Lab-wedontcare-FTT=0") | .path'</pre>
+    | jq -r '.[] | select(.storage_policy == "zpod-ftt0") | .path'</pre>
         <p class="aside">Best-effort by design: the join is a side call to SPBM, and a fault,
         a missing endpoint or a privilege the account lacks leaves the column off rather than
         failing a listing that was answered fine. <code>storage_policy</code> is
@@ -3824,8 +3822,9 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
                 prose="""<code>zpod-ftt0</code> is the policy the lab makes for itself:
                 <code>hostFailuresToTolerate = 0</code>, no redundancy, which is exactly
                 right for one host and exactly wrong for anything with data to lose.
-                <code>policy storage get</code> names its rules and — the field that decides whether
-                it is safe to touch — everything that references it. Here, nothing.""",
+                <code>policy storage get</code> names its rules and — the field that decides
+                whether it is safe to touch — everything that references it: here
+                <code>zbox-policy-demo</code>, whose vSAN disk sits on it.""",
                 cli="policy-ftt0",
                 command="zcli-vsphere policy storage get zpod-ftt0",
                 note="`--vsan-ftt N` is the headline; `--rule KEY=VALUE` reaches any other "
@@ -3862,8 +3861,9 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
         references the policy first, and refuses while anything does — naming the VMs, so the
         next step is obvious rather than a surprise:</p>
         <pre class="term">$ zcli-vsphere policy storage rm zpod-ftt0
-  <span class="r">✗ usage</span>  'zpod-ftt0' is in use by 1 disk (zbox-policy-demo) — reassign it first; a
-          policy is never deleted while something depends on it</pre>
+  <span class="r">✗ usage</span>  'zpod-ftt0' is in use by 1 VM — reassign them onto another policy first;
+          a policy is never deleted while something depends on it
+          • zbox-policy-demo</pre>
         <p><strong>A system policy is vCenter's own.</strong> The built-in vSAN and
         management policies are read but never written, so a verb that would change one is
         refused before it is attempted — not after a task fails halfway:</p>

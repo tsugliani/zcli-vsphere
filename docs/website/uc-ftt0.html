@@ -30,8 +30,9 @@
       <div class="prose"><code>zpod-ftt0</code> is the policy the lab makes for itself:
                 <code>hostFailuresToTolerate = 0</code>, no redundancy, which is exactly
                 right for one host and exactly wrong for anything with data to lose.
-                <code>policy storage get</code> names its rules and — the field that decides whether
-                it is safe to touch — everything that references it. Here, nothing.</div>
+                <code>policy storage get</code> names its rules and — the field that decides
+                whether it is safe to touch — everything that references it: here
+                <code>zbox-policy-demo</code>, whose vSAN disk sits on it.</div>
       
       <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa policy storage get zpod-ftt0</span>
@@ -42,8 +43,9 @@
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">CAPABILITY                    VALUE</span>                                 
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">FTT                         </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">0    </span>                                 
                                                                       
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">in use by nothing</span>                                                   
-                                                                      
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">in use by 1 VM</span>                                                      
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">• zbox-policy-demo</span>                                                
+
 </pre></div></div>
       <p class="note">`--vsan-ftt N` is the headline; `--rule KEY=VALUE` reaches any other vSAN capability, each validated and typed against what vCenter declares.</p>
     </article>
@@ -74,6 +76,7 @@
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Management Storage policy - Thin        </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · FTT method=RAID-1 (Mirroring) - Performance · object reservation %=0                                                                                                      </span>
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01 - Optimal Datastore    </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">autoManagedRAID=yes                                                                                                                                                               </span>
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">Default Policy - AutoRAID               </span>                                                                                                                                                                                             
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">nfs-standard                            </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">tag tier: standard                                                                                                                                                                </span>
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">VM Encryption Policy                    </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">ad5a249d-cbc2-43af-9366-694d7664fa52=ad5a249d-cbc2-43af-9366-694d7664fa52                                                                                                         </span>
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN Default Storage Policy             </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=1 · stripes=1 · force provisioning=no · object reservation %=0 · cache reservation %=0                                                                                        </span>
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vSAN ESA Auto RAID Policy               </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">autoManagedRAID=yes                                                                                                                                                               </span>
@@ -87,7 +90,7 @@
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">VVol No Requirements Policy             </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">system </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—                                                                                                                                                                                 </span>
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zpod-ftt0                               </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">user   </span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">FTT=0                                                                                                                                                                             </span>
                                                                                                                                                                                                                                        
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">21 policies · 4 user-defined · system policies are vCenter&#x27;s own and are not editable here</span>                                                                                                                                           
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">22 policies · 5 user-defined · system policies are vCenter&#x27;s own and are not editable here</span>                                                                                                                                           
                                                                                                                                                                                                                                        
 </pre></div></div>
       
@@ -110,8 +113,9 @@
         references the policy first, and refuses while anything does — naming the VMs, so the
         next step is obvious rather than a surprise:</p>
         <pre class="term">$ zcli-vsphere policy storage rm zpod-ftt0
-  <span class="r">✗ usage</span>  'zpod-ftt0' is in use by 1 disk (zbox-policy-demo) — reassign it first; a
-          policy is never deleted while something depends on it</pre>
+  <span class="r">✗ usage</span>  'zpod-ftt0' is in use by 1 VM — reassign them onto another policy first;
+          a policy is never deleted while something depends on it
+          • zbox-policy-demo</pre>
         <p><strong>A system policy is vCenter's own.</strong> The built-in vSAN and
         management policies are read but never written, so a verb that would change one is
         refused before it is attempted — not after a task fails halfway:</p>

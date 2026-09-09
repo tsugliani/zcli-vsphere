@@ -166,8 +166,9 @@ SHOTS: list[tuple] = [
     ("policy-list", ["policy", "storage", "list"]),
     ("policy-ftt0", ["policy", "storage", "get", "zpod-ftt0"]),
     # The reverse of the policy column: which VMs are on a policy, each broken down to the
-    # disks that sit on it — zbox-policy-demo's second disk, on the no-redundancy one.
-    ("policy-vms-tree", ["policy", "storage", "vms", "Lab-wedontcare-FTT=0", "--tree"]),
+    # disks that sit on it and the datastore they are on — zbox-policy-demo's second disk, on
+    # the tag-based policy, which is what puts it on NFS-01 rather than the vSAN datastore.
+    ("policy-vms-tree", ["policy", "storage", "vms", "nfs-standard", "--tree"]),
     # The cluster with its hosts under it, and which one HA elected — the question this
     # listing was grown for, and one nothing else in the tool answers in a line.
     ("cluster-tree", ["cluster", "list", "--tree"]),
