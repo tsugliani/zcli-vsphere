@@ -52,7 +52,10 @@ if it is stale.
   `policy storage create NAME --vsan-ftt 0` makes a vSAN policy — the FTT=0 policy a
   single-node zPod's storage wants — with `--rule KEY=VALUE` reaching any other vSAN
   capability, each validated and typed against what vCenter declares rather than a
-  hard-coded list. Two guards are the point of it: a **system-created** policy (vCenter's
+  hard-coded list. **`--tag CATEGORY:TAG`** makes a tag rule instead — which matches *any*
+  datastore type (NFS, VMFS, vSAN), not only vSAN — creating the category and tag
+  datastore-associable if they do not exist; a policy may carry vSAN rules and a tag rule
+  together. Two guards are the point of it: a **system-created** policy (vCenter's
   own) is read but never written, so `update`/`rm` refuse it by name; and a policy **in
   use** is never deleted — `rm` refuses while any VM home or disk references it and names
   them, and `update`, which makes vCenter reapply the policy to everything on it, says how

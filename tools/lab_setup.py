@@ -59,6 +59,13 @@ DVPG = "mgmt-domain-cl01-vds01-pg-vm-mgmt"
 # the client, but the policy itself is no longer a manual prerequisite.
 FTT0_POLICY = "zpod-ftt0"
 
+# The tag-based policy, the counterpart that matches a non-vSAN datastore (NFS-01). Creating
+# it also creates the `tier` category and `standard` tag, datastore-associable. Tagging
+# NFS-01 with it, and putting a zbox-policy-demo disk on it, are still client actions — the
+# tool has no `datastore tag` or disk-policy-assign command yet.
+TAG_POLICY = "nfs-standard"
+TAG_RULE = "tier:standard"
+
 # A real, public installer image for the ISO tests, small enough to fetch on every rebuild
 # and cache between them: Debian 13 "trixie", the netboot mini.iso (~64 MB). Uploaded to the
 # files datastore with `datastore files upload` and attached to zbox-iso-demo — the whole
@@ -230,15 +237,25 @@ def ensure_vapp_members(run: Runner, members: list[str]) -> None:
 
 
 def ensure_policy(run: Runner) -> None:
-    """Create the lab's FTT=0 vSAN policy with `policy storage create`, once it does not exist."""
-    print(f"policy {FTT0_POLICY}")
+    """Create the lab's two storage policies with `policy storage create`, once each is
+    missing: the FTT=0 vSAN one, and a tag-based one that matches any datastore (NFS-01)."""
     listing = run.run("policy", "storage", "list", capture=True, check=False)
+
+    print(f"policy {FTT0_POLICY}")
     if FTT0_POLICY in listing:
         print("  ✓ already there")
-        return
-    print(f"  creating {FTT0_POLICY} (vSAN FTT=0)")
-    run.run("policy", "storage", "create", FTT0_POLICY, "--vsan-ftt", "0",
-            "-d", "DANGER: no redundancy — a single disk or host failure loses the data")
+    else:
+        print(f"  creating {FTT0_POLICY} (vSAN FTT=0)")
+        run.run("policy", "storage", "create", FTT0_POLICY, "--vsan-ftt", "0",
+                "-d", "DANGER: no redundancy — a single disk or host failure loses the data")
+
+    print(f"policy {TAG_POLICY}")
+    if TAG_POLICY in listing:
+        print("  ✓ already there")
+    else:
+        print(f"  creating {TAG_POLICY} (tag {TAG_RULE})")
+        run.run("policy", "storage", "create", TAG_POLICY, "--tag", TAG_RULE,
+                "-d", "generic policy for a tagged datastore — NFS/VMFS or vSAN")
 
 
 def ensure_iso(run: Runner) -> str:
@@ -385,8 +402,10 @@ def main() -> None:
 
     print()
     print("standing objects ensured. Left to do by hand, because the CLI has no command:")
-    print(f"  · zbox-policy-demo's two disks onto different policies — {FTT0_POLICY!r} is "
-          "created for you, but assigning a policy to a disk is a client action")
+    print(f"  · the mixed-policy demo — tag NFS-01 with {TAG_RULE!r}, put one zbox-policy-demo "
+          f"disk on {FTT0_POLICY!r} (vSAN) and one on {TAG_POLICY!r} (NFS-01). Both policies "
+          "are created for you; tagging a datastore and assigning a disk's policy are client "
+          "actions the tool has no command for yet")
     print("  · mount the file datastores (NFS-02/05) on the hosts — see tests/lab.toml")
 
 

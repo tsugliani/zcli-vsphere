@@ -427,6 +427,34 @@ def test_a_storage_policy_is_created_inspected_updated_and_removed(monkeypatch, 
 
 
 @mutating
+def test_a_tag_based_storage_policy_is_created_and_removed(monkeypatch, live_session):
+    """A tag rule matches any datastore type, so `--tag` is the NFS/VMFS counterpart to the
+    vSAN rules — it builds the rule and creates the category it names (datastore-associable)
+    when missing. Proven against a real SPBM: create, read the tag rule back, remove; the
+    category and tag this run made are cleaned up after.
+    """
+    from zcli_vsphere import rest
+
+    category, policy = named("tier"), named("tagpol")
+    try:
+        result, out = cli(monkeypatch, live_session,
+                          ["policy", "storage", "create", policy, "--tag", f"{category}:gold"])
+        assert result.exit_code == 0, out[-400:]
+        got = payload(monkeypatch, live_session, ["policy", "storage", "get", policy])
+        assert any(rule.get("tag") == category and "gold" in rule.get("tags", [])
+                   for rule in got["rules"]), "the tag rule did not read back"
+
+        result, out = cli(monkeypatch, live_session, ["policy", "storage", "rm", policy, "-y"])
+        assert result.exit_code == 0, out[-400:]
+    finally:
+        cli(monkeypatch, live_session, ["policy", "storage", "rm", policy, "-y"])
+        rc = rest.client_for(live_session)
+        found = next((c for c in rc.categories().values() if c.name == category), None)
+        if found:
+            rc.delete_category(found.id)
+
+
+@mutating
 def test_a_vapp_removed_takes_the_vms_in_it(monkeypatch, live_session, live_config):
     """Reported: `vapp rm` printed DESTRUCTIVE, listed its members as `relocate`, and left
     them running — because `destroyWithParent` is false for a VM moved into a vApp, which

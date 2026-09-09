@@ -49,7 +49,7 @@ def spbm(monkeypatch):
     Returns a namespace the test drives (`store`, `used`) and inspects (`created`,
     `updated`, `deleted`), so a command's effect is asserted on the calls it made.
     """
-    state = N(store={}, used={}, created=[], updated=[], deleted=[])
+    state = N(store={}, used={}, created=[], updated=[], deleted=[], tags=[])
 
     def catalog(_session):
         return [policies._describe(c) for c in state.store.values()]
@@ -65,25 +65,32 @@ def spbm(monkeypatch):
         return state.used.get(content.name,
                               {"homes": 0, "disks": 0, "count": 0, "vms": [], "by_vm": []})
 
-    def create_vsan(_session, name, description, rules):
-        state.created.append((name, description, rules))
-        state.store[name] = _content(name, rules, description=description)
+    def create_policy(_session, name, description, vsan_rules, tag_rules):
+        state.created.append((name, description, vsan_rules, tag_rules))
+        state.store[name] = _content(name, vsan_rules, description=description)
         return f"id-{name}"
 
-    def update_vsan(_session, content, rules):
-        state.updated.append((content.name, rules))
+    def update_policy(_session, content, vsan_rules, tag_rules):
+        state.updated.append((content.name, vsan_rules, tag_rules))
 
     def delete(_session, content):
         state.deleted.append(content.name)
         state.store.pop(content.name, None)
 
+    def ensure_tag(_session, category, tag):
+        state.tags.append((category, tag))
+        return category
+
     monkeypatch.setattr(policies, "catalog", catalog)
     monkeypatch.setattr(policies, "find", find)
     monkeypatch.setattr(policies, "entities_using", entities_using)
-    monkeypatch.setattr(policies, "create_vsan", create_vsan)
-    monkeypatch.setattr(policies, "update_vsan", update_vsan)
+    monkeypatch.setattr(policies, "create_policy", create_policy)
+    monkeypatch.setattr(policies, "update_policy", update_policy)
     monkeypatch.setattr(policies, "delete", delete)
     monkeypatch.setattr(policies, "vsan_capabilities", lambda _s: CAPS)
+    monkeypatch.setattr(policies, "ensure_tag", ensure_tag)
+    # A category is "usable" (datastore-associable) once it has been ensured here.
+    monkeypatch.setattr(policies, "tag_categories", lambda _s: {c for c, _t in state.tags})
     return state
 
 
@@ -196,7 +203,7 @@ def test_create_coerces_each_rule_to_its_declared_type(monkeypatch, spbm):
                                      "--rule", "stripeWidth=2",
                                      "--rule", "checksumDisabled=true"])
     assert result.exit_code == 0, out
-    (_name, _desc, rules), = spbm.created
+    (_name, _desc, rules, _tags), = spbm.created
     assert ("hostFailuresToTolerate", 0) in rules       # int, not "0"
     assert ("stripeWidth", 2) in rules                  # int
     assert ("checksumDisabled", True) in rules          # bool, not "true"
@@ -227,6 +234,31 @@ def test_create_dry_run_writes_nothing(monkeypatch, spbm):
     assert not spbm.created
 
 
+def test_create_a_tag_based_policy_ensures_the_tag_and_builds_the_rule(monkeypatch, spbm):
+    result, out = _run(monkeypatch, ["policy", "storage", "create", "nfs-standard",
+                                     "--tag", "tier:gold"])
+    assert result.exit_code == 0, out
+    assert ("tier", "gold") in spbm.tags               # the category/tag was ensured
+    (_name, _desc, vsan_rules, tag_rules), = spbm.created
+    assert vsan_rules == [] and tag_rules == [("tier", ["gold"])]
+    assert "tag tier: gold" in out
+
+
+def test_create_can_combine_vsan_and_tag_rules(monkeypatch, spbm):
+    result, out = _run(monkeypatch, ["policy", "storage", "create", "both",
+                                     "--vsan-ftt", "1", "--tag", "tier:gold"])
+    assert result.exit_code == 0, out
+    (_n, _d, vsan_rules, tag_rules), = spbm.created
+    assert vsan_rules == [("hostFailuresToTolerate", 1)]
+    assert tag_rules == [("tier", ["gold"])]
+
+
+def test_create_rejects_a_tag_without_a_category(monkeypatch, spbm):
+    result, out = _run(monkeypatch, ["policy", "storage", "create", "p", "--tag", "gold"])
+    assert result.exit_code == 2 and "CATEGORY:TAG" in out
+    assert not spbm.created
+
+
 # ── update / rm guards ───────────────────────────────────────────────────────
 def test_update_refuses_a_system_policy(monkeypatch, spbm):
     spbm.store["vSAN Default"] = _content("vSAN Default", [("hostFailuresToTolerate", 1)],
@@ -243,7 +275,7 @@ def test_update_warns_and_confirms_when_the_policy_is_in_use(monkeypatch, spbm):
     result, out = _run(monkeypatch, ["policy", "storage", "update", "zpod-ftt0", "--vsan-ftt", "1",
                                      "--confirm", "zpod-ftt0"])
     assert result.exit_code == 0, out
-    assert "reapplies" in out and spbm.updated == [("zpod-ftt0", [("hostFailuresToTolerate", 1)])]
+    assert "reapplies" in out and spbm.updated == [("zpod-ftt0", [("hostFailuresToTolerate", 1)], [])]
 
 
 def test_rm_refuses_while_the_policy_is_in_use(monkeypatch, spbm):

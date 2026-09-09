@@ -173,6 +173,9 @@ from .errors import UsageError  # noqa: E402
 _VSAN = "VSAN"                      # the capability namespace vSAN rules live under
 _VSAN_SUBPROFILE = "VSAN sub-profile"   # the label vCenter gives its own — matched so a
 #                                         created policy reads the same in the client
+_TAG_NS = "http://www.vmware.com/storage/tag"   # the namespace tag-based rules live under
+_TAG_SUBPROFILE = "Tag based placement"         # vCenter's own label for a tag subprofile
+_TAG_PROP_PREFIX = "com.vmware.storage.tag."     # a tag rule's property id starts with this
 
 
 def manager(session):
@@ -193,13 +196,24 @@ def _requirement_ids(pm):
 
 
 def _rules_of(content) -> list[dict]:
-    """Every capability set on a profile, flattened to `{subprofile, id, value}` rows."""
+    """Every capability set on a profile, flattened to `{subprofile, id, value, tag}` rows.
+
+    A tag rule's value is a `DiscreteSet` of tag names and its id names the category; those
+    are normalised here — `value` becomes the list of tag names and `tag` the category — so a
+    caller renders "tag category: a, b" without knowing the PBM shape. A plain capability
+    keeps its scalar value and `tag` is None.
+    """
     out: list[dict] = []
     for sub in getattr(getattr(content, "constraints", None), "subProfiles", None) or []:
         for cap in sub.capability or []:
             for con in cap.constraint or []:
                 for prop in con.propertyInstance or []:
-                    out.append({"subprofile": sub.name, "id": prop.id, "value": prop.value})
+                    value, tag = prop.value, None
+                    if prop.id.startswith(_TAG_PROP_PREFIX):
+                        tag = prop.id[len(_TAG_PROP_PREFIX):].rsplit(".property", 1)[0]
+                        value = list(getattr(prop.value, "values", []) or [])
+                    out.append({"subprofile": sub.name, "id": prop.id,
+                                "value": value, "tag": tag})
     return out
 
 
@@ -277,7 +291,7 @@ def coerce(type_name: str, raw) -> object:
     return str(raw)
 
 
-def _vsan_constraints(rules: list[tuple[str, object]]):
+def _vsan_subprofile(rules: list[tuple[str, object]]):
     """A vSAN subprofile from `(capability id, value)` pairs."""
     from pyVmomi import pbm
     caps = [pbm.capability.CapabilityInstance(
@@ -285,30 +299,90 @@ def _vsan_constraints(rules: list[tuple[str, object]]):
         constraint=[pbm.capability.ConstraintInstance(propertyInstance=[
             pbm.capability.PropertyInstance(id=cid, value=val)])])
         for cid, val in rules]
-    sub = pbm.profile.SubProfileCapabilityConstraints.SubProfile(
+    return pbm.profile.SubProfileCapabilityConstraints.SubProfile(
         name=_VSAN_SUBPROFILE, capability=caps)
-    return pbm.profile.SubProfileCapabilityConstraints(subProfiles=[sub])
 
 
-def create_vsan(session, name: str, description: str, rules: list[tuple[str, object]]) -> str:
-    """Create a vSAN requirement policy from `(id, value)` rules; returns the new profile id."""
+def _tag_subprofile(category: str, tags: list[str]):
+    """A tag-based placement subprofile: the datastore must carry one of `tags` in `category`.
+
+    The capability's namespace is fixed and its id is the category name; the property holds a
+    `DiscreteSet` of tag names, and the property id is derived from the category — the shape
+    vСenter itself writes, confirmed against a probe policy before this was built.
+    """
+    from pyVmomi import pbm
+    values = pbm.capability.types.DiscreteSet()
+    values.values = list(tags)
+    cap = pbm.capability.CapabilityInstance(
+        id=pbm.capability.CapabilityMetadata.UniqueId(namespace=_TAG_NS, id=category),
+        constraint=[pbm.capability.ConstraintInstance(propertyInstance=[
+            pbm.capability.PropertyInstance(
+                id=f"com.vmware.storage.tag.{category}.property", value=values)])])
+    return pbm.profile.SubProfileCapabilityConstraints.SubProfile(
+        name=_TAG_SUBPROFILE, capability=[cap])
+
+
+def _constraints(vsan_rules, tag_rules):
+    """One constraints object from vSAN capability rules and/or tag rules — a policy may
+    carry both (place on a vSAN datastore that also carries a tag)."""
+    from pyVmomi import pbm
+    subs = []
+    if vsan_rules:
+        subs.append(_vsan_subprofile(vsan_rules))
+    for category, tags in tag_rules:
+        subs.append(_tag_subprofile(category, tags))
+    return pbm.profile.SubProfileCapabilityConstraints(subProfiles=subs)
+
+
+def create_policy(session, name: str, description: str, vsan_rules, tag_rules) -> str:
+    """Create a requirement policy from vSAN rules and/or tag rules; returns the profile id."""
     pm = manager(session)
     from pyVmomi import pbm
     rt = pbm.profile.ResourceType(resourceType=pbm.profile.ResourceTypeEnum.STORAGE)
     spec = pbm.profile.CapabilityBasedProfileCreateSpec(
         name=name, description=description or "", resourceType=rt, category="REQUIREMENT",
-        constraints=_vsan_constraints(rules))
+        constraints=_constraints(vsan_rules, tag_rules))
     return pm.PbmCreate(createSpec=spec).uniqueId
 
 
-def update_vsan(session, content, rules: list[tuple[str, object]]) -> None:
+def update_policy(session, content, vsan_rules, tag_rules) -> None:
     """Replace a policy's constraints. vCenter reapplies it to everything using it."""
     pm = manager(session)
     from pyVmomi import pbm
     spec = pbm.profile.CapabilityBasedProfileUpdateSpec(
         name=content.name, description=getattr(content, "description", "") or "",
-        constraints=_vsan_constraints(rules))
+        constraints=_constraints(vsan_rules, tag_rules))
     pm.PbmUpdate(profileId=content.profileId, updateSpec=spec)
+
+
+def tag_categories(session) -> set[str]:
+    """Category names PBM exposes as storage tag capabilities — the ones a `--tag` may use.
+
+    A tag category shows up here only when it is associable with datastores; a VM-only
+    category (what the tagging default makes) does not, which is exactly the check `--tag`
+    needs before it builds a rule that would never match anything.
+    """
+    pm = manager(session)
+    from pyVmomi import pbm
+    rt = pbm.profile.ResourceType(resourceType=pbm.profile.ResourceTypeEnum.STORAGE)
+    return {cap.id.id for meta in pm.PbmFetchCapabilityMetadata(resourceType=rt)
+            for cap in meta.capabilityMetadata if cap.id.namespace == _TAG_NS}
+
+
+def ensure_tag(session, category: str, tag: str) -> str:
+    """Find-or-create a datastore-associable tag category and the tag in it, via REST.
+
+    Returns the category name. The tagging API's own default makes VM-only categories, which
+    a storage policy cannot use, so a category created here is associable with datastores.
+    """
+    from . import rest
+    rc = rest.client_for(session)
+    existing = next((c for c in rc.categories().values() if c.name == category), None)
+    category_id = existing.id if existing else rc.create_category(
+        category, cardinality="SINGLE", types=["Datastore"])
+    if not any(t.category_id == category_id and t.name == tag for t in rc.tags().values()):
+        rc.create_tag(tag, category_id)
+    return category
 
 
 def delete(session, content) -> None:

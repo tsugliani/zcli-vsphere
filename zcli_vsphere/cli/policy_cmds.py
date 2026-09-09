@@ -13,9 +13,11 @@ policy made from the command line rather than the client. Two guards are the poi
   and lists them, and `update` — which makes vCenter reapply the policy to everything on it —
   says how many that is and asks for the name typed back first.
 
-Only the vSAN capability namespace is exposed: it is the one a zPod's storage answers to.
-`--vsan-ftt` is the headline; `--rule KEY=VALUE` reaches any other vSAN capability, validated
-and typed against what vCenter declares rather than a hard-coded list.
+Two rule kinds are supported, and a policy may carry both. **vSAN** capability rules —
+`--vsan-ftt` for the headline, `--rule KEY=VALUE` for any other vSAN capability, validated and
+typed against what vCenter declares — match vSAN datastores. **Tag** rules — `--tag
+CATEGORY:TAG` — require a tag on the datastore and so match any datastore type (NFS, VMFS,
+vSAN), the category and tag created datastore-associable if they do not exist.
 """
 
 from __future__ import annotations
@@ -46,21 +48,37 @@ _FRIENDLY = {
 }
 
 
-def _rule_label(rule_id: str, value) -> str:
-    """`FTT=0`, `stripes=2`, `force provisioning=yes` — one capability, read as a person would."""
-    name = _FRIENDLY.get(rule_id, rule_id)
+def _rule_label(rule: dict) -> str:
+    """`FTT=0`, `stripes=2`, or `tag gold: prod` — one rule, read as a person would.
+
+    A rule is a `{id, value, tag}` dict: a tag rule carries the category in `tag` and the tag
+    names as a list in `value`; a vSAN rule carries the capability id and a scalar value.
+    """
+    if rule.get("tag"):
+        values = rule["value"]
+        joined = ", ".join(values) if isinstance(values, list) else str(values)
+        return f"tag {rule['tag']}: {joined}"
+    name = _FRIENDLY.get(rule["id"], rule["id"])
+    value = rule["value"]
     if isinstance(value, bool):
         value = "yes" if value else "no"
     return f"{name}={value}"
 
 
+def _rule_payload(rule: dict) -> dict:
+    """One rule for `--json`: a tag rule by its category and tags, a vSAN rule by id/value."""
+    if rule.get("tag"):
+        return {"tag": rule["tag"], "tags": rule["value"]}
+    return {"id": rule["id"], "value": rule["value"]}
+
+
 def _summary(rules: list[dict]) -> str:
-    """The one-line rule set for the `list` table — every capability, in the order stored.
+    """The one-line rule set for the `list` table — every rule, in the order stored.
 
     Not filtered by subprofile name: vCenter labels its own subprofile ``VSAN sub-profile``
     and a created one ``VSAN``, and both are the single vSAN subprofile this tool deals in.
     """
-    return " · ".join(_rule_label(r["id"], r["value"]) for r in rules) or "—"
+    return " · ".join(_rule_label(r) for r in rules) or "—"
 
 
 def register(policy_app: typer.Typer) -> None:
@@ -92,9 +110,45 @@ def register(policy_app: typer.Typer) -> None:
                 raise UsageError(f"{key!r} is not a vSAN capability — one of: {near}, …")
             type_name, _label = caps[key]
             rules[key] = policies.coerce(type_name, raw.strip())
-        if not rules:
-            raise UsageError("a policy needs at least one rule — e.g. --vsan-ftt 0")
         return list(rules.items())
+
+    def _collect_tags(session, tag_opts) -> list[tuple[str, list[str]]]:
+        """`[(category, [tags])]` from repeatable `--tag CATEGORY:TAG`.
+
+        The category and tag are created if missing (datastore-associable, so the rule can
+        match a real datastore), then every category is checked to be one SPBM actually
+        exposes as a storage tag — a pre-existing VM-only category is refused here rather
+        than built into a rule that would match nothing.
+        """
+        if not tag_opts:
+            return []
+        grouped: dict[str, list[str]] = {}
+        for spec in tag_opts:
+            category, sep, tag = spec.partition(":")
+            category, tag = category.strip(), tag.strip()
+            if not sep or not category or not tag:
+                raise UsageError(f"--tag takes CATEGORY:TAG, got {spec!r}")
+            policies.ensure_tag(session, category, tag)
+            grouped.setdefault(category, [])
+            if tag not in grouped[category]:
+                grouped[category].append(tag)
+        usable = policies.tag_categories(session)
+        missing = sorted(c for c in grouped if c not in usable)
+        if missing:
+            raise UsageError(
+                f"tag categor{'y' if len(missing) == 1 else 'ies'} {', '.join(missing)} "
+                "exist but are not associable with datastores — a storage tag policy needs that")
+        return list(grouped.items())
+
+    def _display_rules(vsan_rules, tag_rules) -> list[dict]:
+        """vSAN and tag rules as one list of `{id, value, tag}` dicts for `_rule_label`."""
+        return ([{"id": k, "value": v, "tag": None} for k, v in vsan_rules]
+                + [{"id": None, "value": tags, "tag": category}
+                   for category, tags in tag_rules])
+
+    def _rules_json(vsan_rules, tag_rules) -> list[dict]:
+        return ([{"id": k, "value": v} for k, v in vsan_rules]
+                + [{"tag": category, "tags": tags} for category, tags in tag_rules])
 
     # What references a policy is reported by its parent VMs, not by disk: a VM with three
     # disks on the policy is one thing to reassign, and a comma list of them all is what the
@@ -136,7 +190,7 @@ def register(policy_app: typer.Typer) -> None:
             render.print_json([
                 {"name": p["name"], "id": p["id"], "builtin": p["builtin"],
                  "description": p["description"],
-                 "rules": [{"id": r["id"], "value": r["value"]} for r in p["rules"]]}
+                 "rules": [_rule_payload(r) for r in p["rules"]]}
                 for p in rows])
             return
 
@@ -178,7 +232,7 @@ def register(policy_app: typer.Typer) -> None:
             render.print_json({
                 "name": described["name"], "id": described["id"],
                 "builtin": described["builtin"], "description": described["description"],
-                "rules": [{"id": r["id"], "value": r["value"]} for r in described["rules"]],
+                "rules": [_rule_payload(r) for r in described["rules"]],
                 "in_use": {"homes": used["homes"], "disks": used["disks"],
                            "count": used["count"], "vms": used["vms"]}})
             return
@@ -198,8 +252,14 @@ def register(policy_app: typer.Typer) -> None:
         grid.add_column("CAPABILITY", width=28)
         grid.add_column("VALUE", no_wrap=False, overflow="fold")
         for rule in described["rules"]:
-            grid.add_row(Text(_FRIENDLY.get(rule["id"], rule["id"]), style="ink"),
-                         Text(str(rule["value"]), style="accent"))
+            if rule.get("tag"):
+                capability = f"tag: {rule['tag']}"
+                value = ", ".join(rule["value"]) if isinstance(rule["value"], list) \
+                    else str(rule["value"])
+            else:
+                capability = _FRIENDLY.get(rule["id"], rule["id"])
+                value = str(rule["value"])
+            grid.add_row(Text(capability, style="ink"), Text(value, style="accent"))
         out.print(Padding(grid, (0, 0, 1, 2)))
         if used["vms"] or used["count"]:
             out.print(Padding(Text(f"in use by {_in_use_headline(used)}", style="muted"),
@@ -270,64 +330,79 @@ def register(policy_app: typer.Typer) -> None:
         out.print()
 
     # ── write ────────────────────────────────────────────────────────────────
-    def _plan_lines(out, verb: str, name: str, rules, description: str) -> None:
+    def _plan_lines(out, verb: str, name: str, display, description: str) -> None:
         out.print()
         out.print(Padding(Text(f"{verb} {name}", style="bold"), (0, 0, 1, 2)))
         if description:
             out.print(Padding(Text(description, style="muted"), (0, 0, 1, 4)))
-        for rule_id, value in rules:
-            render.step(out, "rule", _rule_label(rule_id, value), "")
+        for rule in display:
+            render.step(out, "rule", _rule_label(rule), "")
         out.print()
+
+    def _kind(vsan_rules, tag_rules) -> str:
+        if vsan_rules and tag_rules:
+            return "vSAN + tag storage policy"
+        return "tag-based storage policy" if tag_rules else "vSAN storage policy"
+
+    _VSAN_FTT = typer.Option(None, "--vsan-ftt",
+                             help="Primary failures to tolerate. 0 is no redundancy.")
+    _RULE = typer.Option(None, "--rule", help="Any vSAN capability, KEY=VALUE. Repeatable.")
+    _TAG = typer.Option(None, "--tag", help="Require a datastore tag, CATEGORY:TAG — works "
+                        "on any datastore. Repeatable. Category/tag created if missing.")
 
     @storage.command("create")
     def policy_create(
         ctx: typer.Context,
         name: str,
-        vsan_ftt: int = typer.Option(None, "--vsan-ftt",
-                                     help="Primary failures to tolerate. 0 is no redundancy."),
-        rule: list[str] = typer.Option(None, "--rule",
-                                       help="Any vSAN capability, KEY=VALUE. Repeatable."),
+        vsan_ftt: int = _VSAN_FTT,
+        rule: list[str] = _RULE,
+        tag: list[str] = _TAG,
         description: str = typer.Option("", "--description", "-d"),
     ) -> None:
-        """Create a vSAN storage policy — e.g. an FTT=0 policy for a zPod's single-node vSAN."""
+        """Create a storage policy — vSAN rules (FTT…), a tag rule (any datastore), or both."""
         from . import state_of
 
         state = state_of(ctx)
         session = state.session()
         if any(p["name"] == name for p in policies.catalog(session)):
             raise UsageError(
-                f"a policy named {name!r} already exists — `policy update` it, or choose "
-                "another name")
-        rules = _collect_rules(session, vsan_ftt, rule)
+                f"a policy named {name!r} already exists — `policy storage update` it, or "
+                "choose another name")
+        vsan_rules = _collect_rules(session, vsan_ftt, rule)
+        tag_rules = _collect_tags(session, tag)
+        if not vsan_rules and not tag_rules:
+            raise UsageError("a policy needs at least one rule — e.g. --vsan-ftt 0 "
+                             "or --tag tier:gold")
+        display = _display_rules(vsan_rules, tag_rules)
 
         if state.dry_run:
             if state.as_json:
                 render.print_json({"dry_run": True, "action": "create", "name": name,
                                    "description": description,
-                                   "rules": [{"id": k, "value": v} for k, v in rules]})
+                                   "rules": _rules_json(vsan_rules, tag_rules)})
                 return
-            _plan_lines(render.console(), "would create", name, rules, description)
+            _plan_lines(render.console(), "would create", name, display, description)
             return
 
-        profile_id = policies.create_vsan(session, name, description, rules)
+        profile_id = policies.create_policy(session, name, description, vsan_rules, tag_rules)
         if state.as_json:
             render.print_json({"action": "create", "name": name, "id": profile_id,
-                               "rules": [{"id": k, "value": v} for k, v in rules]})
+                               "rules": _rules_json(vsan_rules, tag_rules)})
             return
         out = render.console()
         out.print()
-        render.step(out, "created", name, "vSAN storage policy")
-        for rule_id, value in rules:
-            render.step(out, "rule", _rule_label(rule_id, value), "")
+        render.step(out, "created", name, _kind(vsan_rules, tag_rules))
+        for rule_display in display:
+            render.step(out, "rule", _rule_label(rule_display), "")
         out.print()
 
     @storage.command("update")
     def policy_update(
         ctx: typer.Context,
         name: str,
-        vsan_ftt: int = typer.Option(None, "--vsan-ftt"),
-        rule: list[str] = typer.Option(None, "--rule",
-                                       help="Any vSAN capability, KEY=VALUE. Repeatable."),
+        vsan_ftt: int = _VSAN_FTT,
+        rule: list[str] = _RULE,
+        tag: list[str] = _TAG,
         confirm: str = typer.Option(None, "--confirm", help="Type the policy name."),
         yes: bool = typer.Option(False, "-y", "--yes", help="Skip the name confirmation."),
     ) -> None:
@@ -340,18 +415,22 @@ def register(policy_app: typer.Typer) -> None:
         if policies._builtin(content):
             raise UsageError(
                 f"{name!r} is a system policy — vCenter owns it and it cannot be changed here")
-        rules = _collect_rules(session, vsan_ftt, rule)
+        vsan_rules = _collect_rules(session, vsan_ftt, rule)
+        tag_rules = _collect_tags(session, tag)
+        if not vsan_rules and not tag_rules:
+            raise UsageError("update needs the new rules — e.g. --vsan-ftt 1 or --tag tier:gold")
+        display = _display_rules(vsan_rules, tag_rules)
         used = policies.entities_using(session, content)
 
         out = render.console()
         if state.dry_run:
             if state.as_json:
                 render.print_json({"dry_run": True, "action": "update", "name": content.name,
-                                   "rules": [{"id": k, "value": v} for k, v in rules],
+                                   "rules": _rules_json(vsan_rules, tag_rules),
                                    "reapplies_to": {"homes": used["homes"],
                                                     "disks": used["disks"]}})
                 return
-            _plan_lines(out, "would update", content.name, rules, "")
+            _plan_lines(out, "would update", content.name, display, "")
             if used["count"]:
                 out.print(Padding(Text(f"{theme.WARN} reapplies to {_in_use_headline(used)}",
                                        style="warn"), (0, 0, 0, 2)))
@@ -372,15 +451,15 @@ def register(policy_app: typer.Typer) -> None:
                 confirm_by_name(content.name,
                                 confirm or typer.prompt(f"  Type the policy name ({content.name})"))
 
-        policies.update_vsan(session, content, rules)
+        policies.update_policy(session, content, vsan_rules, tag_rules)
         if state.as_json:
             render.print_json({"action": "update", "name": content.name,
-                               "rules": [{"id": k, "value": v} for k, v in rules]})
+                               "rules": _rules_json(vsan_rules, tag_rules)})
             return
         out.print()
         render.step(out, "updated", content.name, "")
-        for rule_id, value in rules:
-            render.step(out, "rule", _rule_label(rule_id, value), "")
+        for rule_display in display:
+            render.step(out, "rule", _rule_label(rule_display), "")
         out.print()
 
     @storage.command("rm")

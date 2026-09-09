@@ -125,6 +125,8 @@ EXAMPLES: dict[str, tuple[tuple[str, str], ...]] = {
         ("a zPod's single-node vSAN wants no redundancy — an FTT=0 policy",
          "zcli-vsphere policy storage create zpod-ftt0 --vsan-ftt 0 "
          "-d 'DANGER: no redundancy — one disk failure loses the data'"),
+        ("a tag rule matches any datastore — NFS and VMFS, not only vSAN",
+         "zcli-vsphere policy storage create nfs-standard --tag tier:standard"),
         ("`storage rm` refuses while anything uses it — `--dry-run` says what would go",
          "zcli-vsphere --dry-run policy storage rm zpod-ftt0"),
     ),
