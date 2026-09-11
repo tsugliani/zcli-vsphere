@@ -797,8 +797,8 @@ touches no network.
 
 ```sh
 uv run pytest                                  # unit only — fast, hermetic
-uv run pytest -m "live and not mutating"       # + a lab from tests/lab.toml, reads only
-uv run pytest -m live --live-mutating          # + create / change / delete
+uv run pytest -m "live and not e2e"            # + a lab from tests/lab.toml, reads only
+uv run pytest -m live --live-e2e               # + create / change / delete
 ```
 
 ### Every run also says what the screenshots look like now
@@ -827,7 +827,7 @@ ZCLI_NO_SVG_DRIFT=1 uv run pytest                # for the run that wants quiet
    object it did not create fails instead of proceeding.
 3. **Teardown always runs.** A session finalizer plus an `atexit` hook sweep everything matching the run prefix, so
    Ctrl+C or a crashed test still cleans up. `--live-keep` leaves them and prints the cleanup command.
-4. **Mutating tests are separately gated** behind `--live-mutating`.
+4. **End-to-end tests are separately gated** behind `--live-e2e`.
 
 ### What a live test environment needs
 

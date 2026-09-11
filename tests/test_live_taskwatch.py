@@ -15,13 +15,13 @@ from zcli_vsphere import inventory, metrics
 
 from .conftest_live import named, track
 
-pytestmark = [pytest.mark.live, pytest.mark.mutating]
+pytestmark = [pytest.mark.live, pytest.mark.e2e]
 
 # Generous enough not to flake on a loaded lab, tight enough that a 2s poll would fail it.
 MAX_PUSH_LATENCY = 1.5
 
 
-def test_task_updates_are_pushed_not_polled(live_session, live_config, mutating):
+def test_task_updates_are_pushed_not_polled(live_session, live_config, e2e):
     """A task fired from another thread must show up almost immediately.
 
     The task is a *rename of a folder this test creates*. Guard 2 says a live test never

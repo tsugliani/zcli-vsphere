@@ -5119,7 +5119,7 @@ _COUNTS = _test_counts()
 TESTS = [
  ("unit", _COUNTS["unit"], "no network, no config, no vCenter", "the default run"),
  ("live read-only", _COUNTS["live read-only"], "a lab named in <code>tests/lab.toml</code>", "1.2 s"),
- ("live mutating", _COUNTS["live mutating"], "+ <code>--live-mutating</code>",
+ ("live end-to-end", _COUNTS["live end-to-end"], "+ <code>--live-e2e</code>",
   "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 

@@ -17,12 +17,12 @@ MARKER = "ZCLI_TEST_COUNTS "
 def tier_of(marks: set[str]) -> str:
     """Which tier a test belongs to, by the same rule `pyproject.toml` describes.
 
-    `mutating` is checked before `live` because every mutating test is also live — it is
+    `e2e` is checked before `live` because every end-to-end test is also live — it is
     the narrower of the two and the one worth counting separately, since it is the tier
     that creates and destroys objects on somebody's estate.
     """
-    if "mutating" in marks:
-        return "live mutating"
+    if "e2e" in marks:
+        return "live end-to-end"
     if "live" in marks:
         return "live read-only"
     return "unit"

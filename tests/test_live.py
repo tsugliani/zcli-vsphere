@@ -1,10 +1,10 @@
 """Live tests against a real vCenter.
 
 Everything here is skipped unless both opt-ins are satisfied — see ``conftest_live.py``.
-Mutating tests additionally need ``--live-mutating``.
+End-to-end tests additionally need ``--live-e2e``.
 
-    uv run pytest -m "live and not mutating"     # reads only
-    uv run pytest -m live --live-mutating        # + create / change / delete
+    uv run pytest -m "live and not e2e"     # reads only
+    uv run pytest -m live --live-e2e        # + create / change / delete
 
 Only behaviour a simulator cannot prove belongs here: the property collector against real
 data, the NFC lease, real OVF property injection, the DVS backing branch, and tags.
@@ -106,9 +106,9 @@ def test_tags_reachable_over_rest(live_session):
     assert isinstance(client.tags(), dict)  # authenticates lazily on first use
 
 
-# ── mutating ─────────────────────────────────────────────────────────────────
+# ── end-to-end ───────────────────────────────────────────────────────────────
 
-mutating = pytest.mark.mutating
+e2e = pytest.mark.e2e
 
 
 def _net_map(live_config, descriptor) -> dict[str, str]:
@@ -123,7 +123,7 @@ def _net_map(live_config, descriptor) -> dict[str, str]:
     return {name: target for name in (descriptor.networks or ["VM Network"])}
 
 
-@mutating
+@e2e
 def test_prefix_guard_refuses_foreign_objects(live_session):
     """Guard 2 itself: the guard must reject anything this run did not create."""
     with pytest.raises(AssertionError):
@@ -131,7 +131,7 @@ def test_prefix_guard_refuses_foreign_objects(live_session):
     assert_ours(named("something"))
 
 
-@mutating
+@e2e
 def test_power_cycle(scratch_vm):
     assert_ours(scratch_vm.name)
     assert ops.power_on(scratch_vm) == "poweredOn"
@@ -139,7 +139,7 @@ def test_power_cycle(scratch_vm):
     assert ops.power_off(scratch_vm) == "poweredOff"
 
 
-@mutating
+@e2e
 def test_guest_shutdown_refuses_without_tools(scratch_vm):
     """It must never quietly fall back to pulling the cord."""
     from zcli_vsphere.errors import UsageError
@@ -154,9 +154,9 @@ def test_guest_shutdown_refuses_without_tools(scratch_vm):
         ops.power_off(scratch_vm)
 
 
-@mutating
+@e2e
 
-@mutating
+@e2e
 def test_disk_add_grow_and_shrink_refusal(scratch_vm):
     from zcli_vsphere.errors import UsageError
 
@@ -173,7 +173,7 @@ def test_disk_add_grow_and_shrink_refusal(scratch_vm):
     assert "shrink" in caught.value.message
 
 
-@mutating
+@e2e
 def test_hot_add_branching(scratch_vm):
     ops.power_on(scratch_vm)
     try:
@@ -188,7 +188,7 @@ def test_hot_add_branching(scratch_vm):
     assert applied[0]["applied"] is True
 
 
-@mutating
+@e2e
 def test_portgroup_backing_switch_both_ways(live_session, live_config, scratch_vm, target):
     """The classic silent failure: std and dvpg need entirely different backing objects.
 
@@ -226,7 +226,7 @@ def test_portgroup_backing_switch_both_ways(live_session, live_config, scratch_v
     assert ops.backing_kind(ops.nics(scratch_vm)[0]) == "dvpg"
 
 
-@mutating
+@e2e
 def test_keystrokes_and_screenshot(live_session, scratch_vm):
     from zcli_vsphere import keystrokes
 
@@ -242,7 +242,7 @@ def test_keystrokes_and_screenshot(live_session, scratch_vm):
         ops.power_off(scratch_vm)
 
 
-@mutating
+@e2e
 def test_export_guard_fires_before_the_lease(live_session, scratch_vm):
     """Refusing must cost nothing: no lease, no transfer."""
     from zcli_vsphere.errors import UsageError
@@ -258,7 +258,7 @@ def test_export_guard_fires_before_the_lease(live_session, scratch_vm):
         ops.power_off(scratch_vm)
 
 
-@mutating
+@e2e
 def test_export_round_trips_through_our_own_parser(live_session, scratch_vm, tmp_path):
     from zcli_vsphere import ovf
 
@@ -272,7 +272,7 @@ def test_export_round_trips_through_our_own_parser(live_session, scratch_vm, tmp
     assert descriptor.memory_mb == 128
 
 
-@mutating
+@e2e
 def test_template_sync_and_deploy(live_session, live_config, target, tmp_path):
     """The core workflow, end to end: import over a lease, mark, clone, inject properties."""
     from zcli_vsphere import config, importer
@@ -331,7 +331,7 @@ def test_template_sync_and_deploy(live_session, live_config, target, tmp_path):
     )
 
 
-@mutating
+@e2e
 def test_the_catalog_sequence_the_website_prints_actually_runs(live_session, live_config,
                                                                target, tmp_path):
     """`template add` → `cache` → `sync` → `unsync`, driven as the commands, not the API.
@@ -386,7 +386,7 @@ def test_the_catalog_sequence_the_website_prints_actually_runs(live_session, liv
             assert kept[prop.key] in ("True", "False"), kept[prop.key]
 
 
-@mutating
+@e2e
 def test_tag_lifecycle_and_single_cardinality(live_session, live_config, scratch_vm):
     client = rest.client_for(live_session)
 
@@ -412,7 +412,7 @@ def test_tag_lifecycle_and_single_cardinality(live_session, live_config, scratch
     assert client.tags_for(scratch_vm._moId) == []
 
 
-@mutating
+@e2e
 def test_a_vapp_membership_round_trips(live_session, target, scratch_vm):
     """A VM put into a vApp is read back out of its entity config."""
     pool = target["cluster"]["obj"].resourcePool
@@ -525,7 +525,7 @@ def _deploy_zbox(live_session, zbox_template, target, name: str, props: dict[str
     return vm
 
 
-@mutating
+@e2e
 def test_zbox_static_ip_is_confirmed_by_tools(live_session, live_config, zbox_template, target):
     """A static address is only proven once the guest itself reports it."""
     props = dict(live_config["template"]["props"])
@@ -555,7 +555,7 @@ def test_zbox_static_ip_is_confirmed_by_tools(live_session, live_config, zbox_te
     )
 
 
-@mutating
+@e2e
 def test_zbox_without_an_ip_falls_back_to_dhcp(live_session, live_config, zbox_template, target):
     """An empty guestinfo.ipaddress must make zbox-init configure DHCP.
 
@@ -786,7 +786,7 @@ def test_both_surfaces_carry_the_same_sections(live_session):
         "these sections are on the detail page and not in `info`: " + repr(missing))
 
 
-@mutating
+@e2e
 def test_the_nic_pane_moves_a_real_nic_between_portgroups(live_session, scratch_vm, target):
     """The `x` `n` pane, against a real vCenter and its own scratch VM.
 
@@ -1019,7 +1019,7 @@ def test_the_events_pane_pages_against_a_real_vcenter(live_session):
 
 
 @pytest.fixture(scope="module")
-def dataset_vm(live_session, target, mutating):
+def dataset_vm(live_session, target, e2e):
     """A VM on hardware new enough to hold data sets.
 
     Its own rather than `scratch_vm` because the hardware version *is* the precondition:
@@ -1047,7 +1047,7 @@ def dataset_vm(live_session, target, mutating):
     return vm
 
 
-@mutating
+@e2e
 def test_data_sets_round_trip_against_a_real_vcenter(live_session, dataset_vm):
     """The whole contract in one pass, because none of it exists in pyVmomi to be typed.
 
@@ -1097,7 +1097,7 @@ def test_data_sets_round_trip_against_a_real_vcenter(live_session, dataset_vm):
     assert name not in datasets.names(live_session, moref)
 
 
-@mutating
+@e2e
 def test_guest_access_none_is_visible_to_the_host_side(live_session, dataset_vm):
     """`guest=NONE` is the setting that makes the feature silently do nothing, so the
     reporting of it has to be right against a real vCenter rather than a stub: the entry is
@@ -1124,8 +1124,8 @@ def test_guest_access_none_is_visible_to_the_host_side(live_session, dataset_vm)
         datasets.delete_set(live_session, moref, name)
 
 
-@mutating
-def test_a_virtual_machine_too_old_for_data_sets_says_which(live_session, target, mutating):
+@e2e
+def test_a_virtual_machine_too_old_for_data_sets_says_which(live_session, target, e2e):
     """The error an operator is most likely to meet first, and the one that used to arrive
     as `The operation is not supported.` with nothing to act on."""
     from zcli_vsphere.errors import UsageError
@@ -1146,7 +1146,7 @@ def test_a_virtual_machine_too_old_for_data_sets_says_which(live_session, target
     assert str(datasets.MIN_HARDWARE) in (caught.value.detail or "")
 
 
-@pytest.mark.mutating
+@pytest.mark.e2e
 def test_an_export_descriptor_is_one_vcenter_will_take_back(live_session, live_config):
     """The round trip, on a real vCenter, without moving a byte.
 
@@ -1155,7 +1155,7 @@ def test_an_export_descriptor_is_one_vcenter_will_take_back(live_session, live_c
     on a synced template — and the lease is aborted. No disk is transferred, and nothing on
     the estate changes.
 
-    Marked mutating because it takes a lease on a VM, which is a lock other work can notice,
+    Marked end-to-end because it takes a lease on a VM, which is a lock other work can notice,
     not because it writes anything.
     """
     from pyVmomi import vim
@@ -1225,7 +1225,7 @@ def test_an_export_descriptor_is_one_vcenter_will_take_back(live_session, live_c
         lease.HttpNfcLeaseAbort()
 
 
-@mutating
+@e2e
 def test_a_vapp_export_gives_each_member_the_capacity_it_actually_has(
         live_session, target, tmp_path):
     """The multi-member half of the export, which nothing had ever run against a vCenter.
@@ -1320,7 +1320,7 @@ def test_a_vapp_export_gives_each_member_the_capacity_it_actually_has(
     vapps.remove_members(pool, built)
 
 
-@mutating
+@e2e
 def test_a_nic_moved_between_networks_lands_on_the_right_backing(live_session, live_config,
                                                                  scratch_vm):
     """The failure this guards against is silent, and `ops.set_network` says so in a comment:
@@ -1377,7 +1377,7 @@ def test_a_nic_moved_between_networks_lands_on_the_right_backing(live_session, l
     assert ops.network_name(live_session, ops.find_nic(scratch_vm, label)) == first["name"]
 
 
-@mutating
+@e2e
 def test_what_a_mount_does_before_it_mounts(live_session, live_config, target):
     """`datastore mount` and `datastore rm` against real hosts, for everything that can be
     proven without a share this lab does not have.
@@ -1426,7 +1426,7 @@ def test_what_a_mount_does_before_it_mounts(live_session, live_config, target):
         assert "VM" in caught.value.message or "template" in caught.value.message
 
 
-@mutating
+@e2e
 def test_a_share_the_server_denies_fails_per_host_and_creates_nothing(live_session,
                                                                       live_config, target):
     """The other half of a mount, and the half an operator meets more often: a path the NFS

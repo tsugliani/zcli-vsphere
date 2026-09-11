@@ -113,7 +113,7 @@ addopts = "-m unit --strict-markers -n auto"
 markers = [
   "unit: no network, pure functions",
   "live: needs a real vCenter — ZCLI_VSPHERE_TEST_ENV must name a lab in tests/lab.toml",
-  "mutating: creates, changes or deletes objects (also needs --live-mutating)",
+  "e2e: end-to-end — creates, changes or deletes real objects (also needs --live-e2e)",
   "snapshot: Textual SVG snapshot comparison",
   "slow: builds or installs something — run in CI, not in the edit loop",
   "idle_granularity: seconds Textual samples at to call an app idle — see tests/conftest.py",

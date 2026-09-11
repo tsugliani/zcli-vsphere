@@ -206,8 +206,8 @@ time. Where you genuinely think a rule is wrong, say so and let it be decided.
 
 ```sh
 uv run pytest                                  # unit — the default, and what CI gates on
-uv run pytest -m "live and not mutating"       # + a lab from tests/lab.toml, reads only
-uv run pytest -m live --live-mutating          # + create / change / delete
+uv run pytest -m "live and not e2e"            # + a lab from tests/lab.toml, reads only
+uv run pytest -m live --live-e2e               # + create / change / delete
 ```
 
 Markers are strict: a new test needs `pytestmark = pytest.mark.unit` (or its tier) or it is

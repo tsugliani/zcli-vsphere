@@ -11,9 +11,9 @@ So this file runs the console script. Same session, same lab, same guards; the d
 is that every assertion is about a command line: what it printed, what it exited with, and
 what the vCenter looked like afterwards.
 
-Everything mutating happens to objects this run created — a VM, a vApp, a tag — so the
-lab's own workloads are never touched. Four command groups cannot be covered that way and
-are listed at the bottom of this file with the reason.
+Everything that changes state happens to objects this run created — a VM, a vApp, a tag —
+so the lab's own workloads are never touched. Four command groups cannot be covered that
+way and are listed at the bottom of this file with the reason.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from tests.conftest_live import assert_ours, named, run_prefix, track, untrack
 
 pytestmark = pytest.mark.live
 
-mutating = pytest.mark.mutating
+e2e = pytest.mark.e2e
 
 
 def cli(monkeypatch, live_session, argv: list[str], *, answers=None):
@@ -259,7 +259,7 @@ def test_a_walk_of_a_real_datastore_is_bounded_and_reports_progress(monkeypatch,
 # ── writes, on objects this run made ─────────────────────────────────────────
 
 
-@mutating
+@e2e
 def test_the_power_commands_move_a_real_vm(monkeypatch, live_session, scratch_vm):
     """`vm on` and `vm off`, and the state read back with `vm info --json`.
 
@@ -280,7 +280,7 @@ def test_the_power_commands_move_a_real_vm(monkeypatch, live_session, scratch_vm
     assert payload(monkeypatch, live_session, ["vm", "info", name])["pwr"] == "poweredOff"
 
 
-@mutating
+@e2e
 def test_a_declined_confirmation_destroys_nothing(monkeypatch, live_session, scratch_vm):
     """The most important behaviour in the tool, against a real vCenter this time.
 
@@ -300,7 +300,7 @@ def test_a_declined_confirmation_destroys_nothing(monkeypatch, live_session, scr
     assert payload(monkeypatch, live_session, ["vm", "info", name])["name"] == name
 
 
-@mutating
+@e2e
 def test_hardware_and_devices_change_from_the_command_line(monkeypatch, live_session,
                                                            live_config, scratch_vm):
     """`vm hw set`, `vm disk add`, `vm net add` and the connect pair, then read back.
@@ -339,7 +339,7 @@ def test_hardware_and_devices_change_from_the_command_line(monkeypatch, live_ses
     assert result.exit_code == 0, out[-400:]
 
 
-@mutating
+@e2e
 def test_a_vapp_is_created_filled_and_removed_from_the_command_line(monkeypatch,
                                                                     live_session,
                                                                     live_config, scratch_vm):
@@ -380,7 +380,7 @@ def test_a_vapp_is_created_filled_and_removed_from_the_command_line(monkeypatch,
     assert result.exit_code == 0, out[-400:]
 
 
-@mutating
+@e2e
 def test_a_storage_policy_is_created_inspected_updated_and_removed(monkeypatch, live_session):
     """The whole `policy` CRUD, on a vSAN policy this run creates.
 
@@ -426,7 +426,7 @@ def test_a_storage_policy_is_created_inspected_updated_and_removed(monkeypatch, 
         cli(monkeypatch, live_session, ["policy", "storage", "rm", name, "-y"])
 
 
-@mutating
+@e2e
 def test_a_tag_based_storage_policy_is_created_and_removed(monkeypatch, live_session):
     """A tag rule matches any datastore type, so `--tag` is the NFS/VMFS counterpart to the
     vSAN rules — it builds the rule and creates the category it names (datastore-associable)
@@ -454,7 +454,7 @@ def test_a_tag_based_storage_policy_is_created_and_removed(monkeypatch, live_ses
             rc.delete_category(found.id)
 
 
-@mutating
+@e2e
 def test_an_nfs_datastore_is_unmounted_from_a_host_and_mounted_back(monkeypatch, live_session):
     """`datastore mount` puts an existing share back on a host that lost it — the counterpart
     to `datastore add`, which mounts a new one on every host.
@@ -493,7 +493,7 @@ def test_an_nfs_datastore_is_unmounted_from_a_host_and_mounted_back(monkeypatch,
         cli(monkeypatch, live_session, ["datastore", "mount", name, host])
 
 
-@mutating
+@e2e
 def test_a_vapp_removed_takes_the_vms_in_it(monkeypatch, live_session, live_config):
     """Reported: `vapp rm` printed DESTRUCTIVE, listed its members as `relocate`, and left
     them running — because `destroyWithParent` is false for a VM moved into a vApp, which
@@ -541,7 +541,7 @@ def test_a_vapp_removed_takes_the_vms_in_it(monkeypatch, live_session, live_conf
                 if row["name"] == name]
 
 
-@mutating
+@e2e
 def test_tags_attach_and_detach_from_the_command_line(monkeypatch, live_session, scratch_vm):
     """`tag add`, `vm tag add`, `tag vms`, `vm tag rm`, `tag rm` — the REST half of the tool.
 
@@ -570,7 +570,7 @@ def test_tags_attach_and_detach_from_the_command_line(monkeypatch, live_session,
     assert result.exit_code == 0, out[-400:]
 
 
-@mutating
+@e2e
 def test_a_clone_is_made_and_destroyed_by_the_commands(monkeypatch, live_session, scratch_vm):
     """`vm clone` then `vm rm -y`, on a copy of this run's own VM.
 
@@ -598,7 +598,7 @@ def test_a_clone_is_made_and_destroyed_by_the_commands(monkeypatch, live_session
         "vm rm exited 0 and the VM is still there")
 
 
-@mutating
+@e2e
 def test_the_dry_runs_the_recorded_estate_cannot_reach(monkeypatch, live_session,
                                                        live_config, target):
     """`template sync --dry-run` and `vm deploy --dry-run`, against a real placement.
@@ -637,7 +637,7 @@ def test_the_dry_runs_the_recorded_estate_cannot_reach(monkeypatch, live_session
     assert promises_nothing_happened(out), out[-300:]
 
 
-@mutating
+@e2e
 def test_a_folder_is_created_filled_refused_and_then_removed(monkeypatch, live_session,
                                                              live_config, scratch_vm):
     """The command that closed the mess this test suite made.
@@ -692,7 +692,7 @@ def test_a_folder_is_created_filled_refused_and_then_removed(monkeypatch, live_s
     assert not remaining, "folder rm exited 0 and the folder is still there"
 
 
-@mutating
+@e2e
 def test_a_vapp_and_a_folder_left_by_an_earlier_run_are_swept(monkeypatch, live_session,
                                                               live_config):
     """`sweep_stale` is what stops this suite littering the lab, so it is tested rather than
@@ -747,7 +747,7 @@ def test_a_vapp_and_a_folder_left_by_an_earlier_run_are_swept(monkeypatch, live_
 # ── datastore files, which only exist on a real datastore ────────────────────
 
 
-@mutating
+@e2e
 def test_a_directory_is_made_a_file_uploaded_and_an_iso_attached(monkeypatch, live_session,
                                                                  live_config, scratch_vm,
                                                                  tmp_path):
@@ -836,7 +836,7 @@ def test_a_directory_is_made_a_file_uploaded_and_an_iso_attached(monkeypatch, li
         sweep()
 
 
-@mutating
+@e2e
 def test_files_and_a_directory_this_run_made_are_deleted_by_the_command(monkeypatch,
                                                                         live_session,
                                                                         live_config,
@@ -884,7 +884,7 @@ def test_files_and_a_directory_this_run_made_are_deleted_by_the_command(monkeypa
     assert not files.exists(live_session, row["obj"], files.DsPath(store, run_prefix()))
 
 
-@mutating
+@e2e
 def test_the_delete_refuses_the_three_things_it_must(monkeypatch, live_session,
                                                      live_config, scratch_vm):
     """Against the lab, because two of the three are facts about a real vCenter: which
@@ -919,7 +919,7 @@ def test_the_delete_refuses_the_three_things_it_must(monkeypatch, live_session,
 # ── switches, both kinds, created by this run ────────────────────────────────
 
 
-@mutating
+@e2e
 def test_a_standard_switch_this_run_creates_is_listed_and_read(monkeypatch, live_session,
                                                                live_config, target):
     """A standard vSwitch has no managed object, so everything about it is derived.
@@ -979,7 +979,7 @@ def test_a_standard_switch_this_run_creates_is_listed_and_read(monkeypatch, live
     assert portgroup.get("_switch_ref") == row["moref"]
 
 
-@mutating
+@e2e
 def test_a_switch_behind_on_versions_says_an_upgrade_is_available(monkeypatch,
                                                                   live_session,
                                                                   live_config, target):
@@ -1077,19 +1077,19 @@ def test_esxcli_reads_every_host_in_a_cluster(monkeypatch, live_session, live_co
     assert all(item["result"]["Product"] == "VMware ESXi" for item in rows)
 
 
-@mutating
+@e2e
 def test_esxcli_refuses_to_change_a_whole_cluster(monkeypatch, live_session, live_config):
     """A change may name only one host — a cluster-wide write is the split-brain to avoid.
-    `@mutating` even though it asserts a refusal: it fires a change verb at a whole cluster
+    `@e2e` even though it asserts a refusal: it fires a change verb at a whole cluster
     and rests entirely on the fan-out guard holding, so if that guard ever regressed this
-    would be the test writing to every host — it belongs behind the mutating gate."""
+    would be the test writing to every host — it belongs behind the end-to-end gate."""
     cluster = live_config["target"]["cluster"]
     result, _out = cli(monkeypatch, live_session,
                        ["host", "esxcli", cluster, "--", "system", "syslog", "reload"])
     assert result.exit_code == USAGE
 
 
-@mutating
+@e2e
 def test_esxcli_runs_a_change_after_confirmation(monkeypatch, live_session):
     """The write path, on the safest verb there is: `system syslog reload` re-reads the
     running configuration and changes nothing that outlasts it, so `-y` and a real
@@ -1102,7 +1102,7 @@ def test_esxcli_runs_a_change_after_confirmation(monkeypatch, live_session):
 
 # ── a host's advanced settings ───────────────────────────────────────────────
 #
-# The one mutating case in this file that does not act on an object the run created,
+# The one end-to-end case in this file that does not act on an object the run created,
 # because there is no such thing as a test's own advanced setting: they are properties of
 # a host the lab shares. So it is the least consequential key in the catalogue, moved by
 # thirty seconds' worth of page-scanning period and put back in a `finally` — and the test
@@ -1183,7 +1183,7 @@ def test_a_value_outside_the_range_is_refused_before_the_wire(monkeypatch, live_
     assert out.strip() == "" or "600" in out
 
 
-@mutating
+@e2e
 def test_a_setting_is_written_and_read_back(monkeypatch, live_session):
     """The write, end to end, and then put back.
 
@@ -1222,7 +1222,7 @@ def test_a_setting_is_written_and_read_back(monkeypatch, live_session):
                    ["host", "settings", "get", host, "Mem.ShareScanTime"])["value"] == before
 
 
-@mutating
+@e2e
 def test_the_confirmation_can_be_declined(monkeypatch, live_session):
     """Nothing is written when the answer is no — asserted against the host, not the text."""
     host = _a_host(live_session)
@@ -1269,7 +1269,7 @@ def test_a_cluster_names_every_host_in_it(monkeypatch, live_session):
     assert all(row["key"] == "Mem.ShareScanTime" for row in rows)
 
 
-@mutating
+@e2e
 def test_a_setting_is_written_across_a_cluster_and_put_back(monkeypatch, live_session):
     """One command per cluster rather than per host, and idempotent: running it again
     writes nothing, which is what makes it safe in the script that builds a lab."""
@@ -1410,7 +1410,7 @@ def test_a_cluster_tree_names_the_ha_primary_on_a_real_cluster(monkeypatch, live
         assert "* primary" in out and "- secondary" in out
 
 
-@mutating
+@e2e
 def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, live_config,
                                                      target, tmp_path):
     """`vm export` → `template add` → `template sync` → `vm deploy`, against a real vCenter.
@@ -1612,7 +1612,7 @@ def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, 
     assert brought_in["name"] == imported, "the spec file's Name did not reach the VM"
 
 
-@mutating
+@e2e
 def test_a_zbox_ova_imports_and_comes_up_on_the_network(monkeypatch, live_session, live_config,
                                                         target, tmp_path):
     """Import the appliance template OVA, power it on, and prove it configured its network.
@@ -1743,7 +1743,7 @@ def _with_a_property(entity, *, key="guestinfo.covered", value="yes"):
     return key
 
 
-@mutating
+@e2e
 def test_vapp_properties_and_ip_policy_read_and_write(monkeypatch, live_session, target,
                                                       scratch_vm):
     """`vapp props list · set` and `vapp ip`, against a vApp this run makes."""
@@ -1790,7 +1790,7 @@ def test_vapp_properties_and_ip_policy_read_and_write(monkeypatch, live_session,
         "a refused policy must not have been sent")
 
 
-@mutating
+@e2e
 def test_a_vapp_clone_keeps_what_the_original_had(monkeypatch, live_session, target,
                                                   scratch_vm):
     """`vapp clone` copies the container, its members and the properties on it. The member
@@ -1843,7 +1843,7 @@ def test_a_vapp_clone_keeps_what_the_original_had(monkeypatch, live_session, tar
     vapps.remove_members(pool, [scratch_vm])
 
 
-@mutating
+@e2e
 def test_vm_vapp_properties_are_written_to_a_live_vm(monkeypatch, live_session, scratch_vm):
     """`vm props list · set` — the VM-level half of the same pair, on a VM this run built.
 
@@ -1877,7 +1877,7 @@ def test_guest_info_says_what_tools_is_doing(monkeypatch, live_session, scratch_
     assert "tools" in out.lower(), out[-400:]
 
 
-@mutating
+@e2e
 def test_a_nic_moves_between_networks_through_the_command(monkeypatch, live_session,
                                                           live_config, scratch_vm):
     """`vm net set`, driven as the command rather than through `ops.set_network`.
@@ -2002,7 +2002,7 @@ def _settles(vm, state, *, timeout=60):
     return vm.runtime.powerState == state
 
 
-@mutating
+@e2e
 def test_the_vapp_power_verbs_against_a_vapp_this_run_owns(monkeypatch, live_session, target):
     """`vapp on · suspend · restart · shutdown · off`, as commands.
 
@@ -2053,7 +2053,7 @@ def test_the_vapp_power_verbs_against_a_vapp_this_run_owns(monkeypatch, live_ses
     vapps.remove_members(pool, [member])
 
 
-@mutating
+@e2e
 def test_the_vm_power_verbs_and_what_they_refuse_without_tools(monkeypatch, live_session,
                                                                target):
     """`vm reset`, and the two that need a guest agent to be honest about not having one.
@@ -2088,7 +2088,7 @@ def test_the_vm_power_verbs_and_what_they_refuse_without_tools(monkeypatch, live
     assert _settles(vm, "poweredOff")
 
 
-@mutating
+@e2e
 def test_hardware_upgrade_moves_the_version_and_refuses_while_it_is_running(
         monkeypatch, live_session, target):
     """`vm hw upgrade` on a VM built deliberately old.
@@ -2113,7 +2113,7 @@ def test_hardware_upgrade_moves_the_version_and_refuses_while_it_is_running(
     assert int(vm.config.version.removeprefix("vmx-")) > 14, vm.config.version
 
 
-@mutating
+@e2e
 def test_a_disk_grows_and_will_not_shrink(monkeypatch, live_session, target):
     """`vm disk grow`, which is irreversible in the direction it works and refused in the
     other — shrinking a virtual disk is how a filesystem is lost, and vSphere does not
@@ -2140,7 +2140,7 @@ def test_a_disk_grows_and_will_not_shrink(monkeypatch, live_session, target):
     assert disk.capacityInKB == 256 * 1024
 
 
-@mutating
+@e2e
 def test_the_data_set_write_commands_against_a_real_vcenter(monkeypatch, live_session,
                                                             target):
     """`vm guest set · set-all · delete`, as commands.
@@ -2186,7 +2186,7 @@ def test_the_data_set_write_commands_against_a_real_vcenter(monkeypatch, live_se
                        ["vm", "guest", "get-all", vm.name])["entries"]
 
 
-@mutating
+@e2e
 def test_keystrokes_reach_a_console_and_the_screen_can_be_read_back(monkeypatch,
                                                                     live_session, target,
                                                                     tmp_path):
@@ -2221,7 +2221,7 @@ def test_keystrokes_reach_a_console_and_the_screen_can_be_read_back(monkeypatch,
     cli(monkeypatch, live_session, ["vm", "off", vm.name, "-y"])
 
 
-@mutating
+@e2e
 def test_snapshots_are_taken_and_removed_by_the_one_you_meant(monkeypatch, live_session,
                                                               target):
     """`vm snapshot create` and `rm`, on a VM built for this and nothing else.
@@ -2317,7 +2317,7 @@ def test_snapshots_are_taken_and_removed_by_the_one_you_meant(monkeypatch, live_
     assert not storage_info.snapshot_nodes(vm), "the whole tree should be gone"
 
 
-@mutating
+@e2e
 def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, live_session,
                                                                 target):
     """`vm snapshot revert`, the whole lifecycle, on a VM built for this and torn down with
@@ -2395,7 +2395,7 @@ def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, li
     assert not storage_info.snapshot_nodes(vm), "the whole tree should be gone"
 
 
-@mutating
+@e2e
 def test_a_disk_only_snapshot_of_a_running_vm_reverts_to_the_state_it_promises(
         monkeypatch, live_session, target):
     """`revert` tells you a snapshot 'comes back running, memory restored' or 'powered off',
@@ -2435,7 +2435,7 @@ def test_a_disk_only_snapshot_of_a_running_vm_reverts_to_the_state_it_promises(
     cli(monkeypatch, live_session, ["vm", "snapshot", "rm", vm.name, str(sid), "-y"])
 
 
-@mutating
+@e2e
 def test_a_snapshot_with_memory_needs_a_running_vm(monkeypatch, live_session, target):
     """`--memory` on a VM that is off has no memory to capture, and `--quiesce` without
     Tools produces a crash-consistent copy wearing a name that says otherwise. Both are

@@ -31,12 +31,12 @@ TOOLS = ROOT / "tools"
 
 # Every tier the badge and the book can name, so a tier with no tests reads as zero rather
 # than as a missing key at the call site.
-TIERS = ("unit", "live read-only", "live mutating")
+TIERS = ("unit", "live read-only", "live end-to-end")
 
 
 @cache
 def counts(here: Path | None = None) -> dict[str, int]:
-    """`{"unit": 1246, "live read-only": 15, "live mutating": 20}`.
+    """`{"unit": 1246, "live read-only": 15, "live end-to-end": 20}`.
 
     Cached: collection is a subprocess, the answer cannot change inside one process, and
     the site's page shell asks for it once per page. `counts.cache_clear()` for anything
@@ -61,7 +61,7 @@ def counts(here: Path | None = None) -> dict[str, int]:
         if line.startswith(_MARKER):
             tallied = json.loads(line[len(_MARKER):])
             # In the order `TIERS` names them, and only the ones that exist: a tier with
-            # no tests should not be published as "0 live mutating".
+            # no tests should not be published as "0 live end-to-end".
             return {tier: tallied[tier] for tier in TIERS if tier in tallied}
 
     # No answer is a failure worth stopping on. A count that quietly falls back to a guess

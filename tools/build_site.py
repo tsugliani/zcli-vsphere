@@ -1180,7 +1180,7 @@ def counts_css() -> str:
     select or search them.
     """
     tests = counts()
-    live = tests["live read-only"] + tests["live mutating"]
+    live = tests["live read-only"] + tests["live end-to-end"]
     return (".brand span.tests::after{content:'"
             f"{tests['unit']} unit tests · {live} live" "';}")
 

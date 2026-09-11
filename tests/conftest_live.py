@@ -10,7 +10,7 @@ switched off:
    :func:`assert_ours` is called before any destroy, delete or power-off.
 3. **Teardown always runs** — a session finalizer plus an ``atexit`` hook, so Ctrl+C or a
    crashed test still cleans up.
-4. **Mutating tests are separately gated** behind ``--live-mutating``.
+4. **End-to-end tests are separately gated** behind ``--live-e2e``.
 """
 
 from __future__ import annotations
@@ -229,24 +229,24 @@ def sweep_stale(session, *, older_than_this_run: bool = True) -> list[str]:
 def pytest_collection_modifyitems(config, items):
     """Guard 4, **enforced** rather than conventional.
 
-    The first version relied on tests depending on a ``mutating`` fixture. That silently
+    The first version relied on tests depending on an ``e2e`` fixture. That silently
     failed to gate any test which did not happen to use it: a plain ``pytest -m live`` ran
     a full OVA import, and when the run was killed the teardown never fired. A marker is
     only a label, so the gate has to live in collection where it applies to every item.
     """
-    if config.getoption("--live-mutating"):
+    if config.getoption("--live-e2e"):
         return
-    skip = pytest.mark.skip(reason="pass --live-mutating to allow create/change/delete")
+    skip = pytest.mark.skip(reason="pass --live-e2e to allow create/change/delete")
     for item in items:
-        if "mutating" in item.keywords:
+        if "e2e" in item.keywords:
             item.add_marker(skip)
 
 
 @pytest.fixture(scope="session")
-def mutating(request):
+def e2e(request):
     """Kept so tests can also *state* the dependency; the real gate is the hook above."""
-    if not request.config.getoption("--live-mutating"):
-        pytest.skip("pass --live-mutating to allow tests that create, change or delete")
+    if not request.config.getoption("--live-e2e"):
+        pytest.skip("pass --live-e2e to allow tests that create, change or delete")
     return True
 
 
@@ -264,7 +264,7 @@ def target(live_config, live_session):
 
 
 @pytest.fixture(scope="module")
-def scratch_vm(request, live_session, target, mutating):
+def scratch_vm(request, live_session, target, e2e):
     """A tiny VM this run owns, for exercising device, power and command paths.
 
     Here rather than in one test file because two of them want it now: the library tier

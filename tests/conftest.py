@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 def pytest_addoption(parser):
     parser.addoption(
-        "--live-mutating",
+        "--live-e2e",
         action="store_true",
         default=False,
         help="Allow live tests that create, change or delete objects.",
