@@ -28,6 +28,23 @@ def pytest_addoption(parser):
     )
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    """Run the end-to-end tier serially, overriding the ``-n auto`` in ``addopts``.
+
+    Its tests create and destroy objects a run-prefix cannot isolate — templates, folders,
+    vApps, a datastore's mount on a host — shared lab state that only one test may hold at
+    a time. Two xdist workers running them at once tear down each other's morefs, which
+    surfaces as ``ManagedObjectNotFound`` on whichever test was mid-flight. So whenever
+    ``--live-e2e`` is passed, force serial. xdist registers its worker session from a
+    ``trylast`` ``pytest_configure`` and skips it when ``dist`` is ``no``; this runs
+    ``tryfirst``, so setting the options here lands before that decision.
+    """
+    if config.getoption("--live-e2e", default=False) and config.pluginmanager.hasplugin("xdist"):
+        config.option.numprocesses = 0
+        config.option.dist = "no"
+
+
 # Live fixtures live in their own module so the default (unit) run never imports pyvmomi
 # machinery it does not need. The drift plugin is loaded here rather than left to a flag,
 # because a check nobody remembers to pass is a check nobody runs — see AGENTS.md.
