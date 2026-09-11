@@ -52,7 +52,6 @@ COMMANDS_NOT_RUN_LIVE: dict[str, str] = {
     "config macro rm": "writes the local macro table — unit-proven since 0.3.10",
     "index list": "reads the local search index",
     "index refresh": "rebuilds the local search index from rows the estate answers",
-    "template cache": "lists the local download cache",
     "template refresh": "asks a release feed, not a vCenter — respx proves it in unit",
     # Debt, not decision — named 2026-08-29, when the cheap batch stopped here.
     "related": "not yet run live: a read, and the next cheap batch's first candidate",

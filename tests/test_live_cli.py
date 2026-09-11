@@ -1612,6 +1612,107 @@ def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, 
     assert brought_in["name"] == imported, "the spec file's Name did not reach the VM"
 
 
+@mutating
+def test_a_zbox_ova_imports_and_comes_up_on_the_network(monkeypatch, live_session, live_config,
+                                                        target, tmp_path):
+    """Import the appliance template OVA, power it on, and prove it configured its network.
+
+    The round trip above checks a VM imports clean; it never checks the VM comes up on the
+    wire, and one that imports clean can still boot with no address. So this deploys the
+    real template twice — both on the lab's *untagged* portgroup, so DHCP is answered on
+    the native VLAN — and reads back what VMware Tools reports:
+
+    - **static**: the address is set through the `guestinfo.ipaddress` OVF property, and
+      the guest must report back *exactly* that one — the property reaching the guest is
+      the whole point.
+    - **DHCP**: the property is left empty, and the guest must come up with an address in
+      the subnet (and not the static one) — a lease, not a link-local self-assignment.
+
+    Each address is pinged from here, because Tools reporting an address is not the same as
+    the guest being reachable at it.
+    """
+    import ipaddress
+    import subprocess
+
+    from zcli_vsphere import config, inventory, ops
+
+    template = live_config.get("template") or {}
+    tmpl = template.get("name")
+    if not tmpl or "guestinfo.ipaddress" not in (template.get("properties") or []):
+        pytest.skip("no appliance template with a settable IP is configured for this lab")
+
+    # The template OVA as a local file — `vm import` reads a file, and this is the one the
+    # catalog's URL resolves to. Already present on a lab that has synced it; a one-time
+    # download otherwise.
+    ova = config.cache_dir() / f"{tmpl}.ova"
+    if not ova.exists():
+        result, out = cli(monkeypatch, live_session, ["template", "cache", tmpl])
+        assert result.exit_code == OK, out[-400:]
+    assert ova.exists(), f"{tmpl} did not cache to {ova}"
+
+    # Subnet and a free static octet from what is already up on the lab — never invented,
+    # because a static address that collides is worse than no test. The candidates sit
+    # clear of the appliances (.3–.10), the VCF runtime (.38–.41) and the DHCP pool.
+    used: set[int] = set()
+    subnet: str | None = None
+    for row in inventory.rows_for(live_session, "vm"):
+        try:
+            addr = ipaddress.ip_address(row.get("guest.ipAddress") or "")
+        except ValueError:
+            continue
+        if addr.version == 4 and not addr.is_loopback and not addr.is_link_local:
+            subnet, octet = str(addr).rsplit(".", 1)
+            used.add(int(octet))
+    if subnet is None:
+        pytest.skip("no VM with an IPv4 to derive the subnet from")
+    static_octet = next((n for n in (37, 34, 33, 32, 31, 30, 29, 28) if n not in used), None)
+    assert static_octet, f"no free static octet in the safe range; used={sorted(used)}"
+    static_ip = f"{subnet}.{static_octet}"
+    network = ipaddress.ip_network(f"{subnet}.0/24")
+
+    domain = (live_config["template"].get("props") or {}).get("guestinfo.domain", "lab.local")
+    base = ["--props", "guestinfo.netprefix=26",
+            "--props", f"guestinfo.gateway={subnet}.1",
+            "--props", f"guestinfo.dns={subnet}.2",
+            "--props", f"guestinfo.domain={domain}",
+            "--props", "guestinfo.password=VMware1!"]
+
+    def deploy_and_check(name: str, ip_value: str, *, static: bool) -> str:
+        argv = ["vm", "import", str(ova), "--name", name,
+                "--datastore", target["datastore"]["name"],
+                "--network", f"VM Network={live_config['network']['dvportgroup']}",
+                "--props", f"guestinfo.hostname={name}",
+                "--props", f"guestinfo.ipaddress={ip_value}", *base, "--power-on"]
+        result, out = cli(monkeypatch, live_session, argv)
+        assert result.exit_code == OK, out[-600:]
+        live_session.invalidate("vm")
+        vm = inventory.resolve_one(live_session, name, "vm")["obj"]
+        track("vm", vm)
+        ip = ops.wait_for_ip(vm, timeout=420)
+        assert ip, f"{name} never reported an address through VMware Tools"
+        if static:
+            assert ip == static_ip, (
+                f"the static OVF property did not reach the guest: got {ip}, set {static_ip}")
+        else:
+            got = ipaddress.ip_address(ip)
+            assert got in network and str(got) != static_ip, (
+                f"DHCP did not lease an address in {network} (a lease that never came looks "
+                f"like a 169.254 self-assignment): {ip}")
+        try:
+            reachable = subprocess.run(
+                ["ping", "-c", "2", ip], capture_output=True, timeout=20).returncode == 0
+        except subprocess.TimeoutExpired:
+            reachable = False
+        assert reachable, f"{name} reported {ip} but did not answer ping"
+        return ip
+
+    deploy_and_check(named("import-static"), static_ip, static=True)
+    dhcp_ip = deploy_and_check(named("import-dhcp"), "", static=False)
+    # Recorded, not asserted to a fixed range: the lab hands DHCP out of a pool the lab is
+    # free to move, and "in the subnet, reachable, and not the static one" is the contract.
+    print(f"static {static_ip} · DHCP {dhcp_ip}")
+
+
 # ── the commands that hang off objects this run already builds ───────────────
 #
 # Each of these was uncovered for the same reason: it needs an object with something on it
