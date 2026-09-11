@@ -56,8 +56,6 @@ COMMANDS_NOT_RUN_LIVE: dict[str, str] = {
     "template refresh": "asks a release feed, not a vCenter — respx proves it in unit",
     # Debt, not decision — named 2026-08-29, when the cheap batch stopped here.
     "related": "not yet run live: a read, and the next cheap batch's first candidate",
-    "datastore mount": "not yet run live end-to-end as a command — the mount round trip "
-                       "is proven, the command's own parsing is unit-swept",
 }
 
 # ── actions no test drives, and why ──────────────────────────────────────────

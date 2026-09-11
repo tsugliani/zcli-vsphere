@@ -278,7 +278,10 @@ def ensure_iso(run: Runner) -> str | None:
     if ISO_DATASTORE not in run.run("datastore", "list", capture=True, check=False):
         print(f"  ! {ISO_DATASTORE} is not present — skipping the ISO; create it and rerun")
         return None
-    listing = run.run("datastore", "files", "list", ds_dir, capture=True, check=False)
+    # Idempotency check over --json, not the table: the table truncates a name this long,
+    # and the call tolerates a folder that does not exist yet (the listing simply fails).
+    listing = run.run("--json", "datastore", "files", "list", ds_dir, capture=True,
+                      check=False)
     if ISO_NAME in listing:
         print("  ✓ already on the datastore")
         return ds_path
@@ -287,7 +290,10 @@ def ensure_iso(run: Runner) -> str | None:
         ISO_CACHE.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(ISO_URL, ISO_CACHE)  # noqa: S310 - a pinned https URL
     print(f"  uploading to {ds_path}")
-    run.run("datastore", "files", "upload", str(ISO_CACHE), ds_dir)
+    # To the full file path, not the folder: on a fresh datastore the ISOS folder does not
+    # exist, and `upload <local> NFS-05:/ISOS` writes a *file* named ISOS rather than putting
+    # the ISO inside a folder. Naming the destination file makes the tool create the folder.
+    run.run("datastore", "files", "upload", str(ISO_CACHE), ds_path)
     return ds_path
 
 

@@ -455,6 +455,45 @@ def test_a_tag_based_storage_policy_is_created_and_removed(monkeypatch, live_ses
 
 
 @mutating
+def test_an_nfs_datastore_is_unmounted_from_a_host_and_mounted_back(monkeypatch, live_session):
+    """`datastore mount` puts an existing share back on a host that lost it — the counterpart
+    to `datastore add`, which mounts a new one on every host.
+
+    A round trip proves it without disturbing any VM's storage: pick an NFS datastore nothing
+    is registered on, mounted on more than one host; unmount it from one host (`datastore rm`
+    with a host named removes it there only), confirm the host count dropped, mount it back,
+    confirm it is restored. A `finally` remounts it if an assertion bailed in between.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory
+
+    spare = next((row for row in inventory.rows_for(live_session, "ds")
+                  if isinstance(row["obj"].info, vim.host.NasDatastoreInfo)
+                  and not row["obj"].vm and len(row["obj"].host) >= 2), None)
+    if spare is None:
+        pytest.skip("no empty NFS datastore on 2+ hosts to cycle")
+    name = spare["name"]
+    host = spare["obj"].host[-1].key.name
+
+    def host_count() -> int:
+        live_session.invalidate("ds")
+        return len(inventory.resolve_one(live_session, name, "ds")["obj"].host)
+
+    before = host_count()
+    try:
+        result, out = cli(monkeypatch, live_session, ["datastore", "rm", name, host, "-y"])
+        assert result.exit_code == 0, out[-400:]
+        assert host_count() == before - 1, "the host still has the datastore after unmount"
+
+        result, out = cli(monkeypatch, live_session, ["datastore", "mount", name, host])
+        assert result.exit_code == 0, out[-400:]
+        assert host_count() == before, "the datastore was not mounted back on the host"
+    finally:
+        cli(monkeypatch, live_session, ["datastore", "mount", name, host])
+
+
+@mutating
 def test_a_vapp_removed_takes_the_vms_in_it(monkeypatch, live_session, live_config):
     """Reported: `vapp rm` printed DESTRUCTIVE, listed its members as `relocate`, and left
     them running — because `destroyWithParent` is false for a VM moved into a vApp, which
