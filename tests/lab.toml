@@ -74,14 +74,17 @@ properties = [
 # accepts `False` for a boolean property.
 defaults = ["guestinfo.zboxtui"]
 
-# The lab is 10.60.59.0/24; .60 upwards is free and clear of the appliances at .3–.10,
-# nsx at .21 and the VCF runtime VMs in the .38–.41 range.
+# The routed subnet on the native VLAN is 10.60.108.0/26 — the only one a deployed guest
+# can be reached on. .44 is free and clear of the appliances at .3–.10, nsx at .21, the VCF
+# runtime VMs at .38–.40, the standing zboxes (.35, .51, .58, .60), and the DHCP pool the
+# fall-back test leases from at .50–.60. It also sits outside .28–.37, which the OVA-import
+# network test claims for its own static, so the two never collide under `-n auto`.
 [env.zcli-qa.template.props]
 "guestinfo.hostname"  = "zcli-vsphere-test"
-"guestinfo.ipaddress" = "10.60.59.60"
-"guestinfo.netprefix" = "24"
-"guestinfo.gateway"   = "10.60.59.1"
-"guestinfo.dns"       = "10.60.59.2"
+"guestinfo.ipaddress" = "10.60.108.44"
+"guestinfo.netprefix" = "26"
+"guestinfo.gateway"   = "10.60.108.1"
+"guestinfo.dns"       = "10.60.108.2"
 "guestinfo.domain"    = "zcli-qa.zpod.io"
 
 [env.zcli-qa.limits]
