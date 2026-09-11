@@ -43,7 +43,7 @@ files_datastore = "NFS-05"
 # the export lease offers beside the disks, and skipping it produced an OVA whose drive
 # pointed at the source's own datastore. Optional — an environment without one runs the
 # same test without that half rather than skipping it.
-iso = "[NFS-05] ISOS/zcli-demo.iso"
+iso = "[NFS-05] ISOS/debian-13-trixie-mini.iso"
 
 [env.zcli-qa.network]
 dvportgroup = "mgmt-domain-cl01-vds01-pg-vm-mgmt"

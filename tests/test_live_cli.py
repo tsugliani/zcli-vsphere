@@ -1778,7 +1778,7 @@ def test_guest_info_says_what_tools_is_doing(monkeypatch, live_session, scratch_
 
 @mutating
 def test_a_nic_moves_between_networks_through_the_command(monkeypatch, live_session,
-                                                          scratch_vm):
+                                                          live_config, scratch_vm):
     """`vm net set`, driven as the command rather than through `ops.set_network`.
 
     The library half is proven in `tests/test_live.py`, and that is not the same claim: the
@@ -1794,19 +1794,29 @@ def test_a_nic_moves_between_networks_through_the_command(monkeypatch, live_sess
 
     from zcli_vsphere import inventory, ops
 
-    networks = [row for row in inventory.rows_for(live_session, "pg")
-                if row.get("name") and not row.get("_uplink")]
-    if len(networks) < 2:
-        pytest.skip("this lab has fewer than two portgroups to move between")
-    first, second = networks[0], networks[1]
+    # Move between the lab's own VM portgroup and any other non-uplink one — not the first
+    # two the inventory happens to return, which on a VDS with vmotion/vSAN/management
+    # portgroups picked an infrastructure network to add a VM NIC to.
+    first_name = live_config["network"]["dvportgroup"]
+    others = [row for row in inventory.rows_for(live_session, "pg")
+              if row.get("name") and not row.get("_uplink") and row["name"] != first_name]
+    if not others:
+        pytest.skip("this lab has only one portgroup to move a NIC between")
+    second = others[0]
 
+    # The NIC this run adds, told apart from any the module-scoped scratch VM already carries
+    # by diffing the list — `listed[0]` is whichever NIC vCenter returns first, not the new
+    # one, and a VM that arrives with a NIC already on it broke that assumption.
+    before = {nic["nic"] for nic in
+              payload(monkeypatch, live_session, ["vm", "net", "list", scratch_vm.name])}
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "net", "add", scratch_vm.name, "--network", first["name"]])
+                      ["vm", "net", "add", scratch_vm.name, "--network", first_name])
     assert result.exit_code == OK, out[-400:]
 
     listed = payload(monkeypatch, live_session, ["vm", "net", "list", scratch_vm.name])
-    assert listed and listed[0]["network"] == first["name"], listed
-    label = listed[0].get("nic") or listed[0].get("name")
+    added = next((nic for nic in listed if nic["nic"] not in before), None)
+    assert added and added["network"] == first_name, listed
+    label = added["nic"]
 
     result, out = cli(monkeypatch, live_session,
                       ["vm", "net", "set", scratch_vm.name, "--nic", label,

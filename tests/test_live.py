@@ -1205,9 +1205,21 @@ def test_an_export_descriptor_is_one_vcenter_will_take_back(live_session, live_c
         target = inventory.resolve_one(
             live_session, live_config["target"]["datastore"], "ds")["obj"]
         pool = inventory.rows_for(live_session, "rp")[0]["obj"]
+        # Every network the descriptor declares, mapped to the lab's portgroup — exactly what
+        # `importer._create_import_spec` does. Without it, CreateImportSpec on a VDS-only host
+        # (no standard vSwitch to auto-map onto) answers `OvfNoHostNic: "Host did not have any
+        # virtual network defined"`, which is a missing mapping, not a bad descriptor.
+        import re
+
+        dvpg = inventory.resolve_one(
+            live_session, live_config["network"]["dvportgroup"], "pg")["obj"]
+        net_names = re.findall(r'<Network ovf:name="([^"]+)"', made.ovfDescriptor)
         spec = live_session.content.ovfManager.CreateImportSpec(
             ovfDescriptor=made.ovfDescriptor, resourcePool=pool, datastore=target,
-            cisp=vim.OvfManager.CreateImportSpecParams(entityName="zcli-import-probe"))
+            cisp=vim.OvfManager.CreateImportSpecParams(
+                entityName="zcli-import-probe",
+                networkMapping=[vim.OvfManager.NetworkMapping(name=name, network=dvpg)
+                                for name in net_names]))
         assert not spec.error, [getattr(e, "msg", str(e)) for e in spec.error]
     finally:
         lease.HttpNfcLeaseAbort()

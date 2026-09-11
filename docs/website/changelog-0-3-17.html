@@ -595,6 +595,14 @@ and the line read <code>24 GB disks = 16.5 GB</code> — a total below its own f
 replicated disks are the larger figure the ceiling is lifted to them plus the non-disk
 overhead, so nothing is dropped and the terms add up. Surfaced by the mixed-policy demo.</p>
 </li>
+<li>
+<p><strong><code>vapp export</code> no longer drops a member's disk when two members number theirs the same.</strong>
+A vApp leases every member's disks in one lease, and vCenter numbers them per VM — so two
+members each offer a <code>disk-0</code>. The export named both files the same, which is the same
+temp path: one download's cleanup deleted the file another was still packing, and the OVA
+came out a disk short or the run crashed on the missing file. Disk filenames are made
+unique per archive now, by lease position where a name would otherwise collide.</p>
+</li>
 </ul>
 </div>
     </details></div></main>

@@ -84,6 +84,13 @@ if it is stale.
   replicated disks are the larger figure the ceiling is lifted to them plus the non-disk
   overhead, so nothing is dropped and the terms add up. Surfaced by the mixed-policy demo.
 
+- **`vapp export` no longer drops a member's disk when two members number theirs the same.**
+  A vApp leases every member's disks in one lease, and vCenter numbers them per VM — so two
+  members each offer a `disk-0`. The export named both files the same, which is the same
+  temp path: one download's cleanup deleted the file another was still packing, and the OVA
+  came out a disk short or the run crashed on the missing file. Disk filenames are made
+  unique per archive now, by lease position where a name would otherwise collide.
+
 ## [0.3.16] — 2026-09-04
 
 ### Added

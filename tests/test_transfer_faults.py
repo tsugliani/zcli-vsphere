@@ -132,6 +132,27 @@ def test_a_disk_that_fails_mid_transfer_aborts_the_lease(monkeypatch, tmp_path):
     assert not lease.completed
 
 
+def test_two_disks_that_number_the_same_get_unique_filenames(monkeypatch, tmp_path):
+    """A vApp leases every member's disks at once and vCenter numbers them per VM, so two
+    members each offer a `disk-0`. Named the same they are the same temp path — one
+    download's cleanup deletes the file another is still packing, and the OVA loses a disk.
+    The plan makes each name unique, so `_fetch` is asked for two distinct files."""
+    lease = FakeLease([a_disk(key="/vm-1/scsi0:0", url="https://esxi/nfc/a/disk-0.vmdk"),
+                       a_disk(key="/vm-2/scsi0:0", url="https://esxi/nfc/b/disk-0.vmdk")])
+    entity = a_vm()
+    entity.ExportVm = lambda: lease
+    monkeypatch.setattr(vapps, "_await_lease", lambda *_a, **_kw: None)
+
+    names: list[str] = []
+    monkeypatch.setattr(vapps, "_fetch",
+                        lambda _session, _url, filename, *a, **k: names.append(filename)
+                        or (0, ""))
+    vapps.export(a_session(), entity, tmp_path / "x.ova")
+
+    assert len(names) == 2, names
+    assert len(set(names)) == 2, f"the two disks collided on one filename: {names}"
+
+
 def test_a_descriptor_vcenter_will_not_write_is_reported_and_the_lease_released(
         monkeypatch, tmp_path):
     """`CreateDescriptor` returning errors is the last thing that can go wrong before the

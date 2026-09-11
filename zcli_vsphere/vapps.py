@@ -555,6 +555,7 @@ def export(
             # `<rasd:HostResource>ovf:/file/file1</rasd:HostResource>` against a file
             # inside the archive, which is what makes the OVA self-contained.
             skipped_images = 0
+            seen: set[str] = set()
             for index, device in enumerate(info.deviceUrl):
                 if not images and _is_drive_media(device):
                     # Not fetched, not declared, and the drive is emptied below. Counted,
@@ -572,6 +573,15 @@ def export(
                     # over the wire, which is a name no reader of the archive would guess.
                     suffix = Path(urlparse(device.url).path).suffix or ".iso"
                     filename = f"{name}-file{index}{suffix}"
+                # Unique within the archive, by lease position when it is not already: a
+                # vApp leases every member's disks at once and vCenter numbers them per VM,
+                # so two members both offer `disk-0`. The same filename is the same temp
+                # path, and one worker's cleanup deletes the disk another is still packing —
+                # an OVA one member short, or a crash on the missing file.
+                if filename in seen:
+                    stem, dot, ext = filename.rpartition(".")
+                    filename = f"{stem}-{index}.{ext}" if dot else f"{filename}-{index}"
+                seen.add(filename)
                 plan.append((device, filename))
 
             # The global bar's denominator, and the row order — both known before any
