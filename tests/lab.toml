@@ -27,7 +27,7 @@ user     = "administrator@zcli-qa.zpod.io"
 password = "b!wfoldmr!sFzi8x"
 port     = 443
 insecure = true                       # nested lab, self-signed
-expect_api_version = "9.1.0.0"
+expect_api_version = "9.1.1.0"
 
 [env.zcli-qa.target]
 datacenter = "mgmt-domain-dc01"

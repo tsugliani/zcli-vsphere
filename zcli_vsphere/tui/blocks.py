@@ -243,9 +243,12 @@ class PageBlocks:
                     ("hide" if self._nics_expanded else "show") + " the card names")
             elif title == "ADVANCED SETTINGS":
                 # Say what the list is, muted beside the heading: every setting a host
-                # carries that is not the shipped default, and only those.
+                # carries that is not the shipped default, and only those. Parenthesised, not
+                # dashed, so it reads as a subtitle the way the other section hints do — and
+                # so the section is titled the same on both surfaces once the parenthetical
+                # is set aside, which the CLI/TUI parity check requires.
                 title = Text(title, style=f"bold {theme.CYAN}")
-                title.append("  - non default values", style=theme.MUTED)
+                title.append("  (non default values)", style=theme.MUTED)
             blocks.append((title, rows))
         return blocks
     def _evacuation_rows(self, row):

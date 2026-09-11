@@ -258,11 +258,15 @@ def ensure_policy(run: Runner) -> None:
                 "-d", "generic policy for a tagged datastore — NFS/VMFS or vSAN")
 
 
-def ensure_iso(run: Runner) -> str:
+def ensure_iso(run: Runner) -> str | None:
     """Fetch the Debian ISO, upload it with `datastore files upload`, return its path.
 
     Idempotent both ways: the download is cached under ~/.cache, and the upload is skipped
     when the datastore already lists the file. The returned path is what `vm hw iso` mounts.
+
+    Skips cleanly when the files datastore is not present — an env rebuild often stands the
+    NFS datastores up separately, and the ISO box is the only object that needs one; the
+    rest of the lab is built regardless, and this reruns once the datastore exists.
     """
     ds_dir = f"{ISO_DATASTORE}:/{ISO_DIR}"
     ds_path = f"{ds_dir}/{ISO_NAME}"
@@ -271,6 +275,9 @@ def ensure_iso(run: Runner) -> str:
         print(f"  would fetch {ISO_URL}")
         print(f"  would upload to {ds_path}")
         return ds_path
+    if ISO_DATASTORE not in run.run("datastore", "list", capture=True, check=False):
+        print(f"  ! {ISO_DATASTORE} is not present — skipping the ISO; create it and rerun")
+        return None
     listing = run.run("datastore", "files", "list", ds_dir, capture=True, check=False)
     if ISO_NAME in listing:
         print("  ✓ already on the datastore")
