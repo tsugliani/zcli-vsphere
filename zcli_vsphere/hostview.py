@@ -301,7 +301,7 @@ def _pnic_rows(detail, widths, *, expanded: bool) -> list[tuple[str, Text, None]
     return rows
 
 
-def config_blocks(detail, *, nics_expanded: bool = False
+def config_blocks(detail, *, nics_expanded: bool = False, width: int = 0
                   ) -> list[tuple[str, list[tuple[str, Text, None]]]]:
     """The five sections a host's configuration produces, for whoever is drawing them.
 
@@ -332,17 +332,21 @@ def config_blocks(detail, *, nics_expanded: bool = False
         # label it set the section's whole column width to its own length and pushed every
         # readable column off the right of the pane.
         ("STORAGE DEVICES", [("", _lun_line(lun, lun_w), None) for lun in detail.luns]),
-        ("ADVANCED SETTINGS", _settings_rows(detail)),
+        ("ADVANCED SETTINGS", _settings_rows(detail, width)),
     ]
 
 
-def _one_line(value, cap: int = 40) -> str:
-    """A value on one line, short enough for a page. `Config.Etc.motd` is a login banner."""
+def _one_line(value, cap: int = 0) -> str:
+    """A value collapsed to one line. `cap` truncates where the line is tight; `0` shows it
+    whole and lets the pane wrap. `Config.Etc.motd` is a login banner — long, and worth
+    reading, not cut to forty cells on a wide screen."""
     text = " ".join(str(value).split())
-    return text[:cap - 1] + "…" if len(text) > cap else (text or theme.DASH)
+    if cap and len(text) > cap:
+        return text[:cap - 1] + "…"
+    return text or theme.DASH
 
 
-def _settings_rows(detail) -> list[tuple[str, Text, None]]:
+def _settings_rows(detail, width: int = 0) -> list[tuple[str, Text, None]]:
     """The advanced settings that are not what ESXi ships with — all of them.
 
     A host carries thirteen hundred, and a page cannot be a list of thirteen hundred values
@@ -355,10 +359,16 @@ def _settings_rows(detail) -> list[tuple[str, Text, None]]:
     if not changed:
         return []
     key_w = max((len(item.key) for item in changed), default=0) + 2
+    # The value takes what the line has left after the key column, so a path or a list is
+    # read in full where the pane has room instead of cut to a fixed forty — the reported
+    # bug. The default it moved from is short by nature and keeps a modest tail; where the
+    # two together overrun, the pane wraps. With no width to measure the value is shown
+    # whole.
+    value_cap = max(40, width - key_w - 6) if width else 0
     rows = []
     for item in changed:
         line = Text(f"{item.key:<{key_w}}", style=theme.MUTED)
-        line.append(_one_line(item.value), style=theme.AMBER)
-        line.append(f"  was {_one_line(item.default)}", style=theme.MUTED)
+        line.append(_one_line(item.value, value_cap), style=theme.AMBER)
+        line.append(f"  was {_one_line(item.default, 16)}", style=theme.MUTED)
         rows.append(("", line, None))
     return rows

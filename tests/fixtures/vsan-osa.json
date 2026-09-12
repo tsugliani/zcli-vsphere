@@ -1,0 +1,624 @@
+{
+  "architecture": "OSA",
+  "cluster": "osa-cluster",
+  "health": {
+    "overall": "red",
+    "groups": [
+      {
+        "name": "Physical disk",
+        "health": "red"
+      },
+      {
+        "name": "Online health",
+        "health": "info"
+      },
+      {
+        "name": "Network",
+        "health": "green"
+      },
+      {
+        "name": "Data",
+        "health": "green"
+      },
+      {
+        "name": "Cluster",
+        "health": "green"
+      },
+      {
+        "name": "Capacity utilization",
+        "health": "green"
+      },
+      {
+        "name": "Hardware compatibility",
+        "health": "green"
+      },
+      {
+        "name": "Performance service",
+        "health": "green"
+      }
+    ]
+  },
+  "capacity": {
+    "total_bytes": 151709598875648,
+    "free_bytes": 111010777723381
+  },
+  "resync": {
+    "objects": 0,
+    "remaining_bytes": 0,
+    "eta_seconds": null
+  },
+  "hosts": [
+    {
+      "name": "esx-01",
+      "shape": "OSA",
+      "diskGroups": [
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c29b9565ce0651bcca2)",
+            "canonical": "naa.6000c29b9565ce0651bcca2",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c29a8e95460021a9f56)",
+              "canonical": "naa.6000c29a8e95460021a9f56",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29e29b008e3c6b9578)",
+              "canonical": "naa.6000c29e29b008e3c6b9578",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29ca5d41ff6ed45cfc)",
+              "canonical": "naa.6000c29ca5d41ff6ed45cfc",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c295bf159dde4608aeb)",
+              "canonical": "naa.6000c295bf159dde4608aeb",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Absent vSAN Disk (naa.6000c299a5d07c6e8016ab9)",
+              "canonical": "naa.6000c299a5d07c6e8016ab9",
+              "capacity_bytes": 0
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c2998b416e4b9ef175c)",
+            "canonical": "naa.6000c2998b416e4b9ef175c",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c297f94a8e8d2c45a19)",
+              "canonical": "naa.6000c297f94a8e8d2c45a19",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2942fccf018edc8a21)",
+              "canonical": "naa.6000c2942fccf018edc8a21",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2949c8a1818484d54a)",
+              "canonical": "naa.6000c2949c8a1818484d54a",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29363c776100d48635)",
+              "canonical": "naa.6000c29363c776100d48635",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c292c6a9ed381240e56)",
+              "canonical": "naa.6000c292c6a9ed381240e56",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c29fba1f196869a7751)",
+            "canonical": "naa.6000c29fba1f196869a7751",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c294dd9330d32cdb6e2)",
+              "canonical": "naa.6000c294dd9330d32cdb6e2",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2979b7d74f4fb31234)",
+              "canonical": "naa.6000c2979b7d74f4fb31234",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29cc09feeb5730f28d)",
+              "canonical": "naa.6000c29cc09feeb5730f28d",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29f565458642d38afa)",
+              "canonical": "naa.6000c29f565458642d38afa",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c290f039b9d89df6b75)",
+              "canonical": "naa.6000c290f039b9d89df6b75",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c2933f5fa6c595b4292)",
+            "canonical": "naa.6000c2933f5fa6c595b4292",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c298d7a5cabaab0780f)",
+              "canonical": "naa.6000c298d7a5cabaab0780f",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29a8ce799e45db4465)",
+              "canonical": "naa.6000c29a8ce799e45db4465",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29c76701f9368410cb)",
+              "canonical": "naa.6000c29c76701f9368410cb",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29607451cc0eaaa91a)",
+              "canonical": "naa.6000c29607451cc0eaaa91a",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c293f118fad03cb550c)",
+              "canonical": "naa.6000c293f118fad03cb550c",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        }
+      ],
+      "empty_pool": true
+    },
+    {
+      "name": "esx-02",
+      "shape": "OSA",
+      "diskGroups": [
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c2957df1aedd8089c51)",
+            "canonical": "naa.6000c2957df1aedd8089c51",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c29c3dc5406e94c5beb)",
+              "canonical": "naa.6000c29c3dc5406e94c5beb",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2949940cff710c7e5f)",
+              "canonical": "naa.6000c2949940cff710c7e5f",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29943715c90eae4f81)",
+              "canonical": "naa.6000c29943715c90eae4f81",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2916ce656d086ac72b)",
+              "canonical": "naa.6000c2916ce656d086ac72b",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c299a46dcc732217d2f)",
+              "canonical": "naa.6000c299a46dcc732217d2f",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c29e482bb642793ea55)",
+            "canonical": "naa.6000c29e482bb642793ea55",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c2954f11992004ddb49)",
+              "canonical": "naa.6000c2954f11992004ddb49",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29463ebf7fdb9b1326)",
+              "canonical": "naa.6000c29463ebf7fdb9b1326",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c293f3f369b43bfba84)",
+              "canonical": "naa.6000c293f3f369b43bfba84",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c290dc0b76616ea6621)",
+              "canonical": "naa.6000c290dc0b76616ea6621",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c298188b510bf1471e9)",
+              "canonical": "naa.6000c298188b510bf1471e9",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c298eced0d348c29c19)",
+            "canonical": "naa.6000c298eced0d348c29c19",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c291afe79034a603cba)",
+              "canonical": "naa.6000c291afe79034a603cba",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2928c2d0ef84adb2d3)",
+              "canonical": "naa.6000c2928c2d0ef84adb2d3",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c295f88a7674e439ba2)",
+              "canonical": "naa.6000c295f88a7674e439ba2",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c297b94ce990ebd5149)",
+              "canonical": "naa.6000c297b94ce990ebd5149",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29b4e5026b17f5fc37)",
+              "canonical": "naa.6000c29b4e5026b17f5fc37",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c29468f570caa888817)",
+            "canonical": "naa.6000c29468f570caa888817",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c297083dd48e4f6fbda)",
+              "canonical": "naa.6000c297083dd48e4f6fbda",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c290e61a59dead7e30e)",
+              "canonical": "naa.6000c290e61a59dead7e30e",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29d3b2a4fb26c99f17)",
+              "canonical": "naa.6000c29d3b2a4fb26c99f17",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29d4430456dde53c9e)",
+              "canonical": "naa.6000c29d4430456dde53c9e",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29c20aea89e78c892b)",
+              "canonical": "naa.6000c29c20aea89e78c892b",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        }
+      ],
+      "empty_pool": true
+    },
+    {
+      "name": "esx-03",
+      "shape": "OSA",
+      "diskGroups": [
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c29a7f66ea83a993bd1)",
+            "canonical": "naa.6000c29a7f66ea83a993bd1",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c29b1749cc116c02c38)",
+              "canonical": "naa.6000c29b1749cc116c02c38",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2942c1a4a38ede9396)",
+              "canonical": "naa.6000c2942c1a4a38ede9396",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c293ef682d679d95bb9)",
+              "canonical": "naa.6000c293ef682d679d95bb9",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c299f4326115f5b5402)",
+              "canonical": "naa.6000c299f4326115f5b5402",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29d032e0b615144533)",
+              "canonical": "naa.6000c29d032e0b615144533",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c2910e7a37c68d36346)",
+            "canonical": "naa.6000c2910e7a37c68d36346",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c299335a4d3c593ef4b)",
+              "canonical": "naa.6000c299335a4d3c593ef4b",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c295553ee8635cdd87a)",
+              "canonical": "naa.6000c295553ee8635cdd87a",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29f41bcb7f903af5a4)",
+              "canonical": "naa.6000c29f41bcb7f903af5a4",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29107e64fc83730d01)",
+              "canonical": "naa.6000c29107e64fc83730d01",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2935fc3f64adf5b76c)",
+              "canonical": "naa.6000c2935fc3f64adf5b76c",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c294fecb0c08bc40403)",
+            "canonical": "naa.6000c294fecb0c08bc40403",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c2987d5169fbc1ed2ef)",
+              "canonical": "naa.6000c2987d5169fbc1ed2ef",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c294439600dd4fd9a12)",
+              "canonical": "naa.6000c294439600dd4fd9a12",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c293ee4cb725f8cf3f0)",
+              "canonical": "naa.6000c293ee4cb725f8cf3f0",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29f29effc7778b5a09)",
+              "canonical": "naa.6000c29f29effc7778b5a09",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c291c22ca552cc05d92)",
+              "canonical": "naa.6000c291c22ca552cc05d92",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c29caef82a7145633ff)",
+            "canonical": "naa.6000c29caef82a7145633ff",
+            "capacity_bytes": 3200631791616
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c2909290035706ea680)",
+              "canonical": "naa.6000c2909290035706ea680",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29a09c39c0b5782668)",
+              "canonical": "naa.6000c29a09c39c0b5782668",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29d7d4c6d87e1dd0a3)",
+              "canonical": "naa.6000c29d7d4c6d87e1dd0a3",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c295f9d00b704d6f15d)",
+              "canonical": "naa.6000c295f9d00b704d6f15d",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2983bea19008cc4b8f)",
+              "canonical": "naa.6000c2983bea19008cc4b8f",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        }
+      ],
+      "empty_pool": true
+    },
+    {
+      "name": "esx-04",
+      "shape": "OSA",
+      "diskGroups": [
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c29a58f92265d1ea666)",
+            "canonical": "naa.6000c29a58f92265d1ea666",
+            "capacity_bytes": 1600321314816
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c293675cc9c008cdfb3)",
+              "canonical": "naa.6000c293675cc9c008cdfb3",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c292e8188d4cceeac07)",
+              "canonical": "naa.6000c292e8188d4cceeac07",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29386b9423043f54b0)",
+              "canonical": "naa.6000c29386b9423043f54b0",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c299d3f0ee98cc331bb)",
+              "canonical": "naa.6000c299d3f0ee98cc331bb",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c290eba13432b1a7a14)",
+              "canonical": "naa.6000c290eba13432b1a7a14",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c29ef7a7e5552a7c28d)",
+            "canonical": "naa.6000c29ef7a7e5552a7c28d",
+            "capacity_bytes": 1600321314816
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c2924b5dbe04c9f262d)",
+              "canonical": "naa.6000c2924b5dbe04c9f262d",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29471e2f816ca93832)",
+              "canonical": "naa.6000c29471e2f816ca93832",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29797c2687e9d2da1a)",
+              "canonical": "naa.6000c29797c2687e9d2da1a",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29099e2583f48fe1d3)",
+              "canonical": "naa.6000c29099e2583f48fe1d3",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c296e1ac6880d42a9fb)",
+              "canonical": "naa.6000c296e1ac6880d42a9fb",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c2957975d2b4170828f)",
+            "canonical": "naa.6000c2957975d2b4170828f",
+            "capacity_bytes": 1600321314816
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c298d4c1e2df2f07f76)",
+              "canonical": "naa.6000c298d4c1e2df2f07f76",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29aa6cf9291f070151)",
+              "canonical": "naa.6000c29aa6cf9291f070151",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29efb436efd7460a62)",
+              "canonical": "naa.6000c29efb436efd7460a62",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c299711d10774cb15a8)",
+              "canonical": "naa.6000c299711d10774cb15a8",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c2963a9cab6a568f80c)",
+              "canonical": "naa.6000c2963a9cab6a568f80c",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        },
+        {
+          "cache": {
+            "name": "Local NVMe Disk (naa.6000c2904994828f2d89db7)",
+            "canonical": "naa.6000c2904994828f2d89db7",
+            "capacity_bytes": 1600321314816
+          },
+          "capacity": [
+            {
+              "name": "Local NVMe Disk (naa.6000c294f79e2ba0eb2c699)",
+              "canonical": "naa.6000c294f79e2ba0eb2c699",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29951cc51df7cbeea9)",
+              "canonical": "naa.6000c29951cc51df7cbeea9",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29098d3ab94aafcad7)",
+              "canonical": "naa.6000c29098d3ab94aafcad7",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c297e2f66e4841b9735)",
+              "canonical": "naa.6000c297e2f66e4841b9735",
+              "capacity_bytes": 1920383410176
+            },
+            {
+              "name": "Local NVMe Disk (naa.6000c29fd25ca1f4392ad74)",
+              "canonical": "naa.6000c29fd25ca1f4392ad74",
+              "capacity_bytes": 1920383410176
+            }
+          ]
+        }
+      ],
+      "empty_pool": true
+    }
+  ]
+}

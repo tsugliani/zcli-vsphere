@@ -796,13 +796,13 @@ def _stranded(session, vm, peer_networks: set, peer_stores: set, ops,
         for device in cdroms:
             what, connected = ops.cdrom_attachment(device)
             if connected:
-                return f"connected {what.rsplit('/', 1)[-1][:28]}"
+                return f"connected {what.rsplit('/', 1)[-1]}"
     elif obj is not None:
         try:
             for device in ops.cdroms(obj):
                 what, connected = ops.cdrom_attachment(device)
                 if connected:
-                    return f"connected {what.rsplit('/', 1)[-1][:28]}"
+                    return f"connected {what.rsplit('/', 1)[-1]}"
         except Exception as exc:  # noqa: BLE001 - a device we cannot read is not a blocker
             log_absent("stranded", exc)
             pass
@@ -824,4 +824,4 @@ def _names(session, tag: str, refs: set) -> str:
     from . import inventory
 
     by_ref = {row["moref"]: row.get("name", "?") for row in inventory.rows_for(session, tag)}
-    return ", ".join(sorted(by_ref.get(ref, ref) for ref in refs)[:3])
+    return ", ".join(sorted(by_ref.get(ref, ref) for ref in refs))

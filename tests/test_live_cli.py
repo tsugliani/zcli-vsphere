@@ -53,6 +53,35 @@ def test_vm_protected_lists_the_appliances_the_guard_covers(monkeypatch, live_se
     assert any(item["product"] for item in rows), "the lab runs management appliances"
 
 
+def test_vsan_read_verbs_report_on_a_real_cluster(monkeypatch, live_session):
+    """The four vSAN reads against a real cluster — each answers, and `--json` carries the
+    same shape the offline captures replay. A read only: no verb here changes anything, so
+    it runs in the read-only tier. Skipped where a lab runs no vSAN cluster."""
+    from zcli_vsphere import inventory
+    from zcli_vsphere import vsan as vsan_mod
+
+    if not any(vsan_mod.is_vsan(row["obj"]) for row in inventory.rows_for(live_session, "cl")):
+        pytest.skip("no vSAN cluster in this lab")
+
+    health = payload(monkeypatch, live_session, ["vsan", "health"])
+    assert health["overall"] and health["groups"]
+    capacity = payload(monkeypatch, live_session, ["vsan", "capacity"])
+    assert capacity["capacity_bytes"] > 0 and 0.0 <= capacity["used_percent"] <= 100.0
+    resync = payload(monkeypatch, live_session, ["vsan", "resync"])
+    assert resync["active"] is (resync["objects"] > 0)
+    disks = payload(monkeypatch, live_session, ["vsan", "disks"])
+    assert disks["architecture"] in {"OSA", "ESA", "mixed", "none"}
+    assert disks["disks"], "a running vSAN cluster has disks"
+
+    # The same status is a section on the cluster page, the summary both surfaces read from
+    # one `pageview` function — so `cluster info` carries it too, not only the `vsan` group.
+    vsan_cluster = next(row["name"] for row in inventory.rows_for(live_session, "cl")
+                        if vsan_mod.is_vsan(row["obj"]))
+    result, out = cli(monkeypatch, live_session, ["cluster", "info", vsan_cluster])
+    assert result.exit_code == OK, out[-400:]
+    assert "VSAN" in out, "the cluster page shows the shared vSAN section"
+
+
 # ── reads ────────────────────────────────────────────────────────────────────
 #
 # One case per listing, because a listing that breaks breaks for one type at a time: a

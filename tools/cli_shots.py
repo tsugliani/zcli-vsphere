@@ -209,6 +209,10 @@ SHOTS: list[tuple] = [
     ("cluster-drs", ["cluster", "info", "mgmt-domain-cl01", "-s", "drs, high-availability"]),
     # The only lab with vSAN, so this one names its own environment.
     ("ds-vsan", ["datastore", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"]),
+    # The `vsan` group — the cluster's own storage, from the vSAN management endpoint. ESA
+    # here (storage pools); the OSA twin on the website — disk groups — is rendered from an
+    # anonymised capture, not a lab, by `tools/vsan_osa_shots.py`.
+    ("vsan-disks", ["vsan", "disks"]),
     ("ds-list", ["datastore", "list"]),
     # The type the Storage view lists beside the datastores, on the other surface. A
     # cluster's page is where its members are named — the list says how many and how full,

@@ -59,7 +59,108 @@ def test_every_recorded_payload_is_current():
 # against it. They stay in the changelog's Breaking section as the record; the guard below
 # is what re-fills this dict, one declared break at a time, the next time a key is meant to
 # move.
-BREAKING: dict[str, str] = {}
+BREAKING: dict[str, str] = {
+    'cluster-info:cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:mem': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.capacity.hosts': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.capacity.hosts_effective': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.capacity.memory_bytes': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.per-host[].cpu_usage_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.per-host[].memory_bytes': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.per-host[].memory_usage_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.utilisation.cpu.percent': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.utilisation.cpu.total_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.utilisation.cpu.used_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.utilisation.memory.active_gb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.utilisation.memory.consumed_gb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.utilisation.memory.total_gb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.virtual-machines[].cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.virtual-machines[].ip': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:sections.virtual-machines[].power': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-info:uptime': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-list:[].cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-list:[].mem': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'cluster-list:[].uptime': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-cluster-info:capacity': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-cluster-info:free': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-cluster-info:used': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-cluster-list:[].capacity': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-cluster-list:[].free': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-cluster-list:[].used': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-files-list:[].size': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-files-tree:[].size': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-info:capacity': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-info:free': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-info:sections.attached.hosts': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-info:used': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-list:[].capacity': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-list:[].free': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'datastore-list:[].used': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-info:cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-info:mem': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-info:sections.hardware.cpu_cores': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-info:sections.hardware.cpu_packages': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-info:sections.hardware.memory_bytes': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-info:sections.load.cpu_usage_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-info:sections.load.memory_usage_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-info:uptime': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-list:[].cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-list:[].mem': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'host-list:[].uptime': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'network-info:sections.virtual-machines[].cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'network-info:sections.virtual-machines[].ip': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'network-info:sections.virtual-machines[].power': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:cpu_limit': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:mem_limit': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.cpu.demand_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.cpu.limit': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.cpu.reservation': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.cpu.reserved_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.cpu.unreserved_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.cpu.usage_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.memory.ballooned_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.memory.configured_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.memory.guest_usage_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.memory.host_usage_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.memory.limit': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.memory.reservation': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.memory.reserved_bytes': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.memory.swapped_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.memory.unreserved_bytes': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.virtual-machines[].cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.virtual-machines[].ip': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-info:sections.virtual-machines[].power': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-list:[].cpu_limit': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'pool-list:[].mem_limit': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'snapshot-info:age_days': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'snapshot-tree:[].tree[].age_days': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vapp-info:sections.virtual-machines[].cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vapp-info:sections.virtual-machines[].ip': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vapp-info:sections.virtual-machines[].power': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:guest': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:mem': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:pwr': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.resources.cpu.cores_per_socket': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.resources.cpu.usage_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.resources.cpu.vcpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.resources.memory.active_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.resources.memory.configured_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.utilisation.cpu.max_mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.utilisation.cpu.mhz': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.utilisation.cpu.percent': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.utilisation.memory.active_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.utilisation.memory.consumed_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-info:sections.utilisation.memory.total_mb': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-list:[].cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-list:[].guest': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-list:[].mem': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-list:[].pwr': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-template-list:[].cpu': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-template-list:[].guest': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-template-list:[].mem': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+    'vm-template-list:[].size': "0.3.17 — payload keys aligned to the vSphere API property and an explicit unit; see design/cli.md §zcli_json",
+}
 
 
 def test_every_declared_break_is_a_break_that_happened():
@@ -246,3 +347,40 @@ def test_every_page_of_every_type_answers_in_values():
             if where.endswith("lines") or ".lines[" in where:
                 offenders.append(f"{tag}:{where} is a drawn line")
     assert not offenders, "pages answering with drawings: " + repr(offenders[:8])
+
+
+def test_no_payload_carries_a_display_unit_or_a_bare_metric():
+    """The units convention, enforced so it cannot drift back (design/cli.md §zcli_json).
+
+    A payload is source-true and self-describing: no `_gb` — GB is the display's, the
+    payload is bytes — and no bare, unit-less metric a reader has to guess at. `capacity`
+    became `capacity_bytes`, `used` became `used_percent`, `cpu` became `num_cpu`. The
+    display side (never a raw byte count on a terminal) is held by the snapshot and CLI-shot
+    captures and `test_no_info_section_carries_a_drawing`.
+    """
+    import json
+
+    import json_shots
+
+    # Numeric metrics that must carry a unit or the source's own name — bare, they are the
+    # ambiguity this convention removed. Booleans and container objects are not metrics.
+    bare = {"capacity", "free", "used", "cpu", "mem", "memory", "uptime", "size",
+            "active", "consumed", "reserved", "limit", "reservation"}
+    offences: list[str] = []
+
+    def walk(node, name, path=""):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key.endswith("_gb"):
+                    offences.append(f"{name}:{path}{key} — GB is the display's, the payload is bytes")
+                if (key in bare and isinstance(value, (int, float))
+                        and not isinstance(value, bool)):
+                    offences.append(f"{name}:{path}{key} — a unit-less metric a reader must guess at")
+                walk(value, name, f"{path}{key}.")
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, name, path)
+
+    for shot, _argv in json_shots.SHOTS:
+        walk(json.loads((json_shots.OUT / f"{shot}.json").read_text()), shot)
+    assert not offences, "payloads breaking the units convention:\n  " + "\n  ".join(offences)

@@ -225,9 +225,14 @@ class Choice(Static, can_focus=True):
 
     def __init__(self, label: str, options: list[str], *, value: str = "",
                  rows: list[dict] | None = None, tag: str = "", key: str = "name",
-                 labels: list[str] | None = None, **kw):
+                 labels: list[str] | None = None, label_width: int = 16, **kw):
         super().__init__(**kw)
         self.label = label
+        # The label column defaults to sixteen cells — every short field name fits it — but
+        # a form whose labels are inventory names (the source networks in a deploy) sizes it
+        # to the widest name it holds, so a portgroup is not cut to a constant on a pane that
+        # had room for all of it.
+        self.label_width = label_width
         self.options = options or [""]
         self.index = self.options.index(value) if value in self.options else 0
         # What the field shows, where that differs from what it means. A folder is chosen
@@ -287,7 +292,8 @@ class Choice(Static, can_focus=True):
         # cells of padding for a label that is not there pushed the value out of line with
         # every text field beside it.
         if self.label:
-            out.append(f"{self.label:<16}", style=theme.INK if focused else theme.MUTED)
+            out.append(f"{self.label:<{self.label_width}}",
+                       style=theme.INK if focused else theme.MUTED)
         shown = (self.labels[self.index] if self.labels else self.value) or "—"
         width = 36 if self.label else 24
         out.append(f"{theme.elide(shown, width):<{width}}",

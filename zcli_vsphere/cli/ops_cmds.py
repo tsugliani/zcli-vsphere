@@ -441,7 +441,7 @@ def register(vm_app: typer.Typer) -> None:
             payload.append(
                 {
                     "disk": ops.disk_label(device),
-                    "size_gb": round(device.capacityInKB * 1024 / GB, 1),
+                    "size_bytes": device.capacityInKB * 1024,
                     "thin": bool(getattr(backing, "thinProvisioned", False)),
                     "file": getattr(backing, "fileName", ""),
                     "mode": getattr(backing, "diskMode", ""),

@@ -1,14 +1,14 @@
 {
   "annotation": "",
-  "cpu": 2,
-  "guest": "Debian GNU/Linux 10 (64-bit)",
+  "guest_full_name": "Debian GNU/Linux 10 (64-bit)",
   "instanceUuid": "5017e9a9-2cca-7bf1-cfd6-1e73c2d8465e",
   "ip_address": "10.60.59.35",
-  "mem": 4096,
+  "memory_mb": 4096,
   "moref": "vm-450",
   "name": "zbox-35",
+  "num_cpu": 2,
   "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
-  "pwr": "poweredOn",
+  "power_state": "poweredOn",
   "sections": {
     "guest-filesystems": [
       {
@@ -57,14 +57,14 @@
     },
     "resources": {
       "cpu": {
-        "cores_per_socket": 2,
         "hot_add": false,
-        "usage_mhz": 61,
-        "vcpu": 2
+        "num_cores_per_socket": 2,
+        "num_cpu": 2,
+        "overall_cpu_usage_mhz": 61
       },
       "memory": {
-        "active_mb": 3072,
-        "configured_mb": 4096,
+        "configured_memory_mb": 4096,
+        "guest_memory_usage_mb": 3072,
         "hot_add": false
       }
     },
@@ -81,16 +81,16 @@
     },
     "utilisation": {
       "cpu": {
-        "max_mhz": 6186,
-        "mhz": 61,
-        "percent": 1.0
+        "cpu_usage_mhz": 61,
+        "cpu_usage_percent": 1.0,
+        "max_cpu_mhz": 6186
       },
       "memory": {
-        "active_mb": 3072,
+        "active_memory_mb": 3072,
         "active_percent": 75.0,
-        "consumed_mb": 413,
+        "consumed_memory_mb": 413,
         "consumed_percent": 10.1,
-        "total_mb": 4096
+        "total_memory_mb": 4096
       }
     },
     "vmware-tools": {

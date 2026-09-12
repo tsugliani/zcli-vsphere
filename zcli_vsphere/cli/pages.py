@@ -272,9 +272,9 @@ def _vm_list_data(vms: list[dict]) -> list[dict]:
             "name": vm.get("name"),
             "moref": vm.get("moref"),
             "path": vm.get("path"),
-            "power": vm.get("runtime.powerState"),
-            "ip": vm.get("guest.ipAddress"),
-            "cpu": vm.get("config.hardware.numCPU"),
+            "power_state": vm.get("runtime.powerState"),
+            "ip_address": vm.get("guest.ipAddress"),
+            "num_cpu": vm.get("config.hardware.numCPU"),
             "memory_mb": vm.get("config.hardware.memoryMB"),
         }
         for vm in vms
@@ -300,7 +300,7 @@ def _ds_data(session, row: dict) -> dict:
         },
         "attached": {
             "vms": len(row.get("vm") or []),
-            "hosts": len(row.get("host") or []),
+            "num_hosts": len(row.get("host") or []),
             "accessible": bool(row.get("summary.accessible")),
         },
     }
@@ -366,14 +366,14 @@ def _vm_data(session, row: dict) -> dict:
         },
         "resources": {
             "cpu": {
-                "vcpu": row.get("config.hardware.numCPU"),
-                "cores_per_socket": row.get("config.hardware.numCoresPerSocket"),
-                "usage_mhz": row.get("summary.quickStats.overallCpuUsage"),
+                "num_cpu": row.get("config.hardware.numCPU"),
+                "num_cores_per_socket": row.get("config.hardware.numCoresPerSocket"),
+                "overall_cpu_usage_mhz": row.get("summary.quickStats.overallCpuUsage"),
                 "hot_add": bool(row.get("config.cpuHotAddEnabled")),
             },
             "memory": {
-                "configured_mb": memory_mb or None,
-                "active_mb": row.get("summary.quickStats.guestMemoryUsage"),
+                "configured_memory_mb": memory_mb or None,
+                "guest_memory_usage_mb": row.get("summary.quickStats.guestMemoryUsage"),
                 "hot_add": bool(row.get("config.memoryHotAddEnabled")),
             },
         },
@@ -407,11 +407,11 @@ def _vm_data(session, row: dict) -> dict:
             live = None
         if live is not None:
             out["utilisation"] = {
-                "cpu": {"percent": round(live.cpu_pct, 1), "mhz": live.cpu_mhz,
-                        "max_mhz": live.cpu_max_mhz},
+                "cpu": {"cpu_usage_percent": round(live.cpu_pct, 1), "cpu_usage_mhz": live.cpu_mhz,
+                        "max_cpu_mhz": live.cpu_max_mhz},
                 "memory": {
-                    "active_mb": live.active_mb, "consumed_mb": live.consumed_mb,
-                    "total_mb": live.total_mb,
+                    "active_memory_mb": live.active_mb, "consumed_memory_mb": live.consumed_mb,
+                    "total_memory_mb": live.total_mb,
                     "active_percent": round(live.active_pct, 1),
                     "consumed_percent": round(live.consumed_pct, 1),
                 },
@@ -499,17 +499,17 @@ def _host_data(session, row: dict) -> dict:
             "vendor": row.get("summary.hardware.vendor"),
             "model": row.get("summary.hardware.model"),
             "cpu_model": row.get("summary.hardware.cpuModel"),
-            "cpu_packages": row.get("summary.hardware.numCpuPkgs"),
-            "cpu_cores": row.get("summary.hardware.numCpuCores"),
+            "num_cpu_pkgs": row.get("summary.hardware.numCpuPkgs"),
+            "num_cpu_cores": row.get("summary.hardware.numCpuCores"),
             "cpu_mhz": row.get("summary.hardware.cpuMhz"),
-            "memory_bytes": row.get("summary.hardware.memorySize"),
+            "memory_size_bytes": row.get("summary.hardware.memorySize"),
         },
         "load": {
             "vms": len(row.get("vm") or []),
             "datastores": len(row.get("datastore") or []),
             "networks": len(row.get("network") or []),
-            "cpu_usage_mhz": row.get("summary.quickStats.overallCpuUsage"),
-            "memory_usage_mb": row.get("summary.quickStats.overallMemoryUsage"),
+            "overall_cpu_usage_mhz": row.get("summary.quickStats.overallCpuUsage"),
+            "overall_memory_usage_mb": row.get("summary.quickStats.overallMemoryUsage"),
         },
     }
     try:
@@ -575,7 +575,7 @@ def _host_data(session, row: dict) -> dict:
     ]
     out["storage-devices"] = [
         {
-            "id": lun.name, "display": lun.display, "capacity_gb": round(lun.gb, 1),
+            "id": lun.name, "display": lun.display, "capacity_bytes": round(lun.gb * 1024**3),
             "ssd": lun.ssd, "local": lun.local, "vendor": lun.vendor or None,
             "model": lun.model or None, "adapter": lun.adapter or None,
             "firmware": lun.firmware or None, "partitions": lun.partitions,
@@ -606,10 +606,10 @@ def _cluster_data(session, row: dict) -> dict:
         # locally — which the printed section did not do, and is why `capacity` showed a
         # cluster with no hosts and no CPU.
         "capacity": {
-            "hosts": _summary_of(row, "numHosts"),
-            "hosts_effective": _summary_of(row, "numEffectiveHosts"),
+            "num_hosts": _summary_of(row, "numHosts"),
+            "num_effective_hosts": _summary_of(row, "numEffectiveHosts"),
             "cpu_mhz": _summary_of(row, "totalCpu"),
-            "memory_bytes": _summary_of(row, "totalMemory"),
+            "memory_size_bytes": _summary_of(row, "totalMemory"),
         },
         "services": {
             "drs_enabled": bool(row.get("configuration.drsConfig.enabled")),
@@ -649,12 +649,12 @@ def _cluster_data(session, row: dict) -> dict:
         live = None
     if live is not None:
         out["utilisation"] = {
-            "cpu": {"percent": round(live.cpu_pct, 1),
-                    "used_mhz": round(live.used_cpu_mhz),
-                    "total_mhz": round(live.total_cpu_mhz)},
-            "memory": {"consumed_gb": round(live.consumed_mem_gb, 1),
-                       "active_gb": round(live.active_mem_gb, 1),
-                       "total_gb": round(live.total_mem_gb, 1),
+            "cpu": {"cpu_usage_percent": round(live.cpu_pct, 1),
+                    "used_cpu_mhz": round(live.used_cpu_mhz),
+                    "total_cpu_mhz": round(live.total_cpu_mhz)},
+            "memory": {"consumed_memory_mb": round(live.consumed_mem_gb * 1024),
+                       "active_memory_mb": round(live.active_mem_gb * 1024),
+                       "total_memory_mb": round(live.total_mem_gb * 1024),
                        "consumed_percent": round(live.consumed_pct, 1),
                        "active_percent": round(live.active_pct, 1)},
             "network_kbps": round(live.net_kbps, 1),
@@ -665,11 +665,11 @@ def _cluster_data(session, row: dict) -> dict:
         {
             "name": host.get("name"),
             "moref": host.get("moref"),
-            "cpu_usage_mhz": host.get("summary.quickStats.overallCpuUsage"),
+            "overall_cpu_usage_mhz": host.get("summary.quickStats.overallCpuUsage"),
             "cpu_capacity_mhz": (host.get("summary.hardware.cpuMhz") or 0)
             * (host.get("summary.hardware.numCpuCores") or 0) or None,
-            "memory_usage_mb": host.get("summary.quickStats.overallMemoryUsage"),
-            "memory_bytes": host.get("summary.hardware.memorySize"),
+            "overall_memory_usage_mb": host.get("summary.quickStats.overallMemoryUsage"),
+            "memory_size_bytes": host.get("summary.hardware.memorySize"),
         }
         for host in hosts
     ]
@@ -695,23 +695,25 @@ def _net_data(session, row: dict) -> dict:
         },
         "attached": {
             "vms": len(row.get("vm") or []),
-            "hosts": len(row.get("host") or []),
+            "num_hosts": len(row.get("host") or []),
         },
         "virtual-machines": _vm_list_data(pageview.attached_vms(session, row)),
     }
 
 
-def _allocation_data(allocation) -> dict:
-    """A CPU or memory allocation, as the four numbers vSphere holds."""
+def _allocation_data(allocation, unit: str) -> dict:
+    """A CPU or memory allocation, as the four numbers vSphere holds. `unit` is `mhz` for a
+    CPU allocation and `mb` for a memory one — the reservation and limit carry it in their
+    key, as `reservation_mhz`/`limit_mb`, so the payload states the unit vСenter used."""
     if allocation is None:
         return {}
     shares = getattr(allocation, "shares", None)
     limit = getattr(allocation, "limit", None)
     return {
-        "reservation": getattr(allocation, "reservation", None),
+        f"reservation_{unit}": getattr(allocation, "reservation", None),
         "expandable": bool(getattr(allocation, "expandableReservation", False)),
         # `null`, not `-1` and not the word: unlimited is the absence of a limit.
-        "limit": None if limit is None or limit < 0 else limit,
+        f"limit_{unit}": None if limit is None or limit < 0 else limit,
         "shares": ({"level": str(getattr(shares, "level", "") or ""),
                     "shares": getattr(shares, "shares", None)} if shares is not None
                    else None),
@@ -730,23 +732,23 @@ def _pool_data(session, row: dict) -> dict:
     mem_runtime = row.get("runtime.memory")
     out: dict = {
         "cpu": {
-            **_allocation_data(row.get("config.cpuAllocation")),
-            "usage_mhz": getattr(quick, "overallCpuUsage", None),
-            "demand_mhz": getattr(quick, "overallCpuDemand", None),
-            "reserved_mhz": getattr(cpu_runtime, "reservationUsed", None),
-            "unreserved_mhz": getattr(cpu_runtime, "unreservedForVm", None),
+            **_allocation_data(row.get("config.cpuAllocation"), "mhz"),
+            "overall_cpu_usage_mhz": getattr(quick, "overallCpuUsage", None),
+            "overall_cpu_demand_mhz": getattr(quick, "overallCpuDemand", None),
+            "reservation_used_mhz": getattr(cpu_runtime, "reservationUsed", None),
+            "unreserved_for_vm_mhz": getattr(cpu_runtime, "unreservedForVm", None),
             "max_usage_mhz": getattr(cpu_runtime, "maxUsage", None),
         },
         "memory": {
-            **_allocation_data(row.get("config.memoryAllocation")),
-            "configured_mb": row.get("summary.configuredMemoryMB"),
-            "guest_usage_mb": getattr(quick, "guestMemoryUsage", None),
-            "host_usage_mb": getattr(quick, "hostMemoryUsage", None),
-            "reserved_bytes": getattr(mem_runtime, "reservationUsed", None),
-            "unreserved_bytes": getattr(mem_runtime, "unreservedForVm", None),
+            **_allocation_data(row.get("config.memoryAllocation"), "mb"),
+            "configured_memory_mb": row.get("summary.configuredMemoryMB"),
+            "guest_memory_usage_mb": getattr(quick, "guestMemoryUsage", None),
+            "host_memory_usage_mb": getattr(quick, "hostMemoryUsage", None),
+            "reservation_used_bytes": getattr(mem_runtime, "reservationUsed", None),
+            "unreserved_for_vm_bytes": getattr(mem_runtime, "unreservedForVm", None),
             "max_usage_bytes": getattr(mem_runtime, "maxUsage", None),
-            "ballooned_mb": getattr(quick, "balloonedMemory", None),
-            "swapped_mb": getattr(quick, "swappedMemory", None),
+            "ballooned_memory_mb": getattr(quick, "balloonedMemory", None),
+            "swapped_memory_mb": getattr(quick, "swappedMemory", None),
         },
         "pools-and-vapps": [
             {"name": child.get("name"), "type": child.get("tag"),
@@ -841,7 +843,7 @@ def _switch_portgroups_data(session, row: dict) -> list[dict]:
             "vlan": pg_vlan_raw(item),
             "ports": (int(item["_ports"]) if str(item.get("_ports", "")).isdigit()
                       else None),
-            "hosts": len(item.get("host") or []),
+            "num_hosts": len(item.get("host") or []),
             "vms": len(item.get("vm") or []),
         }
         for item in switches.portgroups_of(session, row)
@@ -1085,7 +1087,8 @@ def _host_config_blocks(session, row: dict) -> list:
     # run is already carrying rather than threaded through six builders that do not care.
     long = bool(getattr(session, "_zcli_long", False))
     return [(title, [(label or None, text) for label, text, _ in rows])
-            for title, rows in hostview.config_blocks(detail, nics_expanded=long)]
+            for title, rows in hostview.config_blocks(detail, nics_expanded=long,
+                                                  width=render.console().width - 4)]
 
 
 def _ds_blocks(row: dict, session):
@@ -1184,6 +1187,11 @@ def _cluster_live_blocks(row: dict, session) -> list:
         ("HIGH AVAILABILITY", [(label or None, _as_cli_text(value, style))
                                for label, value, style in pageview.ha_rows(obj)]),
     ]
+    if obj is not None:
+        vsan_rows = pageview.vsan_cluster_rows(session, obj)
+        if vsan_rows:
+            setup.append(("VSAN", [(label or None, _as_cli_text(value, style))
+                                   for label, value, style in vsan_rows]))
     # Capacity, utilisation, DRS, HA, per host, VMs — the same order as the page, and for
     # the same reason: how the cluster is set up belongs beside what it is doing, not
     # under a list of every VM in it.

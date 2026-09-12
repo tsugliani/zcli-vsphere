@@ -47,6 +47,11 @@ class Column:
     fit: bool = False
     style: Callable[[dict], str] | None = None
     raw: Callable[[dict], Any] | None = None  # machine value for --json
+    # The key this column's machine value takes in a `--json` payload, where it must differ
+    # from the header. The payload tracks the vSphere property and its unit —
+    # `capacity_bytes` off a CAPACITY column — while the header stays the short word a
+    # person scans; empty falls back to the header lowercased. See design/cli.md §zcli_json.
+    json_key: str = ""
     # What to call this column, and what to put in it, where it is shown one per line
     # rather than under a table header. `ST` reads fine above a four-cell column and as
     # `st  mnt` on a detail panel it reads as neither a word nor a value. Both fall back
@@ -544,15 +549,15 @@ VM = ObjectType(
     columns=(
         Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
         Column("PWR", 5, power_cell, style=power_style,
-               raw=lambda r: _g(r, "runtime.powerState")),
-        Column("GUEST", 20, short_guest, raw=lambda r: _g(r, "config.guestFullName")),
+               json_key="power_state", raw=lambda r: _g(r, "runtime.powerState")),
+        Column("GUEST", 20, short_guest, json_key="guest_full_name", raw=lambda r: _g(r, "config.guestFullName")),
         Column("CPU", 4, lambda r: str(_g(r, "config.hardware.numCPU", 0)), align="right",
-               raw=lambda r: _g(r, "config.hardware.numCPU", 0)),
+               json_key="num_cpu", raw=lambda r: _g(r, "config.hardware.numCPU", 0)),
         Column("MEM", 7, mem_cell, align="right",
-               raw=lambda r: _g(r, "config.hardware.memoryMB", 0)),
+               json_key="memory_mb", raw=lambda r: _g(r, "config.hardware.memoryMB", 0)),
         Column("IP ADDRESS", 15, lambda r: _g(r, "guest.ipAddress", theme.DASH),
                style=lambda r: theme.IP if _g(r, "guest.ipAddress") else theme.MUTED,
-               raw=lambda r: _g(r, "guest.ipAddress")),
+               json_key="ip_address", raw=lambda r: _g(r, "guest.ipAddress")),
         Column("TOOLS", 8, tools_cell, style=tools_style,
                raw=lambda r: _g(r, "guest.toolsRunningStatus")),
     ),
@@ -570,13 +575,13 @@ TEMPLATE = ObjectType(
     palette_preview=("GUEST", "MEM", "SIZE"),
     columns=(
         Column("NAME", 26, lambda r: _g(r, "name", "?"), fit=True),
-        Column("GUEST", 24, short_guest, raw=lambda r: _g(r, "config.guestFullName")),
+        Column("GUEST", 24, short_guest, json_key="guest_full_name", raw=lambda r: _g(r, "config.guestFullName")),
         Column("CPU", 4, lambda r: str(_g(r, "config.hardware.numCPU", 0)), align="right",
-               raw=lambda r: _g(r, "config.hardware.numCPU", 0)),
+               json_key="num_cpu", raw=lambda r: _g(r, "config.hardware.numCPU", 0)),
         Column("MEM", 7, mem_cell, align="right",
-               raw=lambda r: _g(r, "config.hardware.memoryMB", 0)),
+               json_key="memory_mb", raw=lambda r: _g(r, "config.hardware.memoryMB", 0)),
         Column("SIZE", 9, lambda r: human_bytes(_g(r, "summary.storage.committed")),
-               align="right", raw=lambda r: _g(r, "summary.storage.committed")),
+               json_key="size_bytes", align="right", raw=lambda r: _g(r, "summary.storage.committed")),
     ),
 )
 
@@ -751,9 +756,9 @@ HOST = ObjectType(
                label="status", long=host_state_long,
                raw=lambda r: _g(r, "runtime.connectionState")),
         Column("CPU", 15, host_cpu, grow=True, style=lambda r: theme.gradient(_host_cpu_pct(r)),
-               raw=lambda r: round(_host_cpu_pct(r), 1)),
+               json_key="cpu_usage_percent", raw=lambda r: round(_host_cpu_pct(r), 1)),
         Column("MEM", 15, host_mem, grow=True, style=lambda r: theme.gradient(_host_mem_pct(r)),
-               raw=lambda r: round(_host_mem_pct(r), 1)),
+               json_key="memory_usage_percent", raw=lambda r: round(_host_mem_pct(r), 1)),
         Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
                raw=lambda r: len(_g(r, "vm", []) or [])),
         Column("VER", 8, host_version, style=host_version_style,
@@ -764,7 +769,7 @@ HOST = ObjectType(
         # (`runtime.bootTime`, for years) and shown nowhere.
         Column("UPTIME", 7, lambda r: uptime_text(_g(r, "summary.quickStats.uptime")),
                align="right", label="uptime",
-               raw=lambda r: _g(r, "summary.quickStats.uptime", None)),
+               json_key="uptime_seconds", raw=lambda r: _g(r, "summary.quickStats.uptime", None)),
     ),
 )
 
@@ -956,9 +961,9 @@ CLUSTER = ObjectType(
         Column("HOSTS", 6, cluster_only(lambda r: str(_sum(r, "numHosts", 0))),
                align="right", raw=lambda r: _sum(r, "numHosts", 0)),
         Column("CPU", 11, lambda r: f"{_sum(r, 'totalCpu', 0) / 1000:.0f} GHz", align="right",
-               raw=lambda r: _sum(r, "totalCpu", 0)),   # MHz, as vCenter reports it
+               json_key="total_cpu_mhz", raw=lambda r: _sum(r, "totalCpu", 0)),   # MHz, as vCenter reports it
         Column("MEM", 9, lambda r: human_bytes(_sum(r, "totalMemory")), align="right",
-               raw=lambda r: _sum(r, "totalMemory", 0)),
+               json_key="memory_size_bytes", raw=lambda r: _sum(r, "totalMemory", 0)),
         Column("DRS", 5, cluster_only(drs_cell),
                style=lambda r: "ok" if _g(r, "configuration.drsConfig.enabled") else "muted",
                raw=lambda r: _g(r, "configuration.drsConfig.defaultVmBehavior")
@@ -985,7 +990,7 @@ CLUSTER = ObjectType(
         # is the last one, so a cell short cuts it to `292 da…` — a value the terminal had
         # room for.
         Column("UPTIME", 8, cluster_uptime_cell,
-               raw=lambda r: _g(r, "summary.quickStats.uptime")),
+               json_key="uptime_seconds", raw=lambda r: _g(r, "summary.quickStats.uptime")),
     ),
 )
 
@@ -1072,14 +1077,15 @@ DATASTORE = ObjectType(
         Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
         Column("TYPE", 7, ds_kind, raw=ds_kind),
         Column("CAPACITY", 10, lambda r: human_bytes(_g(r, "summary.capacity")), align="right",
-               raw=lambda r: _g(r, "summary.capacity", 0)),
+               json_key="capacity_bytes", raw=lambda r: _g(r, "summary.capacity", 0)),
         # Coloured by how much of it there is: this is the column somebody scans a page of
         # shares with, and a figure that carries its own answer saves reading across to the
         # bar for every row.
         Column("FREE", 10, lambda r: human_bytes(_g(r, "summary.freeSpace")), align="right",
                style=lambda r: theme.free_space(_free_pct(r)),
-               raw=lambda r: _g(r, "summary.freeSpace", 0)),
-        Column("USED", 16, ds_used, grow=True, style=ds_used_style, raw=lambda r: round(_ds_pct(r), 1)),
+               json_key="free_bytes", raw=lambda r: _g(r, "summary.freeSpace", 0)),
+        Column("USED", 16, ds_used, grow=True, style=ds_used_style,
+               json_key="used_percent", raw=lambda r: round(_ds_pct(r), 1)),
         Column("VMS", 4, lambda r: str(ds_vms(r)), align="right", raw=ds_vms),
     ),
 )
@@ -1440,9 +1446,9 @@ RESPOOL = ObjectType(
         # the string "unlimited", which is what the table prints and a script would have
         # had to match on.
         Column("CPU LIMIT", 11, lambda r: mhz_limit(_g(r, "config.cpuAllocation")),
-               align="right", raw=lambda r: _limit_of(_g(r, "config.cpuAllocation"))),
+               align="right", json_key="cpu_limit_mhz", raw=lambda r: _limit_of(_g(r, "config.cpuAllocation"))),
         Column("MEM LIMIT", 11, lambda r: mb_limit(_g(r, "config.memoryAllocation")),
-               align="right", raw=lambda r: _limit_of(_g(r, "config.memoryAllocation"))),
+               align="right", json_key="memory_limit_mb", raw=lambda r: _limit_of(_g(r, "config.memoryAllocation"))),
         Column("SHARES", 8, lambda r: shares_text(_g(r, "config.cpuAllocation")),
                raw=lambda r: _shares_of(_g(r, "config.cpuAllocation"))),
     ),
@@ -1537,12 +1543,12 @@ POD = ObjectType(
         Column("DATASTORES", 11, lambda r: str(len(_g(r, "childEntity", []) or [])),
                align="right", raw=lambda r: len(_g(r, "childEntity", []) or [])),
         Column("CAPACITY", 11, lambda r: human_bytes(_g(r, "summary.capacity")),
-               align="right", raw=lambda r: _g(r, "summary.capacity")),
+               align="right", json_key="capacity_bytes", raw=lambda r: _g(r, "summary.capacity")),
         Column("FREE", 11, lambda r: human_bytes(_g(r, "summary.freeSpace")),
                align="right", style=lambda r: theme.free_space(_free_pct(r)),
-               raw=lambda r: _g(r, "summary.freeSpace")),
+               json_key="free_bytes", raw=lambda r: _g(r, "summary.freeSpace")),
         Column("USED", 6, _pod_used, align="right",
-               raw=lambda r: round(_pod_pct(r), 1) if _g(r, "summary.capacity") else None),
+               json_key="used_percent", raw=lambda r: round(_pod_pct(r), 1) if _g(r, "summary.capacity") else None),
     ),
 )
 

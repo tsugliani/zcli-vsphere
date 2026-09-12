@@ -20,6 +20,7 @@ ds_app = typer.Typer(no_args_is_help=True)
 vapp_app = typer.Typer(no_args_is_help=True)
 pool_app = typer.Typer(no_args_is_help=True)
 policy_app = typer.Typer(no_args_is_help=True)
+vsan_app = typer.Typer(no_args_is_help=True)
 
 # The three that hang off another group rather than off the root.
 snap_app = typer.Typer(no_args_is_help=True)

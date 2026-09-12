@@ -1536,6 +1536,42 @@ def test_detail_screen_cluster(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
+def _cluster_page_with_vsan(snap_compare, monkeypatch, architecture: str) -> bool:
+    """The cluster page with the live-only VSAN section forced on, its rows replayed from an
+    anonymised capture — the section is empty against the demo fixture (no vSAN service), so
+    the website's picture of it has to come from a recording, ESA or OSA."""
+    import json
+
+    from tests.test_vsan import _cluster, _mos_for
+    from zcli_vsphere import pageview, vsan
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    fixture = json.loads(
+        (Path(__file__).parent / "fixtures" / f"vsan-{architecture}.json").read_text())
+    monkeypatch.setattr(vsan, "_mos", lambda session: _mos_for(fixture))
+    rows = pageview.vsan_cluster_rows(object(), _cluster(fixture))
+    monkeypatch.setattr(pageview, "vsan_cluster_rows", lambda session, obj: rows)
+
+    async def run(pilot):
+        cluster = pilot.app.session.cached("cl")[0]
+        pilot.app.push_screen(DetailScreen(cluster))
+        await settle(pilot)
+
+    return snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_detail_screen_cluster_vsan_esa(snap_compare, monkeypatch):
+    """The cluster page's VSAN section on an ESA cluster — the summary shared with
+    `cluster info`, health through disk count, replayed from the ESA capture."""
+    assert _cluster_page_with_vsan(snap_compare, monkeypatch, "esa")
+
+
+def test_detail_screen_cluster_vsan_osa(snap_compare, monkeypatch):
+    """The same section on an OSA cluster whose Physical-disk check is red — the twin the
+    website shows beside ESA, replayed from the anonymised OSA capture."""
+    assert _cluster_page_with_vsan(snap_compare, monkeypatch, "osa")
+
+
 def test_detail_screen_host_maintenance(snap_compare):
     """A host page with its evacuation pre-flight, which is what the maintenance-mode
     section is about — it was illustrated with the vMotion chooser, a neighbouring pane

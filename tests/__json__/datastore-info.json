@@ -1,13 +1,13 @@
 {
-  "capacity": 1081099079680,
-  "free": 1067637452800,
+  "capacity_bytes": 1081099079680,
+  "free_bytes": 1067637452800,
   "moref": "datastore-15",
   "name": "NFS-01",
   "path": "/mgmt-domain-dc01/datastore/NFS-01",
   "sections": {
     "attached": {
       "accessible": true,
-      "hosts": 3,
+      "num_hosts": 3,
       "vms": 0
     },
     "capacity": {
@@ -25,6 +25,6 @@
     "virtual-machines": []
   },
   "type": "ds",
-  "used": 1.2,
+  "used_percent": 1.2,
   "vms": 0
 }

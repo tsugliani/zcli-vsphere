@@ -234,7 +234,8 @@ class PageBlocks:
         # Both surfaces build these from one function: the CLI prints the same five
         # sections, and a second copy of them is how the two came to disagree.
         for title, rows in hostview.config_blocks(detail,
-                                                  nics_expanded=self._nics_expanded):
+                                                  nics_expanded=self._nics_expanded,
+                                                  width=self.content_width()):
             # The section says the key exists, the triangle on each row says which rows
             # have something behind them — the pair the datastore page already uses.
             if title == "PHYSICAL NICS" and any(nic.hardware for nic in detail.pnics):
@@ -489,14 +490,17 @@ class PageBlocks:
             # Hidden, but not silently: "5 VMs" when vCenter says 7 is a discrepancy the
             # reader has to explain to themselves.
             heading += f"   {agents} agent VMs hidden"
-        return [
+        blocks = [
             (_capacity_title, capacity),
             utilisation,
             ("DRS", self._drs_rows()),
             ("HIGH AVAILABILITY", self._ha_rows()),
-            per_host,
-            (heading, vms),
         ]
+        vsan_rows = pageview.vsan_cluster_rows(self.app.session, self.live())
+        if vsan_rows:
+            blocks.append(("VSAN", vsan_rows))
+        blocks += [per_host, (heading, vms)]
+        return blocks
     def _cluster_vms_rows(self):
         """(VM rows, hidden agent count) — shared by the page and the open-child picker."""
         return pageview.cluster_vms(self.app.session, self.row)

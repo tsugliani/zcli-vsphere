@@ -43,6 +43,11 @@ from .widgets import PaneBar, pane_hints, pane_title
 # name plus a fully-qualified VMODL type runs to 50 characters and the values are the part
 # being read, so the column is capped and the rare long one is allowed to be ragged.
 HEAD_MAX = 52
+# The value column starts seven cells past the head column (the cursor block, the marker
+# and the gap), so a value has the body width less that. This stands in only for the first
+# paint, before `#inspect-list` has a measured size — the 108-cell modal, less its border,
+# padding and scrollbar.
+INSPECT_FALLBACK = 100
 
 
 @dataclass
@@ -360,6 +365,10 @@ class InspectorScreen(ModalScreen[None]):
         # off the right-hand side. A head longer than the cap keeps its full name and
         # takes its value with it.
         width = min(HEAD_MAX, max(len(head(r)) + r.depth * 2 for r in self.rows))
+        # The value fills what the body leaves after the head column and the seven cells
+        # ahead of it, cut only at that edge — a wider pane shows more of a long value.
+        measured = self.query_one("#inspect-list", Static).content_size.width
+        value_cap = max(24, (measured or INSPECT_FALLBACK) - width - 7)
         out = Text()
         for index, row in enumerate(self.rows):
             selected = index == self.cursor
@@ -379,7 +388,8 @@ class InspectorScreen(ModalScreen[None]):
             if row.error:
                 out.append(f"⨯ {row.error}\n", style=theme.ORANGE)
                 continue
-            out.append(node.preview(), style=theme.ORANGE if node.refused else theme.AMBER)
+            out.append(node.preview(value_cap),
+                       style=theme.ORANGE if node.refused else theme.AMBER)
             out.append("\n")
         return out
 
@@ -509,7 +519,7 @@ class InspectorScreen(ModalScreen[None]):
             row = self.rows[self.cursor]
             # First, because it is what this pane is for: the property path a script
             # needs, spelled the way vCenter spells it.
-            items = [("property", row.path), ("value", row.node.preview()),
+            items = [("property", row.path), ("value", row.node.preview(width=0)),
                      ("declared type", row.node.type_name), *items]
         self.app.push_screen(CopyScreen(f"inspector · {self.row.get('name', '?')}", items))
 

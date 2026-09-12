@@ -791,7 +791,9 @@ def json_row(spec: ObjectType, row: dict) -> dict:
         "path": row.get("path"),
     }
     for column in spec.columns:
-        key = column.header.lower().replace(" ", "_")
+        # The payload key tracks the vSphere property and its unit where a column declares
+        # one (`capacity_bytes` off a CAPACITY column); otherwise the header, lowercased.
+        key = column.json_key or column.header.lower().replace(" ", "_")
         if key not in out:
             out[key] = column.raw(row) if column.raw else column.get(row)
     if "_tags" in row:

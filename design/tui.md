@@ -181,6 +181,13 @@ light terminal.
 │  deploying web-03 …                                                        │ zcli_result
 ```
 
+Most sections are the object's own recorded properties. A few are **live-only and shared
+with the CLI**: the cluster page's DRS, HIGH AVAILABILITY and VSAN sections are drawn from
+the same `pageview` functions `cluster info` reads, so the two surfaces cannot disagree, and
+each appears only when the live data behind it answers. VSAN carries the vSAN health rollup,
+capacity, resync and disk count — a glance, with the detail behind it in the `vsan` command
+group — and is absent on a cluster not running vSAN.
+
 ### A modal over either
 
 ```

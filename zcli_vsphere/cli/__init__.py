@@ -371,6 +371,7 @@ from . import (  # noqa: E402
     template_cmds,
     tui_cmds,
     vapp_cmds,
+    vsan_cmds,  # noqa: F401 - registers `vsan` on import
 )
 
 app.add_typer(env_cmds.app, name="env",
@@ -391,6 +392,8 @@ app.add_typer(apps.pool_app, name="pool",
               help=examples.help_for("pool", "Resource pools."))
 app.add_typer(apps.policy_app, name="policy",
               help=examples.help_for("policy", "Storage & compute policies."))
+app.add_typer(apps.vsan_app, name="vsan",
+              help=examples.help_for("vsan", "vSAN cluster health, capacity, resync and disks."))
 app.add_typer(folder_cmds.app, name="folder",
               help=examples.help_for(
                   "folder",

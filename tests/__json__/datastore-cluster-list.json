@@ -1,12 +1,12 @@
 [
   {
-    "capacity": 2162198159360,
+    "capacity_bytes": 2162198159360,
     "datastores": 2,
-    "free": 2135274905600,
+    "free_bytes": 2135274905600,
     "moref": "group-p69",
     "name": "sddc-ds-cluster",
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster",
     "type": "pod",
-    "used": 1.2
+    "used_percent": 1.2
   }
 ]

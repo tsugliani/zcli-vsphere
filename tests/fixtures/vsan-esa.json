@@ -1,0 +1,118 @@
+{
+  "architecture": "ESA",
+  "cluster": "esa-cluster",
+  "health": {
+    "overall": "yellow",
+    "groups": [
+      {
+        "name": "Cluster",
+        "health": "yellow"
+      },
+      {
+        "name": "Hardware compatibility",
+        "health": "yellow"
+      },
+      {
+        "name": "Online health",
+        "health": "info"
+      },
+      {
+        "name": "Network",
+        "health": "green"
+      },
+      {
+        "name": "Physical disk",
+        "health": "green"
+      },
+      {
+        "name": "Data",
+        "health": "green"
+      },
+      {
+        "name": "Capacity utilization",
+        "health": "green"
+      },
+      {
+        "name": "Performance service",
+        "health": "green"
+      }
+    ]
+  },
+  "capacity": {
+    "total_bytes": 2705395286016,
+    "free_bytes": 1271695855304
+  },
+  "resync": {
+    "objects": 0,
+    "remaining_bytes": 0,
+    "eta_seconds": null
+  },
+  "hosts": [
+    {
+      "name": "esx-01",
+      "shape": "ESA",
+      "pool_disks": [
+        {
+          "name": "Local NVMe Disk (naa.6000c292608b6f2cbb1efad)",
+          "canonical": "naa.6000c292608b6f2cbb1efad",
+          "capacity_bytes": 858993459200,
+          "diskType": "singleTier",
+          "mounted": true,
+          "error": false
+        },
+        {
+          "name": "Local NVMe Disk (naa.6000c2908dc194fea6cf6c5)",
+          "canonical": "naa.6000c2908dc194fea6cf6c5",
+          "capacity_bytes": 42949672960,
+          "diskType": "singleTier",
+          "mounted": true,
+          "error": false
+        }
+      ]
+    },
+    {
+      "name": "esx-02",
+      "shape": "ESA",
+      "pool_disks": [
+        {
+          "name": "Local NVMe Disk (naa.6000c29b57b1753004d58e8)",
+          "canonical": "naa.6000c29b57b1753004d58e8",
+          "capacity_bytes": 42949672960,
+          "diskType": "singleTier",
+          "mounted": true,
+          "error": false
+        },
+        {
+          "name": "Local NVMe Disk (naa.6000c298c9f4ebc17223319)",
+          "canonical": "naa.6000c298c9f4ebc17223319",
+          "capacity_bytes": 858993459200,
+          "diskType": "singleTier",
+          "mounted": true,
+          "error": false
+        }
+      ]
+    },
+    {
+      "name": "esx-03",
+      "shape": "ESA",
+      "pool_disks": [
+        {
+          "name": "Local NVMe Disk (naa.6000c298cbea90bb002fbc4)",
+          "canonical": "naa.6000c298cbea90bb002fbc4",
+          "capacity_bytes": 858993459200,
+          "diskType": "singleTier",
+          "mounted": true,
+          "error": false
+        },
+        {
+          "name": "Local NVMe Disk (naa.6000c29317077943c38b234)",
+          "canonical": "naa.6000c29317077943c38b234",
+          "capacity_bytes": 42949672960,
+          "diskType": "singleTier",
+          "mounted": true,
+          "error": false
+        }
+      ]
+    }
+  ]
+}

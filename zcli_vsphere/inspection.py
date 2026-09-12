@@ -34,8 +34,10 @@ log = mod("inspect")
 # the attribute is actually read.
 ManagedObject = VmomiSupport.ManagedObject
 
-# Values are shown one line each in a list; a config blob is thousands of characters and
-# would push everything else off the screen. The full value is always one keystroke away.
+# The default width for a value drawn as one line: a surface that knows how much room it
+# has passes its own, so a config blob of thousands of characters is cut to fit the pane
+# rather than pushing everything else off, and a wide pane shows more of it. The full value
+# is one keystroke away — the inspector's copy carries it untruncated (`width=0`).
 PREVIEW = 60
 
 # How many properties a vCenter may reject before we stop asking politely and read them
@@ -285,8 +287,8 @@ class Node:
         """True when there is something to open. Arrays and data objects, not strings."""
         return bool(children(self.value))
 
-    def preview(self) -> str:
-        return preview(self.value) if self.refused is None else f"⨯ {self.refused}"
+    def preview(self, width: int = PREVIEW) -> str:
+        return preview(self.value, width) if self.refused is None else f"⨯ {self.refused}"
 
 
 def children(value: Any) -> list[Node]:
@@ -324,8 +326,12 @@ def children(value: Any) -> list[Node]:
     return out
 
 
-def preview(value: Any) -> str:
+def preview(value: Any, width: int = PREVIEW) -> str:
     """One line describing a value, whatever it is.
+
+    `width` is how many cells the surface has for it; `0` means do not cut at all, which is
+    what the copy uses so a long string leaves the pane in full rather than with an ellipsis
+    a paste would carry.
 
     A managed object shows its moref, because that is the thing you go on to use; a data
     object shows its type and how many fields it is carrying, because its contents are one
@@ -340,7 +346,7 @@ def preview(value: Any) -> str:
     if isinstance(value, (int, float)):
         return str(value)
     if isinstance(value, str):
-        return value if len(value) <= PREVIEW else value[: PREVIEW - 1] + "…"
+        return value if not width or len(value) <= width else value[: width - 1] + "…"
     if isinstance(value, list):
         if not value:
             return "[]"

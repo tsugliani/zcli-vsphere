@@ -1,22 +1,22 @@
 [
   {
-    "cpu": 6,
-    "guest": "VMware Photon OS (64-bit)",
-    "mem": 24576,
+    "guest_full_name": "VMware Photon OS (64-bit)",
+    "memory_mb": 24576,
     "moref": "vm-32",
     "name": "vcf-services-runtime-template-9.1.0.0200.25555874",
+    "num_cpu": 6,
     "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcf-services-runtime-template-9.1.0.0200.25555874",
-    "size": 109178068664,
+    "size_bytes": 109178068664,
     "type": "tpl"
   },
   {
-    "cpu": 2,
-    "guest": "Debian GNU/Linux 10 (64-bit)",
-    "mem": 4096,
+    "guest_full_name": "Debian GNU/Linux 10 (64-bit)",
+    "memory_mb": 4096,
     "moref": "vm-438",
     "name": "zbox-13.6",
+    "num_cpu": 2,
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",
-    "size": 29291676958,
+    "size_bytes": 29291676958,
     "type": "tpl"
   }
 ]

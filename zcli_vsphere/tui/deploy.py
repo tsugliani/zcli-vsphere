@@ -33,6 +33,11 @@ from .widgets import Choice, PaneBar, Toggle, pane_hints, pane_title, type_marke
 # OVA rather than fixed, but an appliance with a `guestinfo.network.interface.0.address`
 # would otherwise leave a field two cells wide to type an address into.
 PROPERTY_KEY_COLUMN = 34
+# A source-network label may grow to this before it would push the target-portgroup column
+# off the row: the `#deploy` modal is 86 wide, the value column is 36 and the cursor is one,
+# so ~42 cells are what is left for the name. A name shorter than that shows in full; only a
+# genuinely longer one is elided, and only because the pane cannot hold it.
+NET_LABEL_CAP = 42
 
 # What a property whose value is empty looks like on the review line. OVF has no "required"
 # marker — only userConfigurable — so an empty value cannot be called fatal from the
@@ -350,8 +355,10 @@ class PlacementForm(ModalScreen[dict | None]):
 
                 if self.networks:
                     yield Static(Text("\n NETWORKS", style=theme.CYAN))
+                widest = max((len(n) for n in self.networks), default=16)
+                net_w = min(max(widest, 16), NET_LABEL_CAP)
                 for declared in self.networks:
-                    field = Choice(theme.elide(declared, 15), [], tag="pg")
+                    field = Choice(theme.elide(declared, net_w), [], tag="pg", label_width=net_w)
                     self.nets[declared] = field
                     yield field
             yield PaneBar(
@@ -469,9 +476,13 @@ class DeployForm(ModalScreen[dict | None]):
                 nics = self._template_nics()
                 if nics:
                     yield Static(Text("\n NETWORKS", style=theme.CYAN))
+                nic_labels = [current or f"nic {i}" for i, current in enumerate(nics)]
+                widest = max((len(label) for label in nic_labels), default=16)
+                net_w = min(max(widest, 16), NET_LABEL_CAP)
                 for index, current in enumerate(nics):
-                    choice = Choice(theme.elide(current, 15) or f"nic {index}", networks, value=current,
-                                    rows=option_rows(self.session, "pg"), tag="pg")
+                    choice = Choice(theme.elide(current, net_w) or f"nic {index}", networks,
+                                    value=current, rows=option_rows(self.session, "pg"),
+                                    tag="pg", label_width=net_w)
                     # Rebuilt from the compute target once one is chosen.
                     choice.blank = True
                     self.nets[current] = choice

@@ -172,6 +172,48 @@ def cluster_hosts(session, row: dict) -> list[dict]:
         return []
 
 
+def vsan_cluster_rows(session, obj):
+    """A vSAN cluster's status in one glance — health, capacity, resync and disk count.
+
+    The detail behind each line (every check group, every physical disk) is the ``vsan``
+    command group; this is the summary the cluster page and ``cluster info`` share, so the
+    two surfaces cannot disagree about whether a cluster's storage is healthy. Empty for a
+    cluster not running vSAN, and empty — not an error row — when the vSAN service does not
+    answer: the section appears only when there is vSAN data to show, so a page read from a
+    fixture with no live service does not sprout a section, and `vsan health` is where a
+    genuinely unreachable service is reported in full.
+    """
+    from . import vsan
+
+    if not vsan.is_vsan(obj):
+        return []
+    try:
+        health = vsan.health(session, obj)
+        cap = vsan.capacity(session, obj)
+        resync = vsan.resync(session, obj)
+        disks = vsan.disks(session, obj)
+    except Exception as exc:  # noqa: BLE001 - the vSAN service can be down under a live cluster
+        log_absent("vSAN status", exc)
+        return []
+
+    fullness = theme.state_colour(
+        "red" if cap.used_fraction >= 0.85 else
+        "yellow" if cap.used_fraction >= 0.75 else "green")
+    rows = [("health", health.overall, theme.state_colour(health.overall))]
+    not_green = [g.name for g in health.groups if g.health in ("red", "yellow")]
+    if not_green:
+        rows.append(("not green", ", ".join(not_green), theme.state_colour(health.overall)))
+    rows.append(("capacity",
+                 f"{human_bytes(cap.used_bytes)} of {human_bytes(cap.total_bytes)} "
+                 f"({cap.used_fraction * 100:.0f}%)", fullness))
+    rows.append(("resync",
+                 "none" if not resync.active else
+                 f"{resync.objects} objects, {human_bytes(resync.remaining_bytes)} left",
+                 theme.state_colour("green" if not resync.active else "yellow")))
+    rows.append(("disks", f"{len(disks.disks)} · {disks.architecture}", None))
+    return rows
+
+
 def drs_rows(obj):
     """DRS configuration as vCenter stores it, decoded."""
     config = getattr(obj, "configurationEx", None)
@@ -1594,7 +1636,7 @@ def vm_property_rows(vm) -> list:
             for key, value, _label in properties]
 
 
-def vm_dataset_rows(session, row: dict, vm) -> list:
+def vm_dataset_rows(session, row: dict, vm, row_width: int = 0) -> list:
     """The vSphere Data Sets on a VM, read-only.
 
     Data sets are key/value data on the VM's vCenter object that VMware Tools reads from
@@ -1646,7 +1688,7 @@ def vm_dataset_rows(session, row: dict, vm) -> list:
             # A continuation line, which is what a blank label means here — the
             # description is prose about the row above rather than a value of its own.
             rows.append((BLANK, Text(f"  {data_set.description}", style=theme.MUTED), None))
-        entry_rows, budget = _dataset_entry_rows(session, moref, data_set, budget)
+        entry_rows, budget = _dataset_entry_rows(session, moref, data_set, budget, row_width)
         rows.extend(entry_rows)
 
     if blind:
@@ -1664,10 +1706,11 @@ def vm_dataset_rows(session, row: dict, vm) -> list:
 # turning one keystroke into forty round trips on a VM somebody has been scripting against.
 DATASET_KEYS_SHOWN = 8       # per data set, before the rest become a count
 DATASET_VALUES_READ = 24     # per page: one GET each
-DATASET_VALUE_WIDTH = 52     # a value column wider than this is a wall, not a reading
+DATASET_VALUE_WIDTH = 52     # the fallback value width when the pane's is not measured
 
 
-def _dataset_entry_rows(session, moref: str, data_set, budget: int) -> tuple[list, int]:
+def _dataset_entry_rows(session, moref: str, data_set, budget: int,
+                        row_width: int = 0) -> tuple[list, int]:
     """One row per key: the key, and its value where there was budget left to read it.
 
     Returns the rows and what remains of the budget, which is per *page* rather than per
@@ -1679,6 +1722,10 @@ def _dataset_entry_rows(session, moref: str, data_set, budget: int) -> tuple[lis
 
     shown = data_set.keys[:DATASET_KEYS_SHOWN]
     width = max(len(key) for key in shown) + 2
+    # The value fills what the pane leaves after the four-cell indent and the key column,
+    # cut only at that edge — a wide terminal shows more of it, a narrow one less. With no
+    # measured width (a direct call, offline) the recorded default stands in.
+    value_cap = max(24, row_width - 4 - width) if row_width else DATASET_VALUE_WIDTH
     rows: list = []
     for key in shown:
         line = Text(f"    {key:<{width}}", style=theme.MUTED)
@@ -1692,7 +1739,7 @@ def _dataset_entry_rows(session, moref: str, data_set, budget: int) -> tuple[lis
             if value is None:
                 line.append("—", style=theme.LINE)
             else:
-                line.append(_one_line(value, DATASET_VALUE_WIDTH), style=theme.INK)
+                line.append(_one_line(value, value_cap), style=theme.INK)
         else:
             # The key is free and the value is not, so the key is still worth drawing:
             # knowing `magic_token` is set is most of what the section is for.
@@ -1869,7 +1916,7 @@ def vm_blocks(session, row: dict, *, vm, read, layout: VmLayout) -> list:
          + ([(BLANK, Text(""), None)] if disks else []) + disks + vm_cdrom_rows(vm)),
         ("GUEST FILESYSTEMS", vm_mount_rows(read, layout.mounts, layout.row_width)),
         ("OVF PROPERTIES", vm_property_rows(vm)),
-        ("DATA SETS", vm_dataset_rows(session, row, vm)),
+        ("DATA SETS", vm_dataset_rows(session, row, vm, layout.row_width)),
     ]
 
 

@@ -125,7 +125,7 @@ def test_a_listing_in_json_carries_both_spellings_and_the_machine_values(monkeyp
     assert row["path"] == "NFS-05:/ISOS/zcli-demo.iso"
     assert row["datastore_path"] == "[NFS-05] ISOS/zcli-demo.iso"
     assert row["kind"] == "iso"
-    assert isinstance(row["size"], int), "a size a script has to parse is not a size"
+    assert isinstance(row["size_bytes"], int), "a size a script has to parse is not a size"
     assert row["folder"] is False
 
 

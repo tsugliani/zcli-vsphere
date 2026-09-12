@@ -82,7 +82,7 @@ def inspect_cmd(
             "properties": [
                 {"name": prop.name, "type": prop.type_name, "optional": prop.optional,
                  "privilege": prop.privilege, "set": node.value is not None,
-                 "refused": node.refused, "value": node.preview()}
+                 "refused": node.refused, "value": node.preview(width=0)}
                 for prop, node in zip(info.props, nodes, strict=True)
             ],
         })
@@ -124,6 +124,10 @@ def _inspect_nodes(nodes, optional: list[bool] | None = None) -> None:
     # Capped: one fully-qualified VMODL type name should not push every value on the
     # page off to the right. A longer head keeps its name and takes its value with it.
     width = min(52, max([len(h) for h in heads] + [8]))
+    # The value fills what the terminal leaves after the head column and the four cells
+    # ahead of it, less a little for a trailing container mark, cut only at that edge — a
+    # wider terminal shows more of a long value.
+    value_cap = max(24, out.width - width - 8)
     out.print()
     for node, name in zip(nodes, heads, strict=True):
         line = Text("  ")
@@ -133,7 +137,7 @@ def _inspect_nodes(nodes, optional: list[bool] | None = None) -> None:
         line.append(node.label, style=style)
         line.append(name[len(node.label):], style="muted")
         line.append(" " * max(2, width - len(name) + 2))
-        line.append(node.preview(), style="warn" if node.refused else "info")
+        line.append(node.preview(value_cap), style="warn" if node.refused else "info")
         if node.container:
             line.append("  ›", style="muted")
         out.print(line)
@@ -162,8 +166,8 @@ def _inspect_path(state, row, values, refused, path: str) -> None:
             "object": {"name": row.get("name"), "moref": row["moref"]},
             "path": path,
             "type": inspection.type_name(type(value)),
-            "value": inspection.preview(value),
-            "fields": [{"name": n.label, "type": n.type_name, "value": n.preview()}
+            "value": inspection.preview(value, width=0),
+            "fields": [{"name": n.label, "type": n.type_name, "value": n.preview(width=0)}
                        for n in nodes],
         })
         return
@@ -175,7 +179,8 @@ def _inspect_path(state, row, values, refused, path: str) -> None:
     title.append(f"   {inspection.type_name(type(value))}", style="muted")
     out.print(title)
     if not nodes:
-        out.print(Padding(Text(inspection.preview(value), style="ink"), (1, 0, 1, 2)))
+        out.print(Padding(Text(inspection.preview(value, max(24, out.width - 4)),
+                               style="ink"), (1, 0, 1, 2)))
         return
     _inspect_nodes(nodes)
     out.print(Padding(Text(f"{len(nodes)} fields set · --path {path}.NAME to go deeper",

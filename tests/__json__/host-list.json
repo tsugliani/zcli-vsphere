@@ -1,37 +1,37 @@
 [
   {
-    "cpu": 14.6,
-    "mem": 75.4,
+    "cpu_usage_percent": 14.6,
+    "memory_usage_percent": 75.4,
     "moref": "host-12",
     "name": "esxi11.zcli-qa.zpod.io",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io",
     "status": "connected",
     "type": "h",
-    "uptime": 972082,
+    "uptime_seconds": 972082,
     "ver": "9.1.0",
     "vms": 7
   },
   {
-    "cpu": 45.9,
-    "mem": 77.3,
+    "cpu_usage_percent": 45.9,
+    "memory_usage_percent": 77.3,
     "moref": "host-26",
     "name": "esxi12.zcli-qa.zpod.io",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi12.zcli-qa.zpod.io",
     "status": "connected",
     "type": "h",
-    "uptime": 972085,
+    "uptime_seconds": 972085,
     "ver": "9.1.0",
     "vms": 3
   },
   {
-    "cpu": 20.3,
-    "mem": 74.6,
+    "cpu_usage_percent": 20.3,
+    "memory_usage_percent": 74.6,
     "moref": "host-27",
     "name": "esxi13.zcli-qa.zpod.io",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi13.zcli-qa.zpod.io",
     "status": "connected",
     "type": "h",
-    "uptime": 972084,
+    "uptime_seconds": 972084,
     "ver": "9.1.0",
     "vms": 13
   }

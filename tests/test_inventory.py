@@ -213,8 +213,8 @@ def test_json_always_carries_both_identifiers(demo_session):
 def test_json_emits_machine_values_not_display_text(demo_session):
     row = inventory.resolve(demo_session, "zbox-35", "vm")[0]
     payload = render.json_row(TYPES["vm"], row)
-    assert payload["pwr"] == "poweredOn", "a glyph is for a terminal, not for jq"
-    assert isinstance(payload["cpu"], int)
+    assert payload["power_state"] == "poweredOn", "a glyph is for a terminal, not for jq"
+    assert isinstance(payload["num_cpu"], int)
 
 
 # ── session expiry ───────────────────────────────────────────────────────────

@@ -245,5 +245,16 @@ def machine_value(row: dict, key: str, tag: str = "") -> Any:
     return None if raw is None else raw
 
 
+def _json_key(tag: str, key: str) -> str:
+    """The payload key for a field. A column may declare a `json_key` that tracks the vSphere
+    property and its unit (`capacity_bytes`) while its header stays the short word on screen;
+    everything else is the field's name, lowercased. See design/cli.md §zcli_json."""
+    if key.startswith("col:"):
+        column = _column(tag or "", key)
+        if column is not None and column.json_key:
+            return column.json_key
+    return heading(tag, key).lower()
+
+
 def as_json(row: dict, keys: list[str], tag: str = "") -> dict[str, Any]:
-    return {heading(tag, key).lower(): machine_value(row, key, tag) for key in keys}
+    return {_json_key(tag, key): machine_value(row, key, tag) for key in keys}

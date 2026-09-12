@@ -1,44 +1,44 @@
 {
-  "cpu_limit": 126654,
-  "mem_limit": 249474,
+  "cpu_limit_mhz": 126654,
+  "memory_limit_mb": 249474,
   "moref": "resgroup-10",
   "name": "Resources",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
   "sections": {
     "cpu": {
-      "demand_mhz": 32064,
       "expandable": true,
-      "limit": 126654,
+      "limit_mhz": 126654,
       "max_usage_mhz": 126654,
-      "reservation": 126654,
-      "reserved_mhz": 56218,
+      "overall_cpu_demand_mhz": 32064,
+      "overall_cpu_usage_mhz": 30950,
+      "reservation_mhz": 126654,
+      "reservation_used_mhz": 56218,
       "shares": {
         "level": "normal",
         "shares": 4000
       },
-      "unreserved_mhz": 70436,
-      "usage_mhz": 30950
+      "unreserved_for_vm_mhz": 70436
     },
     "ids": {
       "moref": "resgroup-10",
       "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources"
     },
     "memory": {
-      "ballooned_mb": 0,
-      "configured_mb": 220672,
+      "ballooned_memory_mb": 0,
+      "configured_memory_mb": 220672,
       "expandable": true,
-      "guest_usage_mb": 44448,
-      "host_usage_mb": 191252,
-      "limit": 249474,
+      "guest_memory_usage_mb": 44448,
+      "host_memory_usage_mb": 191252,
+      "limit_mb": 249474,
       "max_usage_bytes": 261579866112,
-      "reservation": 249474,
-      "reserved_bytes": 143379136512,
+      "reservation_mb": 249474,
+      "reservation_used_bytes": 143379136512,
       "shares": {
         "level": "normal",
         "shares": 163840
       },
-      "swapped_mb": 0,
-      "unreserved_bytes": 118200729600
+      "swapped_memory_mb": 0,
+      "unreserved_for_vm_bytes": 118200729600
     },
     "pools-and-vapps": [
       {
@@ -56,175 +56,175 @@
     ],
     "virtual-machines": [
       {
-        "cpu": 4,
-        "ip": "10.60.59.4",
+        "ip_address": "10.60.59.4",
         "memory_mb": 16384,
         "moref": "vm-39",
         "name": "cloudproxy",
+        "num_cpu": 4,
         "path": "/mgmt-domain-dc01/vm/cloudproxy",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 6,
-        "ip": "10.60.59.21",
+        "ip_address": "10.60.59.21",
         "memory_mb": 24576,
         "moref": "vm-29",
         "name": "nsx21",
+        "num_cpu": 6,
         "path": "/mgmt-domain-dc01/vm/nsx21",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 4,
-        "ip": "10.60.59.5",
+        "ip_address": "10.60.59.5",
         "memory_mb": 16384,
         "moref": "vm-19",
         "name": "sddcmgr",
+        "num_cpu": 4,
         "path": "/mgmt-domain-dc01/vm/sddcmgr",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 2,
-        "ip": null,
+        "ip_address": null,
         "memory_mb": 4096,
         "moref": "vm-320",
         "name": "testtimo",
+        "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/testtimo",
-        "power": "poweredOff"
+        "power_state": "poweredOff"
       },
       {
-        "cpu": 2,
-        "ip": "10.60.59.8",
+        "ip_address": "10.60.59.8",
         "memory_mb": 4096,
         "moref": "vm-40",
         "name": "vcflicense",
+        "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/vcflicense",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 4,
-        "ip": "10.60.59.3",
+        "ip_address": "10.60.59.3",
         "memory_mb": 16384,
         "moref": "vm-38",
         "name": "vcfops",
+        "num_cpu": 4,
         "path": "/mgmt-domain-dc01/vm/vcfops",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 12,
-        "ip": "10.60.59.40",
+        "ip_address": "10.60.59.40",
         "memory_mb": 24576,
         "moref": "vm-36",
         "name": "vcfservicesruntime-7pghv",
+        "num_cpu": 12,
         "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-7pghv",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 12,
-        "ip": "10.60.59.41",
+        "ip_address": "10.60.59.41",
         "memory_mb": 24576,
         "moref": "vm-35",
         "name": "vcfservicesruntime-ghzbc",
+        "num_cpu": 12,
         "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-ghzbc",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 4,
-        "ip": "10.60.59.38",
+        "ip_address": "10.60.59.38",
         "memory_mb": 10240,
         "moref": "vm-34",
         "name": "vcfservicesruntime-z8fkp",
+        "num_cpu": 4,
         "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-z8fkp",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 12,
-        "ip": "10.60.59.39",
+        "ip_address": "10.60.59.39",
         "memory_mb": 24576,
         "moref": "vm-37",
         "name": "vcfservicesruntime-zjlgb",
+        "num_cpu": 12,
         "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-zjlgb",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 4,
-        "ip": "10.60.59.10",
+        "ip_address": "10.60.59.10",
         "memory_mb": 21504,
         "moref": "vm-18",
         "name": "vcsa",
+        "num_cpu": 4,
         "path": "/mgmt-domain-dc01/vm/Discovered virtual machine/vcsa",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 2,
-        "ip": "10.60.59.35",
+        "ip_address": "10.60.59.35",
         "memory_mb": 4096,
         "moref": "vm-450",
         "name": "zbox-35",
+        "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 2,
-        "ip": "10.60.59.36",
+        "ip_address": "10.60.59.36",
         "memory_mb": 4096,
         "moref": "vm-451",
         "name": "zbox-36",
+        "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 1,
-        "ip": "10.60.59.59",
+        "ip_address": "10.60.59.59",
         "memory_mb": 2048,
         "moref": "vm-72",
         "name": "zbox-41",
+        "num_cpu": 1,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-41",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 1,
-        "ip": null,
+        "ip_address": null,
         "memory_mb": 2048,
         "moref": "vm-73",
         "name": "zbox-42",
+        "num_cpu": 1,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-42",
-        "power": "poweredOff"
+        "power_state": "poweredOff"
       },
       {
-        "cpu": 2,
-        "ip": null,
+        "ip_address": null,
         "memory_mb": 4096,
         "moref": "vm-52",
         "name": "zbox-duplicate",
+        "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
-        "power": "poweredOff"
+        "power_state": "poweredOff"
       },
       {
-        "cpu": 2,
-        "ip": null,
+        "ip_address": null,
         "memory_mb": 4096,
         "moref": "vm-51",
         "name": "zbox-duplicate",
+        "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
-        "power": "poweredOff"
+        "power_state": "poweredOff"
       },
       {
-        "cpu": 2,
-        "ip": "10.60.59.60",
+        "ip_address": "10.60.59.60",
         "memory_mb": 4096,
         "moref": "vm-127",
         "name": "zbox-iso-demo",
+        "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       },
       {
-        "cpu": 1,
-        "ip": null,
+        "ip_address": null,
         "memory_mb": 512,
         "moref": "vm-444",
         "name": "zbox-policy-demo",
+        "num_cpu": 1,
         "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
-        "power": "poweredOn"
+        "power_state": "poweredOn"
       }
     ]
   },

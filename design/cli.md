@@ -369,14 +369,37 @@ others follow from, and every one of them has been broken at least once:
   their fields — not a list of the strings that were about to be printed.
 - **One type per field.** A build number that is `12448` from one object and `"12448"` from
   another is a field a script has to guess about; the payload picks one.
-- **A duration is a number of seconds, and a size is a number of bytes.** The unit belongs
-  to the field's name, not to its value: `uptime` is `617364`, never `"151:06:24"` and never
-  `"7 days"`. A payload is read by a program, and a program that wants to know whether a
-  host has been up a week should not have to parse a clock to find out — the column beside
-  it is where a reader is served, and it is the one that rounds.
+- **Units are named, in the official unit, and never converted — the payload tracks the
+  vSphere API.** A `--json` payload is an automation input, so its job is to be *exactly*
+  what vCenter returned and to be recognisable to anyone who knows the API. Three rules,
+  together:
+  1. **The value is vCenter's, in vCenter's unit** — bytes, MB, MHz, a count — never
+     converted for readability. `memory_size_bytes` is `137433645056`, not `128`;
+     `total_cpu_mhz` is `148464`, not `148`. There is **no GB, no GHz, no `"7 days"`** in a
+     payload; a converted `size_gb` or a clock string is a value that was formatted for a
+     human in the one place a human never reads.
+  2. **The key is the source property, snake-cased, with the unit made explicit** where the
+     property name does not already carry it — so a developer maps the field back to
+     pyVmomi at a glance: `numCPU`→`num_cpu`, `memorySize`→`memory_size_bytes`,
+     `guestMemoryUsage`→`guest_memory_usage_mb`, `configuredMemoryMB`→`configured_memory_mb`,
+     `runtime.powerState`→`power_state`. A tool-invented name (`capacity`, `cpu`, `vcpu`) or
+     a bare unit-less number is the failure this replaces.
+  3. **A percentage or a duration a program should filter on is named and numeric** —
+     `used_percent` is `40.9`, `uptime_seconds` is `617364` — and any conversion to `5d 3h`,
+     `41%` bar, or `128 GB` happens **only in the display**, which is where a person is
+     served and the one that rounds. The two surfaces diverge in units on purpose: the JSON
+     is source-true, the screen is human.
+- **A value is never truncated.** A payload is read by a program, so it carries the whole
+  string every time — a full ISO name, every stranded datastore, a config blob to its last
+  character. Truncation belongs to the display, which cuts a value only when the screen
+  cannot hold it; the JSON has no width to run out of. The helpers that shorten a value for
+  a column (`elide`, `preview`, `_one_line`) never touch a payload — the machine value is
+  the raw one (`inspection.preview(value, width=0)` where a preview would otherwise apply).
 - **Every page has a builder.** `pages.SECTION_DATA` maps a type to the function that
   builds its `sections` from collected values. A type missing from it falls back to the
-  drawn rows, which is how three pages shipped with pictures in their payloads.
+  drawn rows — which scrapes the *display* text, truncation and all, into the payload — and
+  is how three pages shipped with pictures in their payloads. Every registered type has a
+  builder today; a new page type needs one before it has a `--json`.
 
 **A command whose whole answer is the payload still reads its audience.** `config show`
 printed three hundred lines of JSON at whoever ran it, on the reasoning that the
@@ -473,6 +496,44 @@ what `esxcli` said, not a paraphrase that might have dropped the field that matt
 
 **Today** — `host_cmds.host_esxcli`, `esxcli.run` / `is_read` / `command_tree`,
 `host_cmds._esxcli_table` / `_esxcli_browse` / `_esxcli_dry_run`.
+
+---
+
+## `vsan` — the cluster's storage, from a second endpoint
+
+**Structure** — Four read verbs, each a `zcli_section`/`zcli_table` over one cluster:
+`health` (the Skyline rollup — overall, then a colour per check group), `capacity`
+(total/free/used), `resync` (objects and bytes still rebuilding, or "none"), `disks` (every
+physical disk host by host, with its tier and state, and a footer naming the architecture).
+Health colours come from `theme.state_colour`; the full-datastore percentage is coloured by
+the same thresholds a datastore uses. `--json` throughout.
+
+**Displayed** — On demand, named or on the one vSAN cluster a lab has. The same summary —
+health, capacity, resync, disk count — is also a **VSAN section on the cluster page and in
+`cluster info`**, drawn from one `pageview.vsan_cluster_rows` so the two surfaces cannot
+drift. That section appears only when the vSAN service answers: a cluster not running vSAN,
+or a page read from a fixture with no live service, grows no section rather than an error
+row — `vsan health` is where a genuinely unreachable service is reported in full.
+
+**Constraints** —
+
+- **The VMODL version is negotiated, never defaulted.** `GetVsanVcMos` binds a fixed
+  version and a method added in a later release then reads as `MethodNotFound`; `vsan._mos`
+  asks the endpoint what it speaks, so the same code reaches vSAN 7.0u3 through 9.x, on OSA
+  and ESA alike — the point of a retroactive API.
+- **A managed object is unwrapped before it is sent.** The detail pages hold a `Cached`
+  proxy and pyVmomi refuses one as a call argument, so `vsan._require_vsan` unwraps at the
+  edge, once.
+- **Architecture is read from the disks, not a container.** An OSA host answers with an
+  empty `storagePools` list beside its real disk groups; keying off that container's
+  presence read a pure-OSA cluster as `mixed`, so the architecture is set from where disks
+  actually came — caught only because it was validated against a real OSA cluster.
+
+**Impact** — The storage half of a cluster's health at a glance and as a scriptable read:
+the one first-class window on vSAN, where `host esxcli` could only relay it raw.
+
+**Today** — `vsan_cmds`, `zcli_vsphere.vsan` (`health`/`capacity`/`resync`/`disks`),
+`pageview.vsan_cluster_rows`, tested offline against anonymised OSA and ESA captures.
 
 ---
 

@@ -2661,6 +2661,37 @@ CHAPTER_PAGES: tuple[Page, ...] = (
                 command="zcli-vsphere datastore info mgmt-domain-cl01-ds-vsan01 -s vsan",
             ),
             Case(
+                slug="vsan-cluster-esa",
+                title="The cluster's storage on demand — ESA storage pools",
+                prose="""That datastore view is per host and SDK-free; the cluster-wide
+                picture — the Skyline health rollup, raw capacity, the resync queue and
+                every physical disk by tier — is the <code>vsan</code> group, which does
+                ask the vSAN management endpoint. The same summary is a VSAN section on the
+                cluster page, drawn from one function, so <code>cluster info</code> carries
+                it too and the two surfaces cannot disagree. On ESA the disks come back as
+                one storage pool per host. The API version is negotiated rather than
+                defaulted, so the same code reaches vSAN 7.0u3 through 9.x.""",
+                tui="detail_screen_cluster_vsan_esa",
+                cli="vsan-disks",
+                command="zcli-vsphere vsan disks",
+            ),
+            Case(
+                slug="vsan-cluster-osa",
+                title="The same on OSA, where a disk has failed",
+                prose="""OSA is disk groups — a cache SSD in front of capacity disks — not
+                storage pools, and one <code>QueryVsanManagedDisks</code> call returns
+                whichever the host runs, so <code>vsan disks</code> reads both and names the
+                architecture from the disks it actually got, never from a container that
+                comes back empty. This cluster's Physical-disk check is red because a
+                capacity disk is absent. Rendered from an <em>anonymised</em> capture of a
+                production OSA cluster: the host names and disk serials never leave it, and
+                the offline tests replay the same capture so both architectures are proven
+                with no lab in reach.""",
+                tui="detail_screen_cluster_vsan_osa",
+                cli="vsan-disks-osa",
+                command="zcli-vsphere vsan disks",
+            ),
+            Case(
                 slug="vsan-cost",
                 title="What a VM's disks actually cost, and what that buys",
                 prose="""A 50 GB thick disk occupying 78.5 GB is not a bug and not a full
@@ -4062,7 +4093,7 @@ CHAPTERS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("vm", ("operate",), ("vm",)),
     ("hosts", (), ("host", "cluster", "pool")),
     ("storage", ("storage",), ("datastore", "policy")),
-    ("vsan", (), ()),
+    ("vsan", (), ("vsan",)),
     ("network", ("network",), ("network",)),
     ("organise", (), ("folder", "vapp", "tag")),
     ("templates", ("deploy", "lifecycle"), ("template",)),

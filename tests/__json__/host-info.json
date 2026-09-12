@@ -1,6 +1,6 @@
 {
-  "cpu": 14.6,
-  "mem": 75.4,
+  "cpu_usage_percent": 14.6,
+  "memory_usage_percent": 75.4,
   "moref": "host-12",
   "name": "esxi11.zcli-qa.zpod.io",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io",
@@ -8,7 +8,7 @@
     "evacuation": {
       "blocked": [
         {
-          "reason": "connected debian-12.11.0-amd64-netinst",
+          "reason": "connected debian-12.11.0-amd64-netinst.iso",
           "vm": "zbox-policy-demo"
         }
       ],
@@ -20,12 +20,12 @@
       "vms_running": 5
     },
     "hardware": {
-      "cpu_cores": 16,
       "cpu_mhz": 3093,
       "cpu_model": "Intel(R) Xeon(R) Gold 6242R CPU @ 3.10GHz",
-      "cpu_packages": 1,
-      "memory_bytes": 137433645056,
+      "memory_size_bytes": 137433645056,
       "model": "VMware20,1",
+      "num_cpu_cores": 16,
+      "num_cpu_pkgs": 1,
       "vendor": "VMware, Inc."
     },
     "ids": {
@@ -33,10 +33,10 @@
       "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io"
     },
     "load": {
-      "cpu_usage_mhz": 7220,
       "datastores": 6,
-      "memory_usage_mb": 98799,
       "networks": 9,
+      "overall_cpu_usage_mhz": 7220,
+      "overall_memory_usage_mb": 98799,
       "vms": 7
     },
     "state": {
@@ -49,7 +49,7 @@
   },
   "status": "connected",
   "type": "h",
-  "uptime": 972082,
+  "uptime_seconds": 972082,
   "ver": "9.1.0",
   "vms": 7
 }

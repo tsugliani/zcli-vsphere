@@ -4222,8 +4222,8 @@ def test_a_chosen_set_of_fields_comes_back_as_values():
     keys = fields.parse_keys("name,capacity,free,type", "ds", [row])
     payload = fields.as_json(row, keys, "ds")
 
-    assert payload["capacity"] == 1_081_099_079_680, payload
-    assert payload["free"] == 822_401_404_928, payload
+    assert payload["capacity_bytes"] == 1_081_099_079_680, payload
+    assert payload["free_bytes"] == 822_401_404_928, payload
     assert payload["type"] == "NFS", payload
     for key, value in payload.items():
         assert not isinstance(value, str) or not value.endswith(" GB"), (key, value)
@@ -6088,7 +6088,9 @@ def test_snapshot_json_is_values_and_the_listing_spans_environments(monkeypatch)
     assert payload["current"] == "post-upgrade"
     node = next(item for item in payload["tree"] if item["name"] == "pre-upgrade")
     assert node["with_memory"] is True and node["size_bytes"] == 880_803_840
-    assert node["age_days"] == 27 and node["depth"] == 1
+    # `create_time` is the source property (ISO 8601); the age a person reads is the
+    # display's to compute.
+    assert node["create_time"].startswith("20") and node["depth"] == 1
     drawings = set("█░●○✓←├└─│")
     assert not [key for key, value in node.items()
                 if isinstance(value, str) and set(value) & drawings], node

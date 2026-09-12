@@ -551,7 +551,24 @@
     </section>
     <details class="relrest">
       <summary>Everything in v0.3.17</summary>
-      <div class="relbody"><h3>Added</h3>
+      <div class="relbody"><h3>Breaking</h3>
+<ul>
+<li><strong><code>--json</code> keys now track the vSphere API property and carry an explicit unit.</strong> A payload
+is an automation input, so a developer who knows the API should recognise every field and
+never have to guess a unit. The keys are the source property, snake-cased, with the unit
+named where the property does not already carry it, and <strong>no value is converted for
+readability</strong> — there is no GB, GHz or <code>&quot;7 days&quot;</code> in a payload; that is the display's job,
+and the display is unchanged. About 100 keys across every <code>list</code> and <code>info</code> command moved:
+<code>capacity</code>→<code>capacity_bytes</code>, <code>free</code>→<code>free_bytes</code>, <code>used</code>→<code>used_percent</code>, <code>cpu</code>→<code>num_cpu</code>,
+<code>mem</code>→<code>memory_mb</code>, <code>uptime</code>→<code>uptime_seconds</code>, <code>memorySize</code>→<code>memory_size_bytes</code>,
+<code>guestMemoryUsage</code>→<code>guest_memory_usage_mb</code>, <code>overallCpuUsage</code>→<code>overall_cpu_usage_mhz</code>,
+the cluster memory rollups from GB to <code>_mb</code>, <code>runtime.powerState</code>→<code>power_state</code>,
+<code>guest</code>→<code>guest_full_name</code>, a snapshot's <code>age_days</code>→<code>create_time</code> (ISO 8601), and so on. A
+script reading an old key must move to the new one; the full mapping is the <code>BREAKING</code>
+list in <code>tests/test_json_contract.py</code>, the convention is written down in
+<code>design/cli.md §zcli_json</code>, and a guard test holds both surfaces to it.</li>
+</ul>
+<h3>Added</h3>
 <ul>
 <li><strong><code>policy storage</code> — storage policies (SPBM), with CRUD.</strong> The tool read a datastore
 file's policy in a column; it can now make and manage the policies themselves. Under

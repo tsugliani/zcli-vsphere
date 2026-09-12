@@ -201,7 +201,7 @@ class Entry:
             "path": self.path.display,
             "datastore_path": self.path.vsphere,
             "kind": self.kind,
-            "size": self.size,
+            "size_bytes": self.size,
             "modified": self.modified.isoformat() if self.modified else None,
             "folder": self.is_dir,
         }

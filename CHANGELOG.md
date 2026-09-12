@@ -42,6 +42,23 @@ if it is stale.
 
 ## [0.3.17] — 2026-09-08
 
+### Breaking
+
+- **`--json` keys now track the vSphere API property and carry an explicit unit.** A payload
+  is an automation input, so a developer who knows the API should recognise every field and
+  never have to guess a unit. The keys are the source property, snake-cased, with the unit
+  named where the property does not already carry it, and **no value is converted for
+  readability** — there is no GB, GHz or `"7 days"` in a payload; that is the display's job,
+  and the display is unchanged. About 100 keys across every `list` and `info` command moved:
+  `capacity`→`capacity_bytes`, `free`→`free_bytes`, `used`→`used_percent`, `cpu`→`num_cpu`,
+  `mem`→`memory_mb`, `uptime`→`uptime_seconds`, `memorySize`→`memory_size_bytes`,
+  `guestMemoryUsage`→`guest_memory_usage_mb`, `overallCpuUsage`→`overall_cpu_usage_mhz`,
+  the cluster memory rollups from GB to `_mb`, `runtime.powerState`→`power_state`,
+  `guest`→`guest_full_name`, a snapshot's `age_days`→`create_time` (ISO 8601), and so on. A
+  script reading an old key must move to the new one; the full mapping is the `BREAKING`
+  list in `tests/test_json_contract.py`, the convention is written down in
+  `design/cli.md §zcli_json`, and a guard test holds both surfaces to it.
+
 ### Added
 
 - **`policy storage` — storage policies (SPBM), with CRUD.** The tool read a datastore
