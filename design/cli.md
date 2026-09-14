@@ -502,9 +502,16 @@ what `esxcli` said, not a paraphrase that might have dropped the field that matt
 ## `vsan` — the cluster's storage, from a second endpoint
 
 **Structure** — Four read verbs, each a `zcli_section`/`zcli_table` over one cluster:
-`health` (the Skyline rollup — overall, then a colour per check group), `capacity`
-(total/free/used), `resync` (objects and bytes still rebuilding, or "none"), `disks` (every
-physical disk host by host, with its tier and state, and a footer naming the architecture).
+`health` (the Skyline rollup — overall, then a colour per check group, and a **NEEDS
+ATTENTION** block naming every non-green check under its group with vCenter's reason, because
+a colour with no finding is not something an operator can act on), `capacity` (a fullness
+bar, what is **physically on disk** after dedup and compression and what those two **saved**,
+and the **breakdown by object type** — vdisk, namespace, swap, overheads — biggest first, the
+reading a bare "used" hides), `resync` (objects and bytes still rebuilding, or "none"),
+`disks` (a **tree**, host to disk group or storage pool to disk, each disk with a coloured
+status mark, its tier and size, and a footer naming the architecture — the shape a flat list
+could not show: which cache disk fronts which capacity disks, and which group a failure takes
+down).
 Health colours come from `theme.state_colour`; the full-datastore percentage is coloured by
 the same thresholds a datastore uses. `--json` throughout.
 
@@ -534,6 +541,64 @@ the one first-class window on vSAN, where `host esxcli` could only relay it raw.
 
 **Today** — `vsan_cmds`, `zcli_vsphere.vsan` (`health`/`capacity`/`resync`/`disks`),
 `pageview.vsan_cluster_rows`, tested offline against anonymised OSA and ESA captures.
+
+---
+
+## `env report` — the whole environment at a glance
+
+**Structure** — A `zcli_env_head` and a counts line, then four named sections, and
+**NEEDS ATTENTION** last so the reader ends on what to act on:
+
+- **COMPUTE** — a tree rooted at the **vCenter** (a *label*, not a load: its clusters are
+  separate resource pools and summing them is not a reading that means anything), with
+  clusters and their **hosts** below it (the shared `render.tree_prefixes` stems), each row
+  carrying its **object-type icon** (`objects.marker`, for a person; a script reads `--json`).
+  Each cluster and host draws three bars — **cpu, memory consumed and memory active**, the gap
+  between the last two being the reclaimable memory — then a host's **TPS-shared memory**
+  (`shr`, from `mem.shared`, shown once it reaches a gigabyte) and a cluster's **VM count and
+  cpu/memory consolidation ratios** (vCPU:pCPU and allocated:physical memory). The absolute
+  GHz and GB are not on the line — each bar's percentage carries its number, and the totals
+  are one `host`/`cluster info` away.
+- **STORAGE** — datastores **grouped by kind** (vSAN, NFS, shared VMFS for the iSCSI/FC LUNs,
+  local VMFS), fullest first within each, with the **storage consolidation** beside each — an
+  `overcommit` ratio of provisioned (used + thin-provisioning headroom) over capacity,
+  coloured once the thin disks could outgrow the datastore, which is the catastrophic case.
+- **NETWORKS** — the busiest **portgroups**, ranked by the **VMs connected** to each, a bar
+  for the relative count; the tail past `NETWORK_LIMIT` is one "and N more" line.
+- **NEEDS ATTENTION** — a `zcli_table`,
+  severity, kind, subject, reason — of everything not nominal. The
+bars are `zcli_bar` lines sized to the terminal and to the F10 bar-width setting through
+`theme.bar_cells`, the same as every detail page — not a constant. It reads
+what the per-object commands read — `metrics.all_alarms`, host connection state, `vsan.health`
+attention, datastore and `metrics.cluster_metrics` load, `storage.snapshots_across`,
+`metrics.recent_tasks` — and composes them; it is not a second source of truth. `--json`
+returns the whole overview as a document — a single object for one environment, an array for
+several — with counts, `attention[]`, and `usage` in the API's units (bytes, MHz, MB).
+
+**Displayed** — On demand under `env`. The current environment by default; `-e a,b` or the
+global `--all-envs` widen it, each environment gathered in turn behind a `render.working`
+spinner that names the section it is reading, because the pass makes many round trips and a
+still cursor reads as a hang. Silent under `--json`, like every spinner.
+
+**Constraints** —
+
+- **Every finding carries its reason.** A `report.Finding` is never a bare colour — it names
+  the subject and the reason, the estate-wide application of the not-nominal rule in
+  `design/README.md`. A datastore over 85% is a warning and over 95% a critical; a snapshot
+  past **15 days** is named individually **with its age and size** (critical past 30), and in
+  the display those two figures are **coloured by how bad they are** — a year-old 300 GB redo
+  log reads worse than the fortnight-old one beside it — while the 7–15 day ones are one line
+  so a lab of stale snapshots does not bury the year-old one.
+- **One environment down is a line, not the end.** A vCenter that refuses is an unreachable
+  row with the reason beside it; the others still report.
+- **A section the vCenter will not answer is missing, not fatal.** Each read is guarded, so a
+  counter a cluster cannot serve drops its section rather than the report.
+
+**Impact** — The one command that answers "how is everything?" — a morning glance, or the
+`--json` a dashboard or a cron consumes — without opening the client per object.
+
+**Today** — `report_cmds`, `zcli_vsphere.report` (`overview`), tested offline against the
+demo estate.
 
 ---
 

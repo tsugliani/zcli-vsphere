@@ -34,15 +34,17 @@ def _disks(fixture):
     without the length of a whole cluster."""
     from zcli_vsphere import vsan
     host = fixture["hosts"][0]
-    disks = []
+    groups = []
     for group in host["diskGroups"][:2]:
+        disk_group = vsan.DiskGroup(host["name"], "disk group")
         if group["cache"]:
-            disks.append(vsan.Disk(host["name"], group["cache"]["name"], "cache",
-                                   group["cache"]["capacity_bytes"], "mounted"))
+            disk_group.disks.append(vsan.Disk(host["name"], group["cache"]["name"], "cache",
+                                              group["cache"]["capacity_bytes"], "mounted"))
         for cap in group["capacity"]:
-            disks.append(vsan.Disk(host["name"], cap["name"], "capacity",
-                                   cap["capacity_bytes"], "mounted"))
-    return vsan.DisksReport(fixture["cluster"], fixture["architecture"], disks)
+            disk_group.disks.append(vsan.Disk(host["name"], cap["name"], "capacity",
+                                              cap["capacity_bytes"], "mounted"))
+        groups.append(disk_group)
+    return vsan.DisksReport(fixture["cluster"], fixture["architecture"], groups)
 
 
 def _shoot(name: str, argv: list[str], width: int, stub_attr: str, value) -> None:

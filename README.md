@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1972%20unit%20%C2%B7%20109%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1994%20unit%20%C2%B7%20109%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -588,7 +588,7 @@ both spellings invites you to wonder how they differ.
 | Group | Commands | |
 | --- | --- | --- |
 | *(top level)* | `ls` · `find` · `related` · `inspect` · `event` · `task` · `doctor` · `tui` | browse a path, find anything, see what is related, read the history |
-| `env` | `add` · `list` · `test` · `use` · `rm` · `info` · `version` | the vCenters you have registered, and what each is running |
+| `env` | `add` · `list` · `test` · `use` · `rm` · `info` · `report` · `version` | the vCenters you have registered, and what each is running |
 | `vm` | `list` · `protected` · `info` · `on` · `shutdown` · `restart` · `off` · `reset` · `console` · `move` · `xvmotion` · `rm` · `clone` · `task` · `event` · `keys` · `screenshot` · `deploy` · `import-spec` · `import` · `export` · `ssh` | the object most of this tool exists for |
 | `vm snapshot` | `list` · `tree` · `info` · `create` · `rm` · `revert` | read the tree; create, rm and revert, each guarded by its cost |
 | `vm template` | `list` |  |

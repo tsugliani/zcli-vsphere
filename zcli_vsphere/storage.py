@@ -630,6 +630,16 @@ def _snapshots(vm, layout) -> list:
     return out
 
 
+def snapshots(vm) -> list:
+    """One VM's snapshot tree with sizes attributed from its file layout.
+
+    `snapshots_across` sweeps the estate cheaply and leaves snapshots unsized, because sizes
+    come out of `layoutEx` — a read per VM. A caller that wants the sizes pays that read
+    here, one VM at a time, for the few that actually carry snapshots.
+    """
+    return _snapshots(vm, _layout(vm))
+
+
 def snapshots_across(session, rows: list[dict]) -> dict[str, list[Snapshot]]:
     """`{moref: [Snapshot, …]}` for many VMs, in one batched read.
 
@@ -899,6 +909,19 @@ def vm_and_disk_policies(session, vm) -> tuple[Policy | None, dict[int, Policy]]
 
 
 @dataclass
+class BalanceDisk:
+    """One capacity device's fill — what the expanded balance view itemises."""
+
+    name: str
+    capacity: int = 0
+    used: int = 0
+
+    @property
+    def pct(self) -> float:
+        return (self.used / self.capacity * 100) if self.capacity else 0.0
+
+
+@dataclass
 class DiskGroup:
     """One vSAN disk group: a cache device and the capacity devices behind it.
 
@@ -912,6 +935,7 @@ class DiskGroup:
     capacity: int = 0
     used: int = 0
     percents: list[float] = field(default_factory=list)
+    disk_list: list[BalanceDisk] = field(default_factory=list)
 
     @property
     def pct(self) -> float:
@@ -1040,6 +1064,8 @@ def vsan_disk_balance(session, hosts: list[dict]) -> list[HostDisks]:
         group.capacity += capacity
         group.used += used
         group.percents.append(pct)
+        group.disk_list.append(BalanceDisk(_device_name(disk.get("devName", "")),
+                                           capacity, used))
 
     for entry in by_uuid.values():
         # Prefer the count we actually saw over the one the config claimed.

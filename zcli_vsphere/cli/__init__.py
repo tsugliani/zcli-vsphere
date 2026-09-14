@@ -365,6 +365,7 @@ from . import (  # noqa: E402
     ops_cmds,
     pages,
     policy_cmds,
+    report_cmds,  # noqa: F401 - registers `env report` on import
     snapshot_cmds,  # noqa: F401 - registers `vm snapshot` on import
     sync_cmds,
     tag_cmds,

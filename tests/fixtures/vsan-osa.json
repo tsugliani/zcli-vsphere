@@ -6,11 +6,25 @@
     "groups": [
       {
         "name": "Physical disk",
-        "health": "red"
+        "health": "red",
+        "tests": [
+          {
+            "name": "Operation health",
+            "health": "red",
+            "reason": "Checks the operational health of the physical disks backing vSAN; a disk here is reporting an unhealthy operational state."
+          }
+        ]
       },
       {
         "name": "Online health",
-        "health": "info"
+        "health": "info",
+        "tests": [
+          {
+            "name": "vSAN Support Insight",
+            "health": "info",
+            "reason": "vSAN Support Insight Health Check."
+          }
+        ]
       },
       {
         "name": "Network",
@@ -40,7 +54,28 @@
   },
   "capacity": {
     "total_bytes": 151709598875648,
-    "free_bytes": 111010777723381
+    "free_bytes": 111010777723381,
+    "physical_used_bytes": 31885837205504,
+    "dedup_saving_bytes": 5497558138880,
+    "compression_saving_bytes": 7696581394432,
+    "by_type": [
+      {
+        "obj_type": "vdisk",
+        "used_bytes": 35184372088832
+      },
+      {
+        "obj_type": "namespace",
+        "used_bytes": 4398046511104
+      },
+      {
+        "obj_type": "vmswap",
+        "used_bytes": 2199023255552
+      },
+      {
+        "obj_type": "vmem",
+        "used_bytes": 1099511627776
+      }
+    ]
   },
   "resync": {
     "objects": 0,

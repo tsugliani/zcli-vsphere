@@ -80,9 +80,17 @@ def _mos(session) -> dict:
 
 
 @dataclass
+class HealthCheck:
+    name: str    # the individual test's name
+    health: str  # green | yellow | red | info | skipped
+    reason: str  # the test's short description — the plain-English why
+
+
+@dataclass
 class HealthGroup:
     name: str
     health: str  # green | yellow | red | info | skipped
+    checks: list[HealthCheck] = field(default_factory=list)  # the non-green tests within it
 
 
 @dataclass
@@ -90,6 +98,15 @@ class Health:
     cluster: str
     overall: str
     groups: list[HealthGroup]
+
+    def attention(self) -> list[tuple[str, HealthCheck]]:
+        """(group name, check) for every non-green check — what a reader has to look at.
+
+        A colour with no finding beside it is noise; this is where the finding is, so both
+        surfaces and the report can say *why* a group is not green rather than only that it
+        is not.
+        """
+        return [(group.name, check) for group in self.groups for check in group.checks]
 
 
 def health(session, cluster) -> Health:
@@ -102,7 +119,15 @@ def health(session, cluster) -> Health:
     cluster = _require_vsan(cluster)
     system = _mos(session)["vsan-cluster-health-system"]
     summary = system.VsanQueryVcClusterHealthSummary(cluster=cluster, fetchFromCache=True)
-    groups = [HealthGroup(g.groupName, g.groupHealth) for g in (summary.groups or [])]
+    groups = []
+    for g in (summary.groups or []):
+        # Only the tests that are not green: a group is flagged by the ones that failed, and
+        # the healthy checks under it are the noise a reader is trying to see past.
+        checks = [HealthCheck(t.testName, t.testHealth,
+                              getattr(t, "testShortDescription", "") or "")
+                  for t in (g.groupTests or [])
+                  if t.testHealth not in ("green", "skipped")]
+        groups.append(HealthGroup(g.groupName, g.groupHealth, checks))
     return Health(cluster.name, summary.overallHealth, groups)
 
 
@@ -110,10 +135,20 @@ def health(session, cluster) -> Health:
 
 
 @dataclass
+class UsageByType:
+    obj_type: str
+    used_bytes: int
+
+
+@dataclass
 class Capacity:
     cluster: str
     total_bytes: int
     free_bytes: int
+    physical_used_bytes: int = 0        # bytes actually on disk, after dedup/compression
+    dedup_saving_bytes: int = 0
+    compression_saving_bytes: int = 0
+    by_type: list[UsageByType] = field(default_factory=list)
 
     @property
     def used_bytes(self) -> int:
@@ -123,13 +158,37 @@ class Capacity:
     def used_fraction(self) -> float:
         return self.used_bytes / self.total_bytes if self.total_bytes else 0.0
 
+    @property
+    def saving_bytes(self) -> int:
+        return self.dedup_saving_bytes + self.compression_saving_bytes
+
+    @property
+    def saving_ratio(self) -> float:
+        """How much dedup and compression stretch the physical bytes — 1.0 when off."""
+        physical = self.physical_used_bytes
+        return (physical + self.saving_bytes) / physical if physical else 1.0
+
 
 def capacity(session, cluster) -> Capacity:
-    """Raw datastore capacity: total, free, and the used share that a bar is drawn from."""
+    """vSAN datastore capacity in full: total/free/used, what is physically on disk after
+    dedup and compression, what those two saved, and the breakdown by object type."""
     cluster = _require_vsan(cluster)
-    system = _mos(session)["vsan-cluster-space-report-system"]
-    usage = system.VsanQuerySpaceUsage(cluster=cluster)
-    return Capacity(cluster.name, int(usage.totalCapacityB), int(usage.freeCapacityB))
+    usage = _mos(session)["vsan-cluster-space-report-system"].VsanQuerySpaceUsage(cluster=cluster)
+    cap = Capacity(cluster.name, int(usage.totalCapacityB), int(usage.freeCapacityB))
+    overview = getattr(usage, "spaceOverview", None)
+    if overview is not None:
+        cap.physical_used_bytes = int(getattr(overview, "physicalUsedB", 0) or 0)
+    efficient = getattr(usage, "efficientCapacity", None)
+    if efficient is not None:
+        cap.dedup_saving_bytes = int(getattr(efficient, "esaDedupSpaceSaving", 0) or 0)
+        cap.compression_saving_bytes = int(getattr(efficient, "esaCompressionSpaceSaving", 0) or 0)
+    detail = getattr(usage, "spaceDetail", None)
+    if detail is not None:
+        for entry in (getattr(detail, "spaceUsageByObjectType", None) or []):
+            cap.by_type.append(UsageByType(str(getattr(entry, "objType", None) or "?"),
+                                           int(getattr(entry, "usedB", 0) or 0)))
+        cap.by_type.sort(key=lambda entry: -entry.used_bytes)
+    return cap
 
 
 # ── resync ───────────────────────────────────────────────────────────────────
@@ -176,23 +235,43 @@ class Disk:
     tier: str  # cache | capacity | pool | direct
     capacity_bytes: int
     state: str
+    encrypted: bool = False
+
+
+@dataclass
+class DiskGroup:
+    """One OSA disk group (a cache disk over its capacity disks) or one ESA storage pool."""
+
+    host: str
+    kind: str  # "disk group" | "storage pool"
+    disks: list[Disk] = field(default_factory=list)
+
+    @property
+    def capacity_bytes(self) -> int:
+        """Usable capacity below the group — the cache tier is not vSAN capacity."""
+        return sum(disk.capacity_bytes for disk in self.disks if disk.tier != "cache")
 
 
 @dataclass
 class DisksReport:
     cluster: str
     architecture: str  # OSA | ESA | mixed | none
-    disks: list[Disk] = field(default_factory=list)
+    groups: list[DiskGroup] = field(default_factory=list)
+
+    @property
+    def disks(self) -> list[Disk]:
+        """Every disk, flat — the count and the raw total are read from this."""
+        return [disk for group in self.groups for disk in group.disks]
 
 
-def _disk(host_name: str, phys, tier: str, state: str) -> Disk:
+def _disk(host_name: str, phys, tier: str, state: str, encrypted: bool = False) -> Disk:
     """One physical disk. ``phys`` is a ``HostScsiDisk`` — the same type OSA and ESA hang the
     name and geometry off, so only the tier and state around it differ."""
     name = (getattr(phys, "displayName", None) or getattr(phys, "canonicalName", None)
             or getattr(phys, "vsanUuid", None) or "?")
     cap = getattr(phys, "capacity", None)  # HostDiskDimensionsLba: blocks × blockSize
     blocks, block = (getattr(cap, "block", 0) or 0), (getattr(cap, "blockSize", 0) or 0)
-    return Disk(host_name, str(name), tier, int(blocks * block), state)
+    return Disk(host_name, str(name), tier, int(blocks * block), state, encrypted)
 
 
 def _state(disk_obj) -> str:
@@ -214,18 +293,25 @@ def disks(session, cluster) -> DisksReport:
     for host in cluster.host:
         info = system.QueryVsanManagedDisks(host=host)
         for pool in (getattr(info, "storagePools", None) or []):
+            group = DiskGroup(host.name, "storage pool")
             for spd in (getattr(pool, "storagePoolDisks", None) or []):
                 seen_arch.add("ESA")
                 tier = str(getattr(spd, "diskType", None) or "pool")
-                report.disks.append(_disk(host.name, spd.disk, tier, _state(spd)))
+                group.disks.append(_disk(host.name, spd.disk, tier, _state(spd),
+                                         bool(getattr(spd, "isEncrypted", False))))
+            if group.disks:
+                report.groups.append(group)
         for mapping in (getattr(info, "vSANDiskMapInfo", None) or []):
             mp = getattr(mapping, "mapping", mapping)
+            group = DiskGroup(host.name, "disk group")
             if getattr(mp, "ssd", None):
                 seen_arch.add("OSA")
-                report.disks.append(_disk(host.name, mp.ssd, "cache", "mounted"))
+                group.disks.append(_disk(host.name, mp.ssd, "cache", "mounted"))
             for d in (getattr(mp, "nonSsd", None) or []):
                 seen_arch.add("OSA")
-                report.disks.append(_disk(host.name, d, "capacity", "mounted"))
+                group.disks.append(_disk(host.name, d, "capacity", "mounted"))
+            if group.disks:
+                report.groups.append(group)
     # Architecture is read from where disks actually came, not from a container's presence:
     # an OSA host answers with an empty `storagePools` list beside its real disk groups, and
     # keying on that flipped a pure-OSA cluster to "mixed". vSANDirectDisks are left out

@@ -11,8 +11,9 @@ import typer
 from rich.padding import Padding
 from rich.text import Text
 
-from .. import inventory, render, theme, vsan
+from .. import config, inventory, render, theme, vsan
 from ..errors import UsageError
+from ..objects import marker, plural
 from .apps import vsan_app
 
 _UNIT = ((1024**4, "TiB"), (1024**3, "GiB"), (1024**2, "MiB"), (1024, "KiB"))
@@ -64,7 +65,9 @@ def vsan_health(ctx: typer.Context, cluster: str = typer.Argument(None)) -> None
 
     if state.as_json:
         render.print_json({"name": report.cluster, "overall": report.overall,
-                           "groups": [{"name": g.name, "health": g.health}
+                           "groups": [{"name": g.name, "health": g.health,
+                                       "checks": [{"name": c.name, "health": c.health,
+                                                   "reason": c.reason} for c in g.checks]}
                                       for g in report.groups]})
         return
 
@@ -80,6 +83,21 @@ def vsan_health(ctx: typer.Context, cluster: str = typer.Argument(None)) -> None
         grid.add_row(Text(group.name, style="ink"),
                      Text(group.health, style=theme.state_colour(group.health)))
     out.print(Padding(grid, (0, 0, 1, 2)))
+
+    # Why a group is not green: the failing checks, each with the reason vCenter gives. A
+    # colour on its own is not something an operator can act on — the finding beside it is.
+    attention = report.attention()
+    if attention:
+        out.print(Padding(Text("NEEDS ATTENTION", style="muted"), (0, 0, 1, 2)))
+        for group_name, check in attention:
+            head = Text()
+            head.append(f"{check.health:<8}", style=theme.state_colour(check.health))
+            head.append(f"{group_name} · ", style="muted")
+            head.append(check.name, style="ink")
+            out.print(Padding(head, (0, 0, 0, 2)))
+            if check.reason:
+                out.print(Padding(Text(check.reason, style="muted"), (0, 0, 0, 12)))
+        out.print()
 
 
 # ── capacity ─────────────────────────────────────────────────────────────────
@@ -99,21 +117,53 @@ def vsan_capacity(ctx: typer.Context, cluster: str = typer.Argument(None)) -> No
         raise UsageError(str(exc)) from exc
 
     if state.as_json:
-        render.print_json({"name": cap.cluster, "capacity_bytes": cap.total_bytes,
-                           "free_bytes": cap.free_bytes, "used_bytes": cap.used_bytes,
-                           "used_percent": round(cap.used_fraction * 100, 1)})
+        render.print_json({
+            "name": cap.cluster, "capacity_bytes": cap.total_bytes,
+            "free_bytes": cap.free_bytes, "used_bytes": cap.used_bytes,
+            "used_percent": round(cap.used_fraction * 100, 1),
+            "physical_used_bytes": cap.physical_used_bytes,
+            "dedup_saving_bytes": cap.dedup_saving_bytes,
+            "compression_saving_bytes": cap.compression_saving_bytes,
+            "by_type": [{"object_type": entry.obj_type, "used_bytes": entry.used_bytes}
+                        for entry in cap.by_type]})
         return
 
     out = render.console()
+    settings = config.settings()
+    width = render.console().width
     out.print()
     pct = cap.used_fraction * 100
-    colour = "red" if cap.used_fraction >= 0.85 else (
-        "yellow" if cap.used_fraction >= 0.75 else "green")
+    colour = "red" if cap.used_fraction >= 0.85 else "yellow" if cap.used_fraction >= 0.75 else "green"
     out.print(Padding(Text.assemble(
-        (cap.cluster + "  ", "ink"),
-        (f"{_size(cap.used_bytes)} of {_size(cap.total_bytes)} used  ", "muted"),
-        (f"({pct:.0f}%)", theme.state_colour(colour))), (0, 0, 0, 2)))
-    out.print(Padding(Text(f"{_size(cap.free_bytes)} free", style="muted"), (0, 0, 1, 2)))
+        (cap.cluster + "   ", "ink"),
+        (f"{_size(cap.used_bytes)} of {_size(cap.total_bytes)} used   ", "muted"),
+        (f"{pct:.0f}%", theme.state_colour(colour)),
+        (f"    {_size(cap.free_bytes)} free", "muted")), (0, 0, 1, 2)))
+    out.print(Padding(Text(theme.bar(pct, theme.bar_cells(width - 8, settings)),
+                           style=theme.gradient(pct)), (0, 0, 1, 2)))
+
+    # What is physically on disk after dedup and compression, and what those two saved.
+    if cap.physical_used_bytes:
+        line = Text(f"{_size(cap.physical_used_bytes)} physically on disk", style="ink")
+        if cap.saving_bytes:
+            line.append(f"   dedup + compression saved {_size(cap.saving_bytes)}"
+                        f"  ({cap.saving_ratio:.1f}:1)", style=theme.GREEN)
+        out.print(Padding(line, (0, 0, 1, 2)))
+
+    # Where the space actually goes, biggest first — the reading a bare "used" hides.
+    shown = [entry for entry in cap.by_type if entry.used_bytes][:8]
+    if shown:
+        out.print(Padding(Text("BY OBJECT TYPE", style="muted"), (0, 0, 1, 2)))
+        name_w = max(len(entry.obj_type) for entry in shown) + 2
+        peak = max(entry.used_bytes for entry in shown)
+        cells = theme.bar_cells(width - name_w - 20, settings)
+        for entry in shown:
+            row = Text(f"  {entry.obj_type:<{name_w}}", style="ink")
+            row.append(theme.bar(entry.used_bytes / peak * 100 if peak else 0, cells),
+                       style=theme.CYAN)
+            row.append(f"  {_size(entry.used_bytes)}", style="muted")
+            out.print(row)
+        out.print()
 
 
 # ── resync ───────────────────────────────────────────────────────────────────
@@ -169,26 +219,64 @@ def vsan_disks(ctx: typer.Context, cluster: str = typer.Argument(None)) -> None:
         raise UsageError(str(exc)) from exc
 
     if state.as_json:
-        render.print_json({"name": report.cluster, "architecture": report.architecture,
-                           "disks": [{"host": d.host, "name": d.name, "tier": d.tier,
-                                      "capacity_bytes": d.capacity_bytes, "state": d.state}
-                                     for d in report.disks]})
+        render.print_json({
+            "name": report.cluster, "architecture": report.architecture,
+            "groups": [
+                {"host": group.host, "kind": group.kind,
+                 "capacity_bytes": group.capacity_bytes,
+                 "disks": [{"name": disk.name, "tier": disk.tier,
+                            "capacity_bytes": disk.capacity_bytes, "state": disk.state,
+                            "encrypted": disk.encrypted} for disk in group.disks]}
+                for group in report.groups]})
         return
 
     out = render.console()
     out.print()
-    grid = render.grid(padding=(0, 1))
-    grid.add_column("HOST", width=28, no_wrap=False, overflow="fold")
-    grid.add_column("TIER")
-    grid.add_column("DISK", no_wrap=False, overflow="fold")
-    grid.add_column("SIZE", justify="right")
-    grid.add_column("STATE")
-    for disk in report.disks:
-        grid.add_row(Text(disk.host, style="ink"), Text(disk.tier, style="muted"),
-                     Text(disk.name, style="muted"), Text(_size(disk.capacity_bytes), style="ink"),
-                     Text(disk.state, style=theme.state_colour(disk.state)))
-    out.print(Padding(grid, (0, 0, 1, 2)))
-    total = sum(d.capacity_bytes for d in report.disks)
+    # A tree, host to disk group/pool to disk: a flat list said "which disks" but not the
+    # shape a reader is checking — which cache disk fronts which capacity disks, and which
+    # group a failed disk takes down with it.
+    rows: list[tuple[int, str, object]] = []
+    hosts: dict[str, list] = {}
+    for group in report.groups:
+        hosts.setdefault(group.host, []).append(group)
+    for host, groups in hosts.items():
+        rows.append((0, "host", host))
+        for group in groups:
+            rows.append((1, "group", group))
+            for disk in group.disks:
+                rows.append((2, "disk", disk))
+    stems = render.tree_prefixes([depth for depth, _kind, _obj in rows], indent="  ")
+    for (_depth, kind, obj), stem in zip(rows, stems, strict=True):
+        line = Text(stem, style=theme.LINE)
+        if kind == "host":
+            line.append_text(marker("h"))
+            line.append(str(obj), style="ink")
+        elif kind == "group":
+            line.append(obj.kind, style="ink")
+            line.append(f"  ·  {_size(obj.capacity_bytes)} usable · "
+                        f"{plural(len(obj.disks), 'disk')}", style="muted")
+        else:
+            glyph, colour = _disk_glyph(obj.state)
+            line.append(f"{glyph} ", style=colour)
+            line.append(f"{obj.tier:<11}", style="muted")
+            line.append(f"{_size(obj.capacity_bytes):>10}   ", style="ink")
+            line.append(obj.name, style="muted")
+            if obj.state not in ("mounted", "ok"):
+                line.append(f"  · {obj.state}", style=theme.state_colour("red"))
+            if obj.encrypted:
+                line.append("  · encrypted", style="muted")
+        out.print(line)
+    unit = "group" if report.architecture == "OSA" else "pool"
+    raw = sum(disk.capacity_bytes for disk in report.disks)
     out.print(Padding(Text(
-        f"{len(report.disks)} disks · {report.architecture} · {_size(total)} raw",
-        style="muted"), (0, 0, 1, 2)))
+        f"{plural(len(report.disks), 'disk')} in {plural(len(report.groups), unit)} · "
+        f"{report.architecture} · {_size(raw)} raw", style="muted"), (1, 0, 1, 2)))
+
+
+def _disk_glyph(state: str) -> tuple[str, str]:
+    """A disk's status as a coloured mark: healthy, absent, or failed."""
+    if state == "error":
+        return "✗", theme.RED
+    if state in ("unmounted", "off"):
+        return "○", theme.AMBER
+    return "●", theme.GREEN

@@ -78,6 +78,17 @@ fails the website for the same reason.
 Colour is never the only carrier of meaning. Power state is a glyph *and* a colour; an
 available update is `↑`, not a coloured dot.
 
+**A status that is not nominal carries the finding that made it so.** Anything the app
+highlights as not-green — a warning, a critical, a yellow health group, a datastore over
+its threshold — is shown *with the specific reason*: the failing check and its description,
+the alarm's name, the object and the number. A bare colour, a lone word like `WARNING`, or a
+count with no detail (`3 warnings`) is worse than useless — it says something is wrong and
+then makes the reader open the vSphere client to find out what, which is the work these
+commands exist to save. `vsan health` lists the failing checks under a not-green group;
+`env report` names every finding beside its reason; the rule is the same everywhere. When a
+surface genuinely cannot hold the full reason (a narrow pane), it cuts the reason at the
+width — it never drops it for the colour.
+
 ## Glyphs
 
 Restricted, deliberately, to what renders at exactly one cell in a terminal monospace font:

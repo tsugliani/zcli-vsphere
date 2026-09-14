@@ -89,7 +89,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | Group | Reads | Changes something |
 | --- | --- | --- |
 | *(top level)* | `ls` `find` `related` `inspect` `event` `task` `doctor` | ⛔ `tui` |
-| `env` | `list` `test` `info` `version` | `add` `use` `rm` |
+| `env` | `list` `test` `info` `version` | `add` `use` `rm` `report` |
 | `vm` | `list` `info` `task` `event` | `protected` `on` `shutdown` `restart` `off` `reset` `move` `xvmotion` `rm` `clone` `deploy` `import-spec` `import` `export` ⛔ `console` `keys` `screenshot` `ssh` |
 | `vm snapshot` | `list` `tree` `info` | `create` `rm` `revert` |
 | `vm template` | `list` | — |

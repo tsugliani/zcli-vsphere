@@ -48,9 +48,20 @@ def _mos_for(fixture: dict) -> dict:
     infos = {h["name"]: _host_info(h) for h in fixture["hosts"]}
     h = fixture["health"]
     health = NS(overallHealth=h["overall"],
-                groups=[NS(groupName=g["name"], groupHealth=g["health"]) for g in h["groups"]])
+                groups=[NS(groupName=g["name"], groupHealth=g["health"],
+                           groupTests=[NS(testName=t["name"], testHealth=t["health"],
+                                          testShortDescription=t["reason"])
+                                       for t in g.get("tests", [])])
+                        for g in h["groups"]])
     cap = fixture["capacity"]
-    space = NS(totalCapacityB=cap["total_bytes"], freeCapacityB=cap["free_bytes"])
+    space = NS(
+        totalCapacityB=cap["total_bytes"], freeCapacityB=cap["free_bytes"],
+        spaceOverview=NS(physicalUsedB=cap.get("physical_used_bytes", 0)),
+        efficientCapacity=NS(esaDedupSpaceSaving=cap.get("dedup_saving_bytes", 0),
+                             esaCompressionSpaceSaving=cap.get("compression_saving_bytes", 0)),
+        spaceDetail=NS(spaceUsageByObjectType=[
+            NS(objType=entry["obj_type"], usedB=entry["used_bytes"])
+            for entry in cap.get("by_type", [])]))
     rs = fixture["resync"]
     resync = NS(totalObjectsToSync=rs["objects"], totalBytesToSync=rs["remaining_bytes"],
                 totalRecoveryETA=rs["eta_seconds"])
@@ -96,12 +107,85 @@ def test_health_matches_the_captured_cluster(replay):
         [g["health"] for g in replay.fixture["health"]["groups"]]
 
 
+def test_health_carries_the_reason_for_a_non_green_check(replay):
+    """A group that is not green names its failing checks, each with vCenter's reason — the
+    finding an operator can act on, rather than a bare colour."""
+    report = vsan.health(replay.session, replay.cluster)
+    by_name = {g["name"]: g for g in replay.fixture["health"]["groups"]}
+    for group in report.groups:
+        if by_name[group.name]["health"] != "green":
+            assert group.checks, f"{group.name} is not green but names no check"
+            assert all(check.reason for check in group.checks)
+    attention = report.attention()
+    assert attention and all(check.reason for _group, check in attention)
+
+
+def test_cluster_rows_carry_the_reason(replay):
+    """The summary both surfaces share (the cluster page and `cluster info`) names the
+    failing check and its reason, not only a colour — so a yellow is explained, not just
+    shown."""
+    from zcli_vsphere import pageview
+
+    rows = pageview.vsan_cluster_rows(replay.session, replay.cluster)
+    text = " ".join(value.plain if hasattr(value, "plain") else str(value)
+                    for _label, value, _colour in rows)
+    for _group, check in vsan.health(replay.session, replay.cluster).attention():
+        assert check.name in text
+        assert not check.reason or check.reason in text
+
+
 def test_capacity_matches_the_capture(replay):
     cap = vsan.capacity(replay.session, replay.cluster)
     assert cap.total_bytes == replay.fixture["capacity"]["total_bytes"]
     assert cap.free_bytes == replay.fixture["capacity"]["free_bytes"]
     assert cap.used_bytes == cap.total_bytes - cap.free_bytes
     assert 0.0 <= cap.used_fraction <= 1.0
+
+
+def test_capacity_breaks_down_by_object_type(replay):
+    """Capacity is more than one number: the breakdown by object type, what is physically on
+    disk after dedup/compression, and what those two saved."""
+    cap = vsan.capacity(replay.session, replay.cluster)
+    assert cap.by_type, "the space report lists usage by object type"
+    assert cap.by_type == sorted(cap.by_type, key=lambda entry: -entry.used_bytes)
+    assert cap.by_type[0].obj_type == "vdisk"
+    assert cap.physical_used_bytes > 0
+    assert cap.saving_bytes > 0 and cap.saving_ratio > 1.0
+
+
+def test_the_balance_table_expands_to_individual_disks(monkeypatch):
+    """`b` on the cluster page expands the vSAN balance table — and the expansion is the
+    individual capacity disks, fullest first, not just the group the spread already summed."""
+    from zcli_vsphere import inventory, pageview
+    from zcli_vsphere import storage as storage_info
+
+    host = storage_info.HostDisks(host="esx-01", disks=2, capacity=200, used=77,
+                                  percents=[22.0, 55.0])
+    host.breakdown["pool"] = storage_info.DiskGroup(
+        uuid="pool", disks=2, capacity=200, used=77, percents=[22.0, 55.0],
+        disk_list=[storage_info.BalanceDisk("naa.low", 100, 22),
+                   storage_info.BalanceDisk("naa.high", 100, 55)])
+    monkeypatch.setattr(storage_info, "vsan_disk_balance", lambda s, h: [host])
+    monkeypatch.setattr(inventory, "only_cached", lambda: False)
+    monkeypatch.setattr(pageview, "cluster_hosts", lambda s, c: [{"name": "esx-01"}])
+
+    collapsed = pageview._vsan_balance_rows(object(), {"name": "cl"}, esa=True, width=120)
+    expanded = pageview._vsan_balance_rows(object(), {"name": "cl"}, esa=True, width=120,
+                                           expanded=True)
+    text = "\n".join(value.plain if hasattr(value, "plain") else str(value)
+                     for _label, value, _colour in expanded)
+    assert len(expanded) > len(collapsed), "expanding adds the per-disk rows"
+    assert "naa.low" in text and "naa.high" in text
+    assert "22%" in text and "55%" in text
+
+
+def test_disks_arrive_in_groups(replay):
+    """A disk belongs to a disk group (OSA) or a storage pool (ESA); the report keeps that
+    shape rather than flattening it, and the flat view still counts every disk."""
+    report = vsan.disks(replay.session, replay.cluster)
+    assert report.groups and all(group.disks for group in report.groups)
+    assert len(report.disks) == sum(len(group.disks) for group in report.groups)
+    assert {group.kind for group in report.groups} <= {"disk group", "storage pool"}
 
 
 def test_resync_reads_active_from_the_object_count(replay):
@@ -172,7 +256,8 @@ def test_the_vsan_cli_renders_the_domain_layer_offline(monkeypatch):
     monkeypatch.setattr(vsan, "health", lambda s, c: vsan.Health(
         "osa-cluster", "red", [vsan.HealthGroup("Physical disk", "red")]))
     monkeypatch.setattr(vsan, "disks", lambda s, c: vsan.DisksReport(
-        "osa-cluster", "OSA", [vsan.Disk("esx-01", "cache disk", "cache", 1 << 40, "mounted")]))
+        "osa-cluster", "OSA", [vsan.DiskGroup("esx-01", "disk group", [
+            vsan.Disk("esx-01", "cache disk", "cache", 1 << 40, "mounted")])]))
 
     result, out = invoke(monkeypatch, ["--json", "vsan", "health"], session=DemoSession())
     assert result.exit_code == OK, out

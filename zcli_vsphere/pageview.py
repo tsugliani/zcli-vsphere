@@ -200,9 +200,15 @@ def vsan_cluster_rows(session, obj):
         "red" if cap.used_fraction >= 0.85 else
         "yellow" if cap.used_fraction >= 0.75 else "green")
     rows = [("health", health.overall, theme.state_colour(health.overall))]
-    not_green = [g.name for g in health.groups if g.health in ("red", "yellow")]
-    if not_green:
-        rows.append(("not green", ", ".join(not_green), theme.state_colour(health.overall)))
+    # Not the colour alone: the checks that made it not green, each with vCenter's reason.
+    # A group name told a reader which light was on; the finding tells them what to do — and
+    # `vsan health` prints the same list in full.
+    for _group, check in health.attention():
+        detail = Text()
+        detail.append(check.name, style=theme.state_colour(check.health))
+        if check.reason:
+            detail.append(f"  {check.reason}", style=theme.MUTED)
+        rows.append((CONTINUED, detail, None))
     rows.append(("capacity",
                  f"{human_bytes(cap.used_bytes)} of {human_bytes(cap.total_bytes)} "
                  f"({cap.used_fraction * 100:.0f}%)", fullness))
@@ -1189,15 +1195,32 @@ def _vsan_balance_rows(session, cluster: dict, *, esa: bool, width: int,
             width=bar_width, spread=show_spread), None))
         if not expanded:
             continue
-        # The group is the unit that fails and rebuilds, so it is the layer between "this
-        # host is fine" and "this disk is nearly full" — indented to say so.
+        # The group is the unit that fails and rebuilds; the disk is where the spread the
+        # collapsed row summarised actually lives. Expanding shows both — a group header only
+        # where there is more than one (OSA), then every capacity disk under it, fullest
+        # first, so the 55% device beside its 21% neighbour is a line, not a range.
+        multi = len(entry.group_list) > 1
         for number, group in enumerate(entry.group_list, start=1):
-            # The uuid, not the device name: four identical drives in a host share a model
-            # and even a serial suffix, so only the group uuid is unique.
-            rows.append((BLANK, _balance_line(
-                f"group {number}", group, indent=6, width=bar_width, spread=show_spread,
-                note=group.uuid[:8] if show_uuid else ""), None))
+            if multi:
+                # The uuid, not the device name: four identical drives in a host share a
+                # model and even a serial suffix, so only the group uuid is unique.
+                rows.append((BLANK, _balance_line(
+                    f"group {number}", group, indent=6, width=bar_width, spread=show_spread,
+                    note=group.uuid[:8] if show_uuid else ""), None))
+            for disk in sorted(group.disk_list, key=lambda d: -d.pct):
+                rows.append((BLANK, _disk_balance_line(
+                    disk, indent=10 if multi else 6, width=bar_width), None))
     return rows
+
+
+def _disk_balance_line(disk, *, indent: int, width: int) -> Text:
+    """One capacity disk's fill in the expanded balance view — its name, a bar, a percent."""
+    pad = " " * indent
+    name = theme.elide(disk.name, 24 - indent - 1)
+    line = Text(f"{pad}{name:<{24 - indent}}", style=theme.MUTED)
+    line.append_text(theme.bar_text(disk.pct, width, theme.gradient(disk.pct)))
+    line.append(f"{disk.pct:>4.0f}%  ", style=theme.gradient(disk.pct))
+    return line
 
 
 def _balance_line(label: str, entry, *, indent: int, width: int, bold: bool = False,

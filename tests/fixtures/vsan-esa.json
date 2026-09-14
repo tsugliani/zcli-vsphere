@@ -6,15 +6,36 @@
     "groups": [
       {
         "name": "Cluster",
-        "health": "yellow"
+        "health": "yellow",
+        "tests": [
+          {
+            "name": "vSAN cluster compliance",
+            "health": "yellow",
+            "reason": "This check validates that the storage configurations are compliant with the configured vSAN cluster for optimal storage availability and performance."
+          }
+        ]
       },
       {
         "name": "Hardware compatibility",
-        "health": "yellow"
+        "health": "yellow",
+        "tests": [
+          {
+            "name": "NVMe device is VMware certified",
+            "health": "yellow",
+            "reason": "Checks if the NVMe device(s) in this vSAN cluster is/are compatible with the vSAN configuration type as per vSAN VCG (VMware Compatibility Guide)."
+          }
+        ]
       },
       {
         "name": "Online health",
-        "health": "info"
+        "health": "info",
+        "tests": [
+          {
+            "name": "vSAN Support Insight",
+            "health": "info",
+            "reason": "vSAN Support Insight Health Check."
+          }
+        ]
       },
       {
         "name": "Network",
@@ -40,7 +61,40 @@
   },
   "capacity": {
     "total_bytes": 2705395286016,
-    "free_bytes": 1271695855304
+    "free_bytes": 1271695855304,
+    "physical_used_bytes": 463856467968,
+    "dedup_saving_bytes": 167503724544,
+    "compression_saving_bytes": 335007449088,
+    "by_type": [
+      {
+        "obj_type": "vdisk",
+        "used_bytes": 1094142918656
+      },
+      {
+        "obj_type": "fileSystemOverhead",
+        "used_bytes": 284541583360
+      },
+      {
+        "obj_type": "esaObjectOverhead",
+        "used_bytes": 128849018880
+      },
+      {
+        "obj_type": "attachedCnsVolBlock",
+        "used_bytes": 26843545600
+      },
+      {
+        "obj_type": "traceobject",
+        "used_bytes": 16106127360
+      },
+      {
+        "obj_type": "namespace",
+        "used_bytes": 1073741824
+      },
+      {
+        "obj_type": "vmswap",
+        "used_bytes": 1073741824
+      }
+    ]
   },
   "resync": {
     "objects": 0,

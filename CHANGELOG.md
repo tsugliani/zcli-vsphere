@@ -61,6 +61,21 @@ if it is stale.
 
 ### Added
 
+- **`env report` — a whole-environment overview in one command.** One read-only pass over an
+  environment — or several, with `-e a,b` or `--all-envs` — gathers what the per-object
+  commands read and lays it out as one page: the counts, a **NEEDS ATTENTION** list, and a
+  **CAPACITY & USAGE** roll-up. Attention is the point of it — triggered alarms, hosts not
+  connected, non-green vSAN checks, datastores past 85%, snapshots older than a week, failed
+  tasks — and every line carries *why*, not just a colour. `--json` returns the whole thing as
+  a document (a single object for one environment, an array for several) in the API's units,
+  for a dashboard or a cron; a spinner names the section it is reading, because the pass makes
+  many round trips.
+- **First-class vSAN: `vsan health`, `capacity`, `resync` and `disks`.** The Skyline health
+  roll-up, the raw datastore capacity, what is still rebuilding, and every physical disk vSAN
+  owns — OSA disk groups or ESA storage pools, from vSphere 7.0u3+ over the retroactive VMODL
+  version. **`vsan health` names the failing checks under a not-green group, each with
+  vCenter's reason**, rather than only a colour, and the cluster page and `cluster info` share
+  the same summary so the two surfaces cannot disagree. Read-only, and `--json` throughout.
 - **`policy storage` — storage policies (SPBM), with CRUD.** The tool read a datastore
   file's policy in a column; it can now make and manage the policies themselves. Under
   `policy storage` rather than `policy`, leaving `policy compute` free for the compute

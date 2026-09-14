@@ -31,6 +31,7 @@ COUNTERS = {
     "cpu.usagemhz": ("cpu.usagemhz.average", "megaHertz"),
     "mem.active": ("mem.active.average", "kiloBytes"),
     "mem.consumed": ("mem.consumed.average", "kiloBytes"),
+    "mem.shared": ("mem.shared.average", "kiloBytes"),
     "mem.usage": ("mem.usage.average", "percent"),
     "net.usage": ("net.usage.average", "kiloBytesPerSecond"),
     "disk.usage": ("disk.usage.average", "kiloBytesPerSecond"),
@@ -51,6 +52,7 @@ class Sample:
     cpu_mhz: float = 0.0
     mem_active_kb: float = 0.0
     mem_consumed_kb: float = 0.0
+    mem_shared_kb: float = 0.0
     mem_pct: float = 0.0
     net_kbps: float = 0.0
     disk_kbps: float = 0.0
@@ -65,6 +67,10 @@ class Sample:
     @property
     def mem_consumed_gb(self) -> float:
         return self.mem_consumed_kb / 1024 / 1024
+
+    @property
+    def mem_shared_gb(self) -> float:
+        return self.mem_shared_kb / 1024 / 1024
 
 
 def _counter_ids(session) -> dict[str, int]:
@@ -127,6 +133,8 @@ def sample_entities(session, entities: list) -> dict[str, Sample]:
                     sample.mem_active_kb = value
                 elif name.startswith("mem.consumed"):
                     sample.mem_consumed_kb = value
+                elif name.startswith("mem.shared"):
+                    sample.mem_shared_kb = value
                 elif name.startswith("mem.usage"):
                     sample.mem_pct = value / 100
                 elif name.startswith("net.usage"):
@@ -685,6 +693,7 @@ def cluster_metrics(session, cluster_row: dict) -> ClusterMetrics:
             cpu_mhz=used_mhz,
             mem_active_kb=sample.mem_active_kb,
             mem_consumed_kb=consumed_gb * 1024 * 1024,
+            mem_shared_kb=sample.mem_shared_kb,
             mem_pct=(consumed_gb / memory_gb * 100) if memory_gb else 0.0,
             net_kbps=sample.net_kbps,
             disk_kbps=sample.disk_kbps,

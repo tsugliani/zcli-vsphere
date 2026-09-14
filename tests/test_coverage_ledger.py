@@ -55,6 +55,9 @@ COMMANDS_NOT_RUN_LIVE: dict[str, str] = {
     "template refresh": "asks a release feed, not a vCenter — respx proves it in unit",
     # Debt, not decision — named 2026-08-29, when the cheap batch stopped here.
     "related": "not yet run live: a read, and the next cheap batch's first candidate",
+    # A read-only overview composed of reads each already covered — alarms, vSAN health,
+    # cluster and datastore load, snapshots, tasks; proven live by hand against zcli-qa.
+    "env report": "composes reads each run live already — the next live batch's candidate",
 }
 
 # ── actions no test drives, and why ──────────────────────────────────────────
