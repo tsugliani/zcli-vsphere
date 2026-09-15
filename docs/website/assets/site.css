@@ -219,6 +219,17 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
   font-size:.8rem;color:var(--muted);}
 .galshot figcaption code{font-size:.8rem;}
 .galshot svg{width:100%;height:auto;display:block;border-radius:8px;}
+/* The Gallery pages: one capture per row, filling the content column, because the point
+   of the page is to see the screen at size rather than recognise its shape. */
+.biggal{display:flex;flex-direction:column;gap:26px;}
+.bigshot{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  padding:16px;min-width:0;
+  /* A gallery page carries a hundred captures and the reader sees two at a time. */
+  content-visibility:auto;contain-intrinsic-size:auto 460px;}
+.bigshot figcaption{margin:0 0 12px;font-size:.9rem;color:var(--muted);}
+.bigshot figcaption code{font-size:.9rem;color:var(--ink);
+  background:var(--code-bg);padding:2px 7px;border-radius:6px;}
+.bigshot svg{width:100%;height:auto;display:block;border-radius:8px;}
 .galtag{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;border-radius:99px;
   padding:2px 8px;border:1px solid currentColor;}
 .galtag.new{color:var(--accent);}

@@ -1196,6 +1196,12 @@ MAY_BE_PICTURELESS = {
     "changelog-main": "the working tree right after a release has changed no captures yet",
     "use-cases": "a section's door — every page under it carries both surfaces",
     "about": "prose about the tool rather than a picture of it",
+    # The Gallery and its two pages are the exception the both-surfaces rule exists around:
+    # each gallery page is a wall of one surface's captures on purpose — the pairing is
+    # every other page's job — and the door itself is a section index of cards.
+    "gallery": "a section's door — its two pages are the walls of captures",
+    "gallery-cli": "a wall of CLI captures — one surface is the whole point of the page",
+    "gallery-tui": "a wall of TUI captures — one surface is the whole point of the page",
 }
 
 

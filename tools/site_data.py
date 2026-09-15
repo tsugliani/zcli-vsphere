@@ -2068,6 +2068,16 @@ $ zcli tui</pre>
         the other.</p>""",
     ),
     Page(
+        slug="gallery",
+        title="Gallery",
+        blurb="Every capture, grouped and full size",
+        intro="""<p>Everything this tool draws, in one place. Every command captured from a
+        lab vCenter, and every screen the terminal app renders — grouped so the shape of
+        what it does is visible at a glance, and drawn large rather than as thumbnails. The
+        pictures are the real ones the tests take on each build, the same captures the rest
+        of the site pairs into use cases.</p>""",
+    ),
+    Page(
         slug="reference",
         title="Reference",
         blurb="Conventions, the keymap, exit codes and the object model",
@@ -4195,18 +4205,43 @@ def reference_chapters() -> tuple[Page, ...]:
     return tuple(pages)
 
 
-def _all_pages() -> tuple[Page, ...]:
-    """The six topics, each followed by the pages under it.
+# The two pages under Gallery. Their bodies — every CLI capture, every TUI snapshot — are
+# built in `build_site` (keyed by slug) rather than carried here, so importing `site_data`
+# does not read two hundred SVGs. These are the stubs the nav and the section door read.
+GALLERY_PAGES: tuple[Page, ...] = (
+    Page(
+        slug="gallery-cli",
+        title="CLI captures",
+        blurb="Every command, captured from a lab vCenter",
+        intro="""<p>Every command this tool runs, captured against a live lab on each
+        build and grouped by what it operates on. Each is the real output — the same
+        captures the use cases pair with a pane — drawn full width to browse.</p>""",
+    ),
+    Page(
+        slug="gallery-tui",
+        title="TUI captures",
+        blurb="Every screen the terminal app renders",
+        intro="""<p>Every screen the TUI draws, grouped by kind — the explorer and its
+        views, a single object's detail page, the panes, wizards and overlays. Each is a
+        real snapshot a test renders, drawn full width to browse.</p>""",
+    ),
+)
 
-    Six rather than eleven, and two levels rather than three: somebody arriving at a tool
+
+def _all_pages() -> tuple[Page, ...]:
+    """The seven topics, each followed by the pages under it.
+
+    Seven rather than eleven, and two levels rather than three: somebody arriving at a tool
     they have not installed should be able to hold the whole site in their head — what it
-    is, how to get it, what changed, what it is *for*, everything it does, and who wrote it.
+    is, how to get it, what changed, what it is *for*, everything it draws, everything it
+    does, and who wrote it.
     """
     from dataclasses import replace
 
     under: dict[str, tuple[Page, ...]] = {
         "changelog": release_pages(),
         "use-cases": USE_CASE_PAGES,
+        "gallery": GALLERY_PAGES,
         "reference": (*reference_chapters(), keys_page()),
         "about": ABOUT_PAGES,
     }

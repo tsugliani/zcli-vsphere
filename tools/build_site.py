@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from shots import CLI_SHOTS, SNAPS, cli_text  # noqa: E402
+from shots import cli as cli_shot  # noqa: E402
 from shots import tui as tui_shot  # noqa: E402
 from site_data import (  # noqa: E402
     MAIN_SLUG,
@@ -410,6 +411,11 @@ def page_html(page: Page) -> str:
         # landing page has to do, and the reason the use cases page was reported as looking
         # empty.
         cases = children_html(page) + cases
+    if page.slug in GALLERY_BUILDERS:
+        # A gallery page's body is every capture of one surface, built here rather than
+        # carried in `site_data` so reading 200 SVGs is a build-time cost, not one every
+        # test pays on import. Cached with the rest of `page_html`.
+        cases = GALLERY_BUILDERS[page.slug]() + cases
     if page.parent == "reference" and len(page.cases) > 3:
         # A chapter is long by design — that is what a chapter is — so it opens with what
         # is in it. Anchors, not links to other pages: the whole chapter is here, and the
@@ -435,7 +441,7 @@ def page_html(page: Page) -> str:
 
 # The section pages that open with a list of what is under them. `changelog` is not here:
 # it draws release cards of its own, with a date and a headline on each.
-SECTION_INDEXES = ("use-cases", "reference", "about")
+SECTION_INDEXES = ("use-cases", "reference", "about", "gallery")
 
 
 def children_html(page: Page) -> str:
@@ -454,6 +460,127 @@ def _href(slug: str, *, bundle: bool) -> str:
     if bundle:
         return f"#{slug}"
     return "index.html" if slug == "index" else f"{slug}.html"
+
+
+def _bigshot(caption: str, svg: str) -> str:
+    """One capture at full content width, its caption above it."""
+    return f'<figure class="bigshot"><figcaption>{caption}</figcaption>{svg}</figure>'
+
+
+def _gallery_group(title: str, figures: list[str]) -> str:
+    """A titled run of full-width captures — one command group, or one kind of screen."""
+    unit = "capture" if len(figures) == 1 else "captures"
+    return (f'<section class="gallery"><h3>{html_mod.escape(title)}'
+            f' <span class="galcount">{len(figures)} {unit}</span></h3>'
+            f'<div class="biggal">{"".join(figures)}</div></section>')
+
+
+# Human names for the CLI command groups, in the order a reader meets the estate — the
+# objects first, the environment plumbing last. A group not named here keeps its own word.
+_CLI_GROUPS = {
+    "vm": "Virtual machines", "host": "Hosts", "cluster": "Clusters",
+    "datastore": "Datastores", "network": "Networks", "vsan": "vSAN",
+    "template": "Templates", "vapp": "vApps", "snapshot": "Snapshots",
+    "policy": "Storage policies", "find": "Search", "doctor": "Doctor",
+    "env": "Environments",
+}
+
+
+def _cli_gallery() -> str:
+    """Every CLI capture, grouped by the command it ran, each drawn full width."""
+    import sys
+    from pathlib import Path as _Path
+    sys.path.insert(0, str(_Path(__file__).resolve().parent))
+    from cli_shots import SHOTS
+
+    groups: dict[str, list[tuple[str, list]]] = {}
+    for entry in SHOTS:
+        groups.setdefault(entry[1][0], []).append((entry[0], entry[1]))
+    order = ([g for g in _CLI_GROUPS if g in groups]
+             + [g for g in sorted(groups) if g not in _CLI_GROUPS])
+
+    out: list[str] = []
+    n = 0
+    for group in order:
+        figures: list[str] = []
+        for name, argv in groups[group]:
+            n += 1
+            svg = cli_shot(name, f"gc{n}")
+            if not svg:
+                continue
+            command = "zcli-vsphere " + " ".join(argv)
+            figures.append(_bigshot(f"<code>{html_mod.escape(command)}</code>", svg))
+        if figures:
+            out.append(_gallery_group(_CLI_GROUPS.get(group, group.title()), figures))
+    return "".join(out)
+
+
+# The kinds of screen, matched in order: the first bucket a name falls into wins, so the
+# specific ones (a detail page, a vSAN screen) come before the general one (a pane).
+_TUI_CATEGORIES = (
+    ("Explorer & views", lambda s: s.startswith("explorer") or "_view" in s or "networks" in s),
+    ("Detail pages", lambda s: s.startswith("detail")),
+    ("vSAN", lambda s: "vsan" in s),
+    ("Deploy & wizards", lambda s: "deploy" in s or "wizard" in s or s.startswith("add_") or "form" in s),
+    ("Actions & overlays", lambda s: any(k in s for k in (
+        "action", "overlay", "help", "palette", "modal", "confirm", "prompt",
+        "screen]", "console", "picker"))),
+    ("Panes", lambda s: "pane" in s),
+    ("Environments", lambda s: s.startswith("env")),
+)
+
+
+def _pretty_tui(name: str) -> str:
+    """A screen's name for its caption. A parametrised pane capture —
+    ``every_pane_has_a_picture[detail.ActionScreen]`` — is named by its screen class,
+    spaced at the capitals; anything else is its snapshot name, underscores to spaces."""
+    bracket = re.search(r"\[[a-z]+\.([A-Za-z]+)\]", name)
+    if bracket:
+        return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", bracket.group(1))
+    words = name.replace("_", " ")
+    return words[:1].upper() + words[1:]
+
+
+def _tui_gallery() -> str:
+    """Every rendered TUI snapshot, grouped by the kind of screen, each full width."""
+    names = sorted(path.stem[len("test_"):] for path in SNAPS.glob("test_*.svg"))
+    seen: set[str] = set()
+    out: list[str] = []
+    n = 0
+    for title, predicate in (*_TUI_CATEGORIES, ("More", lambda s: True)):
+        members = [nm for nm in names if nm not in seen and predicate(nm)]
+        seen.update(members)
+        figures: list[str] = []
+        for nm in members:
+            n += 1
+            svg = tui_shot(nm, f"gt{n}")
+            if not svg:
+                continue
+            figures.append(_bigshot(html_mod.escape(_pretty_tui(nm)), svg))
+        if figures:
+            out.append(_gallery_group(title, figures))
+    return "".join(out)
+
+
+GALLERY_BUILDERS = {"gallery-cli": _cli_gallery, "gallery-tui": _tui_gallery}
+
+
+def _bundle_body(page: Page) -> str:
+    """A page's body for the single-file bundle.
+
+    The gallery pages are trimmed here: the bundle already inlines every capture through the
+    pages that own them, so the gallery's two hundred more would be ten megabytes of exact
+    duplicates. In the one-file build they point at their standalone selves instead — the
+    same thing the section doors already do with a `.html` link.
+    """
+    if page.slug in GALLERY_BUILDERS:
+        return f"""<header class="page-head">
+      <p class="eyebrow">{html_mod.escape(page.blurb)}</p>
+      <h1>{html_mod.escape(page.title)}</h1>
+      {page.intro}
+    </header>
+    <p class="galopen"><a href="{page.slug}.html">Open the full gallery &rarr;</a></p>"""
+    return page_html(page)
 
 
 def nav_html(current: str, *, bundle: bool) -> str:
@@ -770,6 +897,17 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
   font-size:.8rem;color:var(--muted);}
 .galshot figcaption code{font-size:.8rem;}
 .galshot svg{width:100%;height:auto;display:block;border-radius:8px;}
+/* The Gallery pages: one capture per row, filling the content column, because the point
+   of the page is to see the screen at size rather than recognise its shape. */
+.biggal{display:flex;flex-direction:column;gap:26px;}
+.bigshot{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  padding:16px;min-width:0;
+  /* A gallery page carries a hundred captures and the reader sees two at a time. */
+  content-visibility:auto;contain-intrinsic-size:auto 460px;}
+.bigshot figcaption{margin:0 0 12px;font-size:.9rem;color:var(--muted);}
+.bigshot figcaption code{font-size:.9rem;color:var(--ink);
+  background:var(--code-bg);padding:2px 7px;border-radius:6px;}
+.bigshot svg{width:100%;height:auto;display:block;border-radius:8px;}
 .galtag{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;border-radius:99px;
   padding:2px 8px;border:1px solid currentColor;}
 .galtag.new{color:var(--accent);}
@@ -1342,7 +1480,7 @@ def build() -> None:
     # And the same content in one file, for publishing.
     sections = "\n".join(
         f'<section data-page="{page.slug}"{"" if page.slug == "index" else " hidden"}>'
-        f"{page_html(page)}</section>"
+        f"{_bundle_body(page)}</section>"
         for page in PAGES)
     BUNDLE.write_text(
         shell("zcli-vsphere", nav_html("index", bundle=True), sections,
