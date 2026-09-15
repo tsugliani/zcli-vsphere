@@ -2924,7 +2924,7 @@ ABOUT_PAGES: tuple[Page, ...] = (
     ),
     Page(
         slug="protected",
-        title="Protected",
+        title="Protected Objects",
         blurb="What the tool refuses to touch",
         intro="""<p><strong>Some objects run the estate, and losing one is an outage, not a
         task.</strong> The tool refuses impacting actions on them outright — no confirmation
