@@ -213,6 +213,11 @@ SHOTS: list[tuple] = [
     # here (storage pools); the OSA twin on the website — disk groups — is rendered from an
     # anonymised capture, not a lab, by `tools/vsan_osa_shots.py`.
     ("vsan-disks", ["vsan", "disks"]),
+    # The cluster's own storage read three ways: what is used and what dedup and
+    # compression save (`capacity`), and the Skyline-health rollup with a colour per group
+    # and the reason each non-green one is not (`health`).
+    ("vsan-capacity", ["vsan", "capacity"]),
+    ("vsan-health", ["vsan", "health"]),
     ("ds-list", ["datastore", "list"]),
     # The type the Storage view lists beside the datastores, on the other surface. A
     # cluster's page is where its members are named — the list says how many and how full,
@@ -224,6 +229,9 @@ SHOTS: list[tuple] = [
     ("host-evacuation", ["host", "info", "esxi11.zcli-qa.zpod.io", "-s", "evacuation"]),
     ("template-list", ["template", "list"]),
     ("env-list", ["env", "list"]),
+    # One read-only pass over an environment, laid out as one page: the counts, what needs
+    # attention and why, and the capacity roll-up. The report the `env` group opens with.
+    ("env-report", ["env", "report"]),
     # No `--json` shot: the tool refuses `--svg` alongside it, because machine output goes
     # straight to stdout and never reaches the recorder — the picture would be blank. The
     # website shows that payload as text, which is what it is.

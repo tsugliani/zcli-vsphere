@@ -76,12 +76,46 @@ class Release:
 RELEASES: tuple[Release, ...] = (
     Release(
         version="0.3.17",
-        date="2026-09-08",
-        headline="Storage policies stopped being read-only: a `policy storage` group that "
-                 "makes and manages them — vSAN rules (the FTT=0 policy a single-node zPod "
-                 "wants) and tag rules that match any datastore, NFS as readily as vSAN — "
-                 "guarded so a system policy is never written and one in use is never deleted.",
+        date="2026-09-15",
+        headline="The release that made the environment answer for itself. `env report` lays "
+                 "a whole vCenter out as one page — the counts, what needs attention and "
+                 "*why*, and the capacity roll-up — and a first-class `vsan` group reads the "
+                 "cluster's own storage, health, capacity and disks from its management "
+                 "endpoint. `policy storage` makes and manages SPBM policies, guarded so "
+                 "vCenter's own are never written and one in use is never deleted. And every "
+                 "`--json` key now tracks its vSphere API property and carries its unit.",
         highlights=(
+            Case(
+                slug="rel-0317-env-report",
+                title="A whole environment, on one page",
+                prose="""<code>env report</code> makes one read-only pass over an
+                environment — or several, with <code>-e a,b</code> or
+                <code>--all-envs</code> — and lays out what the per-object commands read as a
+                single page. The counts, then a <strong>NEEDS ATTENTION</strong> list where
+                every line carries <em>why</em> — a triggered alarm, a host not connected, a
+                non-green vSAN check, a datastore past 85%, a snapshot older than a week, a
+                failed task — then a capacity roll-up for compute, storage grouped by kind,
+                and the busiest networks. <code>--json</code> returns the whole thing as a
+                document, for a dashboard or a cron.""",
+                cli="env-report",
+                command="zcli-vsphere env report",
+            ),
+            Case(
+                slug="rel-0317-vsan",
+                title="The cluster's own storage, read first-class",
+                prose="""The <code>vsan</code> group reads vSAN from its management endpoint
+                rather than inferring it from the datastore. <code>vsan capacity</code>
+                breaks the usage down by object type and names what dedup and compression
+                save against the physical figure; <code>vsan disks</code> draws the disk
+                groups or ESA storage pools as a tree, each disk with its operational status;
+                and <code>vsan health</code> names the failing checks under a not-green group,
+                each with vCenter's own reason rather than only a colour. The cluster page and
+                <code>cluster info</code> share the one summary, so the two surfaces cannot
+                disagree.""",
+                tui="detail_screen_cluster_vsan_esa",
+                cli="vsan-capacity",
+                command="zcli-vsphere vsan capacity",
+            ),
             Case(
                 slug="rel-0317-ftt0",
                 title="An FTT=0 policy for a zPod, made and inspected",
@@ -90,24 +124,24 @@ RELEASES: tuple[Release, ...] = (
                 is the FTT=0 policy a one-host vSAN wants, with <code>--rule KEY=VALUE</code>
                 reaching any other vSAN capability, each validated and typed against what
                 vCenter declares. <code>policy storage get</code> names its rules and — the field
-                that decides whether it is safe to touch — everything that references it.""",
+                that decides whether it is safe to touch — everything that references it. A
+                system-created policy is read but never written, and one in use is never
+                deleted.""",
                 cli="policy-ftt0",
                 command="zcli-vsphere policy storage get zpod-ftt0",
             ),
             Case(
-                slug="rel-0317-guards",
-                title="Guarded: vCenter's own, and anything in use",
-                prose="""Two refusals are the point of it. <code>policy storage list</code> marks
-                each policy <em>user</em> or <em>system</em>, and a system-created one —
-                vCenter's own vSAN and management policies — is read but never written, so
-                <code>update</code>/<code>rm</code> refuse it by name before anything is
-                attempted. And a policy <strong>in use</strong> is never deleted:
-                <code>rm</code> refuses while any VM home or disk references it and names
-                them, while <code>update</code>, which makes vCenter reapply the policy to
-                everything on it, says how many that is and asks for the name typed back
-                first.""",
-                cli="policy-list",
-                command="zcli-vsphere policy storage list",
+                slug="rel-0317-detail",
+                title="A detail sidebar that fits, and names its chords",
+                prose="""The detail sidebar is a fifth of the terminal now, between a
+                sensible floor and ceiling, and the usage bar it draws measures itself against
+                the pane rather than inheriting whatever view rendered last — which had left
+                it huge and out of proportion after switching views and back. Its actions name
+                the whole chord — <code>x-u</code>, <code>x-i</code> — with the <code>x</code>
+                prefix in yellow, in the preview and the pane's own title. And the Tasks pane
+                holds still under a storm: a host entering maintenance with many VMs no longer
+                flickers it or jumps the scrollbar.""",
+                tui="detail_screen_vm",
             ),
         ),
     ),

@@ -40,7 +40,7 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
-## [0.3.17] — 2026-09-08
+## [0.3.17] — 2026-09-15
 
 ### Breaking
 
@@ -75,7 +75,11 @@ if it is stale.
   owns — OSA disk groups or ESA storage pools, from vSphere 7.0u3+ over the retroactive VMODL
   version. **`vsan health` names the failing checks under a not-green group, each with
   vCenter's reason**, rather than only a colour, and the cluster page and `cluster info` share
-  the same summary so the two surfaces cannot disagree. Read-only, and `--json` throughout.
+  the same summary so the two surfaces cannot disagree. `vsan capacity` breaks the usage down
+  by object type and names what dedup and compression save against the physical figure;
+  `vsan disks` draws the disk groups or pools as a tree, each disk with its operational
+  status; and the cluster page's balance table expands (`b`) from the per-host summary to the
+  individual disks. Read-only, and `--json` throughout.
 - **`policy storage` — storage policies (SPBM), with CRUD.** The tool read a datastore
   file's policy in a column; it can now make and manage the policies themselves. Under
   `policy storage` rather than `policy`, leaving `policy compute` free for the compute
@@ -99,7 +103,32 @@ if it is stale.
   rather than a per-disk count, capped in the terminal and whole in `--json`. `--dry-run`
   and `--json` throughout.
 
+### Changed
+
+- **The detail sidebar is a fifth of the terminal, and sizes its own bar.** It was pinned at
+  a fixed column count — too wide on a small terminal, too narrow on a large one — and is now
+  `20%` between a sensible floor and ceiling. The usage bar it draws now measures itself
+  against the pane rather than inheriting whatever view rendered last, which had left the bar
+  huge and out of proportion after switching to another view and back to a host.
+- **A detail-pane action names the whole chord.** The actions preview shows `x-u`, `x-i` and
+  the rest — the full keystroke, not the trailing letter alone — and the `x` prefix is drawn
+  in yellow, in the preview and in the pane's own title (`Actions · x`), so the chord that
+  reaches an action is read rather than remembered.
+
 ### Fixed
+
+- **A host vCenter cannot reach reads as down, not as merely parked.** `notResponding` and
+  `disconnected` now win over the maintenance flag everywhere a host's state is drawn — the
+  status column, the host page, and the explorer tree, which kept its own label path and drew
+  only "(Maintenance Mode)" in orange for a host that was both notResponding *and* flagged for
+  maintenance. The connection is the fact that matters: it is named, and drawn red.
+- **The Tasks pane holds still under a storm of updates.** A host entering maintenance with
+  many VMs fired many updates a second, and the pane repainted on each — flickering, and
+  jumping the scrollbar up and down. Updates are coalesced to a steady repaint now, and the
+  scroll position is held across one, so a long task list stays readable while it changes.
+- **Detail `r` refreshes the figures, not just the object.** A reload re-read the object but
+  from the same cache, so a host's LOAD stayed stale until the whole TUI was relaunched; the
+  reload invalidates the cache first now, then re-reads.
 
 - **The storage-policy side channel no longer breaks on its second use in one command.**
   The cached PBM manager was compared against a string sentinel with `!=`, which a warm
