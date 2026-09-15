@@ -31,6 +31,7 @@ from ..objects import (
     being_created,
     folder_root,
     host_state_glyph,
+    host_state_long,
     host_state_style,
     is_agent,
     is_root_folder,
@@ -1270,6 +1271,15 @@ class ExplorerScreen(RowActions, Screen):
             label.append(f" {task.name}", style=theme.CYAN)
             if task.progress:
                 label.append(f" {task.progress}%", style=theme.MUTED)
+            return label
+        connection = row.get("runtime.connectionState", "")
+        if tag == "h" and connection and connection != "connected":
+            # A host vCenter cannot reach wins over its maintenance flag: `notResponding` is
+            # the state to act on — a rebooted or crashed host — and it must read as that, in
+            # red, not as a routine parking in orange. The maintenance flag is still set on
+            # such a host; the connection is the fact.
+            label.append(f"  ({host_state_long(row)})", style=host_state_style(row))
+            label.append(f"  {host_state_glyph(row)}", style=host_state_style(row))
             return label
         if row.get("runtime.inMaintenanceMode"):
             # One mark, not two. A host in maintenance was drawing its power glyph *and*

@@ -704,9 +704,15 @@ def host_version_long(row: dict) -> str:
 
 
 def host_state_style(row: dict) -> str:
+    # Connection first, like the glyph and the word: a host vCenter cannot reach is red
+    # whatever its maintenance flag says. Maintenance is the amber only when it is the whole
+    # story — the host is connected and deliberately parked.
+    state = _g(row, "runtime.connectionState")
+    if state and state != "connected":
+        return theme.state_colour(state)
     if _g(row, "runtime.inMaintenanceMode"):
         return theme.WARNING
-    return theme.state_colour(_g(row, "runtime.connectionState"))
+    return theme.state_colour(state)
 
 
 def _host_cpu_pct(row: dict) -> float:

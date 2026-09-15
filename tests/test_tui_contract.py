@@ -9640,6 +9640,39 @@ def test_a_host_in_maintenance_carries_one_mark_and_says_what_it_is():
         assert theme.ON in drawn[name], drawn[name]
 
 
+def test_a_notresponding_host_reads_as_down_in_the_tree_even_in_maintenance():
+    """Reported: the host page shows the connection as `notResponding`, but the explorer
+    tree drew only "(Maintenance Mode)" in orange beside the half circle — hiding the
+    state that matters. The connection is the fact and wins: the tree names it, in red."""
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere import theme
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def labels():
+        app = ZcliApp(shaped(host_not_responding=True))
+        async with app.run_test(size=(110, 34)) as pilot:
+            await settle(pilot)
+            return {row["name"]: app.screen._label("h", row)
+                    for row in rows_for(app.session, "h")}, [
+                row["name"] for row in rows_for(app.session, "h")
+                if row.get("runtime.connectionState") == "notResponding"]
+
+    drawn, down = asyncio.run(labels())
+    assert down, "the fixture needs a notResponding host"
+
+    for name in down:
+        label = drawn[name]
+        assert "Not Responding" in label.plain, label.plain
+        assert "(Maintenance Mode)" not in label.plain, label.plain
+        assert theme.PARTIAL in label.plain, label.plain
+        # Red, the connection colour — not the maintenance orange that used to win here.
+        styles = {str(span.style) for span in label.spans}
+        assert theme.RED in styles, (styles, label.plain)
+
+
 def test_an_action_the_current_state_forbids_is_greyed_out():
     """Asked for: a host already in maintenance should not offer to enter it again, and
     the rule should hold for VMs too.

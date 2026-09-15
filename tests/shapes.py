@@ -65,6 +65,15 @@ def shaped(**shapes) -> DemoSession:
     if shapes.get("host_in_maintenance"):
         rows["h"][-1]["runtime.inMaintenanceMode"] = True
 
+    if shapes.get("host_not_responding"):
+        # The exact reported state: a host vCenter has lost contact with that is *also*
+        # still carrying the maintenance flag. The explorer drew only "(Maintenance Mode)"
+        # in orange and hid the `notResponding` — the connection is the fact that matters,
+        # and it must win, in red.
+        last = rows["h"][-1]
+        last["runtime.connectionState"] = "notResponding"
+        last["runtime.inMaintenanceMode"] = True
+
     for tag, group in rows.items():
         session.built[f"rows:{tag}"] = group
     return session
