@@ -740,6 +740,12 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .prose em{color:var(--ink);font-style:normal;}
 .note{color:var(--muted);font-size:.9rem;border-left:2px solid var(--line);
   padding-left:12px;margin-top:14px;}
+/* The About disclaimer: prominent by design — a vibe-coded tool pointed at live
+   infrastructure, offered with no warranty and no liability, said once and up front. */
+.disclaimer{border:1px solid var(--accent);border-radius:12px;background:var(--panel);
+  padding:16px 20px;margin:0 0 30px;}
+.disclaimer p{margin:0;color:var(--ink);font-size:.95rem;line-height:1.55;}
+.disclaimer strong{color:var(--ink);}
 
 /* ── the front page ─────────────────────────────────────────────────────────
    A hero, a gallery of real captures, three columns and one call to action. Everything

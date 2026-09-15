@@ -19,8 +19,16 @@
         can answer in one line, and because the two surfaces most people reach for — a web
         UI and a pile of PowerCLI — do not agree with each other about anything.</p>
     </header>
-    
-    <div class="pcards"><a class="pcard" data-page="compare" href="compare.html"><span>How it compares</span><em>Honestly: what it is faster at, and what it is not</em></a><a class="pcard" data-page="verification" href="verification.html"><span>Verification</span><em>Three tiers, and four guards on the live one</em></a></div>
+    <div class="disclaimer">
+          <p><strong>Disclaimer.</strong> zcli-vsphere is a personal, <strong>vibe-coded</strong>
+          tool — nearly every line was written by an AI assistant under human direction. It is
+          provided <strong>as is</strong>, under the MIT licence, <strong>without warranty of
+          any kind</strong>, express or implied. It talks to live vCenters and can change and
+          destroy real infrastructure: <strong>you use it entirely at your own risk, and you
+          alone are responsible and liable for whatever it does to the systems you point it
+          at.</strong> Run it somewhere that does not matter before anything that does.</p>
+        </div>
+    <div class="pcards"><a class="pcard" data-page="compare" href="compare.html"><span>How it compares</span><em>Honestly: what it is faster at, and what it is not</em></a><a class="pcard" data-page="verification" href="verification.html"><span>Verification</span><em>Three tiers, and four guards on the live one</em></a><a class="pcard" data-page="protected" href="protected.html"><span>Protected</span><em>What the tool refuses to touch</em></a></div>
     
         <section class="ref" id="vibe">
           <h3>It was written with an AI assistant, on purpose and in the open</h3>
@@ -75,9 +83,10 @@
           <h3>The fine print</h3>
           <p class="eyebrow">Read this before pointing it at production</p>
           <div class="prose"><ul>
-            <li><strong>No warranty.</strong> MIT licensed, offered as-is. It is used daily
-              against nested labs and a small production estate; yours is not either of
-              those.</li>
+            <li><strong>No warranty, no liability.</strong> MIT licensed, offered as-is,
+              with no warranty of any kind — you use it at your own risk and are responsible
+              and liable for what it does to your estate. It is used daily against nested
+              labs and a small production estate; yours is not either of those.</li>
             <li><strong>Read first, write deliberately.</strong> It began read-only. Every
               command that changes something was added one at a time, each with a
               confirmation that says what it does rather than asking whether you are

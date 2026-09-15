@@ -979,6 +979,15 @@ this borrows deliberately so anyone who knows [govmomi](https://github.com/vmwar
 
 ---
 
+## Disclaimer
+
+zcli-vsphere is a personal, **vibe-coded** tool — nearly every line was written by an AI
+assistant under human direction, review and lab. It is provided **as is**, under the MIT
+licence, **without warranty of any kind**, express or implied. It talks to live vCenters and
+can change and destroy real infrastructure: **you use it entirely at your own risk, and you
+alone are responsible and liable for whatever it does to the systems you point it at.** Run
+it somewhere that does not matter before anything that does.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

@@ -2114,92 +2114,6 @@ $ zcli tui</pre>
         page is that file with the pictures attached.</div>""",
     ),
     Page(
-        slug="protected",
-        title="Protected",
-        blurb="What the tool refuses to touch",
-        intro="""<p><strong>Some objects run the estate, and losing one is an outage, not a
-        task.</strong> The tool refuses impacting actions on them outright — no confirmation
-        to click through, no <code>-y</code> to skip — because a reflex revert or power-off
-        on the control plane is exactly the mistake a guard exists to prevent.</p>""",
-        cases=(
-            Case(
-                slug="protected-list",
-                title="The objects the tool will not touch, and why",
-                prose="""<code>vm protected</code> is the audit: it lists the vCenter this
-                session connects through and every Broadcom/VMware management appliance in
-                the inventory, read the same way the guard decides one VM — so the list
-                cannot promise a protection the guard does not keep, or miss one it does.
-                <code>-e "a, b"</code> or <code>--all-envs</code> asks it of several vCenters
-                at once, each row named with the environment it came from.""",
-                cli="protected",
-                command="zcli-vsphere -e vcf910400 vm protected",
-                note="Reads only. There is no flag on this command and nothing it changes — "
-                     "it answers one question: what will the tool refuse, and why.",
-            ),
-        ),
-        extra="""
-        <section class="ref" id="protected-two">
-          <h3>Two kinds, one rule</h3>
-          <div class="prose">
-          <p><strong>The vCenter this session connects through.</strong> There is no safe
-          way to power it off, reset it or revert its snapshot <em>through this session</em>
-          — the request and the appliance that would carry it out are the same one, and
-          vCenter cannot power itself back on afterwards. Recognised by evidence — the
-          endpoint the session talks to, matched against the addresses the guest reports —
-          not by the name <code>vcsa</code>. A VM merely called <code>vcsa</code>, managed
-          from somewhere else, is an ordinary VM.</p>
-          <p><strong>Any other Broadcom/VMware management appliance</strong> — a second
-          vCenter, an NSX or SDDC manager, a VCF Operations node, an Aria appliance.
-          Recognised from the OVF product it was deployed with: the <em>vendor</em> and the
-          <em>product name</em> together, never the display name, which an operator renames
-          and a clone repeats. A missed one is not catastrophic: it lands on the ordinary
-          typed-name confirmation, not on nothing.</p>
-          <p><strong>Any VM whose guest OS is Photon.</strong> The signal for
-          infrastructure that ships without an OVF stamp — the VCF services runtime VMs
-          are critical to VCF and carry none — and Photon is Broadcom&#x27;s appliance OS,
-          not something anybody deploys as a workload. <code>Photon CRX</code>, the vCLS
-          agents, counts too: they run the cluster&#x27;s own services. Read from
-          <code>config.guestFullName</code> — what the VM was configured as, which a clone
-          repeats and an operator rarely touches.</p>
-          </div>
-        </section>
-        <section class="ref" id="protected-actions">
-          <h3>What is refused, and what stays open</h3>
-          <div class="prose">
-          <p><strong>Refused, absolutely:</strong> power off, guest shutdown, restart,
-          reset, hardware upgrade, destroy, <code>snapshot revert</code> and
-          <code>snapshot rm</code> — and the reconfigures that reach the same place with a
-          smaller keystroke: growing a disk, and moving, connecting or disconnecting a NIC.
-          No <code>-y</code> gets past it — consent is not the problem a reflex on the
-          control plane has.</p>
-          <p><strong>Open on purpose:</strong> every read, power-on, and <code>snapshot
-          create</code> — a snapshot before you touch an appliance is the safety net, not
-          the hazard. When a change to an appliance is genuinely intended, it is done from
-          the vSphere Client or the appliance's own lifecycle tooling, where the blast
-          radius is in front of you.</p>
-          </div>
-        </section>
-        <section class="ref" id="protected-visible">
-          <h3>You see it before you try</h3>
-          <div class="prose">
-          <p><strong>On the page:</strong> a protected VM leads its flags with
-          <code>PROTECTED · &lt;product&gt;</code> — the same chip row that carries an old
-          snapshot or an attached CD — on the TUI's detail page and in <code>vm info</code>
-          alike, since both draw from the same renderer. It reads the OVF stamp the listing
-          already collected, so showing it costs nothing.</p>
-          <p><strong>On the actions pane:</strong> the guarded verbs are greyed with
-          <code>protected</code> beside them and do not run — not on Enter, not on their
-          accelerator — exactly the way an action a power state forbids behaves. What the
-          guard leaves open stays available.</p>
-          <p><strong>On the command line:</strong> the refusal comes before the ceremony.
-          <code>vm rm</code>, <code>vm off</code>, <code>vm reset</code>, the snapshot
-          writes, <code>vm disk grow</code> and the <code>vm net</code> edits refuse a
-          protected target before the plan is drawn and before anything is asked — nobody
-          types a name into a confirmation the guard was always going to refuse.</p>
-          </div>
-        </section>""",
-    ),
-    Page(
         slug="about",
         title="About",
         blurb="What it is, how it was built, and what it does not promise",
@@ -2207,6 +2121,15 @@ $ zcli tui</pre>
         exists because the vSphere client answers a question in six clicks that a terminal
         can answer in one line, and because the two surfaces most people reach for — a web
         UI and a pile of PowerCLI — do not agree with each other about anything.</p>""",
+        lead="""<div class="disclaimer">
+          <p><strong>Disclaimer.</strong> zcli-vsphere is a personal, <strong>vibe-coded</strong>
+          tool — nearly every line was written by an AI assistant under human direction. It is
+          provided <strong>as is</strong>, under the MIT licence, <strong>without warranty of
+          any kind</strong>, express or implied. It talks to live vCenters and can change and
+          destroy real infrastructure: <strong>you use it entirely at your own risk, and you
+          alone are responsible and liable for whatever it does to the systems you point it
+          at.</strong> Run it somewhere that does not matter before anything that does.</p>
+        </div>""",
         extra="""
         <section class="ref" id="vibe">
           <h3>It was written with an AI assistant, on purpose and in the open</h3>
@@ -2261,9 +2184,10 @@ $ zcli tui</pre>
           <h3>The fine print</h3>
           <p class="eyebrow">Read this before pointing it at production</p>
           <div class="prose"><ul>
-            <li><strong>No warranty.</strong> MIT licensed, offered as-is. It is used daily
-              against nested labs and a small production estate; yours is not either of
-              those.</li>
+            <li><strong>No warranty, no liability.</strong> MIT licensed, offered as-is,
+              with no warranty of any kind — you use it at your own risk and are responsible
+              and liable for what it does to your estate. It is used daily against nested
+              labs and a small production estate; yours is not either of those.</li>
             <li><strong>Read first, write deliberately.</strong> It began read-only. Every
               command that changes something was added one at a time, each with a
               confirmation that says what it does rather than asking whether you are
@@ -2997,6 +2921,92 @@ ABOUT_PAGES: tuple[Page, ...] = (
             ),
         ),
         extra=_reference("testing"),
+    ),
+    Page(
+        slug="protected",
+        title="Protected",
+        blurb="What the tool refuses to touch",
+        intro="""<p><strong>Some objects run the estate, and losing one is an outage, not a
+        task.</strong> The tool refuses impacting actions on them outright — no confirmation
+        to click through, no <code>-y</code> to skip — because a reflex revert or power-off
+        on the control plane is exactly the mistake a guard exists to prevent.</p>""",
+        cases=(
+            Case(
+                slug="protected-list",
+                title="The objects the tool will not touch, and why",
+                prose="""<code>vm protected</code> is the audit: it lists the vCenter this
+                session connects through and every Broadcom/VMware management appliance in
+                the inventory, read the same way the guard decides one VM — so the list
+                cannot promise a protection the guard does not keep, or miss one it does.
+                <code>-e "a, b"</code> or <code>--all-envs</code> asks it of several vCenters
+                at once, each row named with the environment it came from.""",
+                cli="protected",
+                command="zcli-vsphere -e vcf910400 vm protected",
+                note="Reads only. There is no flag on this command and nothing it changes — "
+                     "it answers one question: what will the tool refuse, and why.",
+            ),
+        ),
+        extra="""
+        <section class="ref" id="protected-two">
+          <h3>Two kinds, one rule</h3>
+          <div class="prose">
+          <p><strong>The vCenter this session connects through.</strong> There is no safe
+          way to power it off, reset it or revert its snapshot <em>through this session</em>
+          — the request and the appliance that would carry it out are the same one, and
+          vCenter cannot power itself back on afterwards. Recognised by evidence — the
+          endpoint the session talks to, matched against the addresses the guest reports —
+          not by the name <code>vcsa</code>. A VM merely called <code>vcsa</code>, managed
+          from somewhere else, is an ordinary VM.</p>
+          <p><strong>Any other Broadcom/VMware management appliance</strong> — a second
+          vCenter, an NSX or SDDC manager, a VCF Operations node, an Aria appliance.
+          Recognised from the OVF product it was deployed with: the <em>vendor</em> and the
+          <em>product name</em> together, never the display name, which an operator renames
+          and a clone repeats. A missed one is not catastrophic: it lands on the ordinary
+          typed-name confirmation, not on nothing.</p>
+          <p><strong>Any VM whose guest OS is Photon.</strong> The signal for
+          infrastructure that ships without an OVF stamp — the VCF services runtime VMs
+          are critical to VCF and carry none — and Photon is Broadcom&#x27;s appliance OS,
+          not something anybody deploys as a workload. <code>Photon CRX</code>, the vCLS
+          agents, counts too: they run the cluster&#x27;s own services. Read from
+          <code>config.guestFullName</code> — what the VM was configured as, which a clone
+          repeats and an operator rarely touches.</p>
+          </div>
+        </section>
+        <section class="ref" id="protected-actions">
+          <h3>What is refused, and what stays open</h3>
+          <div class="prose">
+          <p><strong>Refused, absolutely:</strong> power off, guest shutdown, restart,
+          reset, hardware upgrade, destroy, <code>snapshot revert</code> and
+          <code>snapshot rm</code> — and the reconfigures that reach the same place with a
+          smaller keystroke: growing a disk, and moving, connecting or disconnecting a NIC.
+          No <code>-y</code> gets past it — consent is not the problem a reflex on the
+          control plane has.</p>
+          <p><strong>Open on purpose:</strong> every read, power-on, and <code>snapshot
+          create</code> — a snapshot before you touch an appliance is the safety net, not
+          the hazard. When a change to an appliance is genuinely intended, it is done from
+          the vSphere Client or the appliance's own lifecycle tooling, where the blast
+          radius is in front of you.</p>
+          </div>
+        </section>
+        <section class="ref" id="protected-visible">
+          <h3>You see it before you try</h3>
+          <div class="prose">
+          <p><strong>On the page:</strong> a protected VM leads its flags with
+          <code>PROTECTED · &lt;product&gt;</code> — the same chip row that carries an old
+          snapshot or an attached CD — on the TUI's detail page and in <code>vm info</code>
+          alike, since both draw from the same renderer. It reads the OVF stamp the listing
+          already collected, so showing it costs nothing.</p>
+          <p><strong>On the actions pane:</strong> the guarded verbs are greyed with
+          <code>protected</code> beside them and do not run — not on Enter, not on their
+          accelerator — exactly the way an action a power state forbids behaves. What the
+          guard leaves open stays available.</p>
+          <p><strong>On the command line:</strong> the refusal comes before the ceremony.
+          <code>vm rm</code>, <code>vm off</code>, <code>vm reset</code>, the snapshot
+          writes, <code>vm disk grow</code> and the <code>vm net</code> edits refuse a
+          protected target before the plan is drawn and before anything is asked — nobody
+          types a name into a confirmation the guard was always going to refuse.</p>
+          </div>
+        </section>""",
     ),
 )
 
