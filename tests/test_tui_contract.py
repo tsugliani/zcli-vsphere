@@ -5226,8 +5226,13 @@ def test_a_pane_listing_keys_says_how_to_use_them():
             return screen.query_one("#actionpane").border_title
 
     # Read off the widget rather than out of `compose`: a title assigned to a pane that is
-    # never composed reads the same in the source and says nothing on screen.
-    assert asyncio.run(title()) == "Actions · x"
+    # never composed reads the same in the source and says nothing on screen. The `x` is
+    # coloured with markup so the key an operator has to press stands out in the title.
+    from zcli_vsphere import theme
+
+    title_text = asyncio.run(title())
+    assert title_text.startswith("Actions · ")
+    assert f"[{theme.AMBER}]x[" in title_text, "the x key is named and coloured in the title"
 
 
 def test_a_resource_pool_page_shows_what_a_resource_pool_is():

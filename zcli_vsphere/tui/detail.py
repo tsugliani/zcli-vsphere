@@ -1157,7 +1157,7 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
             act = VerticalScroll(classes="pane", id="actionpane")
             # The letters in this list run inside the actions pane, not from here — the
             # title has to say so, or it is a footer promising keys that do nothing.
-            act.border_title = "Actions · x"
+            act.border_title = f"Actions · [{theme.AMBER}]x[/]"
             with act:
                 yield Static(id="actionlist")
         yield Static(id="result")
@@ -1621,7 +1621,9 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         # truncated them into something that read worse than not saying it at all.
         for action in entries:
             usable = action_table.available(action, self.row)
-            out.append(f"  {action_table.shown_key(action)}  ",
+            # The full chord, not just the second key: this pane is a preview, and running
+            # any of these is `x` *then* the key — showing `x-u` says the whole gesture.
+            out.append(f"  x-{action_table.shown_key(action)}  ",
                        style=theme.AMBER if usable else theme.LINE)
             out.append(f"{action.label}\n", style=theme.INK if usable else theme.MUTED)
         return out
