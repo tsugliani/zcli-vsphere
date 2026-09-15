@@ -647,10 +647,15 @@ def host_state(row: dict) -> str:
     printed `disconnec` and `notRespon`. The column's declared width is a floor, so it
     grows to hold the whole word on the rare row that has one.
     """
+    state = _g(row, "runtime.connectionState", "")
+    if state and state != "connected":
+        # A host vCenter cannot reach is the urgent fact, whatever its maintenance flag says:
+        # a rebooted host sits `inMaintenanceMode` *and* `notResponding` at once, and the
+        # second is the one an operator has to act on. Connection state wins.
+        return f"{host_state_glyph(row)} {state}"
     if _g(row, "runtime.inMaintenanceMode"):
         return f"{theme.PARTIAL} mnt"
-    state = _g(row, "runtime.connectionState", "")
-    return f"{host_state_glyph(row)} {'ok' if state == 'connected' else state}"
+    return f"{host_state_glyph(row)} ok"
 
 
 def host_state_glyph(row: dict) -> str:
@@ -658,22 +663,27 @@ def host_state_glyph(row: dict) -> str:
 
     Half-filled for a host vCenter can see but is not hearing from, and hollow for one it
     has lost — the same three glyphs the power column uses, meaning the same three things.
+    Connection state is read before the maintenance flag, because a host that is not
+    responding is not responding whether or not somebody had put it in maintenance.
     """
-    if _g(row, "runtime.inMaintenanceMode"):
-        return theme.PARTIAL
     state = _g(row, "runtime.connectionState", "")
-    if state == "connected":
-        return theme.ON
     if state == "notResponding":
         return theme.PARTIAL
-    return theme.OFF
+    if state == "disconnected":
+        return theme.OFF
+    return theme.PARTIAL if _g(row, "runtime.inMaintenanceMode") else theme.ON
 
 
 def host_state_long(row: dict) -> str:
     """The same answer with room to say it. `mnt` is a column heading's worth of state."""
+    state = _g(row, "runtime.connectionState", "")
+    if state == "notResponding":
+        return "Not Responding"
+    if state == "disconnected":
+        return "Disconnected"
     if _g(row, "runtime.inMaintenanceMode"):
         return "Maintenance Mode"
-    return _g(row, "runtime.connectionState", "") or "unknown"
+    return state or "unknown"
 
 
 def host_version_long(row: dict) -> str:

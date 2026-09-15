@@ -1121,6 +1121,28 @@ def test_vmotion_lists_the_vms_own_cluster_first():
     assert here["esx-b1"].available, "a host in another cluster should still be offered"
 
 
+def test_a_not_responding_host_reads_as_such_even_in_maintenance():
+    """A rebooted host sits `inMaintenanceMode` and `notResponding` at once. The status
+    column must show the connection state — the fact an operator acts on — not the
+    maintenance flag that was hiding it on `host list`, `cluster list` and the TUI."""
+    from zcli_vsphere import theme
+    from zcli_vsphere.objects import host_state, host_state_glyph, host_state_long
+
+    down = {"runtime.connectionState": "notResponding", "runtime.inMaintenanceMode": True}
+    assert "notResponding" in host_state(down) and "mnt" not in host_state(down)
+    assert host_state_long(down) == "Not Responding"
+    assert host_state_glyph(down) == theme.PARTIAL
+
+    lost = {"runtime.connectionState": "disconnected", "runtime.inMaintenanceMode": True}
+    assert "disconnected" in host_state(lost)
+    assert host_state_glyph(lost) == theme.OFF
+
+    # A host that answers and was deliberately put in maintenance still reads as maintenance.
+    parked = {"runtime.connectionState": "connected", "runtime.inMaintenanceMode": True}
+    assert "mnt" in host_state(parked)
+    assert host_state_long(parked) == "Maintenance Mode"
+
+
 def test_vmotion_check_reports_vcenters_own_sentence_per_host():
     """`CheckMigrate_Task` answers per host. A host that cannot take this VM has to say so
     here, in vCenter's words, rather than by failing four minutes into the move."""
