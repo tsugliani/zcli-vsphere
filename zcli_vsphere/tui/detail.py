@@ -1894,14 +1894,19 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
 
     # ── navigation ───────────────────────────────────────────────────────────
     def apply_settings(self) -> None:
-        """Icons and bar widths are chosen as the page is drawn, so it is drawn again."""
-        self.action_reload()
-
-        self.action_reload()
+        """Icons and bar widths are chosen as the page is drawn, so it is drawn again — a
+        redraw, not a reload: the data has not changed, only how it is shown, and `reload`
+        now goes to vCenter for fresh figures, which a settings toggle has no reason to."""
+        self.render_all()
 
     def action_reload(self) -> None:
         from .. import inventory
 
+        # Drop the cached rows first: `resolve_one` reads from the session cache, so without
+        # this `r` handed back the same row — and the same `summary.quickStats` load figures,
+        # which is exactly what a refresh is for. An action's own reload already invalidates
+        # (see `_done`); the manual key did not.
+        self.app.session.invalidate(self.row["tag"])
         try:
             self.row = inventory.resolve_one(self.app.session, self.row["moref"], self.row["tag"])
         except Exception:  # noqa: BLE001 - the object may have just been destroyed
