@@ -185,13 +185,13 @@ Tree > .tree--guides-selected {
 }
 
 #detail {
-    /* Fits the label/value pairs it is actually showing rather than claiming the same
-       54 cells for a two-line vCenter row and a ten-field VM — the tree next to it is
-       1fr and takes back whatever this does not need. Capped, like every auto pane
-       here, so one long path does not push the tree off a narrow terminal. */
-    width: auto;
-    min-width: 30;
-    max-width: 54;
+    /* A fifth of the terminal, clamped: wide enough for the label/value pairs on a narrow
+       window (min), and not a whole empty column on an ultrawide one (max). The tree next
+       to it is 1fr and takes the rest. The usage bar in here follows this width — see
+       `_detail`, which sizes the bar from the pane rather than a constant. */
+    width: 20%;
+    min-width: 34;
+    max-width: 64;
     padding: 0 1;
     background: $zc-panel;
 }

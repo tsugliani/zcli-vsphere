@@ -1311,17 +1311,23 @@ class ExplorerScreen(RowActions, Screen):
         self.query_one("#detailbody", Static).update(self._detail(row))
 
     def _detail(self, row: dict) -> Text:
-        # A usage bar's width is a module-level value on `objects` that whatever rendered
-        # last owns — a list view (Storage, Networks) sets it to a wide auto width, and this
-        # sidebar would then draw a forty-cell bar in a pane capped at fifty-four. So the
-        # sidebar sets it from its own room first, exactly as the list does from its columns.
-        objects.set_bar_cells(theme.bar_cells(DETAIL_BAR_ROOM, self.app.settings))
         spec = TYPES[row["tag"]]
+        label_w = max(len(column.title()) for column in spec.columns) + 2
+        # The pane is a percent of the terminal, so the usage bar follows the pane's own
+        # width — measured where it is laid out, a default before it is. A bar's width is a
+        # module global whatever rendered last owns; setting it from this pane's room stops
+        # a list view's wide bar from bleeding into the sidebar.
+        try:
+            pane = self.query_one("#detailbody", Static).size.width or DETAIL_FALLBACK
+        except Exception:  # noqa: BLE001 - no layout yet is a default, not an error
+            pane = DETAIL_FALLBACK
+        room = pane - label_w - objects.USAGE_SUFFIX
+        objects.set_bar_cells(theme.bar_cells(max(6, room), self.app.settings))
+
         out = Text()
         out.append(f"{spec.label}\n\n", style=f"bold {theme.INK}")
-        width = max(len(column.title()) for column in spec.columns) + 2
         for column in spec.columns:
-            out.append(f"{column.title():<{width}}", style=theme.MUTED)
+            out.append(f"{column.title():<{label_w}}", style=theme.MUTED)
             out.append(
                 column.full(row) + "\n",
                 style=theme.hexed(column.style(row) if column.style else None),
@@ -1346,10 +1352,10 @@ class ExplorerScreen(RowActions, Screen):
 # " 100%" that follows it.
 PALETTE_BAR = 16 - objects.USAGE_SUFFIX
 
-# The Detail sidebar's room for a bar: its pane caps at fifty-four cells, and a label column
-# and the trailing figure take the rest. `theme.bar_cells` clamps and applies the F10 setting,
-# so an auto bar fills this and a fixed one is honoured — but neither runs away with the pane.
-DETAIL_BAR_ROOM = 18
+# The Detail sidebar's width to assume before it has been laid out — a percent-width pane
+# reports zero on the first paint, and a bar sized from zero is not one. Mid of its 34–64
+# clamp; the measured width takes over the moment the pane has one.
+DETAIL_FALLBACK = 44
 
 
 class PaletteScreen(ModalScreen[dict]):
