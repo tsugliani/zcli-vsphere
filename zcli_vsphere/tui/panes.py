@@ -288,6 +288,14 @@ class AlarmScreen(Screen):
         self.app.switch_screen(ExplorerScreen())
 
 
+# The pane repaints at most this often, however fast the pushes arrive. A host entering
+# maintenance pushes an update per VM per state change — dozens a second — and painting each
+# rebuilds the whole table, which flickers and throws the scrollbar about. Coalescing to a
+# few paints a second is invisible on a quiet vCenter and the difference between usable and
+# not during a storm.
+TASK_PAINT_INTERVAL = 0.3
+
+
 class TaskScreen(Screen):
     """What the vCenter is doing, pushed as it happens.
 
@@ -312,6 +320,9 @@ class TaskScreen(Screen):
         # writing over it is the same trap that took an afternoon in the explorer.
         self._leaving = False
         self.pushed = True
+        # The latest push waiting to be drawn: the watcher stashes it here and `_flush`
+        # paints it on a timer, so a burst of pushes is one repaint rather than dozens.
+        self._pending: list[metrics.RunningTask] | None = None
         # The rows the spinner is turning on. Empty until the first paint, so the timer
         # can start before there is anything to spin.
         self._spinning: list[int] = []
@@ -388,6 +399,7 @@ class TaskScreen(Screen):
         self.set_interval(SPIN_INTERVAL, self._spin)
         self._fetch()
         if self.app.session.supports_updates:
+            self.set_interval(TASK_PAINT_INTERVAL, self._flush)
             self._watch()
         else:
             self._poll()
@@ -441,7 +453,9 @@ class TaskScreen(Screen):
                     tasks = watcher.wait()
                     if tasks is None:
                         continue
-                    self.app.call_from_thread(self._paint, tasks)
+                    # Stash, do not paint: `_flush` draws the newest state a few times a
+                    # second, so a maintenance storm is a steady pane rather than a strobe.
+                    self.app.call_from_thread(self._queue, tasks)
                 return
             except Exception as exc:  # noqa: BLE001
                 watcher.stop()
@@ -475,12 +489,25 @@ class TaskScreen(Screen):
     def action_reload(self) -> None:
         self._fetch()
 
+    def _queue(self, tasks: list[metrics.RunningTask]) -> None:
+        """Hold the newest push for `_flush` to draw on the next tick — see `_paint`."""
+        self._pending = tasks
+
+    def _flush(self) -> None:
+        """Paint the latest push, if one arrived since the last tick."""
+        if self._pending is None:
+            return
+        tasks, self._pending = self._pending, None
+        self._paint(tasks)
+
     def _paint(self, tasks: list[metrics.RunningTask]) -> None:
         table = self.query_one("#tasks", DataTable)
         table.loading = False
-        # Preserve the cursor: this repaints on every pushed change and a jumping
-        # selection would make the pane unusable.
+        # Preserve the cursor *and the viewport*: this rebuilds every row, and a repaint that
+        # re-scrolls to the cursor throws the scrollbar around under a storm of updates. Hold
+        # the scroll offset and move the cursor without scrolling to it.
         cursor = table.cursor_row
+        scroll_y = table.scroll_offset.y
         table.clear()
 
         columns = self._columns()
@@ -507,7 +534,8 @@ class TaskScreen(Screen):
         # times a second to find out.
         self._spinning = [i for i, task in enumerate(tasks) if task.state == "running"]
         if 0 <= cursor < len(tasks):
-            table.move_cursor(row=cursor)
+            table.move_cursor(row=cursor, scroll=False)
+        table.scroll_to(y=scroll_y, animate=False)
         self._paint_summary(tasks)
 
     def _spin(self) -> None:
