@@ -85,18 +85,26 @@ setTimeout(function () {
     nav.worked = !document.querySelector('section[data-page="' + target.dataset.page +
                                          '"]').hidden;
   }
-  // The CLI answer comes in two forms from one capture — selectable text and a picture
-  // of it — and the swap between them is a click, so it is driven rather than looked at.
-  var swap = { buttons: 0, showing: null, afterClick: null };
-  var button = document.querySelector('.case .asimg');
-  if (button) {
-    var box = button.closest('.case');
-    swap.buttons = document.querySelectorAll('.case .asimg').length;
-    swap.showing = box.querySelectorAll('.cliview.on').length;
-    button.click();
-    swap.afterClick = Array.prototype.map.call(
-      box.querySelectorAll('.cliview.on'),
-      function (view) { return view.classList.contains('pic') ? 'pic' : 'text'; }).join();
+  // Two tabs over one question — the TUI capture and the CLI one. A case that carries both
+  // shows exactly one, and clicking the other tab shows the other. Driven rather than
+  // looked at, because "the tab does nothing" is the failure this is here to catch.
+  var swap = { cases: 0, oneShown: null, target: null, switchedTo: null };
+  var tabbed = Array.prototype.filter.call(
+    document.querySelectorAll('.case'),
+    function (item) { return item.querySelectorAll('.tab').length > 1; });
+  if (tabbed.length) {
+    var caseBox = tabbed[0];
+    swap.cases = tabbed.length;
+    swap.oneShown = caseBox.querySelectorAll('.shot.on').length;
+    var current = caseBox.dataset.surface;
+    var other = current === 'cli' ? 'tui' : 'cli';
+    var tab = caseBox.querySelector('.tab[data-surface="' + other + '"]');
+    if (tab) {
+      swap.target = other;
+      tab.click();
+      var shown = caseBox.querySelector('.shot.on');
+      swap.switchedTo = shown ? shown.dataset.surface : null;
+    }
   }
   var search = { box: !!document.getElementById('q'), hits: null };
   var box = document.getElementById('q');
@@ -279,13 +287,14 @@ def check() -> list[str]:
             if nav.get("worked") is False:
                 problems.append(f"{where}: clicking a rail link changed nothing")
             swap = state.get("swap") or {}
-            if swap.get("buttons"):
-                if swap.get("showing") != 1:
+            if swap.get("cases"):
+                if swap.get("oneShown") != 1:
                     problems.append(
-                        f"{where}: a CLI case shows {swap['showing']} of its two forms")
-                if swap.get("afterClick") != "pic":
+                        f"{where}: a two-surface case shows {swap['oneShown']} shots, not one")
+                if swap.get("target") and swap.get("switchedTo") != swap.get("target"):
                     problems.append(
-                        f"{where}: clicking `picture` showed {swap.get('afterClick')!r}")
+                        f"{where}: clicking the {swap.get('target')} tab showed "
+                        f"{swap.get('switchedTo')!r}")
             wider = state.get("wider") or {}
             if wider.get("button"):
                 if wider.get("sidewaysAfterOne"):
