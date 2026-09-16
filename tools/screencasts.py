@@ -66,11 +66,28 @@ KEYSTROKE = 0.045
 
 @dataclass(frozen=True)
 class Step:
-    """One thing the driver does: type a command, or press keys, then wait."""
+    """One thing the driver does: type a command, or press keys, then wait.
 
-    keys: str                 # what to send — a command line for the CLI, raw keys for the TUI
-    wait: float               # seconds to hold on the result before the next step
-    comment: str = ""         # CLI only: printed above the prompt, the way a demo narrates
+    For the TUI, `keys` is either a string typed a character at a time — a search term — or
+    a tuple of keys pressed one after another, each a whole escape sequence: an arrow is
+    three bytes and one keystroke. `pace` is the gap between them, and it is what makes the
+    recording read as a person: a search term arrives at typing speed, a cursor walks a
+    list at the speed of somebody reading it.
+    """
+
+    keys: str | tuple[str, ...]   # a command line for the CLI; keys, or text to type, for the TUI
+    wait: float                   # seconds to hold on the result before the next step
+    comment: str = ""             # CLI only: printed above the prompt, the way a demo narrates
+    pace: float = 0.14            # TUI only: seconds between one key and the next
+
+
+# The keys the TUI script presses, named so the script reads as what it does.
+DOWN, UP, RIGHT, LEFT = "\x1b[B", "\x1b[A", "\x1b[C", "\x1b[D"
+ENTER, ESC, CTRL_K = "\r", "\x1b", "\x0b"
+
+
+def browse(key: str, times: int) -> tuple[str, ...]:
+    return (key,) * times
 
 
 @dataclass(frozen=True)
@@ -124,21 +141,31 @@ CASTS: tuple[Cast, ...] = (
         steps=(
             # The explorer opens on Hosts & Clusters; give the inventory time to arrive
             # and the viewer time to read it.
-            Step("", 5.0),
-            Step("V", 3.5),                          # the VMs & Folders lens
-            Step("\x0b", 1.2),                       # Ctrl+K: search everything
-            Step("zbox-35", 2.5),                    # typed, so the results are seen narrowing
-            Step("\r", 6.0),                         # open the one match: its detail page
-            Step("x", 4.0),                          # the actions pane — every verb, none on a bare key
-            Step("\x1b", 1.0),                       # close it
-            Step("\x1b", 1.5),                       # back to the explorer
-            Step("3", 3.5),                          # the Storage view
-            Step("\r", 5.0),                         # the vSAN datastore's page
-            Step("\x1b", 1.5),
-            Step("4", 4.0),                          # alarms — everything triggered, worst first
-            Step("?", 4.5),                          # the help overlay
-            Step("\x1b", 1.0),
-            Step("Q", 1.0),                          # quit
+            Step((), 4.5),
+            # Walk the tree the way a person does: down through the hosts, the sidebar
+            # answering for each one, then into the vApp.
+            Step(browse(DOWN, 3), 1.2, pace=0.55),   # datacenter, cluster, esxi11
+            Step(browse(DOWN, 3), 1.5, pace=0.55),   # esxi12, esxi13, the zbox-lab vApp
+            Step((RIGHT,), 2.0),                     # expand it
+            Step(browse(DOWN, 2), 2.5, pace=0.6),    # a VM inside it, summarised beside
+            Step(("V",), 3.5),                       # the VMs & Folders lens
+            Step((CTRL_K,), 1.4),                    # search everything
+            Step("zbox-35", 2.5, pace=0.17),         # typed, so the results are seen narrowing
+            Step((ENTER,), 5.5),                     # open the one match: its detail page
+            Step(("x",), 1.8),                       # the actions pane — every verb, none on a bare key
+            Step(browse(DOWN, 3), 2.0, pace=0.5),    # read down it
+            Step((ESC,), 1.0),                       # close it
+            Step((ESC,), 1.5),                       # back to the explorer
+            Step(("3",), 3.0),                       # the Storage view
+            Step(browse(DOWN, 2), 1.0, pace=0.5),    # down the datastores and back up
+            Step(browse(UP, 2), 0.8, pace=0.5),
+            Step((ENTER,), 5.0),                     # the vSAN datastore's page
+            Step((ESC,), 1.5),
+            Step(("4",), 2.5),                       # alarms — everything triggered, worst first
+            Step(browse(DOWN, 3), 2.0, pace=0.5),
+            Step(("?",), 4.5),                       # the help overlay
+            Step((ESC,), 1.0),
+            Step(("Q",), 1.0),                       # quit
         ),
     ),
 )
@@ -195,9 +222,17 @@ def drive_tui(cast: Cast, env: str) -> None:
 
     The app is a child on a pty of the capture size; this process is the terminal it
     believes it is talking to. Its output is copied to our stdout — which is what asciinema
-    is recording — and each step's keys are written to the pty after the previous step's
-    wait. `--theme dark` because a pty has nobody to answer the background-colour query,
-    and the site's default is dark; `--no-mouse` because no mouse will arrive.
+    is recording — and the keys are written to the pty on a schedule laid out up front:
+    every key at its own moment, the step's pace apart, the step's wait after the last.
+
+    One loop does both, and that is the point. The first version pressed a step's keys in
+    a row with a `sleep` between them and forwarded output only between steps — so the app
+    drew every intermediate frame while nobody was copying it, the frames all landed in
+    one burst, and `zbox-35` appeared in the palette fully typed. Output is forwarded
+    between every key here, so what asciinema records is what the terminal showed when.
+
+    `--theme dark` because a pty has nobody to answer the background-colour query, and the
+    site's default is dark; `--no-mouse` because no mouse will arrive.
     """
     cols, rows = SIZE
     pid, fd = pty.fork()
@@ -208,11 +243,18 @@ def drive_tui(cast: Cast, env: str) -> None:
                                  "tui", "--no-mouse"])
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     out = sys.stdout.buffer
-    steps = list(cast.steps)
-    due = time.monotonic() + (steps[0].wait if steps and not steps[0].keys else 0)
-    if steps and not steps[0].keys:
-        steps.pop(0)
-    deadline = time.monotonic() + sum(step.wait for step in cast.steps) + 60
+
+    # (moment, key) for the whole session, from the start of the app.
+    schedule: list[tuple[float, str]] = []
+    at = 0.0
+    for step in cast.steps:
+        keys = tuple(step.keys) if isinstance(step.keys, str) else step.keys
+        for index, key in enumerate(keys):
+            schedule.append((at + index * step.pace, key))
+        at += max(len(keys) - 1, 0) * step.pace + step.wait
+    started = time.monotonic()
+    deadline = started + at + 60
+
     while True:
         ready, _, _ = select.select([fd], [], [], 0.02)
         if fd in ready:
@@ -224,15 +266,9 @@ def drive_tui(cast: Cast, env: str) -> None:
                 break
             out.write(data)
             out.flush()
-        now = time.monotonic()
-        if steps and now >= due:
-            step = steps.pop(0)
-            for char in step.keys:
-                # One key at a time, so a search term is seen being typed.
-                os.write(fd, char.encode())
-                if len(step.keys) > 1 and step.keys.isprintable():
-                    time.sleep(0.12)
-            due = time.monotonic() + step.wait
+        now = time.monotonic() - started
+        while schedule and now >= schedule[0][0]:
+            os.write(fd, schedule.pop(0)[1].encode())
         if now > deadline:
             os.kill(pid, signal.SIGTERM)
             break
