@@ -37,6 +37,7 @@ often invalidates three files you did not touch.**
 | a fresh lab (env reset) needs its standing objects back | `tools/lab_setup.py <env>` — idempotent; rebuilds the `zbox-*` VMs, their data sets and the `zbox-lab` vApp from the template. Then `tools/record_estate.py <env>` if captures are being refreshed |
 | the lab estate itself | `tools/record_estate.py <env>`, then everything for a TUI screen |
 | a CLI capture (needs a live vCenter) | `tools/cli_shots.py <env>`, then `tools/readme_shots.py` |
+| a screencast — a screen one shows has changed (needs a live vCenter) | `tools/screencasts.py`, then `tools/build_site.py` |
 | anything a command *prints as JSON* | `tools/json_shots.py` — no vCenter; it reads the recorded estate |
 | how many questions a command asks on its way to an answer | `tools/call_shots.py` — same estate, and the diff is the review |
 | a rule in `design/` | `tools/design_guide.py` — the numbered one-page view of all four files |

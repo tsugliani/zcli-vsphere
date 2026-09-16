@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Current main branch · zcli-vsphere</title>
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/asciinema-player.css">
 </head><body data-page="changelog-main">
 <div class="layout">
   <nav class="rail">
@@ -20,8 +20,21 @@
     <p class="prose">Nothing this release changed shows up in a capture — the pictures are the same as the release before it.</p>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><p>Nothing yet.</p></div>
+      <div class="relbody"><h3>Added</h3>
+<ul>
+<li><strong>Live Screencasts</strong> — a top-level section of the website that plays real sessions
+rather than showing pictures of them: two asciinema recordings, the TUI in a minute
+and the CLI in a minute, taken against the lab by <code>tools/screencasts.py</code> and replayed in
+the page by a vendored asciinema-player. Nothing is a video — it is the text the
+terminal received, sharp at any width and selectable while it plays. The recorder
+scripts every keystroke, so a recording is re-taken with a command when the screen it
+shows has changed, and it refuses a configuration holding any vCenter outside the lab
+domains, for the same reason the captures do. Tests hold the rest: a page cannot name
+a recording nobody made, a recording no page shows is an orphan, every one is taken at
+the one declared capture size, and none may carry an estate that is not a lab.</li>
+</ul>
+</div>
     </details></div></main>
 </div>
-<script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
+<script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/asciinema-player.min.js"></script><script src="assets/site.js"></script>
 </body></html>

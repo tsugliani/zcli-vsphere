@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live Screencasts · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/asciinema-player.css">
+</head><body data-page="screencasts">
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em class="version"></em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">Real sessions against a lab, replayed — not a video, the terminal itself</p>
+      <h1>Live Screencasts</h1>
+      <p>A picture shows what a screen looks like. These show the <em>rhythm</em>
+        of using the tool — a key, the pane that answers, the next key — recorded with
+        <a href="https://asciinema.org/" rel="noopener">asciinema</a> against the same lab
+        vCenter the rest of the site's pictures are taken from. Nothing here is a video:
+        it is the text the terminal received, replayed, so it is sharp at any size and
+        every word in it can be selected and copied while it plays. Press play, or scrub
+        the bar; <kbd>space</kbd> pauses, <kbd>f</kbd> goes full screen.</p>
+        <p>Each is a scripted minute, taken again whenever the tool changes, by
+        <code>tools/screencasts.py</code>. Two overviews to start with — one per surface —
+        and the same discipline as the captures: every command in them is read-only, and
+        the environment they show is a disposable lab.</p>
+    </header>
+    
+    
+<article class="cast" id="cast-tui" data-surface="tui">
+      <h3>The TUI in a minute</h3>
+      <div class="prose">The explorer opens on Hosts &amp; Clusters with the inventory as
+                vCenter has it. <kbd>V</kbd> swaps the lens to VMs &amp; Folders,
+                <kbd>Ctrl+K</kbd> opens the search palette and a VM is found by typing part
+                of its name and opened with <kbd>Enter</kbd> — its detail page, with every
+                action listed beside it and each one two keystrokes away behind
+                <kbd>x</kbd>, none on a bare key. Then the Storage view and a datastore's
+                page, the Alarms view, and <kbd>?</kbd> for the help overlay, generated from
+                the app's own bindings.</div>
+      <div class="surfaces">
+        <span class="surface">TUI<em>screencast</em></span>
+        <span class="grow"></span>
+        <a class="castfile" href="assets/casts/tui-overview.cast" download
+           title="Save the recording — asciinema play &lt;file&gt; replays it">cast file</a>
+        <button class="wide" aria-pressed="false" title="Wider view">⤢</button>
+      </div>
+      <div class="shots player"><div class="cast-player" data-cast="assets/casts/tui-overview.cast"
+        data-poster="npt:0:05" data-autoplay="1"
+        data-title="The TUI in a minute"></div></div>
+    </article>
+<article class="cast" id="cast-cli" data-surface="cli">
+      <h3>The CLI in a minute</h3>
+      <div class="prose">The same inventory from the command line: the registered vCenters
+                and which one is the default, the hosts, every VM, one search across every
+                object type, the datastores with a usage bar each, and vSAN read from its own
+                endpoint. The last line is the argument for the whole surface —
+                <code>--json</code> on the same command, piped into <code>jq</code>, is the
+                same answer as data.</div>
+      <div class="surfaces">
+        <span class="surface">CLI<em>screencast</em></span>
+        <span class="grow"></span>
+        <a class="castfile" href="assets/casts/cli-overview.cast" download
+           title="Save the recording — asciinema play &lt;file&gt; replays it">cast file</a>
+        <button class="wide" aria-pressed="false" title="Wider view">⤢</button>
+      </div>
+      <div class="shots player"><div class="cast-player" data-cast="assets/casts/cli-overview.cast"
+        data-poster="npt:0:12" data-autoplay="0"
+        data-title="The CLI in a minute"></div></div>
+    </article>
+    </div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/asciinema-player.min.js"></script><script src="assets/site.js"></script>
+</body></html>

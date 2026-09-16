@@ -41,12 +41,34 @@ class Case:
 
 
 @dataclass(frozen=True)
+class Cast:
+    """One screencast: a real session on one surface, recorded by `tools/screencasts.py`.
+
+    A case is two pictures of one question. A cast is one surface *in motion* — the key,
+    the pane that answers, the next key — which is the thing a picture cannot carry.
+    `file` names a recording in `docs/website/assets/casts`, so a cast cannot appear here
+    unless something recorded it.
+    """
+
+    slug: str
+    title: str
+    prose: str
+    surface: str           # "tui" or "cli"
+    file: str              # recording name, without the .cast
+    autoplay: bool = False  # start on its own when it scrolls into view; one per page at most
+    # The frame shown before play, as a time into the recording: past the connect, on the
+    # first screen worth seeing. A blank terminal is a picture of nothing.
+    poster: str = "npt:0:05"
+
+
+@dataclass(frozen=True)
 class Page:
     slug: str
     title: str
     blurb: str = ""
     intro: str = ""
     cases: tuple[Case, ...] = field(default_factory=tuple)
+    casts: tuple[Cast, ...] = field(default_factory=tuple)
     # Raw HTML *before* the cases, for the page whose first thing is not a picture: the
     # quickstart's install card was in `extra` and therefore under two screenshots of a
     # tool the reader has not installed yet.
@@ -1890,6 +1912,7 @@ TOPICS: tuple[Page, ...] = (
           <div class="btns">
             <a class="btn primary" data-page="quickstart" href="quickstart.html">Quickstart
               →</a>
+            <a class="btn" data-page="screencasts" href="screencasts.html">Watch it live</a>
             <a class="btn" data-page="use-cases" href="use-cases.html">See it answer a real
               question</a>
             <a class="btn" href="https://github.com/tsugliani/zcli-vsphere"
@@ -1945,6 +1968,52 @@ TOPICS: tuple[Page, ...] = (
             <a class="btn" data-page="about" href="about.html">How it was built</a>
           </div>
         </section>""",
+    ),
+    Page(
+        slug="screencasts",
+        title="Live Screencasts",
+        blurb="Real sessions against a lab, replayed — not a video, the terminal itself",
+        intro="""<p>A picture shows what a screen looks like. These show the <em>rhythm</em>
+        of using the tool — a key, the pane that answers, the next key — recorded with
+        <a href="https://asciinema.org/" rel="noopener">asciinema</a> against the same lab
+        vCenter the rest of the site's pictures are taken from. Nothing here is a video:
+        it is the text the terminal received, replayed, so it is sharp at any size and
+        every word in it can be selected and copied while it plays. Press play, or scrub
+        the bar; <kbd>space</kbd> pauses, <kbd>f</kbd> goes full screen.</p>
+        <p>Each is a scripted minute, taken again whenever the tool changes, by
+        <code>tools/screencasts.py</code>. Two overviews to start with — one per surface —
+        and the same discipline as the captures: every command in them is read-only, and
+        the environment they show is a disposable lab.</p>""",
+        casts=(
+            Cast(
+                slug="cast-tui",
+                title="The TUI in a minute",
+                prose="""The explorer opens on Hosts &amp; Clusters with the inventory as
+                vCenter has it. <kbd>V</kbd> swaps the lens to VMs &amp; Folders,
+                <kbd>Ctrl+K</kbd> opens the search palette and a VM is found by typing part
+                of its name and opened with <kbd>Enter</kbd> — its detail page, with every
+                action listed beside it and each one two keystrokes away behind
+                <kbd>x</kbd>, none on a bare key. Then the Storage view and a datastore's
+                page, the Alarms view, and <kbd>?</kbd> for the help overlay, generated from
+                the app's own bindings.""",
+                surface="tui",
+                file="tui-overview",
+                autoplay=True,
+            ),
+            Cast(
+                slug="cast-cli",
+                title="The CLI in a minute",
+                prose="""The same inventory from the command line: the registered vCenters
+                and which one is the default, the hosts, every VM, one search across every
+                object type, the datastores with a usage bar each, and vSAN read from its own
+                endpoint. The last line is the argument for the whole surface —
+                <code>--json</code> on the same command, piped into <code>jq</code>, is the
+                same answer as data.""",
+                surface="cli",
+                file="cli-overview",
+                poster="npt:0:12",
+            ),
+        ),
     ),
     Page(
         slug="quickstart",

@@ -44,6 +44,7 @@ from site_data import (  # noqa: E402
     PAGES,
     RELEASES,
     Case,
+    Cast,
     Page,
     release_slug,
 )
@@ -52,6 +53,13 @@ from testcount import counts  # noqa: E402
 FONT = ROOT / "tools" / "assets" / "mono-nf.woff2"
 OUT = ROOT / "docs" / "website"
 BUNDLE = ROOT / "docs" / "index.html"
+
+# The screencasts are asciinema recordings, written by `tools/screencasts.py` beside the
+# CLI captures, and replayed by asciinema-player — vendored, because the published bundle
+# is one file behind a CSP that fetches nothing, and a page whose player comes from a CDN
+# is a page that plays nothing there. The version is the file; upgrade by replacing it.
+PLAYER = ROOT / "tools" / "assets" / "asciinema-player"
+CASTS = OUT / "assets" / "casts"
 
 
 def _version() -> str:
@@ -77,6 +85,10 @@ def missing() -> list[str]:
                 gaps.append(f"{page.slug}/{case.slug}: no TUI snapshot {case.tui!r}")
             if case.cli and not (CLI_SHOTS / f"{case.cli}.svg").exists():
                 gaps.append(f"{page.slug}/{case.slug}: no CLI capture {case.cli!r}")
+        for cast in page.casts:
+            if not (CASTS / f"{cast.file}.cast").exists():
+                gaps.append(f"{page.slug}/{cast.slug}: no screencast {cast.file!r} — "
+                            "record it with tools/screencasts.py")
     return gaps
 
 
@@ -140,6 +152,62 @@ def case_html(page: Page, case: Case) -> str:
       <div class="shots">{''.join(panels)}</div>
       {f'<p class="note">{case.note}</p>' if case.note else ''}
     </article>"""
+
+
+def cast_html(page: Page, cast: Cast) -> str:
+    """One screencast: the words, then the recording where a case would show its pictures.
+
+    Not a `.case`: a case is two pictures behind two tabs and the page script drives those
+    tabs by their surface. A cast is one surface in motion, so it wears the same frame — the
+    panel, the tab strip, the widen button — under its own class, and carries the surface on
+    the article the way a case does, because that is how the both-surfaces guard reads it.
+
+    The player is created in the browser, when the article scrolls into view, from the
+    `data-` attributes here: the multi-file site fetches the `.cast` file beside the page,
+    and the bundle inlines it (see `_bundle_body`).
+    """
+    label = "TUI" if cast.surface == "tui" else "CLI"
+    return f"""<article class="cast" id="{cast.slug}" data-surface="{cast.surface}">
+      <h3>{html_mod.escape(cast.title)}</h3>
+      <div class="prose">{cast.prose}</div>
+      <div class="surfaces">
+        <span class="surface">{label}<em>screencast</em></span>
+        <span class="grow"></span>
+        <a class="castfile" href="assets/casts/{cast.file}.cast" download
+           title="Save the recording — asciinema play &lt;file&gt; replays it">cast file</a>
+        <button class="wide" aria-pressed="false" title="Wider view">⤢</button>
+      </div>
+      <div class="shots player"><div class="cast-player" data-cast="assets/casts/{cast.file}.cast"
+        data-poster="{html_mod.escape(cast.poster)}" data-autoplay="{'1' if cast.autoplay else '0'}"
+        data-title="{html_mod.escape(cast.title)}"></div></div>
+    </article>"""
+
+
+def player_css() -> str:
+    """The vendored player stylesheet, with its palettes taken out.
+
+    The player ships nine terminal themes and a default, every one of them a table of hex
+    colours. This site paints with variables and nothing else — that is what makes the light
+    theme one CSS block — so the palettes come out and a `zcli` theme in `CSS` puts the
+    site's own variables in their place. The build stops if a colour survives, which is how
+    an upgrade of the player that adds one gets noticed.
+    """
+    css = (PLAYER / "asciinema-player.css").read_text()
+    css = re.sub(r"\.asciinema-player-theme-[a-z0-9-]+[^{]*\{[^}]*\}", "", css)
+    for literal, variable in (("#000000", "var(--term-bg)"), ("#ffffff", "var(--ink)"),
+                              ("#000", "var(--term-bg)")):
+        css = css.replace(literal, variable)
+    # The loading spinner's ring: two greys the player draws before the first frame.
+    css = re.sub(r"(border(?:-bottom-color)?\s*:[^;}]*?)#[0-9a-fA-F]{3,6}",
+                 r"\1var(--line)", css)
+    left = re.findall(r"#[0-9a-fA-F]{3,6}\b", css)
+    if left:
+        sys.exit(f"the player stylesheet still carries {len(left)} raw colours: {left[:4]}")
+    return css
+
+
+def player_js() -> str:
+    return (PLAYER / "asciinema-player.min.js").read_text()
 
 
 @cache
@@ -405,6 +473,8 @@ def page_html(page: Page) -> str:
         return release_page_html(page)
 
     cases = "\n".join(case_html(page, case) for case in page.cases)
+    if page.casts:
+        cases = "\n".join([cases, *(cast_html(page, cast) for cast in page.casts)])
     if page.slug in SECTION_INDEXES:
         # A section's door lists what is behind it. Without this the page said what the
         # section was *for* and left the reader to find the rail — which is the one thing a
@@ -580,7 +650,22 @@ def _bundle_body(page: Page) -> str:
       {page.intro}
     </header>
     <p class="galopen"><a href="{page.slug}.html">Open the full gallery &rarr;</a></p>"""
-    return page_html(page)
+    body = page_html(page)
+    if page.casts:
+        # The recordings travel inside the file, gzipped and base64 in a script tag each
+        # player points at — a minute of TUI redraws is 1.8 MB as text and 50 KB packed,
+        # and a one-file page cannot fetch. `type="text/plain"` so the browser neither
+        # runs nor renders it; the site script inflates it when the article scrolls in.
+        import gzip
+
+        for cast in page.casts:
+            packed = base64.b64encode(
+                gzip.compress((CASTS / f"{cast.file}.cast").read_bytes(), 9)).decode()
+            body = body.replace(
+                f'data-cast="assets/casts/{cast.file}.cast"',
+                f'data-cast="assets/casts/{cast.file}.cast" data-inline="cast-{cast.file}"', 1)
+            body += f'\n<script type="text/plain" id="cast-{cast.file}">{packed}</script>'
+    return body
 
 
 def nav_html(current: str, *, bundle: bool) -> str:
@@ -849,6 +934,37 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .shot svg{width:100%;height:auto;display:block;}
 .cmdline{font-family:'zmono',monospace;font-size:.86rem;color:var(--green);
   padding:0 0 10px;white-space:pre-wrap;word-break:break-word;}
+
+/* ── a screencast ────────────────────────────────────────────────────────────
+   The same frame as a case — panel, tab strip, widen button — with the recording where
+   the pictures would be. One tab, because one surface is what a recording shows; it is
+   drawn selected so the strip reads the same as the one above a case. */
+.cast{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:22px 24px 24px;margin:0 0 28px;}
+.cast .surface{display:inline-flex;align-items:baseline;gap:8px;background:var(--term-bg);
+  color:var(--accent);border:1px solid var(--accent);border-bottom:none;
+  border-radius:8px 8px 0 0;padding:7px 14px;font-size:.86rem;}
+.cast .surface em{color:var(--muted);font-style:normal;font-size:.78rem;}
+.castfile{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
+  cursor:pointer;padding:5px 10px;font:inherit;font-size:.8rem;text-decoration:none;}
+.castfile:hover{color:var(--accent);border-color:var(--accent);}
+.cast .shots.player{padding:0;overflow:hidden;}
+.cast-player{min-height:240px;}
+.cast-player .note{padding:14px;margin:0;border:none;}
+/* The player reads its terminal palette from these. The recording carries the app's own
+   colours — truecolor, baked in at capture time, like the pixels of a video — so what the
+   theme decides is the frame around them: the ground, the sixteen ANSI slots the shell
+   prompt uses, and the control bar. All of it from the site's variables, none of it a hex. */
+.asciinema-player-theme-zcli{
+  --term-color-foreground:var(--ink);--term-color-background:var(--term-bg);
+  --term-color-0:var(--term-bg);--term-color-1:var(--red);--term-color-2:var(--green);
+  --term-color-3:var(--accent);--term-color-4:var(--blue);--term-color-5:var(--violet);
+  --term-color-6:var(--cyan);--term-color-7:var(--ink);--term-color-8:var(--muted);
+  --term-color-9:var(--red);--term-color-10:var(--green);--term-color-11:var(--accent);
+  --term-color-12:var(--blue);--term-color-13:var(--violet);--term-color-14:var(--cyan);
+  --term-color-15:var(--ink);}
+.ap-wrapper .ap-player{border-radius:0 10px 10px 10px;}
+div.ap-wrapper:fullscreen{background-color:var(--term-bg);}
 .cmdline.standalone{padding:10px 14px;background:var(--term-bg);border:1px solid var(--line);
   border-radius:10px;}
 
@@ -1257,6 +1373,62 @@ JS = """
     window.__zcliRail(topic.dataset.page);
   });
 })();
+
+(function () {
+  // ── the screencasts ───────────────────────────────────────────────────────
+  // A player is made when its article comes into view, not when the page loads: the
+  // player measures the box it is given to fit the terminal to it, and in the bundle
+  // every page but the first is display:none until the router shows it — a player made
+  // there measures nothing and draws at the wrong size for good. The observer also
+  // means a page with three recordings does not fetch three before the reader has
+  // scrolled to one.
+  var players = document.querySelectorAll('.cast-player');
+  if (!players.length) return;
+
+  // The bundle carries each recording inline, gzipped and base64, in a script tag the
+  // article points at — 1.8 MB of terminal redraws is 50 KB compressed, and a
+  // one-file page must carry everything it shows. The browser inflates it itself.
+  function inflate(id) {
+    if (typeof DecompressionStream === 'undefined') {
+      return Promise.reject(new Error('no DecompressionStream'));
+    }
+    var raw = atob(document.getElementById(id).textContent.trim());
+    var bytes = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Response(stream).text();
+  }
+  function start(box) {
+    if (box.dataset.ready || typeof AsciinemaPlayer === 'undefined') return;
+    box.dataset.ready = '1';
+    var auto = box.dataset.autoplay === '1';
+    var options = {
+      theme: 'zcli', fit: 'width', preload: true,
+      terminalFontFamily: "'zmono', ui-monospace, monospace",
+      poster: box.dataset.poster || 'npt:0:05',
+      autoPlay: auto, loop: auto
+    };
+    if (box.dataset.inline) {
+      inflate(box.dataset.inline).then(function (text) {
+        AsciinemaPlayer.create({ data: text }, box, options);
+      }, function () {
+        box.innerHTML = '<p class="note">This browser cannot unpack the recording ' +
+          'carried in this file; the multi-page site plays it.</p>';
+      });
+      return;
+    }
+    AsciinemaPlayer.create({ url: box.dataset.cast }, box, options);
+  }
+  if (!('IntersectionObserver' in window)) { players.forEach(start); return; }
+  var seen = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      start(entry.target);
+      seen.unobserve(entry.target);
+    });
+  }, { rootMargin: '200px' });
+  players.forEach(function (box) { seen.observe(box); });
+})();
 """
 
 ROUTER = """
@@ -1358,9 +1530,13 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
     # resolve against — a published artifact has no `assets/` beside it. Hidden there
     # rather than built differently: one markup path, and the reader of the bundle still
     # has the picture, inline and themed, which is what they came for.
+    # `.castfile` is hidden in the bundle for the same reason `.asimg` is: nothing beside
+    # the one file for it to point at. The player's stylesheet travels with the page there
+    # and is linked beside `site.css` otherwise.
     head = (f"<style>{font_face()}{CSS}{capture_colours()}{counts_css()}{version_css()}"
-            ".asimg{display:none;}</style>"
-            if standalone else '<link rel="stylesheet" href="assets/site.css">')
+            f".asimg,.castfile{{display:none;}}</style><style>{player_css()}</style>"
+            if standalone else '<link rel="stylesheet" href="assets/site.css">'
+            '<link rel="stylesheet" href="assets/asciinema-player.css">')
     # The bundle carries the search index inline, because a published artifact is one
     # file and cannot ask for a second. The multi-file site links it instead. It is by far
     # the largest thing on a page and byte-for-byte identical on all of them, so inlining
@@ -1372,9 +1548,12 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
         # The bundle is one file and cannot ask for a second, so it carries both inline.
         boot = (f"<script>window.__zcliIndex={search_index()};</script>"
                 + f"<script>{nav_js()}</script>" + boot)
-    tail = boot + (f"<script>{JS}{extra_js}</script>" if standalone else
+    # The player before the site script, which looks for it when a recording scrolls in.
+    tail = boot + (f"<script>{player_js()}</script><script>{JS}{extra_js}</script>"
+                   if standalone else
                    '<script src="assets/nav.js"></script>'
                    '<script src="assets/search-index.js"></script>'
+                   '<script src="assets/asciinema-player.min.js"></script>'
                    '<script src="assets/site.js"></script>')
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -1449,6 +1628,10 @@ def build() -> None:
         font_face() + CSS + colours + counts_css() + version_css())
     (assets / "nav.js").write_text(nav_js())
     (assets / "site.js").write_text(JS)
+    # The player, beside the recordings it replays. Its palettes are stripped on the way
+    # (see `player_css`); the `zcli` theme in `site.css` is what it draws with.
+    (assets / "asciinema-player.min.js").write_text(player_js())
+    (assets / "asciinema-player.css").write_text(player_css())
     # One copy for the whole site, rather than one per page. See `shell`.
     (assets / "search-index.js").write_text(f"window.__zcliIndex={search_index()};")
 

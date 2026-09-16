@@ -233,3 +233,59 @@
     window.__zcliRail(topic.dataset.page);
   });
 })();
+
+(function () {
+  // ── the screencasts ───────────────────────────────────────────────────────
+  // A player is made when its article comes into view, not when the page loads: the
+  // player measures the box it is given to fit the terminal to it, and in the bundle
+  // every page but the first is display:none until the router shows it — a player made
+  // there measures nothing and draws at the wrong size for good. The observer also
+  // means a page with three recordings does not fetch three before the reader has
+  // scrolled to one.
+  var players = document.querySelectorAll('.cast-player');
+  if (!players.length) return;
+
+  // The bundle carries each recording inline, gzipped and base64, in a script tag the
+  // article points at — 1.8 MB of terminal redraws is 50 KB compressed, and a
+  // one-file page must carry everything it shows. The browser inflates it itself.
+  function inflate(id) {
+    if (typeof DecompressionStream === 'undefined') {
+      return Promise.reject(new Error('no DecompressionStream'));
+    }
+    var raw = atob(document.getElementById(id).textContent.trim());
+    var bytes = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Response(stream).text();
+  }
+  function start(box) {
+    if (box.dataset.ready || typeof AsciinemaPlayer === 'undefined') return;
+    box.dataset.ready = '1';
+    var auto = box.dataset.autoplay === '1';
+    var options = {
+      theme: 'zcli', fit: 'width', preload: true,
+      terminalFontFamily: "'zmono', ui-monospace, monospace",
+      poster: box.dataset.poster || 'npt:0:05',
+      autoPlay: auto, loop: auto
+    };
+    if (box.dataset.inline) {
+      inflate(box.dataset.inline).then(function (text) {
+        AsciinemaPlayer.create({ data: text }, box, options);
+      }, function () {
+        box.innerHTML = '<p class="note">This browser cannot unpack the recording ' +
+          'carried in this file; the multi-page site plays it.</p>';
+      });
+      return;
+    }
+    AsciinemaPlayer.create({ url: box.dataset.cast }, box, options);
+  }
+  if (!('IntersectionObserver' in window)) { players.forEach(start); return; }
+  var seen = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      start(entry.target);
+      seen.unobserve(entry.target);
+    });
+  }, { rootMargin: '200px' });
+  players.forEach(function (box) { seen.observe(box); });
+})();

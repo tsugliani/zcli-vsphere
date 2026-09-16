@@ -40,6 +40,20 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Added
+- **Live Screencasts** — a top-level section of the website that plays real sessions
+  rather than showing pictures of them: two asciinema recordings, the TUI in a minute
+  and the CLI in a minute, taken against the lab by `tools/screencasts.py` and replayed in
+  the page by a vendored asciinema-player. Nothing is a video — it is the text the
+  terminal received, sharp at any width and selectable while it plays. The recorder
+  scripts every keystroke, so a recording is re-taken with a command when the screen it
+  shows has changed, and it refuses a configuration holding any vCenter outside the lab
+  domains, for the same reason the captures do. Tests hold the rest: a page cannot name
+  a recording nobody made, a recording no page shows is an orphan, every one is taken at
+  the one declared capture size, and none may carry an estate that is not a lab.
+
 ## [0.3.17] — 2026-09-15
 
 ### Breaking
