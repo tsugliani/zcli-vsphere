@@ -189,6 +189,71 @@ page that proves nothing.
 
 This is the project's whole argument. A feature that lands on one surface is not finished.
 
+## Screencasts
+
+The website's third kind of capture, after the TUI snapshot and the CLI picture: a real
+session, recorded with asciinema against the lab and replayed in the page by a vendored
+player. Not a video — the text the terminal received, sharp at any width, selectable while
+it plays. A picture shows what a screen looks like; a screencast shows the *rhythm* of using
+the tool: the key, the pane that answers, the next key. That rhythm is the whole content,
+and every rule below exists to keep it.
+
+`zcli_cast` on the website: the same frame as a use case — panel, one surface tab drawn
+selected, the widen button — with the recording where the pictures would be, and a
+`cast file` link that saves the `.cast` for `asciinema play`. It carries `data-surface` on
+the article the way a case does, so the both-surfaces guard reads it the same way. They
+live under **Live Screencasts**, a section of their own, until a recording earns a place on
+the page whose question it answers.
+
+**Every screencast is a script, and nobody types.** `tools/screencasts.py` holds one
+`Cast` per recording — for the CLI a list of commands typed a character at a time behind a
+pretend prompt, for the TUI a list of keys with a *pace* between them — and records it
+headless. A recording that depends on somebody's hands cannot be taken again when the
+screen it shows has changed, and every one of these will be, because the tool moves.
+
+**The pace is the point.** Keys go to the app one at a time at the step's pace, and what
+the app draws is forwarded between every one of them, so a search term is seen narrowing
+letter by letter and a cursor is seen walking a list. The first take pressed a step's keys
+in a row and forwarded output between steps; `zbox-35` appeared in the palette fully typed
+and the explorer jumped between screens with nothing in between. Text types at about
+`0.15 s` a character; a cursor walks at about `0.5 s` a row, the speed of somebody reading
+what it lands on; a screen is held for `3–6 s` after it settles, longer for a page with
+sections on it. Pauses longer than `2.5 s` are shortened at playback (`idle_time_limit`),
+so a slow vCenter costs the recording nothing.
+
+**A screencast tells one story and stops.** The shape is the one the site is written in —
+*connect, look, find one thing, read it, and leave* — about a minute long, and read-only
+throughout: every command typed is one `tools/cli_shots.py` would allow in a picture, and
+the TUI script opens actions panes without pressing anything in them. A recording that
+changes the estate changes it on every re-take. The CLI narrates itself: a dimmed `#`
+comment above each prompt says what the next command answers, one line, no jokes. The TUI
+does not narrate; the footer and the pane titles are the narration.
+
+**The same estate, the same size, the same discipline as the pictures.** Recorded against
+the capture-only configuration from the lab `tests/lab.toml` marks `default`, at the one
+geometry in `tools/capture_size.py`, in the dark theme — a pty has nobody to answer the
+background-colour query, and the site's default is dark. The recorder refuses a
+configuration holding any vCenter outside the lab domains before its first frame, for the
+reason the captures do: `env list` prints every registered estate, and a recording is a
+file nobody reads by eye. The header is rewritten to drop the recording machine's shell
+and the absolute path of the driver, so a re-take differs only in what was on screen.
+
+**Adding one.** A `Cast` in `tools/screencasts.py` — name, title, surface, steps — and a
+`Cast` on the page in `tools/site_data.py` naming the same file, with the words that say
+what to watch for. Record it: `uv run python tools/screencasts.py <name>`. Check it frame
+by frame before building — replay the `.cast` through a terminal emulator at the moments
+each step should have landed, and read the frames; a key that arrived before the pane it
+was meant for shows up there and nowhere else. Then `tools/build_site.py`. One recording
+per page may start on its own (`autoplay`); the rest wait for play, on a poster frame past
+the connect. A recording no page names is an orphan and fails the build.
+
+**What the player is allowed to be.** Vendored, never fetched — the published bundle is one
+file behind a policy that loads nothing — and drawn in the site's own variables: its
+palettes are stripped at build time, the `zcli` theme supplies the frame, and a hex that
+survives stops the build. The recording's own colours are the app's, baked in at capture
+like the pixels of a video, so the terminal stays dark on the light site. That is the
+trade for one recording rather than two; a light take is a second `Cast`, not a rule change.
+
 ## Keys
 
 The rules live in [`design/keys.md`](keys.md) — the four kinds of key, the context-key
@@ -253,4 +318,9 @@ afternoon is why this line is here.
 | `test_every_pane_has_a_picture` | a pane has no snapshot |
 | `test_every_page_of_the_website_shows_both_surfaces` | a page shows one surface |
 | `test_every_readme_picture_is_the_picture_its_source_shows_today` | the README shows a picture the app no longer draws |
+| `test_every_screencast_a_page_names_was_recorded_and_none_is_an_orphan` | a page names a recording nobody made, or a recording sits there that no page shows |
+| `test_every_screencast_is_taken_at_the_one_declared_size` | a recording was taken at a geometry the pictures were not |
+| `test_no_screencast_shows_an_estate_outside_the_lab` | a recording carries a vCenter that is not a lab |
+| `test_the_screencasts_show_both_surfaces_in_motion` | the recordings show one surface, or two start on their own on one page |
+| `test_every_command_a_screencast_types_is_read_only` | a screencast types a verb that would change the estate |
 | the snapshot suite · `tools/svg_drift.py` | any of it changes without somebody looking |

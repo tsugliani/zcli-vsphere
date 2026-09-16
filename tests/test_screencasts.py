@@ -40,7 +40,10 @@ def _header(path: Path) -> dict:
 def test_every_screencast_a_page_names_was_recorded_and_none_is_an_orphan():
     """Both directions. A page naming a recording that does not exist is an empty box with
     a play button on it; a recording no page names is a megabyte in the repository that
-    nothing shows and nobody will think to re-take when the screen it shows has changed."""
+    nothing shows and nobody will think to re-take when the screen it shows has changed.
+
+    Holds: design/README.md §Screencasts
+    """
     named = _named()
     assert named, "no page shows a screencast — the Live Screencasts section is empty"
 
@@ -64,7 +67,10 @@ def test_every_screencast_a_page_names_was_recorded_and_none_is_an_orphan():
 def test_every_screencast_is_taken_at_the_one_declared_size():
     """The same rule the pictures follow: one geometry, from `tools/capture_size.py`. The
     player fits a recording to its column, so a wider one plays in smaller type than the
-    picture beside it — the exact drift the one declared size exists to stop."""
+    picture beside it — the exact drift the one declared size exists to stop.
+
+    Holds: design/README.md §Screencasts
+    """
     from capture_size import TUI
 
     for name in _named():
@@ -86,7 +92,10 @@ def test_no_screencast_shows_an_estate_outside_the_lab():
     """`env list` prints every registered vCenter, and a session recorded against a
     personal configuration publishes each of them, in a file nobody reads by eye. The
     recorder refuses such a configuration before its first frame; this reads what was
-    actually committed, because the refusal is in a tool and the file is what ships."""
+    actually committed, because the refusal is in a tool and the file is what ships.
+
+    Holds: design/README.md §Screencasts
+    """
     from cli_shots import LAB_DOMAINS
 
     for name in _named():
@@ -104,7 +113,7 @@ def test_the_screencasts_show_both_surfaces_in_motion():
     """One inventory, two surfaces — the argument the whole site makes, and a section of
     recordings that showed only one of them would be making the other one's case for it.
 
-    Holds: design/README.md §One inventory, two surfaces
+    Holds: design/README.md §Screencasts
     """
     surfaces = {surface for _page, surface in _named().values()}
     assert surfaces == {"tui", "cli"}, f"the screencasts show {sorted(surfaces)} only"
@@ -121,7 +130,10 @@ def test_the_screencasts_show_both_surfaces_in_motion():
 def test_every_command_a_screencast_types_is_read_only():
     """The recordings are re-taken against a live lab whenever the screens they show have
     changed, and a verb that changes the estate would change it on every re-take. The
-    refused verbs are `tools/cli_shots.py`'s — the same list the captures are held to."""
+    refused verbs are `tools/cli_shots.py`'s — the same list the captures are held to.
+
+    Holds: design/README.md §Screencasts
+    """
     from cli_shots import REFUSED_VERBS
     from screencasts import CASTS as SCRIPTED
 
