@@ -2998,8 +2998,30 @@ ABOUT_PAGES: tuple[Page, ...] = (
         intro="""<p><strong>Some objects run the estate, and losing one is an outage, not a
         task.</strong> The tool refuses impacting actions on them outright — no confirmation
         to click through, no <code>-y</code> to skip — because a reflex revert or power-off
-        on the control plane is exactly the mistake a guard exists to prevent.</p>""",
+        on the control plane is exactly the mistake a guard exists to prevent.</p>
+        <p>Two kinds are covered. What the tool <strong>recognises</strong> on its own — the
+        vCenter this session connects through, and every Broadcom/VMware management appliance
+        — and what <strong>you declare</strong> with <code>protected add</code>: any object,
+        off-limits until <code>protected rm</code> lifts it. Both refuse the same way, in the
+        same shield panel.</p>""",
         cases=(
+            Case(
+                slug="protected-declare",
+                title="Protect an object yourself",
+                prose="""What the tool recognises is the control plane; what you know is your
+                estate — the jump host nobody should power off, the database under change
+                control, the datastore a cluster leans on. <code>protected add
+                &lt;ref&gt;</code> declares any object off-limits, and the guard refuses every
+                impacting verb on it — the same refusal, in the same shield panel — until
+                <code>protected rm</code> lifts it. It is stored per vCenter, so protection
+                follows the vCenter whatever alias reaches it; <code>--verbs</code> narrows it
+                to a subset and <code>--note</code> records why.""",
+                cli="protected-add",
+                command="zcli-vsphere protected add zbox-35 --note 'PCI scope'",
+                note="`protected list` audits both halves at once — what is recognised and "
+                     "what you declared. `protected rm` is the only way to lift a declared "
+                     "one; a recognised one cannot be lifted.",
+            ),
             Case(
                 slug="protected-list",
                 title="The objects the tool will not touch, and why",
@@ -4036,6 +4058,50 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
         policy, or one where something is using it.</p>
         </div>""",
     ),
+    Page(
+        slug="uc-protected",
+        title="Keep an object off-limits",
+        blurb="Declare a critical VM, host or datastore off-limits — refused in a shield panel",
+        intro="""<p>The tool already refuses its own vCenter and every Broadcom/VMware
+        management appliance it <em>recognises</em>. But the object that must not be touched
+        is often one only you know about — the jump host every runbook goes through, the
+        database under change control, the datastore a cluster leans on. <code>protected
+        add</code> declares it, and the guard then treats it exactly like an appliance:
+        every impacting verb refused, before the plan and before the prompt, in the same
+        shield panel, with no <code>-y</code> past it.</p>""",
+        cases=(
+            Case(
+                slug="ucp-add",
+                title="Declare it off-limits",
+                prose="""<code>protected add &lt;ref&gt;</code> takes any object the
+                inventory resolves — a name, a path, a moref, a glob — and adds it to the
+                guard's list for that vCenter. The shield panel says what is now refused and
+                how to lift it; <code>--note</code> records why, for the audit. It is stored
+                per vCenter by its instance UUID, so it holds whatever alias you connect
+                through, and two vCenters keep separate lists.""",
+                cli="protected-add",
+                command="zcli-vsphere protected add zbox-35 --note 'PCI scope'",
+                note="`--verbs \"off, rm\"` narrows a declaration to a subset; the default is "
+                     "every impacting verb the object's type has. `protected list` audits "
+                     "both halves — what is recognised and what you declared.",
+            ),
+            Case(
+                slug="ucp-refused",
+                title="And it is refused, before the ceremony",
+                prose="""From then on the guarded verbs stop, the same refusal an appliance
+                gets. <code>vm rm</code>, <code>vm off</code>, a snapshot revert, a disk
+                grow — each is refused <em>before</em> the plan is drawn and before anything
+                is asked, so nothing reaches vCenter and no name is typed into a confirmation
+                that was always going to be declined. The exit code is <code>2</code> and
+                nothing changed, which is what proves the object was never touched.
+                <code>protected rm</code> is the one deliberate way back.""",
+                cli="protected-refused",
+                note="Same refusal on both surfaces: the TUI greys the guarded verbs with "
+                     "`protected` beside them, and will not run them on Enter or their "
+                     "accelerator.",
+            ),
+        ),
+    ),
 )
 
 
@@ -4062,7 +4128,7 @@ def keys_tables() -> str:
 
     Nothing here is a key list somebody wrote: every row is walked out of the classes
     that bind it, so the page regenerates when a binding changes and a parity test fails
-    until it has. The *rules* the tables obey live in `design/keys.md`, which is where
+    until it has. The *rules* the tables obey live in `design/tui.md`, which is where
     the reasons are.
     """
     import keymap
@@ -4130,7 +4196,7 @@ def keys_tables() -> str:
               nav_rows),
         table("keys-context", "Context keys",
               "A narrow pane may spend a letter — each pair has its reason in "
-              "design/keys.md", context_rows),
+              "design/tui.md", context_rows),
         table("keys-operations", "Inside the actions pane",
               "Two keystrokes from anything irreversible, never one — ⚠ does not "
               "come back", op_rows),
@@ -4153,7 +4219,7 @@ def keys_page() -> Page:
         every screen, a handful of global keys, catalog CRUD where a screen manages this
         tool&#x27;s own records, and one door — <b>x</b> — to everything that changes a
         vSphere object. The rules and their reasons are
-        <a href="https://github.com/tsugliani/zcli-vsphere/blob/main/design/keys.md">design/keys.md</a>;
+        <a href="https://github.com/tsugliani/zcli-vsphere/blob/main/design/tui.md#the-keys">design/tui.md §The keys</a>;
         the tables below are walked out of the code by <code>tools/keymap.py</code> on
         every site build, which is why this page can say what a hand-written one cannot:
         it is current, and a test fails when it is not.</p>""",
@@ -4218,7 +4284,7 @@ CHAPTERS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("storage", ("storage",), ("datastore", "policy")),
     ("vsan", (), ("vsan",)),
     ("network", ("network",), ("network",)),
-    ("organise", (), ("folder", "vapp", "tag")),
+    ("organise", (), ("folder", "vapp", "tag", "protected")),
     ("templates", ("deploy", "lifecycle"), ("template",)),
     ("activity", (), ("task", "event", "alarm")),
     ("env", ("connect",), ("env", "config", "doctor")),

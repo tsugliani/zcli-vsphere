@@ -2118,7 +2118,7 @@ def test_every_reading_command_answers_for_every_environment_named():
     # `template list` is the exception, and says so: the catalog is *local*, so its rows
     # are templates rather than objects from a vCenter. What `--all-envs` adds there is a
     # synced column per environment, which is checked by its own test.
-    local = {("template", "list"), ("vm", "protected")}
+    local = {("template", "list"), ("vm", "protected"), ("protected", "list")}
     # `vm protected` filters the rows to management appliances, so the generic stand-in —
     # ordinary VMs named `in-a`/`in-b` — leaves it with nothing to label. Its per-env
     # labelling is proven directly by `test_vm_protected_labels_each_environment` instead.
@@ -3133,8 +3133,9 @@ def test_the_vcenter_you_are_connected_through_cannot_be_powered_off():
         with _pytest.raises(UsageError) as raised:
             operation(_appliance())
         message = f"{raised.value}"
-        assert "connected through" in message, (operation.__name__, message)
-        assert "vcsa.zcli-qa.zpod.io" in message, (operation.__name__, message)
+        assert raised.value.exit_code == 2, operation.__name__
+        assert "vCenter" in message, (operation.__name__, message)
+        assert "vcsa" in message, (operation.__name__, message)
 
 
 def test_a_hardware_upgrade_refuses_a_running_vm_and_never_schedules_one():
@@ -3316,7 +3317,7 @@ def test_impacting_actions_refuse_a_protected_appliance_outright():
     with _pytest.raises(UsageError) as raised:
         ops.refuse_if_protected(appliance, "snapshot revert")
     said = f"{raised.value}{raised.value.hint or ''}{raised.value.detail or ''}"
-    assert "protected management appliance" in said and "NSX" in said
+    assert "management appliance" in said and "NSX" in said
 
     # No override reaches it — nothing but the object and the verb.
     assert list(inspect.signature(ops.refuse_if_protected).parameters) == ["vm", "what"]
@@ -3456,7 +3457,7 @@ def test_guarded_commands_refuse_before_the_confirmation(monkeypatch):
     assert result.exit_code != 0
     assert done == [], "it destroyed a protected appliance"
     assert result.asked == [], "the operator was asked before the guard spoke"
-    assert "protected management appliance" in result.output and "NSX" in result.output
+    assert "management appliance" in result.output and "NSX" in result.output
 
     result, done = run(monkeypatch, ["vm", "off", "nsx-mgr-01"], rows=protected,
                        answers=[True])
@@ -3466,12 +3467,12 @@ def test_guarded_commands_refuse_before_the_confirmation(monkeypatch):
     result, _done = run(monkeypatch, ["vm", "disk", "grow", "nsx-mgr-01", "--size", "80G"],
                         rows=protected)
     assert result.exit_code != 0
-    assert "protected management appliance" in result.output
+    assert "management appliance" in result.output
 
     result, _done = run(monkeypatch, ["vm", "net", "set", "nsx-mgr-01", "--network", "x"],
                         rows=protected)
     assert result.exit_code != 0
-    assert "protected management appliance" in result.output
+    assert "management appliance" in result.output
 
     # Power *on* is the direction the estate wants, so it is not guarded.
     result, done = run(monkeypatch, ["vm", "on", "nsx-mgr-01"], rows=protected)

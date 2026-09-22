@@ -167,15 +167,14 @@ The full procedure for cutting a release is at the top of `CHANGELOG.md`.
 
 **Read [`design/`](design/README.md) before drawing anything** — before adding a pane,
 a widget, a CLI section or a colour. It carries the two rules below, the palette, the glyph
-set and the key rules, and points at three catalogues that name every part of the UI with a
+set and the key rules, and points at two catalogues that name every part of the UI with a
 wireframe and a section each on structure, when it is shown, its constraints and what breaks
 when it is built differently: [`design/tui.md`](design/tui.md) (`zcli_app`,
 `zcli_header`, `zcli_content`, `zcli_panel` and its title/body/hints, `zcli_list`,
-`zcli_page`, `zcli_actions`, `zcli_modal`, `zcli_field`, `zcli_filter`, …),
-[`design/cli.md`](design/cli.md) (`zcli_env_head`, `zcli_table`, `zcli_count`,
-`zcli_plan`, `zcli_error`, `zcli_json`, …) and [`design/keys.md`](design/keys.md) (the
-four kinds of key; the bindings themselves are derived by `tools/keymap.py`, never
-written by hand).
+`zcli_page`, `zcli_actions`, `zcli_modal`, `zcli_field`, `zcli_filter`, …, and **The keys** —
+the four kinds of key, whose bindings are derived by `tools/keymap.py`, never written by
+hand) and [`design/cli.md`](design/cli.md) (`zcli_env_head`, `zcli_table`, `zcli_count`,
+`zcli_plan`, `zcli_error`, `zcli_shield`, `zcli_json`, …).
 
 **Use those names.** "The box at the top" and "the right-hand thing" cost a round trip every
 time. Four of them — `zcli_section`, `zcli_row`, `zcli_bar`, `zcli_chip` — are one thing
@@ -276,7 +275,9 @@ Someone will eventually try to "improve" each of these. They were argued once al
   product name, never the display name. No `-y` skips it. Do not
   weaken it to a confirmation, do not guard on the name, and do not extend detection to
   `vendor` alone — both signals are required so an ordinary VMware-vendored appliance is not
-  hard-blocked. `snapshot create`, power-on and every read stay open on purpose.
+  hard-blocked. `snapshot create`, power-on and every read stay open on purpose. This is the
+  **recognised** half of a larger guard the operator can add to; the whole shape — the
+  declared list, the `IMPACTING` registry, the coverage test — is §8b.
 - **No IP-collision checking.** The same address on two portgroups in different L2 domains
   is legitimate, and vCenter cannot say which fabric a portgroup reaches.
 - **Templates are inventory VMs marked as template**, not Content Library items — so there
@@ -287,10 +288,65 @@ Someone will eventually try to "improve" each of these. They were argued once al
   rather than claiming a platform nobody runs.
 - **Errors go to stderr**, so a partial answer stays parseable by whatever is consuming it.
 
+## 8b · Protected objects — the guard you curate
+
+The appliance refusal in §8 is the automatic half of a larger guard. A row is protected when
+**either** source claims it, and one decision — `ops.protection_of` / `ops.refuse_if_protected`
+— answers for both surfaces so they cannot disagree.
+
+- **Recognised — automatic, never editable.** This session's own vCenter (matched on endpoint
+  evidence, not the name `vcsa`), a Broadcom/VMware appliance (OVF `config.vAppConfig.product`:
+  vendor **and** product name), and a Photon guest (the unstamped VCF / vCLS runtime). This is
+  the §8 bullet, unchanged.
+- **Declared — a list the operator keeps, per vCenter.** Any object, added with `protected add`,
+  remembered across sessions. It only ever *adds* protection; it never weakens the recognised
+  guard, and it is stored, not recomputed.
+
+**What is refused is a registry, not a scatter of `if`s.** `ops.IMPACTING: dict[type, tuple[verb,
+…]]` names every impacting verb per object type — a verb that changes an object's state, shape or
+availability. v1 blocks the whole row: reads always pass, and so do the verbs that only make the
+estate *more* whole (`on`, `mount`, `snapshot create`, `exit` maintenance, a folder's `create`).
+The rule in one line — **you can look at it, bring it up, and snapshot it; you cannot take it
+down, reconfigure it, or destroy it.** Per-entry `--verbs` (narrow to a subset) and `--read-only`
+(widen to block even `on`) are a v2 refinement, additive, so an empty scope keeps meaning
+block-all and v1 entries never change meaning under them.
+
+**Identity is a moref, held under the vCenter's `instanceUuid`** — not the environment alias you
+reached it through. A moref survives a rename (the name is stored for the audit only); it is
+meaningful in exactly one vCenter, so two aliases for one vCenter share a list and two genuinely
+different vCenters keep separate ones. The same *name* in two vCenters is two objects; `--all-envs`
+resolves the ref in each environment and writes **one honest entry per vCenter it matched**, never
+a magic cross-vCenter object. A stale moref (an object destroyed outside the tool) shows as `gone
+(vm-1234)` and is pruned by `protected rm`; it never blocks, because there is nothing left to block.
+
+**Persistence** is a field on the encrypted `Config` (`config.py`): `protected: dict[str,
+list[ProtectedEntry]]` keyed by `instanceUuid`, plus `vcenter_labels` so the offline audit can name
+where an entry lives without connecting to every vCenter. Both default empty — an existing store
+loads with no migration — and ride the same Fernet file as the environments, the right blast radius
+for a list that names infrastructure.
+
+**Enforcement is only as good as the commands that call it, so a test walks the registry.** Every
+verb in `IMPACTING` must reach the guard **before** its plan and its confirmation — a refusal that
+arrives after you typed a name is the ceremony this exists to skip. The coverage test (the twin of
+the TUI-action↔CLI-command parity test) walks `IMPACTING` and fails the build for a mutating command
+that does not provably reach the guard. Without it the feature is a sieve; with it, a hole is a red
+test rather than an outage.
+
+**Constraints, none yours to relax:** no `-y` skips a protection — the way through a declared one is
+the deliberate `protected rm`. One library check, both surfaces. `add` endangers nothing, so it
+takes a glob and defaults to block-all; `rm` is one object at a time, no `--all`, no `--force`. The
+declared list can only add — there is no entry that un-protects the vCenter, and `rm` on a
+recognised object is refused. A missed object lands on the ordinary typed-name confirmation, not on
+nothing.
+
+The shield the operator sees — the `zcli_shield` panel, the `PROTECTED` chip, the greyed verbs — is
+in [`design/cli.md`](design/cli.md) and [`design/tui.md`](design/tui.md); the `protected` command
+group is documented in `cli.md`.
+
 ## 9 · Where the reasoning lives
 
-- `design/` — the look and feel: `README.md` for the rules and the palette, `tui.md`,
-  `cli.md` and `keys.md` naming every part of each surface and every rule a key obeys.
+- `design/` — the look and feel: `README.md` for the rules and the palette, `tui.md` and
+  `cli.md` naming every part of each surface, and `tui.md §The keys` every rule a key obeys.
   Hand-written source, unlike `docs/`. Read it before drawing anything.
 - `docs/screens.html` — the build book: for each change, the symptom, the wrong diagnosis,
   the fix that was rejected and why. Read it before re-litigating a decision.

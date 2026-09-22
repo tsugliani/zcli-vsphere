@@ -613,6 +613,41 @@ def panel(title: str, subtitle: Any = "") -> Panel:
     )
 
 
+def shield_panel(name: str, *, moref: str = "", env: str = "", body: list | None = None,
+                 title: str = "PROTECTED") -> Panel:
+    """The protected-object signature — one Rich Panel, shield glyph and border in the
+    reserved `SHIELD` colour. Used for `protected add` and for a guardrail refusal alike, so
+    the guard you meet is the guard you set. See design/cli.md §zcli_shield.
+    """
+    head = Text(f"{theme.SHIELD_GLYPH}  ", style=theme.SHIELD)
+    head.append(title, style=f"bold {theme.SHIELD}")
+
+    ident = Text()
+    ident.append(name, style=f"bold {theme.SHIELD}")
+    for extra in (moref, env):
+        if extra:
+            ident.append("   ·   ", style="muted")
+            ident.append(extra, style="muted")
+
+    lines: list[Any] = [ident, Text()]
+    lines.extend(body or [])
+    content = Text()
+    for index, line in enumerate(lines):
+        if index:
+            content.append("\n")
+        content.append_text(line if isinstance(line, Text) else Text(str(line)))
+
+    return Panel(
+        content,
+        title=head,
+        title_align="left",
+        box=theme.ROUNDED_OUTLINE,
+        border_style=theme.SHIELD,
+        padding=(1, 3),
+        expand=False,
+    )
+
+
 def sections(blocks: list[tuple[str, list[tuple[str, Any]]]], *, width: int = 14) -> None:
     """Fixed-order labelled sections, the ``vm info`` shape.
 
@@ -819,6 +854,27 @@ def print_error(exc, *, verbose: bool = False) -> None:
     rule since it was written; this was the one printer that did not follow it.
     """
     out = err_console()
+
+    # A guardrail refusal is a different, louder class than a runtime fault — the shield
+    # panel, not the flat red line. Exit code and stderr are unchanged. See design/cli.md §zcli_shield.
+    from .errors import Protected
+    if isinstance(exc, Protected):
+        refused = Text("  ✗ Refused   ", style="crit")
+        refused.append(exc.verb, style="crit")
+        body: list[Any] = [refused, Text(f"    {exc.reason}", style="muted")]
+        if exc.lift:
+            lift = Text("  Lift it     ", style="muted")
+            lift.append(exc.lift, style="head")
+            body.extend([Text(), lift])
+        elif exc.guidance:
+            advice = Text("  Instead     ", style="muted")
+            advice.append(exc.guidance, style="head")
+            body.extend([Text(), advice])
+        out.print()
+        out.print(shield_panel(exc.name, moref=exc.moref, env=exc.env, body=body))
+        out.print()
+        return
+
     out.print()
     # The whole first line is red, glyph, label and message alike. It used to stop at the
     # label — the message was `ink`, the colour of ordinary text — on the reasoning that the

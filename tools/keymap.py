@@ -5,7 +5,7 @@ guide's catalogue and the website's shortcuts page all read this module, and non
 holds a key list of its own. `docs/shortcuts.md` was the counter-example — a hand-written
 table that opened with "checked against the code" and did not mention the `Q` that quits
 the app — and the lesson is the module's whole design: the *rules* live in
-`design/keys.md`, hand-written, and the *bindings* live here, walked out of the classes
+`design/tui.md §The keys`, hand-written, and the *bindings* live here, walked out of the classes
 that own them.
 
 Three sources, nothing else binds a key:
@@ -58,7 +58,7 @@ SAME = {
 }
 
 # Keys that genuinely differ by pane, each because the pane has no other reading for
-# them. `design/keys.md §Context keys` names every pair here with its reason, and a test
+# them. `design/tui.md §Context keys` names every pair here with its reason, and a test
 # fails if either list gains an entry the other does not have — the doc cannot fall
 # behind the code, and an exception cannot arrive without a written reason.
 #

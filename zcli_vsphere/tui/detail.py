@@ -1565,6 +1565,16 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         return [d for d in self._disk_cache.get(vm.get("moref", ""), [])
                 if isinstance(d, vim.VirtualDisk)]
 
+    def _cdroms_for(self, vm):
+        """CD/DVD drives with an ISO mounted — the ones that put a file on a datastore, so a
+        datastore holding only somebody's ISO still shows why it is holding it. A client or
+        host passthrough has no datastore file and is not one of these."""
+        return [d for d in self._disk_cache.get(vm.get("moref", ""), [])
+                if isinstance(d, vim.vm.device.VirtualCdrom)
+                and isinstance(getattr(d, "backing", None),
+                               vim.vm.device.VirtualCdrom.IsoBackingInfo)
+                and (d.backing.fileName or "")]
+
     def _nics_for(self, vm):
         return [d for d in self._disk_cache.get(vm.get("moref", ""), [])
                 if isinstance(d, vim.VirtualEthernetCard)]
@@ -1580,25 +1590,42 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
 
 
 
-    def _disk_line(self, device, this_store: str) -> Text:
+    def _disk_line(self, device, this_store: str, store_col: int) -> Text:
         """One disk, dimmed when it lives on some other datastore.
 
-        Lost in a refactor and only reachable through `e` on a datastore page, which is
-        why nothing noticed: the test covering that path stubbed this very method out.
+        Reachable through `space` on a datastore page (a straddling VM shows which disks are
+        here); the test that covers it renders this rather than stubbing it.
         """
+        gb = f"{device.capacityInKB * 1024 / GB:>7.0f} GB"
         filename = getattr(device.backing, "fileName", "") or ""
+        return self._device_line(ops.disk_label(device), gb, theme.DISK, filename,
+                                 this_store, store_col)
+
+    def _cdrom_line(self, device, this_store: str, store_col: int) -> Text:
+        """A mounted ISO, in the same shape as a disk — because on a datastore that holds
+        one, the ISO is the reason the VM is on the page at all, and a disk list that hides
+        it hides the answer."""
+        iso, connected = ops.cdrom_attachment(device)
+        mark = f"{'ISO' if connected else 'iso ✗':>7}   "
+        return self._device_line(ops.cdrom_label(device), mark, theme.PEACH, iso or "",
+                                 this_store, store_col)
+
+    def _device_line(self, label: str, size: str, size_style: str, filename: str,
+                     this_store: str, store_col: int) -> Text:
+        """One disk or ISO under an expanded VM: its label, its size, the datastore it lives
+        on and the file. Dimmed to `MUTED` — quiet but legible — when it is on *another*
+        datastore, never to `LINE`, which is a hairline-rule colour and a black smear as
+        text. The store column is **measured**, not a constant: a vSAN name is 26 cells and
+        `{store:<18}` ran it straight into the path. See design/tui.md and design/README.md.
+        """
         store = filename.split("]")[0].lstrip("[") if "]" in filename else ""
         here = store == this_store
-        ink = theme.INK if here else theme.LINE
-
+        path = filename.split("] ")[-1] if "] " in filename else filename
         line = Text("     ")
-        line.append(f"{ops.disk_label(device):<8}", style=ink)
-        line.append(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ",
-                    style=theme.DISK if here else theme.LINE)
-        line.append(f"{store:<18}",
-                    style=theme.DATASTORE_NAME if here else theme.LINE)
-        line.append(filename.split("] ")[-1] if "] " in filename else filename,
-                    style=theme.MUTED if here else theme.LINE)
+        line.append(f"{label:<8}", style=theme.INK if here else theme.MUTED)
+        line.append(f"{size}  ", style=size_style if here else theme.MUTED)
+        line.append(f"{store:<{store_col}}", style=theme.DATASTORE_NAME if here else theme.MUTED)
+        line.append(path, style=theme.MUTED)
         return line
 
 

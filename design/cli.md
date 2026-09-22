@@ -343,6 +343,60 @@ load-bearing thing on this page.
 
 **Today** — `render.print_error`, `zcli_vsphere/errors.py`.
 
+## `zcli_shield`
+
+**Structure** — The guardrail's signature: **one Rich `Panel`**, border and title in the
+reserved `SHIELD` colour, the title a shield glyph and `PROTECTED`. It renders when you
+`protected add` an object and, unchanged, when you hit the guard — the same box, so the mark
+that grants protection is the mark that refuses.
+
+```
+$ zcli-vsphere vm rm critical-vm-01
+╭─   PROTECTED ─────────────────────────────────────────────────╮
+│                                                                │
+│   critical-vm-01   ·   vm-812   ·   zcli-qa                    │
+│                                                                │
+│   ✗ Refused   destroy                                          │
+│     Object was protected on 2026-09-22                         │
+│                                                                │
+│   Lift it     zcli-vsphere protected rm critical-vm-01         │
+│                                                                │
+╰────────────────────────────────────────────────────────────────╯
+$ echo $?
+2
+```
+
+**Displayed** — Wherever protection is granted or enforced: the `protected` command's output,
+and every guardrail refusal — recognised or declared, on any object type. The refusal fires
+**before the plan is drawn and before the confirmation** — the object is never queried for a
+destroy, you are never asked to type its name, no task reaches vCenter.
+
+**Constraints** —
+
+- **A deliberate, documented exception to `zcli_error`.** The refusal goes to **stderr, exit
+  `2`**, so the exit-code contract above is unchanged and a script still branches on `2`. What
+  changes is only the *shape* for this one class: a guardrail block is a Panel where a runtime
+  fault is the flat red line, because the guard is a different, louder thing worth interrupting
+  for. Reserved for the protected / appliance guard and nothing else. On stderr it never touches
+  a payload piped to `jq`.
+- **The `✗ Refused <verb>` line is red** inside the panel, so the box says *protected* and the
+  red says *blocked* — one glance gives both.
+- **`-y` does not skip it.** The only way through a declared protection is the deliberate
+  `protected rm` first; consent is not the problem a reflex has.
+- **Redundant, never colour alone.** Strip colour (`--no-color`) and the glyph, the border and
+  the word `PROTECTED` remain; strip icons (`--no-icons`) and the colour, border and word remain;
+  strip both and the word still says it — the `SHIELD` rule of [`README.md`](README.md).
+- **Its own reserved hue.** `SHIELD` is a saturated purple, **not** the categorical `VIOLET`: a
+  strong identity cannot share a colour with a version number. Purple reads *locked / hands-off*,
+  deliberately neither red (failure) nor orange (degraded-but-usable, like maintenance).
+
+**Impact** — A protected object is a different *class* of thing, not another attribute of one, so
+it gets its own unmistakable mark in a scrollback of flat output. The model behind it — the two
+sources, the `IMPACTING` registry, per-vCenter identity — is [`AGENTS.md`](../AGENTS.md) §8b.
+
+**Today** — `render.shield_panel`, raised as `errors.Protected` and drawn by `render.print_error`;
+`theme.SHIELD` / `theme.SHIELD_GLYPH`. Its TUI twin is `zcli_shield` in [`tui.md`](tui.md).
+
 ## `zcli_json`
 
 **Structure** — The same answer as a payload: an array for a listing, an object for an
@@ -599,6 +653,66 @@ still cursor reads as a hang. Silent under `--json`, like every spinner.
 
 **Today** — `report_cmds`, `zcli_vsphere.report` (`overview`), tested offline against the
 demo estate.
+
+## `protected` — the list you curate
+
+**Structure** — A top-level group, because a protected object is no longer only a VM. It reads
+and edits the **declared** half of the guard; the recognised half is automatic and appears in
+`list` but cannot be added or removed.
+
+```
+protected list [--type T] [--all-envs]
+protected add <ref> [--verbs "off, rm"] [--note "..."] [--all-envs]
+protected rm  <ref> [--all-envs]
+```
+
+`add` renders the `zcli_shield` panel confirming what is now off-limits; `list` is an audit table
+with recognised and declared rows side by side, each carrying its **source**, the verbs it
+refuses, and a note or the date it was added.
+
+```sh
+# The bastion nobody should power off or delete by reflex — off-limits, whole.
+zcli-vsphere protected add jump-01
+
+# The host that runs this vCenter: never enter maintenance or reboot it from here.
+zcli-vsphere protected add esxi11.zcli-qa.zpod.io --note "runs the mgmt vCenter"
+
+# A production DB under change control: reconfigure it, but never power off or destroy. (v2)
+zcli-vsphere protected add db-prod-01 --verbs "off, rm" --note "PCI scope — CAB only"
+
+# Protect a whole set at setup time — a glob, because adding endangers nothing.
+zcli-vsphere protected add 'infra-*'
+
+# The mgmt portgroup exists in every VCF env — one command, one honest entry per vCenter.
+zcli-vsphere protected add mgmt-vds01-pg-vm-mgmt --all-envs
+
+zcli-vsphere protected list                 # what will be refused, and why
+zcli-vsphere protected rm jump-01           # the deliberate way to lift protection
+```
+
+**Displayed** — On demand under `protected`. `vm protected` stays as a thin alias for
+`protected list --type vm`, so nothing a script types breaks.
+
+**Constraints** —
+
+- **`<ref>` resolves the way every command's does** (`inventory.resolve` — name, path, moref or a
+  glob). A glob is allowed here, and `add` reports each object it protected, because adding
+  endangers nothing — the destructive-verb rule against `--all` does not apply to a verb that
+  destroys nothing.
+- **`add` on something already recognised is refused as redundant, by name** — you cannot
+  "protect" the vCenter the tool already protects, and the message says so rather than storing a
+  duplicate. `rm` touches only the declared list; it can never lift a recognised protection.
+- **Identity is per vCenter.** `--all-envs` writes one entry per vCenter a ref matched, each keyed
+  by that vCenter's `instanceUuid`; the audit groups by vCenter and names the alias each is reached
+  through, so a shared name reads as the several distinct objects it is.
+
+**Impact** — Protection stops being a fixed list of vendor appliances and becomes something an
+operator curates for their own estate — the jump host, the DB under change control, the datastore
+the cluster leans on — in the same identity-first, both-surfaces, hard-to-regret shape as every
+other guard here. The full model is [`AGENTS.md`](../AGENTS.md) §8b.
+
+**Today** — `cli/protected_cmds.py`; the guard in `ops.py` (`IMPACTING`, `protection_of`,
+`refuse_if_protected` / `refuse_protected_rows`).
 
 ---
 

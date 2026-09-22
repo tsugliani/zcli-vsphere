@@ -34,7 +34,7 @@ OUT = ROOT / "docs" / "rules.html"
 
 # The documents a rule may be written in. `Holds:` targets are validated against these.
 DOCUMENTS = ("AGENTS.md", "CLAUDE.md", "design/README.md", "design/cli.md",
-             "design/tui.md", "design/keys.md")
+             "design/tui.md")
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ class Guard:
     file: str          # tests/test_x.py
     name: str          # test function name
     summary: str       # first docstring line
-    holds: tuple[str, ...]   # "design/keys.md §Context keys", possibly several
+    holds: tuple[str, ...]   # "design/tui.md §Context keys", possibly several
 
 
 def guard_tests() -> list[Guard]:
@@ -66,7 +66,7 @@ def guard_tests() -> list[Guard]:
 def written_guards() -> list[tuple[str, str, str]]:
     """`(test_name, fails_when, document)` for every row of a What-holds-this-up table."""
     rows = []
-    for name in ("design/README.md", "design/keys.md"):
+    for name in ("design/README.md", "design/tui.md"):
         text = (ROOT / name).read_text()
         if "## What holds this up" not in text:
             continue
@@ -77,7 +77,7 @@ def written_guards() -> list[tuple[str, str, str]]:
 
 
 def section_exists(target: str) -> bool:
-    """`design/keys.md §Context keys` names a real heading in a real file."""
+    """`design/tui.md §Context keys` names a real heading in a real file."""
     if "§" not in target:
         return False
     file_part, section = (piece.strip() for piece in target.split("§", 1))

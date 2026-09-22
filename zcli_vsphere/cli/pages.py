@@ -1423,26 +1423,6 @@ def _vm_flag_rows(session, row) -> list:
     return [("flags", line)]
 
 
-def _vm_cdrom_rows(row: dict) -> list:
-    """One row per CD device that is attached to something."""
-    from .. import ops
-
-    obj = row.get("obj")
-    if obj is None:
-        return []
-    out = []
-    for index, device in enumerate(ops.cdroms(obj), start=1):
-        what, connected = ops.cdrom_attachment(device)
-        if not what:
-            continue
-        line = Text(what if connected else f"{what} (disconnected)",
-                    style="accent" if connected else "muted")
-        if connected:
-            line.append("   pins this VM to its host", style="muted")
-        out.append((f"cdrom{index}", line))
-    return out
-
-
 def _vm_storage_rows(session, row) -> list:
     """STORAGE's totals, from `pageview`. The terminal has no pane to measure, so the bar
     takes what the line leaves once the figures beside it have had their cells."""

@@ -39,10 +39,9 @@ SOURCES = (
      "Every named part of the CLI's output — what it is for, and what breaks when it is "
      "built differently."),
     ("T", "The interface", "tui.md",
-     "The frame, the three bodies, and every pane and modal that goes inside them."),
-    ("K", "The keys", "keys.md",
-     "The four kinds of key and the rules each obeys — the bindings themselves are "
-     "derived by tools/keymap.py and printed on the website, never written by hand."),
+     "The frame, the three bodies, every pane and modal that goes inside them, and the "
+     "four kinds of key — the bindings themselves are derived by tools/keymap.py and "
+     "printed on the website, never written by hand."),
 )
 
 

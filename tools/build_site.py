@@ -1598,6 +1598,15 @@ def standalone(svg: str) -> str:
     return svg.replace("<style>", f"<style>{embedded}", 1)
 
 
+def _is_frozen_changelog(page) -> bool:
+    """A released version's changelog page — historical, written once and never rewritten.
+
+    Every page under the `changelog` topic except the live `changelog-main` (what has landed
+    since the last release, which changes) and the `changelog` index (the rail of releases).
+    """
+    return page.parent == "changelog" and page.slug != "changelog-main"
+
+
 def build() -> None:
     gaps = missing()
     if gaps:
@@ -1662,6 +1671,13 @@ def build() -> None:
     # One file per page, for reading in the repository or serving as a static site.
     for page in PAGES:
         name = "index.html" if page.slug == "index" else f"{page.slug}.html"
+        # A released version's changelog page is historical: its "what changed" gallery is a
+        # fixed comparison of two old tags, so it is written once — at the release that
+        # created it — and then frozen. Without this, adding a capture or evolving the page
+        # template regenerates twenty-odd old release pages that nobody changed, which is
+        # noise in every unrelated diff. `changelog-main` and the changelog index stay live.
+        if _is_frozen_changelog(page) and (OUT / name).exists():
+            continue
         (OUT / name).write_text(
             shell(page.title, "", page_html(page), standalone=False, slug=page.slug))
         print(f"wrote {OUT / name}")

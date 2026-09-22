@@ -49,17 +49,22 @@ names** — "the box at the top" and "the right-hand thing" cost a round trip ev
 - **[`design/tui.md`](tui.md)** — `zcli_app`, `zcli_header`, `zcli_viewbar`,
   `zcli_content`, `zcli_idline`, `zcli_footer`, `zcli_toast`; `zcli_panel` and its
   `_title` / `_body` / `_hints`; `zcli_list`, `zcli_summary`, `zcli_page`, `zcli_actions`,
-  `zcli_result`; `zcli_modal`, `zcli_wizard`, `zcli_field`, `zcli_filter`, `zcli_toggle`.
+  `zcli_result`, `zcli_shield`; `zcli_modal`, `zcli_wizard`, `zcli_field`, `zcli_filter`,
+  `zcli_toggle`; and **The keys** — the four kinds of key and the rules each obeys. Keys
+  belong to the interface (the CLI is typed, not bound), so they live here; the bindings
+  themselves are derived from the code by `tools/keymap.py` and printed on the website's
+  shortcuts page, never written into a document by hand.
 - **[`design/cli.md`](cli.md)** — `zcli_env_head`, `zcli_table`, `zcli_columns`,
   `zcli_count`, `zcli_progress`, `zcli_plan`, `zcli_help`, `zcli_prompt`, `zcli_error`,
-  `zcli_json`, `zcli_log`.
-- **[`design/keys.md`](keys.md)** — the four kinds of key and the rules each obeys. Rules
-  only: the bindings are derived from the code by `tools/keymap.py` and printed on the
-  website's shortcuts page, never written into a document by hand.
+  `zcli_shield`, `zcli_json`, `zcli_log`; and the `protected` command group. The model
+  behind `zcli_shield` and `protected` — the two protection sources, the `IMPACTING`
+  registry, per-vCenter identity — is [`AGENTS.md`](../AGENTS.md) §8b, not a `design/` file.
 
-Four names appear in both, and they are one thing rather than two: `zcli_section`,
-`zcli_row`, `zcli_bar` and `zcli_chip` are drawn from `pageview.py` for both surfaces. That
-is the project's whole argument — the same question, either way — and a test compares them.
+Five names appear in both, and they are one thing rather than two: `zcli_section`,
+`zcli_row`, `zcli_bar` and `zcli_chip` are drawn from `pageview.py` for both surfaces, and
+`zcli_shield` is one guard both surfaces read (`ops.protection_of`), each drawing the same
+protected identity in its own idiom. That is the project's whole argument — the same
+question, either way — and a test compares them.
 
 ## The palette
 
@@ -67,7 +72,11 @@ is the project's whole argument — the same question, either way — and a test
 from them:
 
 - **Structure** — `PANEL`, `RAISED`, `LINE`, `RULE`, `RULE_STRONG`, `SELECTED`, `ACTIVE`, `WARM`
-- **Text** — `INK`, `MUTED`
+- **Text** — `INK`, `MUTED`. **A structure colour is never a text colour.** `LINE` is a
+  hairline against the ground — as *text* it is a black smear you cannot read. A value that
+  is present but secondary (a disk on another datastore, a field that is off) is drawn in
+  `MUTED`, which is quiet *and* legible; dropping it to `LINE` to make it quieter is the bug
+  that made an NFS datastore's straddling disks unreadable.
 - **State** — `GREEN` ok · `AMBER` attention · `ORANGE` warning · `RED` bad · `DEEP_RED` worse
 - **Types** — `CYAN`, `BLUE`, `TEAL`, `VIOLET`, `ROSE`, `PEACH`, `MAC`, `IP`, `BAR`
 
@@ -256,15 +265,15 @@ trade for one recording rather than two; a light take is a second `Cast`, not a 
 
 ## Keys
 
-The rules live in [`design/keys.md`](keys.md) — the four kinds of key, the context-key
-exceptions with their reasons, and what holds each rule up. The short form, for reading
-in passing:
+The rules live in [`design/tui.md` §The keys](tui.md#the-keys) — the four kinds of key, the
+context-key exceptions with their reasons, and what holds each rule up. The short form, for
+reading in passing:
 
 - **Global and navigation keys mean one thing everywhere.** `x` actions, `g` related, `r`
   refresh, `q`/`esc` back, `⏎`/`→` forward, `^K` search, `^F` filter, `?` help. A guard
   fails the build if one of them picks up a second meaning.
 - **Context keys inside a pane may reuse a letter**, with the pair and its reason written
-  in `keys.md` *and* `tools/keymap.py` — a test fails when the two disagree.
+  in `tui.md` *and* `tools/keymap.py` — a test fails when the two disagree.
 - **Nothing irreversible is on a bare letter** outside the actions pane.
 - **The footer says what the key will do now** — `c disconnect` over a connected NIC, not
   `c toggle`.

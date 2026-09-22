@@ -365,6 +365,7 @@ from . import (  # noqa: E402
     ops_cmds,
     pages,
     policy_cmds,
+    protected_cmds,
     report_cmds,  # noqa: F401 - registers `env report` on import
     snapshot_cmds,  # noqa: F401 - registers `vm snapshot` on import
     sync_cmds,
@@ -393,6 +394,8 @@ app.add_typer(apps.pool_app, name="pool",
               help=examples.help_for("pool", "Resource pools."))
 app.add_typer(apps.policy_app, name="policy",
               help=examples.help_for("policy", "Storage & compute policies."))
+app.add_typer(protected_cmds.app, name="protected",
+              help=examples.help_for("protected", "Objects the tool refuses to touch."))
 app.add_typer(apps.vsan_app, name="vsan",
               help=examples.help_for("vsan", "vSAN cluster health, capacity, resync and disks."))
 app.add_typer(folder_cmds.app, name="folder",

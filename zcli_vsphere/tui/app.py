@@ -20,7 +20,7 @@ from textual.message import Message
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static, Tree
 
-from .. import inventory, objects, telemetry, theme
+from .. import inventory, objects, ops, telemetry, theme
 from ..log import mod
 from ..objects import (
     HIERARCHIES,
@@ -350,9 +350,15 @@ class ListScreen(RowActions, Screen):
             # First arrival only: every column is measured against the rows it is about
             # to show — see objects.column_width — so it waits for them rather than the
             # mount that requested them.
-            for column in self.spec.columns:
-                table.add_column(Text(column.header, style=theme.MUTED),
-                                 width=objects.column_width(column, rows))
+            # The first column carries the tree indent (`reload` prepends a stem of two
+            # cells per level to it), so it is measured with that deepest stem added — the
+            # one helper still decides every width, it is only told how much indent sits in
+            # front of the name. Without it a nested name is truncated by its own stem.
+            max_stem = 2 * max(getattr(self, "_depths", {}).values(), default=0)
+            for index, column in enumerate(self.spec.columns):
+                table.add_column(
+                    Text(column.header, style=theme.MUTED),
+                    width=objects.column_width(column, rows, max_stem if index == 0 else 0))
         table.loading = False
         self.reload()
 
@@ -1336,6 +1342,14 @@ class ExplorerScreen(RowActions, Screen):
 
         out = Text()
         out.append(f"{spec.label}\n\n", style=f"bold {theme.INK}")
+        # Protection, before anything else about it — the shield leads the sidebar so a
+        # protected object of any type reads as off-limits at a glance, without opening its
+        # page. Any type: `protection_of` matches the declared list by moref and the
+        # recognised appliances by evidence. See AGENTS.md §8b.
+        guard = ops.protection_of(row)
+        if guard:
+            shield = f"{theme.SHIELD_GLYPH}  " if objects.icons_on() else ""
+            out.append(f"{shield}PROTECTED · {guard}\n\n", style=f"bold {theme.SHIELD}")
         for column in spec.columns:
             out.append(f"{column.title():<{label_w}}", style=theme.MUTED)
             out.append(

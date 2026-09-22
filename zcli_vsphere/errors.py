@@ -68,6 +68,27 @@ class Ambiguous(ZcliError):
         self.candidates = candidates  # (moref, path, extra)
 
 
+class Protected(UsageError):
+    """A guardrail refusal on a protected object. Renders as the shield panel
+    (`zcli_shield`, see design/cli.md §zcli_shield), not the flat error line — the guard is a
+    different, louder class than a runtime fault. A `UsageError` so exit `2` and every
+    `raises(UsageError)` caller hold; `print_error` renders the panel by its own type."""
+
+    exit_code = 2
+    label = "protected"
+
+    def __init__(self, name: str, *, verb: str, reason: str, moref: str = "",
+                 env: str = "", lift: str | None = None, guidance: str | None = None, **kw):
+        super().__init__(f"{name} is protected — {reason}", **kw)
+        self.name = name
+        self.verb = verb
+        self.reason = reason   # "Object was protected on 2026-09-22" | "this session's vCenter" | ...
+        self.moref = moref
+        self.env = env
+        self.lift = lift       # declared: the `protected rm` command to lift it
+        self.guidance = guidance  # recognised: where to do it instead (no lift possible)
+
+
 class TaskFailed(ZcliError):
     exit_code = 5
     label = "task failed"

@@ -451,7 +451,7 @@ def bar_cells() -> int:
 FIT_MAX = 40
 
 
-def column_width(column: Column, rows: list[dict]) -> int:
+def column_width(column: Column, rows: list[dict], extra: int = 0) -> int:
     """What a column needs for the rows it is about to show, bounded by what it may take.
 
     Textual measures a column itself given `width=None`, but it measures without a bound,
@@ -469,7 +469,11 @@ def column_width(column: Column, rows: list[dict]) -> int:
         return column.width
     cap = FIT_MAX if column.fit else column.width
     widest = max((len(str(column.get(row))) for row in rows), default=0)
-    return min(cap, max(len(column.header), widest))
+    # `extra` is the deepest indent a grouped view prepends to this column's cell (two cells
+    # per level, in the name column). It is added on top of the measured width so a nested
+    # name is not truncated by the stem in front of it — a bug the list views hit until the
+    # width counted the indent. See design/tui.md.
+    return min(cap, max(len(column.header), widest)) + extra
 
 
 def usage_cell(used: float, total: float) -> str:

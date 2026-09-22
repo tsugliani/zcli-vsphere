@@ -1148,6 +1148,10 @@ ONE_SURFACE_ONLY = {
     # is driven by a pipeline rebuilding a lab, and a create/update/rm pane is a fourth kind
     # of thing `design/tui.md` does not describe.
     "uc-ftt0": "storage-policy CRUD is CLI-driven by decision — no pane is owed",
+    # Declaring an object off-limits is CLI-driven — `protected add`/`rm` have no pane by
+    # decision (a toggle in the actions pane is a deliberate follow-up). The refusal and the
+    # PROTECTED chip show in both surfaces; the management is one-surface.
+    "uc-protected": "protected add/rm is CLI-driven by decision — the refusal shows in both",
     # Snapshots are read on the VM's detail page and taken from the command line. A pane
     # that takes and removes them is a fourth kind of thing to design — what it lists, what
     # it asks before removing a subtree, how it shows two nodes of the same name — and
@@ -1213,7 +1217,7 @@ def test_the_keys_page_lists_exactly_what_the_app_binds():
     test: the committed page must contain the tables as the deriver builds them *today*,
     so a binding change that skips the site build fails by name.
 
-    Holds: design/keys.md §What holds this up
+    Holds: design/tui.md §What holds this up
     """
     import sys
     from pathlib import Path
@@ -2120,9 +2124,8 @@ def test_the_design_guide_page_numbers_every_rule_once():
     assert len(ids) > 200, f"only {len(ids)} rules numbered — is the parser working?"
 
     # Every file contributes, and each is numbered from one under its own prefix. The
-    # floor is a parser check, not a quota — keys.md is a rules file rather than a
-    # catalogue of elements, so its honest count is a dozen and not fifty.
-    floors = {"keys.md": 10}
+    # floor is a parser check, not a quota.
+    floors: dict[str, int] = {}
     for prefix, _title, filename, _blurb in SOURCES:
         doc = convert((root / "design" / filename).read_text(), prefix)
         assert doc.count > floors.get(filename, 20), f"{filename} produced {doc.count} rules"

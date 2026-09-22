@@ -1042,6 +1042,8 @@ def test_datastore_disks_collapse_to_one_line_per_vm():
     """
     from types import SimpleNamespace
 
+    from pyVmomi import vim
+
     from zcli_vsphere.tui.detail import DetailScreen
 
     def disk(store, gb):
@@ -1053,14 +1055,26 @@ def test_datastore_disks_collapse_to_one_line_per_vm():
             controllerKey=1000,
         )
 
-    # Two disks here, one parked on another datastore — the straddling case.
+    # A mounted ISO whose file is on *this* datastore — real pyVmomi types, so the
+    # attachment and label paths run for real, not a stub that would hide a regression.
+    def iso(store, name):
+        return vim.vm.device.VirtualCdrom(
+            backing=vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName=f"[{store}] iso/{name}.iso"),
+            connectable=vim.vm.device.VirtualDevice.ConnectInfo(connected=True),
+            deviceInfo=vim.Description(label="CD/DVD drive 1"),
+        )
+
+    # Two disks here, one parked on another datastore — the straddling case — plus an ISO
+    # this datastore holds: the reason a share with none of the VM's disks still lists it.
     disks = [disk("NFS-01", 40), disk("NFS-01", 60), disk("NFS-02", 10)]
+    cdroms = [iso("NFS-01", "photon")]
 
     screen = DetailScreen.__new__(DetailScreen)
     screen.row = {"name": "NFS-01"}
     screen._attached_rows = lambda: [{"name": "vcsa", "moref": "vm-1"}]
     screen._load_devices = lambda rows: None
     screen._disks_for = lambda vm: disks
+    screen._cdroms_for = lambda vm: cdroms
 
     screen._disks_expanded = False
     collapsed = screen._datastore_vms()
@@ -1068,17 +1082,19 @@ def test_datastore_disks_collapse_to_one_line_per_vm():
     text = collapsed[0][1].plain
     assert "2 of 3 disks" in text, f"straddling VM should say so: {text!r}"
     assert "100 GB here" in text, f"only the disks on this datastore count: {text!r}"
+    assert "1 ISO here" in text, f"an ISO on this datastore is counted too: {text!r}"
 
-    # Deliberately NOT stubbing _disk_line: the previous version of this test did, and
-    # that is exactly why nobody noticed when the method disappeared in a refactor. Only
-    # the data source is faked; every rendering path under test is the real one.
+    # Deliberately NOT stubbing _disk_line / _cdrom_line: the previous version of this test
+    # did, and that is exactly why nobody noticed when the method disappeared in a refactor.
+    # Only the data source is faked; every rendering path under test is the real one.
     screen._disks_expanded = True
     expanded = screen._datastore_vms()
-    assert len(expanded) == 1 + len(disks), "expanded shows every disk"
+    assert len(expanded) == 1 + len(disks) + len(cdroms), "expanded shows every disk and ISO"
 
     rendered = " ".join(row[1].plain for row in expanded)
     assert "40 GB" in rendered and "60 GB" in rendered, "disks show their real size"
     assert "NFS-01" in rendered and "NFS-02" in rendered, "and which datastore holds them"
+    assert "cdrom1" in rendered and "photon.iso" in rendered, "the ISO is shown, not hidden"
 
 
 def test_vm_consumed_memory_is_not_on_the_usage_gradient():
@@ -3393,7 +3409,9 @@ def test_a_list_view_measures_every_column_against_its_rows():
     from zcli_vsphere.tui.app import ListScreen
 
     source = inspect.getsource(ListScreen._populate)
-    assert "width=objects.column_width(column, rows)" in source
+    # One helper decides every width. It may be told the indent in front of the name column
+    # (a grouped view's stem), but the sizing rule itself stays in `objects.column_width`.
+    assert "objects.column_width(column, rows" in source
     assert "column.width" not in source, "no column may size itself in the view"
 
 
@@ -5088,7 +5106,7 @@ def test_no_key_means_two_different_things():
     (`?` on the help pane, `F10` on settings, `F12` on logs), which is one idea wearing
     two action names, not a conflict.
 
-    Holds: design/keys.md §One meaning everywhere
+    Holds: design/tui.md §One meaning everywhere
     """
     import collections
 
@@ -5106,32 +5124,32 @@ def test_no_key_means_two_different_things():
                 if len(actions) > 1}
     assert not clashing, (
         f"keys with more than one meaning: {clashing} — a screen may reuse a key only "
-        f"for the same gesture (design/keys.md §One meaning everywhere); a genuine "
-        f"context key goes in tools/keymap.py EXCEPTIONS *and* design/keys.md §Context "
+        f"for the same gesture (design/tui.md §One meaning everywhere); a genuine "
+        f"context key goes in tools/keymap.py EXCEPTIONS *and* design/tui.md §Context "
         f"keys, with its reason")
 
 
 def test_context_keys_are_written_down_in_both_places():
     """An exception cannot arrive without a written reason.
 
-    `tools/keymap.py` holds the pairs the conflict guard exempts; `design/keys.md
+    `tools/keymap.py` holds the pairs the conflict guard exempts; `design/tui.md
     §Context keys` holds the reasons. Either list gaining an entry the other lacks is
     how an exception drifts into folklore — the pair everybody knows about and nobody
     can say why.
 
-    Holds: design/keys.md §Context keys
+    Holds: design/tui.md §Context keys
     """
     import re
     from pathlib import Path
 
     from tools.keymap import EXCEPTIONS
 
-    text = Path("design/keys.md").read_text()
+    text = Path("design/tui.md").read_text()
     section = text.split("## Context keys")[1].split("\n## ")[0]
     documented = set(re.findall(r"`([a-z+]+)` on `([a-z]+)`", section))
 
     assert documented == EXCEPTIONS, (
-        f"design/keys.md §Context keys and tools/keymap.py EXCEPTIONS disagree — "
+        f"design/tui.md §Context keys and tools/keymap.py EXCEPTIONS disagree — "
         f"only in the doc: {sorted(documented - EXCEPTIONS)}, "
         f"only in the code: {sorted(EXCEPTIONS - documented)}")
 
@@ -5139,7 +5157,7 @@ def test_context_keys_are_written_down_in_both_places():
 def test_no_operation_can_be_run_by_a_single_letter():
     """Destructive actions used to sit on unshifted letters that meant something harmless
 
-    Holds: design/keys.md §Nothing irreversible on a bare letter
+    Holds: design/tui.md §Nothing irreversible on a bare letter
     one screen away. Every operation now goes through the actions pane, so nothing
     irreversible is one keystroke from a reflex."""
     from textual.screen import Screen
@@ -5641,6 +5659,38 @@ def test_a_connected_cd_device_is_flagged_loudly():
     assert ops.cdrom_attachment(iso) == ("[ds] x/y.iso", True)
     assert ops.cdrom_attachment(client) == ("client device", True)
     assert ops.cdrom_attachment(empty)[0] == "", "an empty drive is not an attachment"
+
+
+def test_a_shared_datastore_iso_does_not_pin_the_vm():
+    """The warning was wrong for the common case. An ISO on a datastore every host mounts
+    travels with a vMotion — it pins nothing — so only a *local* datastore's ISO earns the
+    warning, and one we cannot resolve is left silent rather than falsely flagged."""
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    def cdrom(backing, connected=True):
+        device = vim.vm.device.VirtualCdrom()
+        device.backing = backing
+        device.connectable = vim.vm.device.VirtualDevice.ConnectInfo(connected=connected)
+        return device
+
+    def iso(store):
+        return cdrom(vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName=f"[{store}] iso/x.iso"))
+
+    datastores = {"NFS-05": True, "local-esx11": False}  # multipleHostAccess
+
+    assert ops.cdrom_pin_note(iso("NFS-05"), datastores) == "", "a shared ISO pins nothing"
+    assert ops.cdrom_pin_note(iso("local-esx11"), datastores) == "pins this VM to its host"
+    assert ops.cdrom_pin_note(iso("gone"), datastores) == "", "an unseen datastore is not flagged"
+    assert ops.cdrom_pin_note(iso("NFS-05"), None) == "", "no datastore map means no false claim"
+
+    client = cdrom(vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(deviceName=""))
+    assert ops.cdrom_pin_note(client, datastores) == "pins this VM to the console's workstation"
+
+    disconnected = iso("local-esx11")
+    disconnected.connectable.connected = False
+    assert ops.cdrom_pin_note(disconnected, datastores) == "", "a disconnected drive pins nothing"
 
 
 def test_a_datastore_missing_from_one_host_is_flagged_and_a_local_one_is_not():
@@ -11113,7 +11163,12 @@ def test_a_detail_page_stays_within_its_round_trip_budget():
     # each name: they are on the host rows, the metrics roll-up carries neither, so the
     # table reads the hosts once more. Cached on a real session — the same read the load
     # block already made — and counted here because this harness counts every way in.
-    BUDGET = {"vm": 2, "h": 5, "cl": 5, "ds": 21, "pg": 9, "va": 4, "rp": 8, "vc": 14,
+    # `vm` went 2 → 3 for a VM with a *connected ISO*: a mounted ISO only pins the VM when
+    # its datastore is local, so the page reads the datastore inventory once to tell shared
+    # from local rather than print the old blanket, and wrong, "pins this VM to its host".
+    # Lazy — a VM with no CD, or a client device, never makes the read — but the fixture's
+    # first VM carries an ISO, so the measured worst case is 3.
+    BUDGET = {"vm": 3, "h": 5, "cl": 5, "ds": 21, "pg": 9, "va": 4, "rp": 8, "vc": 14,
               "tpl": 2, "pod": 4}
 
     class _Counted(DemoSession):

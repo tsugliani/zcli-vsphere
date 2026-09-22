@@ -21,10 +21,11 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
+from typing import Any
 
 from pyVmomi import vim, vmodl
 
-from .errors import Aborted, TaskFailed, UsageError, fault_text
+from .errors import Aborted, Protected, TaskFailed, UsageError, fault_text
 from .log import mod
 
 log = mod("ops")
@@ -276,6 +277,39 @@ def _photon_guest(guest_full_name) -> str | None:
 PROTECTED_VERBS = ("power off", "shutdown", "restart", "reset", "hardware upgrade",
                    "destroy", "snapshot revert", "snapshot rm", "disk grow", "NIC change")
 
+# The impacting verbs per object type — what a declared "block-all" entry blocks and what the
+# audit prints. Reads and the additive verbs (`on`, `mount`, `snapshot create`, `exit`
+# maintenance) never appear, because a protected object stays recoverable. The verbs match
+# the CLI subcommands a reader would type. See AGENTS.md §8b.
+IMPACTING: dict[str, tuple[str, ...]] = {
+    "vm": ("off", "shutdown", "restart", "reset", "hw upgrade", "rm", "snapshot revert",
+           "snapshot rm", "disk grow", "net", "move", "xvmotion"),
+    "host": ("maintenance", "restart", "stop", "service stop", "settings"),
+    "ds": ("unmount", "rm"),
+    "pg": ("rm", "edit"),
+    "vapp": ("shutdown", "rm"),
+    "folder": ("rm",),
+    "template": ("edit", "rm"),
+}
+
+# The operator's declared list for the vCenter this process is connected to, moref -> entry.
+# Set by the session on connect (`set_declared`) and read by the guard — a module global
+# rather than threaded through every ops function, the same shape as the endpoint-address
+# cache above, because a process talks to one vCenter at a time and `--all-envs` sets it per
+# environment. See AGENTS.md §8b.
+_DECLARED: dict[str, Any] = {}
+
+
+def set_declared(entries: dict[str, Any]) -> None:
+    """Replace the declared-protection lookup for the currently connected vCenter."""
+    global _DECLARED
+    _DECLARED = dict(entries or {})
+
+
+def declared_protection(moref: str) -> Any:
+    """The declared entry protecting this moref in the current vCenter, or ``None``."""
+    return _DECLARED.get(moref) if moref else None
+
 
 def protected_in(session, rows: list[dict]) -> list[dict]:
     """Every protected object among these VM rows — what the tool will not touch, and why.
@@ -301,15 +335,24 @@ def protected_in(session, rows: list[dict]) -> list[dict]:
 
     found: list[dict] = []
     for row in rows:
-        state = collected.get(row.get("moref"), {})
-        base = {"name": row.get("name"), "moref": row.get("moref"), "path": row.get("path")}
+        moref = row.get("moref")
+        state = collected.get(moref, {})
+        base = {"name": row.get("name"), "moref": moref, "path": row.get("path")}
         if known and (known & _guest_addresses(state.get("guest"))):
-            found.append({**base, "reason": "this session's vCenter", "product": None})
+            found.append({**base, "reason": "this session's vCenter", "product": None,
+                          "source": "recognised"})
             continue
         identity = (_appliance_identity(state.get("config.vAppConfig.product"))
                     or _photon_guest(row.get("config.guestFullName")))
         if identity:
-            found.append({**base, "reason": "management appliance", "product": identity})
+            found.append({**base, "reason": "management appliance", "product": identity,
+                          "source": "recognised"})
+            continue
+        entry = declared_protection(moref)
+        if entry:
+            found.append({**base, "reason": "declared", "product": None,
+                          "source": "declared", "verbs": list(entry.verbs),
+                          "note": entry.note})
     return found
 
 
@@ -324,37 +367,55 @@ def protection_of(row: dict) -> str | None:
     disagree only in that direction: this one saying less than the guard enforces, never
     promising a protection the guard does not keep.
     """
+    if _is_session_vcenter_row(row):
+        return "this session's vCenter"
+    recognised = (_appliance_identity(row.get("config.vAppConfig.product"))
+                  or _photon_guest(row.get("config.guestFullName")))
+    if recognised:
+        return recognised
+    entry = declared_protection(row.get("moref", ""))
+    if entry:
+        added = getattr(entry, "added", None)
+        return f"Added: {added.date().isoformat()}" if added is not None else "declared"
+    return None
+
+
+def _is_session_vcenter_row(row: dict) -> bool:
+    """Whether this row is the vCenter the session connects through — from what a listing
+    collected, matching the stub's endpoint against the guest addresses on the row."""
     obj = row.get("obj")
     endpoint = _endpoint(obj) if obj is not None else ""
-    if endpoint:
-        mine = {(row.get("guest.hostName") or "").strip().lower(),
-                (row.get("guest.ipAddress") or "").strip()}
-        mine.discard("")
-        if mine & _endpoint_addresses(endpoint):
-            return "this session's vCenter"
-    return (_appliance_identity(row.get("config.vAppConfig.product"))
-            or _photon_guest(row.get("config.guestFullName")))
+    if not endpoint:
+        return False
+    mine = {(row.get("guest.hostName") or "").strip().lower(),
+            (row.get("guest.ipAddress") or "").strip()}
+    mine.discard("")
+    return bool(mine & _endpoint_addresses(endpoint))
 
 
-def _session_vcenter_refusal(name: str, endpoint: str, what: str) -> UsageError:
-    where = f" ({endpoint})" if endpoint else ""
-    return UsageError(
-        f"{name} is the vCenter this session is connected through{where}",
-        detail=f"a {what} here ends the session carrying it out, and vCenter cannot "
-               "power itself back on afterwards",
-        hint="do it from the ESXi host that runs it — connect to the host with "
-             "`zcli-vsphere env add` and repeat the command there",
+def _session_vcenter_refusal(name: str, moref: str, what: str) -> Protected:
+    return Protected(
+        name, verb=what, moref=moref,
+        reason="this session's vCenter — the call would end the session carrying it out",
+        guidance="do it from the ESXi host that runs it",
     )
 
 
-def _appliance_refusal(name: str, appliance: str, what: str) -> UsageError:
-    return UsageError(
-        f"{name} is a protected management appliance — {appliance}",
-        detail=f"a {what} on a management appliance can take down infrastructure the "
-               "whole estate depends on, so this tool refuses it outright, as it does "
-               "for its own vCenter",
-        hint="if this is deliberate, do it from the vSphere Client or the appliance's "
-             "own lifecycle tooling, where the blast radius is in front of you",
+def _appliance_refusal(name: str, moref: str, appliance: str, what: str) -> Protected:
+    return Protected(
+        name, verb=what, moref=moref,
+        reason=f"management appliance — {appliance}",
+        guidance="do it from the vSphere Client or the appliance's own tooling",
+    )
+
+
+def _declared_refusal(name: str, moref: str, entry: Any, what: str) -> Protected:
+    added = getattr(entry, "added", None)
+    when = added.date().isoformat() if added is not None else ""
+    return Protected(
+        name, verb=what, moref=moref,
+        reason=f"Object was protected on {when}" if when else "Object was protected",
+        lift=f"zcli-vsphere protected rm {name}",
     )
 
 
@@ -367,37 +428,46 @@ def refuse_protected_rows(rows: list[dict], what: str) -> None:
     from the collected rows, raised before anything is asked, with the same words.
     """
     for row in rows:
-        reason = protection_of(row)
-        if reason == "this session's vCenter":
-            raise _session_vcenter_refusal(row.get("name", "?"),
-                                           _endpoint(row.get("obj")), what)
-        if reason:
-            raise _appliance_refusal(row.get("name", "?"), reason, what)
+        name, moref = row.get("name", "?"), row.get("moref", "")
+        # The source, decided directly rather than parsed back out of the display label —
+        # the chip's text is `Added: <date>` for a declared object now, which is for reading,
+        # not for branching on.
+        if _is_session_vcenter_row(row):
+            raise _session_vcenter_refusal(name, moref, what)
+        recognised = (_appliance_identity(row.get("config.vAppConfig.product"))
+                      or _photon_guest(row.get("config.guestFullName")))
+        if recognised:
+            raise _appliance_refusal(name, moref, recognised, what)
+        entry = declared_protection(moref)
+        if entry:
+            raise _declared_refusal(name, moref, entry, what)
 
 
 def refuse_if_protected(vm, what: str) -> None:
     """Refuse an impacting action on infrastructure the estate cannot afford to lose.
 
-    Two cases, one rule — a management appliance is not a workload, and this tool will not
-    be the thing that took one down:
+    Three cases, one rule — a management appliance or an object the operator declared
+    off-limits is not something this tool will be the thing that took down:
 
-    * **the vCenter this session connects through.** There is no safe way to do it through
-      this session: the request and the appliance that would carry it out are the same one.
-      `-y` cannot consent past it, because consent is not the problem.
-    * **any other Broadcom/VMware management appliance** — a second vCenter, an NSX or SDDC
-      manager, an Aria node — recognised from its OVF product stamp. Acting on it is
-      well-formed and sometimes even wanted, but a reflex `revert` or `off` on the wrong
-      row is an outage, so it is refused outright rather than left to a confirmation a
-      script skips. The way through is the vSphere Client or the appliance's own tooling,
-      where the blast radius is in front of you.
+    * **the vCenter this session connects through** — the request and the appliance that
+      would carry it out are the same one, so there is no safe way through this session.
+    * **any other Broadcom/VMware management appliance** — recognised from its OVF product
+      stamp; a reflex `revert` or `off` on the wrong row is an outage.
+    * **any object on the operator's declared list** — added with `protected add`, off-limits
+      until `protected rm` lifts it.
 
-    Both refusals are absolute: no `-y` skips them.
+    All three are absolute: no `-y` skips them. See AGENTS.md §8b.
     """
+    name = getattr(vm, "name", "?")
+    moref = getattr(vm, "_moId", "") or ""
     if serves_this_session(vm):
-        raise _session_vcenter_refusal(vm.name, _endpoint(vm), what)
+        raise _session_vcenter_refusal(name, moref, what)
     appliance = protected_appliance(vm)
     if appliance:
-        raise _appliance_refusal(vm.name, appliance, what)
+        raise _appliance_refusal(name, moref, appliance, what)
+    entry = declared_protection(moref)
+    if entry:
+        raise _declared_refusal(name, moref, entry, what)
 
 
 def power_on(vm) -> str:
@@ -584,11 +654,13 @@ def cdroms(vm) -> list:
 
 
 def cdrom_attachment(device) -> tuple[str, bool]:
-    """``(what it is attached to, whether that pins the VM to its host)``.
+    """``(what it is attached to, whether it is connected)``.
 
-    A mounted ISO and a passed-through client device both stop a VM migrating, and
-    neither is visible anywhere until the migration fails. The client-device case is
-    worse: the drive belongs to whichever workstation had the console open.
+    The second value is only whether the device is connected — not whether it pins the VM.
+    That call is `cdrom_pin_note`'s, because a mounted ISO pins nothing when its datastore
+    is shared, and only the datastore knows. A connected client or host device does pin, and
+    the client-device case is worse: the drive belongs to whichever workstation had the
+    console open.
     """
     backing = getattr(device, "backing", None)
     connected = bool(device.connectable and device.connectable.connected)
@@ -601,6 +673,34 @@ def cdrom_attachment(device) -> tuple[str, bool]:
     if isinstance(backing, vim.vm.device.VirtualCdrom.PassthroughBackingInfo):
         return (getattr(backing, "deviceName", "") or "host passthrough"), connected
     return "", connected
+
+
+def cdrom_pin_note(device, datastores: dict[str, bool | None] | None = None) -> str:
+    """The migration warning a *connected* CD device earns, or "" when it earns none.
+
+    The blanket "pins this VM to its host" was wrong for the common case. An ISO on a
+    datastore every host can reach travels with a vMotion — it pins nothing — so only a
+    *local* datastore, mounted by a single host, pins the VM there. A client device pins it
+    to whichever workstation has the console open; a host's own drive pins it to that host.
+
+    `datastores` maps a datastore name to its ``summary.multipleHostAccess``. An ISO whose
+    datastore is shared, or one we cannot see, earns no warning: silence beats a false claim,
+    which is the whole point of not saying "pinned" about a share every host mounts.
+    """
+    backing = getattr(device, "backing", None)
+    if not (device.connectable and device.connectable.connected):
+        return ""
+    if isinstance(backing, vim.vm.device.VirtualCdrom.IsoBackingInfo):
+        name = (backing.fileName or "").split("]")[0].lstrip("[")
+        shared = (datastores or {}).get(name)
+        # Only a datastore we can confirm is local (mounted by one host) pins the VM.
+        return "pins this VM to its host" if shared is False else ""
+    if isinstance(backing, vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo):
+        return "pins this VM to the console's workstation"
+    if isinstance(backing, (vim.vm.device.VirtualCdrom.AtapiBackingInfo,
+                            vim.vm.device.VirtualCdrom.PassthroughBackingInfo)):
+        return "pins this VM to its host"
+    return ""
 
 
 def nics(vm) -> list:
@@ -622,6 +722,12 @@ def disk_label(device) -> str:
     label = device.deviceInfo.label
     digits = "".join(ch for ch in label if ch.isdigit())
     return f"disk{digits}" if digits else label
+
+
+def cdrom_label(device) -> str:
+    """``CD/DVD drive 1`` -> ``cdrom1``, matching the `disk1` form beside it."""
+    digits = "".join(ch for ch in device.deviceInfo.label if ch.isdigit())
+    return f"cdrom{digits}" if digits else "cdrom"
 
 
 def find_nic(vm, name: str):

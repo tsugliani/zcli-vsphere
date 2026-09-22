@@ -679,7 +679,26 @@ def connect(env: Environment) -> Session:
     content = si.RetrieveContent()
     about = content.about
     log.info(f"session {about.fullName} api {about.apiVersion} build {about.build}")
-    return Session(env=env, si=si, content=content)
+    session = Session(env=env, si=si, content=content)
+    _load_declared(session)
+    return session
+
+
+def _load_declared(session) -> None:
+    """Load this vCenter's declared protected list into the guard, keyed by its
+    `instanceUuid` — so a moref the operator added is refused whenever this vCenter is the
+    one connected, whatever alias reached it. Read-only; the label and the entries are
+    written by `protected add`/`rm`. Degrades to recognised-only if the config cannot be
+    read. See AGENTS.md §8b."""
+    from . import config, ops
+
+    try:
+        uuid = getattr(getattr(session.content, "about", None), "instanceUuid", "") or ""
+        entries = config.load().protected.get(uuid, []) if uuid else []
+        ops.set_declared({entry.moref: entry for entry in entries})
+    except Exception as exc:  # noqa: BLE001 - the guard degrades to recognised-only
+        ops.set_declared({})
+        log.warning(f"could not load the protected list: {exc!r}")
 
 
 def unwrap(obj):

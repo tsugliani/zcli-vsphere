@@ -21,7 +21,7 @@ from rich.text import Text
 
 from . import inventory, ops, theme
 from .log import absent as log_absent
-from .objects import human_bytes, is_agent, plural, short_host
+from .objects import human_bytes, icons_on, is_agent, plural, short_host
 
 # What a row's label means when it is not a label. The two surfaces spell these the same
 # way in the builders and differently in their printers, which is what the converters are
@@ -1513,7 +1513,8 @@ def vm_flag_rows(row: dict, vm, read) -> list:
     # the refusal itself — after the operator had already picked the action.
     guard = ops.protection_of(row)
     if guard:
-        out.append((f"PROTECTED · {guard}", theme.AMBER))
+        shield = f"{theme.SHIELD_GLYPH}  " if icons_on() else ""
+        out.append((f"{shield}PROTECTED · {guard}", theme.SHIELD))
 
     if info is not None and info.snapshots:
         oldest = max(snapshot.age_days for snapshot in info.snapshots)
@@ -1545,17 +1546,44 @@ def _cdroms(vm) -> list:
         return []
 
 
-def vm_cdrom_rows(vm) -> list:
+def _datastore_sharing(session) -> dict[str, bool | None]:
+    """Datastore name → ``summary.multipleHostAccess``, for the CD pin warning.
+
+    A connected ISO only pins a VM to its host when its datastore is *local*; on a share
+    every host mounts, it travels with a vMotion. So the warning needs to know which each
+    datastore is, and that is one batched read of the inventory, cached like every other."""
+    from . import inventory
+
+    try:
+        return {r.get("name", ""): r.get("summary.multipleHostAccess")
+                for r in inventory.rows_for(session, "ds")}
+    except Exception as exc:  # noqa: BLE001
+        log_absent("datastore sharing", exc)
+        return {}
+
+
+def vm_cdrom_rows(session, vm) -> list:
     """One row per CD device that is attached to something."""
-    out = []
+    attached = []
+    needs_sharing = False
     for index, device in enumerate(_cdroms(vm), start=1):
         what, connected = ops.cdrom_attachment(device)
         if not what:
             continue
+        attached.append((index, device, what, connected))
+        # An ISO carries a datastore path (`[NFS-05] …`); a client or host device does not.
+        # Only a connected ISO needs the sharing read, so most VMs — no CD, or a client
+        # device — never pay a round trip for a warning they cannot earn.
+        if connected and "]" in what:
+            needs_sharing = True
+    datastores = _datastore_sharing(session) if needs_sharing else {}
+    out = []
+    for index, device, what, connected in attached:
         line = Text(what if connected else f"{what} (disconnected)",
                     style=theme.AMBER if connected else theme.MUTED)
-        if connected:
-            line.append("   pins this VM to its host", style=theme.MUTED)
+        note = ops.cdrom_pin_note(device, datastores) if connected else ""
+        if note:
+            line.append(f"   {note}", style=theme.MUTED)
         out.append((f"cdrom{index}", line, None))
     return out
 
@@ -1585,6 +1613,9 @@ def vm_nic_rows(session, vm) -> list:
 
 # `  100 GB  thin  ` — the fixed head of a disk row, before the datastore and the file.
 DISK_HEAD = 7 + len(" GB  ") + 7
+# The path is the give-way column, but it never disappears: the filename at its end is
+# what tells nine disks in one vSAN directory apart, so it keeps at least this many cells.
+PATH_FLOOR = 20
 
 
 def vm_disk_rows(vm, row_width: int = 0, disk_policies: dict | None = None) -> list:
@@ -1621,14 +1652,28 @@ def vm_disk_rows(vm, row_width: int = 0, disk_policies: dict | None = None) -> l
     # above is pointing at, and the path — which gives way anyway — is furthest right.
     disk_policies = disk_policies or {}
     show_policy = any(disk_policies.get(device.key) for device in disks)
-    policy_col = (min(max((len(disk_policies[device.key].name) for device in disks
-                          if disk_policies.get(device.key)), default=0), 30) + 2) \
-        if show_policy else 0
-
-    room = row_width or 96
     named = [parts(device) for device in disks]
-    store_col = min(max((len(store) for store, _path in named), default=0), 26) + 2
-    path_col = max(20, room - DISK_HEAD - store_col - policy_col)
+
+    # Both text columns are measured to their longest value and shown in full whenever the
+    # row has the cells — a fixed cap truncated `mgmt-domain-cl01-vsan-default` on a wide
+    # terminal that had room to spare, which the design forbids. They give way only under
+    # pressure, and the path gives way first: elided from the left down to a floor, because
+    # the filename at its end is what tells nine disks in one vSAN directory apart. Only
+    # when the pane cannot hold both names even then do the names give way — store before
+    # policy — rather than the row wrapping onto a line where the wrap reads as a column.
+    room = row_width or 96
+    policy_col = (max((len(disk_policies[device.key].name) for device in disks
+                       if disk_policies.get(device.key)), default=0) + 2) if show_policy else 0
+    store_col = max((len(store) for store, _path in named), default=0) + 2
+
+    over = DISK_HEAD + policy_col + store_col + PATH_FLOOR - room
+    if over > 0:
+        give = min(over, max(0, store_col - 4))  # store keeps a stub; the path already gave
+        store_col -= give
+        over -= give
+    if over > 0 and policy_col:
+        policy_col = max(0, policy_col - over)
+    path_col = max(PATH_FLOOR, room - DISK_HEAD - store_col - policy_col)
 
     out = []
     for device, (store, path) in zip(disks, named, strict=True):
@@ -1936,7 +1981,7 @@ def vm_blocks(session, row: dict, *, vm, read, layout: VmLayout) -> list:
         ("STORAGE",
          vm_storage_rows(session, row, vm=vm, read=read,
                          cells_for=layout.storage_bar)
-         + ([(BLANK, Text(""), None)] if disks else []) + disks + vm_cdrom_rows(vm)),
+         + ([(BLANK, Text(""), None)] if disks else []) + disks + vm_cdrom_rows(session, vm)),
         ("GUEST FILESYSTEMS", vm_mount_rows(read, layout.mounts, layout.row_width)),
         ("OVF PROPERTIES", vm_property_rows(vm)),
         ("DATA SETS", vm_dataset_rows(session, row, vm, layout.row_width)),

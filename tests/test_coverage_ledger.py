@@ -111,7 +111,7 @@ def test_every_action_is_driven_or_its_excuse_is_written_here():
     """The actions pane is the door to everything irreversible; each entry gets a test
     that walks through it, or a written reason.
 
-    Holds: design/keys.md §The four kinds
+    Holds: design/tui.md §The four kinds
     """
     from tools.coverage_ledger import actions_not_driven, distinct_actions
 

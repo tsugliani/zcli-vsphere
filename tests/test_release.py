@@ -507,15 +507,18 @@ def test_every_named_ui_element_is_defined_once():
     word, which is how "panel" comes to mean the modal in one conversation and the actions
     column in the next.
 
-    Four are exempt, and deliberately: `zcli_section`, `zcli_row`, `zcli_bar` and
+    Five are exempt, and deliberately. `zcli_section`, `zcli_row`, `zcli_bar` and
     `zcli_chip` are one function in `pageview.py` drawing both surfaces, so each catalogue
-    describes what that one thing has to do on its own surface. That is the project's whole
-    argument — the same question, either way — and the exemption is a closed list rather
-    than a licence, so a fifth name cannot quietly join it.
+    describes what that one thing has to do on its own surface. `zcli_shield` is the same
+    argument one layer up: not one draw function but one guard — every surface reads
+    `ops.protection_of` and draws the same identity in its own idiom (a Rich `Panel` on the
+    CLI, a chip and greyed verbs in the TUI), so the two catalogues cannot invent two
+    shields. That is the project's whole argument — the same question, either way — and the
+    exemption is a closed list rather than a licence, so a sixth name cannot quietly join it.
     """
     import re
 
-    shared = {"zcli_section", "zcli_row", "zcli_bar", "zcli_chip"}
+    shared = {"zcli_section", "zcli_row", "zcli_bar", "zcli_chip", "zcli_shield"}
     design = ROOT / "design"
 
     defined: dict[str, list[str]] = {}

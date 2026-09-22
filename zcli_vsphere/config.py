@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -279,6 +280,25 @@ class Settings(BaseModel):
         return max(BAR_MIN, min(BAR_MAX, value))
 
 
+class ProtectedEntry(BaseModel):
+    """One object the operator has declared off-limits — see ``AGENTS.md`` §8b.
+
+    Keyed by ``moref`` within a vCenter (the list it lives in is that vCenter's), because a
+    moref is stable across a rename the way the OVF stamp of the appliance guard is. ``name``
+    is display only, for the audit. An empty ``verbs`` blocks every impacting verb the type
+    has (v1 block-all); ``read_only`` widens that to every mutation, including the additive
+    ``on``/``mount``/``snapshot create`` block-all lets through.
+    """
+
+    moref: str
+    type: str
+    name: str
+    verbs: list[str] = Field(default_factory=list)
+    read_only: bool = False
+    note: str = ""
+    added: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
 class Config(BaseModel):
     version: int = 1
     settings: Settings = Field(default_factory=Settings)
@@ -287,6 +307,12 @@ class Config(BaseModel):
     environments: dict[str, Environment] = Field(default_factory=dict)
     templates: dict[str, Template] = Field(default_factory=dict)
     macros: dict[str, Macro] = Field(default_factory=dict)
+    # Protected objects, one list per vCenter, held under its `instanceUuid` rather than an
+    # environment name — so two aliases for one vCenter share it and two vCenters do not.
+    # `vcenter_labels` remembers the last env name each uuid was reached through, so the
+    # audit can name where an entry lives without connecting. See `AGENTS.md` §8b.
+    protected: dict[str, list[ProtectedEntry]] = Field(default_factory=dict)
+    vcenter_labels: dict[str, str] = Field(default_factory=dict)
 
 
 # ── Paths ────────────────────────────────────────────────────────────────────

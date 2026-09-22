@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keep an object off-limits · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/asciinema-player.css">
+</head><body data-page="uc-protected">
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em class="version"></em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">Declare a critical VM, host or datastore off-limits — refused in a shield panel</p>
+      <h1>Keep an object off-limits</h1>
+      <p>The tool already refuses its own vCenter and every Broadcom/VMware
+        management appliance it <em>recognises</em>. But the object that must not be touched
+        is often one only you know about — the jump host every runbook goes through, the
+        database under change control, the datastore a cluster leans on. <code>protected
+        add</code> declares it, and the guard then treats it exactly like an appliance:
+        every impacting verb refused, before the plan and before the prompt, in the same
+        shield panel, with no <code>-y</code> past it.</p>
+    </header>
+    
+    <article class="case" id="ucp-add" data-surface="cli">
+      <h3>Declare it off-limits</h3>
+      <div class="prose"><code>protected add &lt;ref&gt;</code> takes any object the
+                inventory resolves — a name, a path, a moref, a glob — and adds it to the
+                guard's list for that vCenter. The shield panel says what is now refused and
+                how to lift it; <code>--note</code> records why, for the audit. It is stored
+                per vCenter by its instance UUID, so it holds whatever alias you connect
+                through, and two vCenters keep separate lists.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa protected add zbox-35 --note &#x27;PCI scope — change control only&#x27;</span>
+
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">╭─   </span><span style="color: var(--c-c792ea); font-weight: bold">PROTECTED</span><span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)"> ───────────────────────────────────────────────────────────────────────────────────────────────────────╮</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>                                                                                                                      <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>   <span style="color: var(--c-c792ea); font-weight: bold">zbox-35</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   ·   vm-44   ·   zcli-qa</span>                                                                                  <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>                                                                                                                      <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Refuses  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">off · shutdown · restart · reset · hw upgrade · rm · snapshot revert · snapshot rm · disk grow · net · </span>   <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">move · xvmotion</span>                                                                                                    <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>                                                                                                                      <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">Lift it  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">zcli-vsphere protected rm zbox-35</span>                                                                         <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>                                                                                                                      <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
+
+</pre></div></div>
+      <p class="note">`--verbs "off, rm"` narrows a declaration to a subset; the default is every impacting verb the object's type has. `protected list` audits both halves — what is recognised and what you declared.</p>
+    </article>
+<article class="case" id="ucp-refused" data-surface="cli">
+      <h3>And it is refused, before the ceremony</h3>
+      <div class="prose">From then on the guarded verbs stop, the same refusal an appliance
+                gets. <code>vm rm</code>, <code>vm off</code>, a snapshot revert, a disk
+                grow — each is refused <em>before</em> the plan is drawn and before anything
+                is asked, so nothing reaches vCenter and no name is typed into a confirmation
+                that was always going to be declined. The exit code is <code>2</code> and
+                nothing changed, which is what proves the object was never touched.
+                <code>protected rm</code> is the one deliberate way back.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm rm sddcmgr</span>
+
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">╭─   </span><span style="color: var(--c-c792ea); font-weight: bold">PROTECTED</span><span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)"> ─────────────────────────────────────────────────────────────────╮</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>                                                                                <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>   <span style="color: var(--c-c792ea); font-weight: bold">sddcmgr</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   ·   vm-19</span>                                                          <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>                                                                                <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>   <span style="color: var(--c-e4695e); text-decoration-color: var(--c-e4695e)">  ✗ Refused   destroy</span>                                                        <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    management appliance — VMware VCF SDDC Manager Appliance (VMware Inc.)</span>   <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>                                                                                <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  Instead     </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">do it from the vSphere Client or the appliance&#x27;s own tooling</span>   <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>                                                                                <span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">│</span>
+<span style="color: var(--c-c792ea); text-decoration-color: var(--c-c792ea)">╰────────────────────────────────────────────────────────────────────────────────╯</span>
+
+</pre></div></div>
+      <p class="note">Same refusal on both surfaces: the TUI greys the guarded verbs with `protected` beside them, and will not run them on Enter or their accelerator.</p>
+    </article>
+    </div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/asciinema-player.min.js"></script><script src="assets/site.js"></script>
+</body></html>

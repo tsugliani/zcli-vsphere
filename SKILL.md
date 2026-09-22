@@ -115,6 +115,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `vapp props` | `list` | `set` |
 | `pool` | `list` `info` | — |
 | `policy storage` | `list` `get` `vms` | `create` `update` `rm` |
+| `protected` | `list` | `add` `rm` |
 | `vsan` | — | `health` `capacity` `resync` `disks` |
 | `folder` | `list` | `create` `rm` |
 | `alarm` | `list` | `ack` `clear` |

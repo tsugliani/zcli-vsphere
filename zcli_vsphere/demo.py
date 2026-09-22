@@ -857,8 +857,10 @@ def _guest_info(row: dict) -> vim.vm.GuestInfo:
 def _cdrom(iso_for: str | None) -> vim.vm.device.VirtualCdrom:
     """A CD drive, attached to an ISO on one VM in four and empty on the rest.
 
-    Both states are worth a picture: an attached ISO pins a VM to its host, which is the
-    sentence the page prints beside it and the reason the section exists at all.
+    Both states are worth a picture: an attached ISO is a device the page names. The page
+    warns that it pins the VM to its host only when the ISO's datastore is *local* — a share
+    every host mounts travels with a vMotion and earns no warning, which is the false alarm
+    `ops.cdrom_pin_note` exists to avoid.
     """
     connected = iso_for is not None
     backing = (vim.vm.device.VirtualCdrom.IsoBackingInfo(

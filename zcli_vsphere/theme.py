@@ -61,6 +61,7 @@ _DARK = {
     "BLUE": "#6EA9DC",
     "CYAN": "#5FB6B6",
     "VIOLET": "#A98CD8",
+    "SHIELD": "#C792EA",   # protected objects — a reserved purple, brighter than VIOLET
     "TEAL": "#4FB39A",
     "ROSE": "#D98CA6",
     "MAC": "#8FA3C4",
@@ -114,6 +115,7 @@ _LIGHT = {
     "BLUE": "#176298",     # 5.2:1
     "CYAN": "#006C6C",     # 5.0:1
     "VIOLET": "#6F4D9F",   # 5.2:1
+    "SHIELD": "#7A3EA8",   # 5.4:1 — protected objects, reserved
     "TEAL": "#006E5A",     # 5.0:1
     "ROSE": "#974665",     # 5.0:1
     "MAC": "#4B5F82",      # 5.2:1
@@ -134,7 +136,7 @@ PALETTES: dict[str, dict[str, str]] = {"dark": _DARK, "light": _LIGHT}
 # Filled in by `use()` below, which runs at import. Declared here so a reader sees what
 # this module exports and a type checker sees names rather than magic.
 BAR = PANEL = LINE = INK = MUTED = AMBER = GREEN = ORANGE = PEACH = RED = ""
-BLUE = CYAN = VIOLET = TEAL = ROSE = MAC = IP = DEEP_RED = ""
+BLUE = CYAN = VIOLET = SHIELD = TEAL = ROSE = MAC = IP = DEEP_RED = ""
 RAISED = SELECTED = ACTIVE = RULE = RULE_STRONG = WARM = ""
 # The semantic roles — what a *kind of thing* is drawn in, as opposed to what a hue is.
 # Filled in by `_derive()`; see the block that sets them for what each one is for.
@@ -441,6 +443,9 @@ FAIL = "✗"
 # gets a mark of its own and every box in the app draws the same one.
 CHECK = "x"
 WARN = "⚠"
+# The shield of a protected object — see design/cli.md §zcli_shield. A Nerd Font glyph, so a
+# renderer swaps it for a text tag under `--no-icons`, the way the type markers are swapped.
+SHIELD_GLYPH = ""  # nf-fa-shield
 CURSOR = "▸"
 OPEN = "▾"
 CLOSED = "▸"

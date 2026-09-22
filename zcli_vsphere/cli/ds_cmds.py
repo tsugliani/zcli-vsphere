@@ -222,7 +222,12 @@ def ds_rm(
     datastore = row["obj"]
 
     # Before the plan, not after: `--dry-run` on something that would be refused should
-    # say so rather than print a tidy plan for an operation that cannot happen.
+    # say so rather than print a tidy plan for an operation that cannot happen. The
+    # protected guard first — a datastore the operator declared off-limits is refused
+    # before any of the removability checks. See AGENTS.md §8b.
+    from .. import ops
+
+    ops.refuse_protected_rows([row], "remove")
     mounts.removable(datastore)
 
     targets = _host_rows(session, hosts, mounted_on=datastore)

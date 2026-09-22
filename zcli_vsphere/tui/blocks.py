@@ -433,16 +433,28 @@ class PageBlocks:
 
         self._load_devices(rows)
         this_store = self.row.get("name", "")
+
+        def _store_of(device) -> str:
+            fn = getattr(getattr(device, "backing", None), "fileName", "") or ""
+            return fn.split("]")[0].lstrip("[") if "]" in fn else ""
+
+        # The datastore column is measured across every disk *and* ISO on the page, not a
+        # constant: a vSAN name is 26 cells and a fixed 18 ran the store into the path.
+        store_col = min(max((len(_store_of(d)) for vm in rows
+                             for d in self._disks_for(vm) + self._cdroms_for(vm)),
+                            default=18), 40) + 2
         # Measured, not guessed: one long VM name used to shove every later column right.
         width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
         out = []
         for vm in rows:
             head = pageview.vm_head(vm, width)
             disks = self._disks_for(vm)
+            # ISO-backed CD/DVDs whose file is on *this* datastore — the reason a share that
+            # holds nobody's disk but somebody's ISO still lists the VM.
+            isos_here = [d for d in self._cdroms_for(vm) if _store_of(d) == this_store]
 
             if not self._disks_expanded:
-                here = [d for d in disks
-                        if (getattr(d.backing, "fileName", "") or "").startswith(f"[{this_store}]")]
+                here = [d for d in disks if _store_of(d) == this_store]
                 gb = sum(d.capacityInKB for d in here) * 1024 / GB
                 # What the page is about is how much of this VM lives *here*, so the
                 # collapsed line answers that without being expanded. Saying "all disks
@@ -455,12 +467,16 @@ class PageBlocks:
                     head.append(f"{len(here)} of {plural(len(disks), 'disk')}",
                                 style=theme.AMBER)
                 head.append(f" · {gb:,.0f} GB here", style=theme.DISK)
+                if isos_here:
+                    head.append(f" · {plural(len(isos_here), 'ISO')} here", style=theme.PEACH)
                 out.append(("", head, None))
                 continue
 
             out.append(("", Text("▾ ", style=theme.AMBER) + head, None))
             for device in disks:
-                out.append(("", self._disk_line(device, this_store), None))
+                out.append(("", self._disk_line(device, this_store, store_col), None))
+            for device in self._cdroms_for(vm):
+                out.append(("", self._cdrom_line(device, this_store, store_col), None))
         return out
     def _cluster_blocks(self):
         """The cluster page. CAPACITY, UTILISATION and PER HOST come from `pageview`; the
