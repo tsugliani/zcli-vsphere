@@ -97,6 +97,57 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.18",
+        date="2026-09-22",
+        headline="The release that lets you name what must not be touched. `protected add` "
+                 "declares any object — a VM, a host, a datastore, a portgroup — off-limits, "
+                 "and the guard refuses every impacting verb against it *before* it draws a "
+                 "plan or asks for a name, wearing one loud shield across both surfaces. The "
+                 "website grew a **Gallery** of every capture at full size and **Live "
+                 "Screencasts** that play a real session rather than picturing it; and three "
+                 "readability fixes land — disks that read the same on every datastore, an ISO "
+                 "that warns of pinning only when it truly pins, and a storage-policy name "
+                 "shown in full when the row has the room.",
+        highlights=(
+            Case(
+                slug="rel-0318-protect",
+                title="Declare an object off-limits",
+                prose="""<code>protected add &lt;ref&gt;</code> puts any object on a list the
+                tool keeps and refuses to touch — a jump host, the datastore a cluster leans
+                on, the management portgroup. Adding confirms what is now off-limits and what
+                it costs in one bordered <strong>PROTECTED</strong> panel. Protection is a
+                moref held under the vCenter it belongs to, so it survives a rename and never
+                leaks across environments; <code>--all-envs</code> protects the same name in
+                each vCenter that has it, one honest entry apiece.""",
+                cli="protected-add",
+            ),
+            Case(
+                slug="rel-0318-refuse",
+                title="The guard refuses before it asks",
+                prose="""<code>vm rm</code> against a protected object never draws a plan and
+                never asks you to type its name — the refusal fires first, on
+                <code>stderr</code> with exit <code>2</code>, in the same shield panel. No
+                <code>-y</code> gets past it; the way through is the deliberate
+                <code>protected rm</code>. In the TUI the page leads its flags with an inverted
+                <strong>PROTECTED</strong> chip, so the guard is visible before you reach for
+                the verb, not at it.""",
+                cli="protected-refused",
+                tui="detail_screen_protected_vm",
+                command="zcli-vsphere vm rm sddcmgr",
+            ),
+            Case(
+                slug="rel-0318-actions",
+                title="Every guarded verb, greyed where you act",
+                prose="""In the actions pane the verbs the guard would refuse are greyed with
+                <code>protected</code> beside them — for every object type, exactly as a power
+                state greys a verb — so the two-keystroke path to anything irreversible meets
+                the guard too. One library check drives the panel, the chip and the greyed
+                verbs, so the CLI and the TUI cannot disagree about what is protected.""",
+                tui="actions_pane_on_a_protected_vm",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.17",
         date="2026-09-15",
         headline="The release that made the environment answer for itself. `env report` lays "

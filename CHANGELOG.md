@@ -40,9 +40,26 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
-## [Unreleased]
+## [0.3.18] — 2026-09-22
 
 ### Added
+- **Protected objects — a guard you curate.** The refusal that has always shielded a
+  management appliance now takes a list you keep. `protected add <ref>` declares any object
+  off-limits — a jump host, the datastore a cluster leans on, the management portgroup — and
+  the guard refuses every impacting verb against it (`vm rm`, `host maintenance`,
+  `ds unmount`, …) *before* it draws a plan or asks you to type a name; no `-y` gets past it,
+  and the way through is the deliberate `protected rm`. Protection is a moref held under the
+  vCenter it belongs to, so it survives a rename and never leaks across environments;
+  `--all-envs` protects the same name in each vCenter that has it, one honest entry apiece.
+  `protected list` audits what is off-limits and why — what the tool recognises on its own
+  beside what you declared. It wears one loud identity, the shield: a bordered `PROTECTED`
+  panel on a refusal, an inverted chip on the row and the page in the TUI, and the guarded
+  verbs greyed in the actions pane. One library check drives both surfaces, so they cannot
+  disagree.
+- **Gallery** — a top-level section of the website that shows every CLI capture and every
+  TUI capture at full size, so the whole tool can be browsed as pictures without hunting
+  through the reference. Each is the same SVG the reference embeds, so it stays sharp at any
+  width and never falls behind the code.
 - **Live Screencasts** — a top-level section of the website that plays real sessions
   rather than showing pictures of them: two asciinema recordings, the TUI in a minute
   and the CLI in a minute, taken against the lab by `tools/screencasts.py` and replayed in
@@ -53,6 +70,24 @@ if it is stale.
   domains, for the same reason the captures do. Tests hold the rest: a page cannot name
   a recording nobody made, a recording no page shows is an orphan, every one is taken at
   the one declared capture size, and none may carry an estate that is not a lab.
+
+### Fixed
+- **Expanded disks read the same on every datastore.** Pressing space on a datastore's VMs
+  drew an NFS share's disks in an unreadable structure colour while a vSAN datastore's were
+  fine — the same view, two looks. Every device now draws identically — label, size,
+  datastore, path — with the datastore column measured across all of them so a long vSAN
+  name no longer runs into the object path, an off-datastore device dimmed to a quiet but
+  legible grey, and the ISO on a CD/DVD listed too, because a share that holds only an ISO
+  is on the page because of it.
+- **A mounted ISO on a shared datastore no longer claims to pin the VM.** The page printed
+  "pins this VM to its host" for every connected CD; but an ISO on a datastore every host
+  mounts travels with a vMotion and pins nothing. The warning is now shown only where it is
+  true — a local datastore's ISO, a client device (pinned to whichever workstation has the
+  console open), or a host's own drive.
+- **A storage-policy name is shown in full when the row has the room.** A VM's disk policy
+  was truncated at a fixed width even on a terminal wide enough to hold it; the policy and
+  the datastore now show in full when there is room and give way only under pressure, the
+  file path first.
 
 ## [0.3.17] — 2026-09-15
 
