@@ -97,6 +97,46 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.19",
+        date="2026-09-22",
+        headline="The release that made vSphere HA something you read and reset from the command "
+                 "line. `cluster vsphere-ha info` lays the whole HA picture out in one page — the "
+                 "switch, the policy, the heartbeat datastores HA actually chose, the advanced "
+                 "`das.*` options, and each host's elected role — and `reset` disables and "
+                 "re-enables it without changing a single setting, drawing the exact `cluster "
+                 "list --tree` table live as the hosts drop their agents and re-elect a master. "
+                 "Disabling and resetting confirm, and a protected cluster refuses them.",
+        highlights=(
+            Case(
+                slug="rel-0319-ha-info",
+                title="The whole HA picture, in one read",
+                prose="""<code>cluster vsphere-ha info</code> reads what the vSphere Client
+                spreads across several tabs: whether HA is on, its admission-control and
+                monitoring policy, the <strong>heartbeat datastores</strong> HA actually chose —
+                the runtime selection, because a default cluster picks a couple automatically and
+                the manual list is empty — the advanced <code>das.*</code> options an admin set by
+                hand, and each host's elected role. On a vSAN cluster it warns when HA is off,
+                because vSAN leans on HA to restart a failed host's VMs.""",
+                cli="vsphere-ha-info",
+                command="zcli-vsphere cluster vsphere-ha info mgmt-domain-cl01",
+            ),
+            Case(
+                slug="rel-0319-ha-reset",
+                title="Reset it live, without changing a setting",
+                prose="""<code>cluster vsphere-ha reset</code> disables HA and re-enables it,
+                waiting at each step for the reconfigure task <em>and</em> for the hosts to finish
+                electing a master, and draws the one live view the CLI has — this exact
+                <code>cluster list --tree</code> table, redrawing in place as the cluster's HA cell
+                spins <code>disabling</code> then <code>enabling</code> and each host spins
+                <code>electing</code> then settles to its role. Only the switch is touched; every
+                other HA parameter is left as it was. It confirms, takes <code>-y</code>, rehearses
+                with <code>--dry-run</code>, and a cluster on the <code>protected</code> list
+                refuses it.""",
+                cli="cluster-tree",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.18",
         date="2026-09-22",
         headline="The release that lets you name what must not be touched. `protected add` "
@@ -4108,6 +4148,54 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
         safe to hand to a pipeline that runs it against a vCenter that already has the
         policy, or one where something is using it.</p>
         </div>""",
+    ),
+    Page(
+        slug="uc-vsphere-ha",
+        title="Read and reset vSphere HA",
+        blurb="The whole HA picture in one read — and a reset that shows the hosts re-electing a master",
+        intro="""<p>vSphere HA restarts a failed host's VMs elsewhere, and now and again it
+        needs re-running — a stuck agent, a maintenance step, a configuration that did not
+        take. <code>cluster vsphere-ha</code> reads the whole HA picture in one page and
+        resets it <em>without changing a single setting</em>, showing the hosts drop their
+        agents and re-elect a master as it happens. Disabling and resetting are guarded like
+        every impacting verb: they confirm, take <code>-y</code>, rehearse with
+        <code>--dry-run</code>, and are refused for a cluster on the <code>protected</code>
+        list.</p>""",
+        cases=(
+            Case(
+                slug="ucha-info",
+                title="The whole HA picture, in one read",
+                prose="""<code>cluster vsphere-ha info</code> reads what the vSphere Client
+                spreads across several tabs: whether HA is on, its admission-control and
+                monitoring policy, the <strong>heartbeat datastores</strong> HA actually
+                chose (a default cluster picks a couple automatically, so this is the runtime
+                selection, not the empty manual list), the advanced <code>das.*</code>
+                options an admin set by hand, and each host's elected role —
+                <code>* primary</code> for the master, <code>- secondary</code> for the
+                rest.""",
+                cli="vsphere-ha-info",
+                command="zcli-vsphere cluster vsphere-ha info mgmt-domain-cl01",
+                note="On a vSAN cluster HA heartbeats over the vSAN network, not a datastore, "
+                     "and vSAN relies on HA to restart a failed host's VMs — so `info` and the "
+                     "disable confirmation both warn when a vSAN cluster's HA is going, or gone.",
+            ),
+            Case(
+                slug="ucha-reset",
+                title="Reset it, and watch the hosts re-elect",
+                prose="""<code>cluster vsphere-ha reset</code> disables HA and re-enables it,
+                waiting at each step for the reconfigure task <em>and</em> for the hosts to
+                finish electing a master. It draws the one live view the CLI has — this exact
+                <code>cluster list --tree</code> table, redrawing in place: the cluster's HA
+                cell spins <code>disabling</code> then <code>enabling</code>, each host spins
+                <code>electing</code> then settles to its role. Only the switch is touched;
+                every admission-control, monitoring and <code>das.*</code> setting is left
+                exactly as it was, which is the whole reason to reset rather than reconfigure
+                by hand. The table it settles to is the listing you already know.""",
+                cli="cluster-tree",
+                note="`enable` and `disable` draw the same live table. `reset` is disable then "
+                     "enable with the guardrails; a cluster on the `protected` list refuses it.",
+            ),
+        ),
     ),
     Page(
         slug="uc-protected",

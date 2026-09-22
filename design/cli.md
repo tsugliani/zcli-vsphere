@@ -716,6 +716,66 @@ other guard here. The full model is [`AGENTS.md`](../AGENTS.md) §8b.
 
 ---
 
+## `cluster vsphere-ha` — the one live view
+
+**Structure** — Four verbs on a cluster's HA: `info` reads it — the switch, its policy, the
+advanced `das.*` options an admin set, the heartbeat datastores HA actually chose (from
+`RetrieveDasAdvancedRuntimeInfo`, because a default cluster picks a couple automatically and
+the manual list is empty), and each host's elected role — while `enable`/`disable` flip the
+switch and `reset` is disable-then-enable. `enable`, `disable` and `reset` draw the one thing
+the rest of the CLI does not — a **redrawing table**, updated in place as the reconfigure runs
+and the hosts re-elect a master. It **is** `cluster list --tree`: the exact same columns, drawn
+through the same `render.table` and the cluster's `objects.CLUSTER` type, with only the HA cell
+going live. The cluster cell spins `enabling` / `disabling` then settles to `on` / `off`; a
+host cell spins `electing` (or `clearing` on a disable) then settles to `* primary` /
+`- secondary` — the same marks the listing draws, from the same `dasHostState`.
+
+```
+  NAME                           HOSTS       CPU        MEM  DRS   HA           EVC   VMS  UPTIME
+  mgmt-domain-cl01                   3   148 GHz   384.0 GB  full  ⠹ enabling   —      18
+     ├─ esxi11.zcli-qa.zpod.io            49 GHz   128.0 GB        ⠹ electing               7  13 days
+     ├─ esxi12.zcli-qa.zpod.io            49 GHz   128.0 GB        ⠹ electing               4  13 days
+     └─ esxi13.zcli-qa.zpod.io            49 GHz   128.0 GB        * primary                7  13 days
+```
+
+**Displayed** — On a real terminal, for the mutating verbs. Off a terminal — a pipe,
+`--json`, `--quiet` — the redrawing table would be a corrupted payload or a screenful of
+repeated frames, so the steps run headless and the settled state is stated once: the JSON
+document, one final table, or nothing under `--quiet`, the same rule `zcli_progress` follows.
+
+**Constraints** —
+
+- **Only the switch changes.** `enable`/`disable` reconfigure with `modify=True` setting one
+  field, so every other HA parameter — admission control, host and VM monitoring, the
+  failover policy — is left as it was. `reset` re-runs configuration without changing any of
+  them, which is the whole reason it exists rather than the operator toggling by hand.
+- **Each step waits for the task and the election.** "Done" is the reconfigure task
+  finished and the hosts settled — a master elected and the rest reporting to it on enable,
+  no agent left on disable — polled off `dasHostState`, disconnected and in-maintenance hosts
+  excepted, with a timeout so a partitioned host cannot hang it forever. A reset that returned
+  mid-election would be the lie this avoids.
+- **Disable and reset are guarded like every impacting verb.** They confirm (with `-y` to
+  skip and `--dry-run` to rehearse), and they are refused for a cluster on the `protected`
+  list — `cluster` is in the `IMPACTING` registry. `enable` is additive and `info` a read, so
+  neither confirms.
+- **The confirmation states the vSAN case.** vSAN — OSA or ESA — relies on HA to restart a
+  failed host's VMs, and on a vSAN cluster HA heartbeats over the vSAN network. Disabling HA
+  is supported for a scoped maintenance step, but the storage's failure response is HA's, so
+  the confirmation (and `info`, when HA is already off) says so rather than letting an
+  operator drop it unaware.
+
+**Impact** — The tool grew a live, redrawing view for the one operation whose *point* is
+watching it happen: HA off, the hosts scrambling, a master re-elected. The reads underneath
+it are the same the cluster page and `cluster list` draw, so what the live table settles to is
+what the listing shows next.
+
+**Today** — `cli/ha_cmds.py` (`_LIVE_SPEC` and `_paint`, which redraw `cluster list`'s own
+`render.table`; the `_settled` predicate); the reconfigure in `ops.py` (`start_cluster_ha`,
+`set_cluster_ha`, `cluster_ha_enabled`); the model for the guard is [`AGENTS.md`](../AGENTS.md)
+§8b.
+
+---
+
 ## Colour, and when there is none
 
 `--no-color` strips colour and keeps everything else — glyphs, bars, alignment. `--no-icons`

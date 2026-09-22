@@ -58,6 +58,7 @@ SHOTS: tuple[tuple[str, list[str]], ...] = (
     ("host-info", ["host", "info", "esxi11.zcli-qa.zpod.io"]),
     ("cluster-list", ["cluster", "list"]),
     ("cluster-info", ["cluster", "info", "mgmt-domain-cl01"]),
+    ("vsphere-ha-info", ["cluster", "vsphere-ha", "info", "mgmt-domain-cl01"]),
     ("datastore-list", ["datastore", "list"]),
     ("datastore-info", ["datastore", "info", "NFS-01"]),
     ("datastore-cluster-list", ["datastore", "cluster", "list"]),

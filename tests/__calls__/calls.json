@@ -322,5 +322,16 @@
   "collect_for": 0,
   "collect_for_objs": 0,
   "prefetch": 0
+ },
+ "vsphere-ha-info": {
+  "cached": {
+   "cl": 2,
+   "ds": 1,
+   "h": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
  }
 }

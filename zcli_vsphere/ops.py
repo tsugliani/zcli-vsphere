@@ -290,6 +290,9 @@ IMPACTING: dict[str, tuple[str, ...]] = {
     "vapp": ("shutdown", "rm"),
     "folder": ("rm",),
     "template": ("edit", "rm"),
+    # Disabling HA drops the cluster's failover protection, and a reset drops it for the
+    # length of the reconfigure; enabling it and reading it never do, so they stay open.
+    "cluster": ("vsphere-ha disable", "vsphere-ha reset"),
 }
 
 # The operator's declared list for the vCenter this process is connected to, moref -> entry.
@@ -784,6 +787,40 @@ def _reconfigure(vm, spec: vim.vm.ConfigSpec) -> None:
         task(vm.ReconfigVM_Task(spec))
     except vmodl.MethodFault as exc:
         raise TaskFailed("ReconfigVM_Task failed", detail=getattr(exc, "msg", str(exc))) from exc
+
+
+# ── cluster vSphere HA ───────────────────────────────────────────────────────
+
+
+def cluster_ha_enabled(cluster) -> bool:
+    """Whether vSphere HA is on, read from the cluster's live configuration."""
+    das = getattr(getattr(cluster, "configurationEx", None), "dasConfig", None)
+    return bool(getattr(das, "enabled", False))
+
+
+def start_cluster_ha(cluster, enabled: bool):
+    """Begin turning vSphere HA on or off, and return the task handle without waiting.
+
+    The caller waits — so it can watch the hosts re-elect a master while the reconfigure
+    runs. ``modify=True`` is a **partial** reconfigure: a spec that sets one field leaves
+    every other HA parameter — admission control, host and VM monitoring, the failover
+    policy — exactly as it was. Sending a whole ``DasConfigInfo`` would reset those to the
+    spec's own defaults, which is the silent damage this narrow spec avoids, and the reason
+    enable/disable can promise they change nothing but the switch.
+    """
+    spec = vim.cluster.ConfigSpecEx()
+    spec.dasConfig = vim.cluster.DasConfigInfo(enabled=enabled)
+    try:
+        return cluster.ReconfigureComputeResource_Task(spec, modify=True)
+    except vmodl.MethodFault as exc:
+        raise TaskFailed("ReconfigureComputeResource_Task failed",
+                         detail=getattr(exc, "msg", str(exc))) from exc
+
+
+def set_cluster_ha(cluster, enabled: bool) -> None:
+    """Turn vSphere HA on or off and wait for the reconfigure task — the host election that
+    follows is the caller's to watch."""
+    task(start_cluster_ha(cluster, enabled))
 
 
 def set_network(session, vm, nic: str, network_obj, *, connect: bool | None = None) -> dict:

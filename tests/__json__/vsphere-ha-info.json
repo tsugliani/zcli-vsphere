@@ -1,0 +1,45 @@
+{
+  "advanced_options": {
+    "das.ignoreInsufficientHbDatastore": "true",
+    "das.ignoreRedundantNetWarning": "true",
+    "das.isolationaddress0": "172.16.20.1",
+    "das.respectVmVmAntiAffinityRules": "true",
+    "das.usedefaultisolationaddress": "false"
+  },
+  "cluster": "mgmt-domain-cl01",
+  "enabled": true,
+  "heartbeat_datastores": [
+    {
+      "datastore": "NFS-01",
+      "hosts": 3
+    },
+    {
+      "datastore": "NFS-02",
+      "hosts": 3
+    }
+  ],
+  "hosts": [
+    {
+      "connected": true,
+      "maintenance": false,
+      "name": "esxi11.zcli-qa.zpod.io",
+      "role": "secondary",
+      "state": "connectedToMaster"
+    },
+    {
+      "connected": true,
+      "maintenance": false,
+      "name": "esxi12.zcli-qa.zpod.io",
+      "role": "secondary",
+      "state": "connectedToMaster"
+    },
+    {
+      "connected": true,
+      "maintenance": false,
+      "name": "esxi13.zcli-qa.zpod.io",
+      "role": "primary",
+      "state": "master"
+    }
+  ],
+  "moref": "domain-c9"
+}

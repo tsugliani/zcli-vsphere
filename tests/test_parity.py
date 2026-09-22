@@ -1152,6 +1152,9 @@ ONE_SURFACE_ONLY = {
     # decision (a toggle in the actions pane is a deliberate follow-up). The refusal and the
     # PROTECTED chip show in both surfaces; the management is one-surface.
     "uc-protected": "protected add/rm is CLI-driven by decision — the refusal shows in both",
+    # `cluster vsphere-ha` is CLI-only for now by decision: the live redrawing reset table is
+    # the CLI's, and a TUI HA-reset pane is a deliberate follow-up, not a side effect here.
+    "uc-vsphere-ha": "vSphere HA read/reset is CLI-only for now — the live table is the CLI's",
     # Snapshots are read on the VM's detail page and taken from the command line. A pane
     # that takes and removes them is a fourth kind of thing to design — what it lists, what
     # it asks before removing a subtree, how it shows two nodes of the same name — and
@@ -1181,7 +1184,9 @@ ONE_SURFACE_ONLY = {
     # operations with no TUI pane, so its highlights are CLI captures with none to pair.
     "changelog-0-3-16": "parallel export, import and bulk host settings — CLI-only "
                         "features, so CLI-only highlights",
-    "changelog-0-3-17": "storage-policy CRUD is a CLI-only feature (no policy pane), so "
+    "changelog-0-3-19": "cluster vsphere-ha is a CLI-only feature (the live reset table is "
+                        "the CLI's), so CLI-only highlights",
+    "changelog-0-3-17": "storage-policy CRUD is a CLI-only feature (no policy pane), so"
                         "its highlights are CLI captures with none to pair",
     # The changelog door mirrors the latest release's highlights, so it carries whatever
     # surfaces that release has — both when the release has both, one when the release is a

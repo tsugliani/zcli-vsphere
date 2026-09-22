@@ -684,6 +684,7 @@ class _Cluster(vim.ClusterComputeResource):
         super().__init__(moid)
         object.__setattr__(self, "_name", name)
         object.__setattr__(self, "_configuration", configuration)
+        object.__setattr__(self, "_heartbeat", [])
 
     @property
     def name(self):
@@ -692,6 +693,19 @@ class _Cluster(vim.ClusterComputeResource):
     @property
     def configurationEx(self):  # noqa: N802 - vSphere's own spelling
         return self._configuration
+
+    def set_heartbeat(self, datastore_morefs, host_morefs) -> None:
+        """The datastores HA picked to heartbeat on, for `RetrieveDasAdvancedRuntimeInfo`.
+
+        A real vCenter answers *which* from a runtime call, not a property, so a recording
+        cannot capture it — the fixture fills it in from the estate's own shared datastores so
+        `cluster vsphere-ha info` has a heartbeat section to draw."""
+        object.__setattr__(self, "_heartbeat",
+                           [(_Ref(ds), [_Ref(h) for h in host_morefs]) for ds in datastore_morefs])
+
+    def RetrieveDasAdvancedRuntimeInfo(self):  # noqa: N802 - vSphere's own spelling
+        info = [_Duck({"datastore": ds, "hosts": list(hosts)}) for ds, hosts in self._heartbeat]
+        return _Duck({"heartbeatDatastoreInfo": info, "dasHostInfo": None})
 
 
 class _HostConfig:
@@ -951,6 +965,14 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     # an NFS share — with nothing in the estate having changed.
     shared = [d for d in rows["ds"] if d.get("summary.multipleHostAccess")] or rows["ds"]
     ssds = shared
+    # The datastores HA would pick to heartbeat on: a couple of shared, non-vSAN ones — HA
+    # heartbeats over the vSAN network on a vSAN cluster, not its datastore — so the fixture's
+    # `cluster vsphere-ha info` draws the heartbeat section a real cluster does.
+    cluster_obj = rows["cl"][0].get("obj")
+    if isinstance(cluster_obj, _Cluster):
+        candidates = [d for d in shared if d.get("summary.type") != "vsan"] or shared
+        cluster_obj.set_heartbeat([d["moref"] for d in candidates[:2]],
+                                  [h["moref"] for h in hosts])
     workload_nets = [n for n in rows["pg"] if not n.get("_uplink")] or rows["pg"]
     busiest_store = max(rows["ds"], key=lambda d: len(d.get("vm") or []))
     mgmt_net = max(rows["pg"], key=lambda n: len(n.get("vm") or []))

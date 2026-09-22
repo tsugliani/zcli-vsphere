@@ -207,6 +207,7 @@ SHOTS: list[tuple] = [
     ("vm-network", ["vm", "info", "zbox-35", "-s", "network"]),
     ("cluster-info", ["cluster", "info", "mgmt-domain-cl01", "-s", "capacity, utilisation, per-host"]),
     ("cluster-drs", ["cluster", "info", "mgmt-domain-cl01", "-s", "drs, high-availability"]),
+    ("vsphere-ha-info", ["cluster", "vsphere-ha", "info", "mgmt-domain-cl01"]),
     # The only lab with vSAN, so this one names its own environment.
     ("ds-vsan", ["datastore", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"]),
     # The `vsan` group — the cluster's own storage, from the vSAN management endpoint. ESA

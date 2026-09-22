@@ -58,6 +58,14 @@ COMMANDS_NOT_RUN_LIVE: dict[str, str] = {
     # A read-only overview composed of reads each already covered — alarms, vSAN health,
     # cluster and datastore load, snapshots, tasks; proven live by hand against zcli-qa.
     "env report": "composes reads each run live already — the next live batch's candidate",
+    # vSphere HA on the lab's one cluster. Enabling and disabling it flip the failover
+    # protection the rest of the tier assumes is up — the same reason `host maintenance` is
+    # excused — and the operator's own `protected` entry on that cluster refuses disable
+    # outright, so a standing automated flip would fight both. Proven by hand against zcli-qa
+    # when the feature landed; the read, `cluster vsphere-ha info`, is run live in
+    # tests/test_live_cli.py, and `reset` the matcher counts as run beside it.
+    "cluster vsphere-ha enable": "flips HA on the lab's one cluster; proven by hand",
+    "cluster vsphere-ha disable": "drops HA on the lab's one cluster, which its protected entry also refuses",
 }
 
 # ── actions no test drives, and why ──────────────────────────────────────────

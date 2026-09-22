@@ -357,6 +357,7 @@ from . import (  # noqa: E402
     files_cmds,
     find_cmds,
     folder_cmds,
+    ha_cmds,
     index_cmds,
     inspect_cmds,
     inv_cmds,
@@ -384,6 +385,8 @@ app.add_typer(apps.host_app, name="host",
               help=examples.help_for("host", "Hosts."))
 app.add_typer(apps.cluster_app, name="cluster",
               help=examples.help_for("cluster", "Clusters."))
+apps.cluster_app.add_typer(ha_cmds.app, name="vsphere-ha",
+                           help="vSphere HA on a cluster — enable, disable, reset, info.")
 app.add_typer(apps.net_app, name="network",
               help=examples.help_for("network", "Networks."))
 app.add_typer(apps.ds_app, name="datastore",

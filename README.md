@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-2013%20unit%20%C2%B7%20109%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-2038%20unit%20%C2%B7%20109%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -603,6 +603,7 @@ both spellings invites you to wonder how they differ.
 | `host maintenance` | `enter` · `exit` | enter with an evacuation plan, exit when it is done |
 | `host settings` | `list` · `get` · `set` |  |
 | `cluster` | `list` · `info` | DRS, HA and what the cluster is actually carrying |
+| `cluster vsphere-ha` | `info` · `enable` · `disable` · `reset` |  |
 | `network` | `list` · `info` |  |
 | `network vds` | `list` · `info` |  |
 | `network vss` | `list` · `info` |  |

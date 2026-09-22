@@ -40,6 +40,25 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [0.3.19] — 2026-09-22
+
+### Added
+- **`cluster vsphere-ha` — read and reset vSphere HA on a cluster.** `info` reads the whole HA
+  picture in one page: whether it is on, its admission-control and monitoring policy, the
+  **heartbeat datastores HA actually chose** (a default cluster picks a couple automatically, so
+  this is the runtime selection, not the empty manual list), the advanced `das.*` options an
+  admin set by hand, and each host's elected role — `* primary` for the master, `- secondary`
+  for the rest. `enable`, `disable` and `reset` flip the switch, changing **only** the switch —
+  every other HA parameter is left exactly as it was — and draw a **live, redrawing table**: the
+  exact `cluster list --tree` layout with only the HA column going live, the cluster spinning
+  `enabling` / `disabling` and each host spinning `electing` then settling to its role as they
+  re-elect a master. Each step waits for the reconfigure task *and* for the hosts to settle;
+  `reset` is disable-then-enable, the way to re-run configuration without changing a setting.
+  Disabling and resetting are impacting — they confirm, take `-y`, rehearse with `--dry-run`, and
+  are refused for a cluster on the `protected` list. On a vSAN cluster the confirmation says what
+  HA off costs, because vSAN — OSA or ESA — relies on HA to restart a failed host's VMs and
+  heartbeats over the vSAN network.
+
 ## [0.3.18] — 2026-09-22
 
 ### Added

@@ -1439,6 +1439,29 @@ def test_a_cluster_tree_names_the_ha_primary_on_a_real_cluster(monkeypatch, live
         assert "* primary" in out and "- secondary" in out
 
 
+def test_vsphere_ha_info_names_the_master_on_a_real_cluster(monkeypatch, live_session):
+    """`cluster vsphere-ha info` reads the HA switch and each host's elected role — the same
+    election `cluster list --tree` names, off the same `dasHostState`, so the two surfaces
+    cannot disagree about which host is the master. The enable/disable/reset it sits beside
+    flip HA on the lab's one cluster and are proven by hand — see the coverage ledger."""
+    from zcli_vsphere import inventory
+
+    clusters = inventory.rows_for(live_session, "cl")
+    if not clusters:
+        pytest.skip("no cluster in this lab")
+    name = clusters[0]["name"]
+
+    doc = payload(monkeypatch, live_session, ["cluster", "vsphere-ha", "info", name])
+    assert isinstance(doc["enabled"], bool)
+    roles = [h["state"] for h in doc["hosts"] if h["connected"] and not h["maintenance"]]
+    if doc["enabled"] and roles:
+        assert roles.count("master") == 1, f"one HA master in a healthy cluster: {roles}"
+
+    drawn, out = cli(monkeypatch, live_session, ["cluster", "vsphere-ha", "info", name])
+    assert drawn.exit_code == 0, out[-400:]
+    assert "HIGH AVAILABILITY" in out
+
+
 @e2e
 def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, live_config,
                                                      target, tmp_path):

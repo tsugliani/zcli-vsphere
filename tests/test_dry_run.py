@@ -77,6 +77,11 @@ PLANS: dict[str, list[str]] = {
     "vm snapshot create": ["vm", "snapshot", "create", "zbox-35", "before-the-upgrade"],
     "vm guest set":     ["vm", "guest", "set", "zbox-35", "k", "v"],
     "vm guest set-all": ["vm", "guest", "set-all", "zbox-35", "--set", "k=v"],
+    # The fixture's cluster carries its recorded HA config, so both resolve a real cluster
+    # with HA on and print the plan without touching it. `enable` is additive and offers no
+    # dry run; these two drop protection and do.
+    "cluster vsphere-ha disable": ["cluster", "vsphere-ha", "disable", "mgmt-domain-cl01"],
+    "cluster vsphere-ha reset":   ["cluster", "vsphere-ha", "reset", "mgmt-domain-cl01"],
 }
 
 # `--json` is not on every one of them: the two that print a table of what they would send

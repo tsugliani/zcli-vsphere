@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Read and reset vSphere HA · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css"><link rel="stylesheet" href="assets/asciinema-player.css">
+</head><body data-page="uc-vsphere-ha">
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em class="version"></em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">The whole HA picture in one read — and a reset that shows the hosts re-electing a master</p>
+      <h1>Read and reset vSphere HA</h1>
+      <p>vSphere HA restarts a failed host's VMs elsewhere, and now and again it
+        needs re-running — a stuck agent, a maintenance step, a configuration that did not
+        take. <code>cluster vsphere-ha</code> reads the whole HA picture in one page and
+        resets it <em>without changing a single setting</em>, showing the hosts drop their
+        agents and re-elect a master as it happens. Disabling and resetting are guarded like
+        every impacting verb: they confirm, take <code>-y</code>, rehearse with
+        <code>--dry-run</code>, and are refused for a cluster on the <code>protected</code>
+        list.</p>
+    </header>
+    
+    <article class="case" id="ucha-info" data-surface="cli">
+      <h3>The whole HA picture, in one read</h3>
+      <div class="prose"><code>cluster vsphere-ha info</code> reads what the vSphere Client
+                spreads across several tabs: whether HA is on, its admission-control and
+                monitoring policy, the <strong>heartbeat datastores</strong> HA actually
+                chose (a default cluster picks a couple automatically, so this is the runtime
+                selection, not the empty manual list), the advanced <code>das.*</code>
+                options an admin set by hand, and each host's elected role —
+                <code>* primary</code> for the master, <code>- secondary</code> for the
+                rest.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa cluster vsphere-ha info mgmt-domain-cl01</span>
+
+<span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> mgmt-domain-cl01 </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">─────────────────────────────────────────────────────────────────────────────────────╮</span>
+<span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">zcli-qa</span>                                                                                                <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
+<span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color: var(--c-5fb6b6); font-weight: bold">  HIGH AVAILABILITY</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    enabled                 </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">yes</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    host monitoring         </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">enabled</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    vm monitoring           </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">guest heartbeats</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    admission control       disabled</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    policy                  </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">failover resources  reserve 33% cpu / 33% memory, computed from 1 host failure</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    isolation response      </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">power off</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    restart priority        </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">medium</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    storage all-paths-down  </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">restart conservative</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    storage device lost     </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">restart aggressive</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    heartbeat datastores    </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">any the cluster can reach</span>
+
+<span style="color: var(--c-5fb6b6); font-weight: bold">  HEARTBEAT DATASTORES</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    NFS-02  </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">3 hosts</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    NFS-04  </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">3 hosts</span>
+
+<span style="color: var(--c-5fb6b6); font-weight: bold">  ADVANCED OPTIONS</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    das.ignoreInsufficientHbDatastore  </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">true</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    das.ignoreRedundantNetWarning      </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">true</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    das.isolationaddress0              </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">172.16.20.1</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    das.respectVmVmAntiAffinityRules   </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">true</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    das.usedefaultisolationaddress     </span><span style="color: var(--c-000000); text-decoration-color: var(--c-000000)">false</span>
+
+<span style="color: var(--c-5fb6b6); font-weight: bold">  HOSTS</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    esxi11.zcli-qa.zpod.io  </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">- secondary</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    esxi12.zcli-qa.zpod.io  </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">- secondary</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    esxi13.zcli-qa.zpod.io  </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">* primary</span>
+
+</pre></div></div>
+      <p class="note">On a vSAN cluster HA heartbeats over the vSAN network, not a datastore, and vSAN relies on HA to restart a failed host's VMs — so `info` and the disable confirmation both warn when a vSAN cluster's HA is going, or gone.</p>
+    </article>
+<article class="case" id="ucha-reset" data-surface="cli">
+      <h3>Reset it, and watch the hosts re-elect</h3>
+      <div class="prose"><code>cluster vsphere-ha reset</code> disables HA and re-enables it,
+                waiting at each step for the reconfigure task <em>and</em> for the hosts to
+                finish electing a master. It draws the one live view the CLI has — this exact
+                <code>cluster list --tree</code> table, redrawing in place: the cluster's HA
+                cell spins <code>disabling</code> then <code>enabling</code>, each host spins
+                <code>electing</code> then settles to its role. Only the switch is touched;
+                every admission-control, monitoring and <code>das.*</code> setting is left
+                exactly as it was, which is the whole reason to reset rather than reconfigure
+                by hand. The table it settles to is the listing you already know.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa cluster list --tree</span>
+
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">NAME                           HOSTS          CPU        MEM  DRS    HA           EVC           VMS  UPTIME  </span>
+  mgmt-domain-cl01                   3      148 GHz   384.0 GB  <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">full </span>  <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">on         </span>  —              22          
+     ├─ esxi11.zcli-qa.zpod.io               49 GHz   128.0 GB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">     </span>  <span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">- secondary</span>                  6  8 days  
+     ├─ esxi12.zcli-qa.zpod.io               49 GHz   128.0 GB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">     </span>  <span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">- secondary</span>                  3  8 days  
+     └─ esxi13.zcli-qa.zpod.io               49 GHz   128.0 GB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">     </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">* primary  </span>                 13  8 days  
+                                                                                                               
+  <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">1 cluster</span>                                                                                                
+                                                                                                               
+</pre></div></div>
+      <p class="note">`enable` and `disable` draw the same live table. `reset` is disable then enable with the guardrails; a cluster on the `protected` list refuses it.</p>
+    </article>
+    </div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/asciinema-player.min.js"></script><script src="assets/site.js"></script>
+</body></html>
