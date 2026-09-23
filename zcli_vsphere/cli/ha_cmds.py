@@ -306,7 +306,11 @@ def _print_section(out, title: str, rows: list[tuple]) -> None:
         if isinstance(value, Text):
             line.append_text(value)
         else:
-            line.append(str(value), style=colour or "default")
+            # `theme.INK`, not `"default"`: Rich's HTML export (the form the website embeds)
+            # renders an unstyled value as black — `var(--c-000000)` — which is a black smear
+            # on the terminal ground, while the SVG export happened to render it light. INK is
+            # the light the command line itself is drawn in, and it is one colour on both.
+            line.append(str(value), style=colour or theme.INK)
         out.print(line)
     out.print()
 
