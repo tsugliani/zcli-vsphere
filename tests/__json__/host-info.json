@@ -8,7 +8,7 @@
     "evacuation": {
       "blocked": [
         {
-          "reason": "connected debian-12.11.0-amd64-netinst.iso",
+          "reason": "connected client device",
           "vm": "zbox-policy-demo"
         }
       ],

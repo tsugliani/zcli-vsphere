@@ -6163,6 +6163,36 @@ def test_the_evacuation_pre_flight_names_what_would_strand_a_vm():
     assert why({"datastore": [Ref("ds-shared")], "network": [Ref("pg-1")]}) == ""
 
 
+def test_a_connected_iso_strands_a_vm_only_when_no_peer_mounts_its_datastore():
+    """An ISO on a datastore the other hosts also mount travels with the VM — vMotion and a
+    maintenance evacuation are unaffected — so flagging every connected ISO is a false alarm.
+    What pins the VM is an ISO on a local datastore no peer can reach, or a client / host
+    device with no datastore at all."""
+    from pyVmomi import vim
+
+    from zcli_vsphere import hostinfo, ops
+
+    def cdrom(backing, connected=True):
+        device = vim.vm.device.VirtualCdrom()
+        device.backing = backing
+        device.connectable = vim.vm.device.VirtualDevice.ConnectInfo(connected=connected)
+        return device
+
+    def iso(ds_moref):
+        backing = vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName="[ds] iso/x.iso")
+        backing.datastore = vim.Datastore(ds_moref)
+        return cdrom(backing)
+
+    peers = {"ds-shared"}
+    assert hostinfo._cdrom_strands(iso("ds-shared"), peers, ops) == "", "a shared ISO travels"
+    assert "no other host mounts" in hostinfo._cdrom_strands(iso("ds-local"), peers, ops)
+    client = cdrom(vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(deviceName=""))
+    assert hostinfo._cdrom_strands(client, peers, ops) != "", "a client device pins the VM"
+    disconnected = iso("ds-local")
+    disconnected.connectable.connected = False
+    assert hostinfo._cdrom_strands(disconnected, peers, ops) == "", "disconnected pins nothing"
+
+
 def test_the_pre_flight_says_whether_the_memory_fits():
     """"Will they fit" is the other half of the question, and it is arithmetic nobody
     should be doing off two other panes."""

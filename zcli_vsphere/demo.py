@@ -868,22 +868,35 @@ def _guest_info(row: dict) -> vim.vm.GuestInfo:
     )
 
 
-def _cdrom(iso_for: str | None) -> vim.vm.device.VirtualCdrom:
-    """A CD drive, attached to an ISO on one VM in four and empty on the rest.
+def _cdrom(iso_for: str | None, *, client: bool = False,
+          key: int = 3000, label: str = "CD/DVD drive 1") -> vim.vm.device.VirtualCdrom:
+    """A CD drive: an ISO on one VM in four, a connected client device on that same VM, and
+    empty on the rest.
 
-    Both states are worth a picture: an attached ISO is a device the page names. The page
-    warns that it pins the VM to its host only when the ISO's datastore is *local* — a share
-    every host mounts travels with a vMotion and earns no warning, which is the false alarm
-    `ops.cdrom_pin_note` exists to avoid.
+    Three states worth a picture, and each answers a different question the tool now makes:
+
+    * an **attached ISO** on a *shared* datastore, which travels with a vMotion — so the page
+      does *not* warn it pins the VM, and a maintenance evacuation does *not* flag it as
+      un-migratable. The false alarms `ops.cdrom_pin_note` and `hostinfo._cdrom_strands` exist
+      to avoid.
+    * a **connected client device**, which genuinely pins the VM to this host (the drive
+      belongs to whoever had the console open) — so it *does* warn, and the evacuation *does*
+      list it as one that cannot move. The one blocker the pre-flight has to show.
+    * an **empty** drive, connected to nothing.
     """
-    connected = iso_for is not None
-    backing = (vim.vm.device.VirtualCdrom.IsoBackingInfo(
-                   fileName="[NFS-01] iso/debian-12.11.0-amd64-netinst.iso")
-               if connected else
-               vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(deviceName=""))
+    if client:
+        backing = vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(deviceName="")
+        connected = True
+    elif iso_for is not None:
+        backing = vim.vm.device.VirtualCdrom.IsoBackingInfo(
+            fileName="[NFS-01] iso/debian-12.11.0-amd64-netinst.iso")
+        connected = True
+    else:
+        backing = vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(deviceName="")
+        connected = False
     return vim.vm.device.VirtualCdrom(
-        key=3000,
-        deviceInfo=vim.Description(label="CD/DVD drive 1", summary=""),
+        key=key,
+        deviceInfo=vim.Description(label=label, summary=""),
         backing=backing,
         connectable=vim.vm.device.VirtualDevice.ConnectInfo(
             connected=connected, startConnected=connected, allowGuestControl=True),
@@ -1016,9 +1029,13 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
             disks.append(_disk(elsewhere["name"], guest["name"], 100, 1))
             elsewhere["vm"].append(_Ref(guest["moref"]))
             total += 100
-        cdrom = _cdrom(guest["name"]) if index % 4 == 0 else _cdrom(None)
+        # The one-in-four VM gets both an ISO (shared, so it travels) and a connected client
+        # device (which pins it here) — the two the evacuation pre-flight must tell apart.
+        cdroms = ([_cdrom(guest["name"]),
+                   _cdrom(None, client=True, key=3001, label="CD/DVD drive 2")]
+                  if index % 4 == 0 else [_cdrom(None)])
         DEVICES[guest["moref"]] = [
-            *disks, _nic(index + 1, net["name"], MACS.get(guest["moref"], "")), cdrom]
+            *disks, _nic(index + 1, net["name"], MACS.get(guest["moref"], "")), *cdroms]
         guest["summary.storage.committed"] = int(total * 1024**3 * 0.62)
         guest["summary.storage.uncommitted"] = int(total * 1024**3 * 0.38)
         # The managed object the detail page's device sections are gated on. Attached here

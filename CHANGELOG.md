@@ -40,6 +40,17 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Fixed
+- **A connected ISO on a shared datastore no longer flags a VM as un-migratable.** The
+  maintenance-mode evacuation pre-flight (`host info`, entering maintenance) listed any VM
+  with a connected CD/DVD as one that "cannot move" — but an ISO on a datastore the other
+  hosts also mount travels with the VM, so vMotion and a maintenance evacuation are
+  unaffected. It is flagged now only when it truly pins the VM to this host: an ISO on a
+  datastore no other host mounts, or a client / host-passthrough device with no datastore to
+  follow at all.
+
 ## [0.3.19] — 2026-09-22
 
 ### Added

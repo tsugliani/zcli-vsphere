@@ -780,6 +780,31 @@ def _refs(value) -> set:
     return {getattr(item, "_moId", None) for item in value} - {None}
 
 
+def _cdrom_strands(device, peer_stores: set, ops) -> str:
+    """Why a connected CD device would strand the VM on this host, or "" if it would not.
+
+    An ISO on a datastore one of the peers also mounts travels with the VM — vMotion and a
+    maintenance evacuation are unaffected — so flagging every connected ISO was a false alarm:
+    one on shared storage moves fine. What actually pins the VM is an ISO on a datastore *no
+    other host mounts* (a local VMFS), or a client / host-passthrough device that has no
+    datastore to follow at all. When the ISO's datastore cannot be read, it is left unflagged
+    rather than blamed.
+    """
+    from pyVmomi import vim as _vim
+
+    what, connected = ops.cdrom_attachment(device)
+    if not connected:
+        return ""
+    backing = getattr(device, "backing", None)
+    if isinstance(backing, _vim.vm.device.VirtualCdrom.IsoBackingInfo):
+        ds_ref = getattr(getattr(backing, "datastore", None), "_moId", None)
+        if ds_ref is None or ds_ref in peer_stores:
+            return ""  # a peer can reach the ISO (or we cannot tell) — not a blocker
+        return f"connected {what.rsplit('/', 1)[-1]} on a datastore no other host mounts"
+    # A client device (the console's) or a host's own drive — no datastore to follow.
+    return f"connected {what.rsplit('/', 1)[-1]}"
+
+
 def _stranded(session, vm, peer_networks: set, peer_stores: set, ops,
               hardware: list | None = None) -> str:
     """Why this VM could not move, in the fewest words that name the fix.
@@ -792,17 +817,17 @@ def _stranded(session, vm, peer_networks: set, peer_stores: set, ops,
     if hardware is not None:
         from pyVmomi import vim as _vim
 
-        cdroms = [d for d in hardware if isinstance(d, _vim.vm.device.VirtualCdrom)]
-        for device in cdroms:
-            what, connected = ops.cdrom_attachment(device)
-            if connected:
-                return f"connected {what.rsplit('/', 1)[-1]}"
+        for device in hardware:
+            if isinstance(device, _vim.vm.device.VirtualCdrom):
+                why = _cdrom_strands(device, peer_stores, ops)
+                if why:
+                    return why
     elif obj is not None:
         try:
             for device in ops.cdroms(obj):
-                what, connected = ops.cdrom_attachment(device)
-                if connected:
-                    return f"connected {what.rsplit('/', 1)[-1]}"
+                why = _cdrom_strands(device, peer_stores, ops)
+                if why:
+                    return why
         except Exception as exc:  # noqa: BLE001 - a device we cannot read is not a blocker
             log_absent("stranded", exc)
             pass
