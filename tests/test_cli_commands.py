@@ -5961,6 +5961,15 @@ def test_one_tree_drawer_serves_all_three_listings():
     assert render.tree_prefixes([0, 1, 0, 1]) == ["├─ ", "│  └─ ", "└─ ", "   └─ "]
     assert render.tree_prefixes([0, 0], indent="  ") == ["  ├─ ", "  └─ "]
 
+    # `forest=True` treats the roots as independent — a grouped list (switches and their
+    # portgroups, clusters and their hosts), not one tree — so a child never draws a `│` to
+    # continue a *root's* line past it: `│  └─` becomes a clean `   └─`.
+    assert render.tree_prefixes([0, 1, 0, 1], forest=True) == ["├─ ", "   └─ ", "└─ ", "   └─ "]
+    # Deeper levels still branch, because within one root its children are a real tree: the
+    # grandchild keeps its `│` at level 1; only the root-level bar is suppressed.
+    assert render.tree_prefixes([0, 1, 2, 1, 0, 1], forest=True) == [
+        "├─ ", "   ├─ ", "   │  └─ ", "   └─ ", "└─ ", "   └─ "]
+
     # The column is measured over stem-plus-name, so a short name at a shallow depth does
     # not set a width the deeper rows overflow.
     stems = render.tree_prefixes([0, 1, 1])

@@ -50,6 +50,13 @@ if it is stale.
   unaffected. It is flagged now only when it truly pins the VM to this host: an ISO on a
   datastore no other host mounts, or a client / host-passthrough device with no datastore to
   follow at all.
+- **A grouped `--tree` listing no longer draws a stray `│` between its top-level rows.**
+  `network vss list --tree`, `vds list --tree` and a multi-cluster `cluster list --tree` are
+  grouped *lists* — each switch with its portgroups, each cluster with its hosts, one under
+  the next — not one deep tree, so the vertical bar bridging the gap between groups
+  (`│  └─`) read as a second tree laid over the first. Each top-level row is now its own
+  root: its children hang under it with a clean `└─` / `├─`, and deeper nestings still
+  branch as before.
 
 ## [0.3.19] — 2026-09-22
 

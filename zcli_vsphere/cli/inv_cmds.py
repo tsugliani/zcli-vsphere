@@ -453,7 +453,7 @@ def _print_children(state, spec, rows: list[dict], child_tag: str, *, summary: s
     # together and costs three lines per vCenter to say one word.
     drawn: list[dict | None] = []
     for _env, ordered in ordered_by_env:
-        stems = render.tree_prefixes([level for level, _row in ordered], indent="")
+        stems = render.tree_prefixes([level for level, _row in ordered], indent="", forest=True)
         for (level, row), stem in zip(ordered, stems, strict=True):
             # A blank line before each parent but the first. Two clusters of the same name
             # in one vCenter is a real arrangement — and without a gap their two trees run
@@ -530,7 +530,7 @@ def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
         out.print(Padding(Text("nothing to show", style="muted"), (0, 0, 1, 2)))
         return
 
-    stems = render.tree_prefixes([level for level, _row in ordered], indent="")
+    stems = render.tree_prefixes([level for level, _row in ordered], indent="", forest=True)
     drawn = []
     for (level, row), stem in zip(ordered, stems, strict=True):
         # A copy, because the name is the row's own and this is a decoration on it.

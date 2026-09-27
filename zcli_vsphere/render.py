@@ -691,8 +691,16 @@ def sections(blocks: list[tuple[str, list[tuple[str, Any]]]], *, width: int = 14
     out.print()
 
 
-def tree_prefixes(depths, indent: str = "") -> list[str]:
+def tree_prefixes(depths, indent: str = "", *, forest: bool = False) -> list[str]:
     """The `├─`/`└─`/`│  ` prefix for each row of a depth-first walk.
+
+    `forest=True` treats the depth-0 rows as **independent roots**, not siblings of one
+    tree: a child never draws a `│` to continue a root's line past it. That is what a grouped
+    *list* is — several switches, each with its portgroups; several clusters, each with its
+    hosts — drawn one under the next with a blank line between, where a bar bridging that gap
+    on a nesting one level deep read as a second tree laid over the first (`│  └─`). Deeper
+    levels still branch normally, because within one root its children *are* a tree. A genuine
+    single tree — `vm snapshot tree`, `ls --tree` — leaves this off.
 
     Three listings drew a tree and each computed its own stems: `index list` for one
     level, `vm snapshot tree` for arbitrary depth, `env version` for two with the stems
@@ -721,7 +729,8 @@ def tree_prefixes(depths, indent: str = "") -> list[str]:
                 break
         del last_at[depth:]
         last_at.append(last)
-        bars = "".join("   " if last_at[level] else "│  " for level in range(depth))
+        bars = "".join("   " if (forest and level == 0) or last_at[level] else "│  "
+                       for level in range(depth))
         out.append(f"{indent}{bars}" + ("└─ " if last else "├─ "))
     return out
 

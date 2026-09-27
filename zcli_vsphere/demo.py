@@ -1325,6 +1325,16 @@ class _PerfManager:
     perfCounter: list = field(default_factory=list)  # noqa: N815 - pyVmomi's own spelling
 
 
+class _ProvisioningChecker:
+    """``content.vmProvisioningChecker`` — the manager the vMotion panes ask about each
+    candidate host before the list settles. The fixture answers every check clean, so the
+    pane shows its candidates as *examined* rather than erroring on a manager the recording
+    does not carry (``'_Content' object has no attribute 'vmProvisioningChecker'``)."""
+
+    def CheckMigrate_Task(self, vm=None, host=None, testType=None):  # noqa: N802, N803
+        return _FinishedTask([], getattr(host, "_moId", "host"))
+
+
 @dataclass(frozen=True)
 class _Content:
     """``session.content`` — what a fixture is actually asked for."""
@@ -1333,6 +1343,8 @@ class _Content:
     rootFolder: _Ref = ROOT_FOLDER  # noqa: N815 - pyVmomi's own spelling
     eventManager: _EventManager = field(default_factory=_EventManager)  # noqa: N815
     perfManager: _PerfManager = field(default_factory=_PerfManager)  # noqa: N815
+    vmProvisioningChecker: _ProvisioningChecker = field(  # noqa: N815
+        default_factory=_ProvisioningChecker)
 
 
 def _renumber(value, offset: int):

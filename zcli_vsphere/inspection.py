@@ -179,7 +179,17 @@ def object_of(session, row: dict):
 
     obj = row.get("obj")
     if obj is not None:
-        return unwrap(obj)
+        obj = unwrap(obj)
+        if hasattr(type(obj), "_GetPropertyList"):
+            return obj
+        # A fixture stand-in — the demo's `_ManagedVM` — is not a VMODL type, so its instance
+        # cannot be introspected or read; the *type* it stands for can. Inspecting that shows
+        # the VMODL structure with no live values, which is the honest thing a fixture has to
+        # show and beats "…is not a vSphere managed type" rendered into the pane.
+        from .objects import TYPES
+
+        spec = TYPES.get(row.get("tag", ""))
+        return spec.vim_type if spec is not None else obj
     if row.get("tag") == "vc":
         return getattr(session, "si", None)
     return None
@@ -210,6 +220,10 @@ def read(session, obj, names: list[str]) -> tuple[dict[str, Any], dict[str, str]
     from .vsphere import unwrap
 
     obj = unwrap(obj)
+    if isinstance(obj, type):
+        # Inspecting a type, not an instance (a fixture stand-in resolved to the type it
+        # stands for): there are no live values to read, only the structure `describe` gives.
+        return {}, {}
     if not names:
         return {}, {}
 
