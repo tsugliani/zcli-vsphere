@@ -4276,8 +4276,8 @@ def test_the_picker_filter_ignores_the_path():
             await pilot.press("g")
             await pilot.pause()
             picker = app.screen
-            # A folder every related VM sits under, and which no object is called.
-            assert any("/vcf-management-services" in r.get("path", "") for r in picker.rows), "fixture"
+            # A folder some related VMs sit under, and which no object is called.
+            assert any("/zcli-templates" in r.get("path", "") for r in picker.rows), "fixture"
             for char in "Workloads":
                 await pilot.press(char)
             await pilot.pause()
@@ -6009,8 +6009,8 @@ def test_a_session_that_worked_still_reports_a_round_trip(monkeypatch):
 
     seen, said, style, printed = _ssh_from_the_pane(monkeypatch, typed="root")
 
-    assert seen == [["ssh", "root@10.60.59.4"]], seen
-    assert said.strip() == "back from ssh root@10.60.59.4", said
+    assert seen == [["ssh", "root@10.60.108.4"]], seen
+    assert said.strip() == "back from ssh root@10.60.108.4", said
     assert style == theme.GREEN
     assert "press enter" not in printed, "a session that worked must not hold the screen"
 
@@ -6020,12 +6020,12 @@ def test_the_tui_hands_ssh_an_argument_list_and_not_a_split_string(monkeypatch):
     `split()`. `ssh a b@address` is a connection to a host called `a` running the remote
     command `b@address` — a machine nobody named, running something nobody typed."""
     seen, said, _style, _printed = _ssh_from_the_pane(monkeypatch, typed="a b")
-    assert seen == [["ssh", "a b@10.60.59.4"]], (
+    assert seen == [["ssh", "a b@10.60.108.4"]], (
         f"a username with a space must stay one argument, not {seen!r}")
 
     # And `shlex.join` quotes what a shell would need quoting, so the line the pane echoes
     # is one that can be pasted back rather than one that would be re-split differently.
-    assert "'a b@10.60.59.4'" in said, said
+    assert "'a b@10.60.108.4'" in said, said
 
 
 def test_ssh_that_is_not_installed_says_that_rather_than_nothing(monkeypatch):

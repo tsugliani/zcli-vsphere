@@ -26,7 +26,7 @@ def overview() -> report.Overview:
 def test_overview_counts_the_environment(overview):
     assert overview.hosts == 3
     assert overview.clusters == 1
-    assert overview.vms_on + overview.vms_off == 21
+    assert overview.vms_on + overview.vms_off == 19
     assert overview.datastores == 6
     assert overview.datastore_usage and overview.cluster_usage
 

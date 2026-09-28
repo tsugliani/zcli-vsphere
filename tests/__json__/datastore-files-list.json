@@ -4,42 +4,9 @@
     "folder": true,
     "friendly_name": null,
     "kind": "folder",
-    "modified": "2026-08-26T18:00:58+00:00",
+    "modified": "2026-09-11T10:51:20+00:00",
     "name": "ISOS",
     "path": "NFS-05:/ISOS",
-    "size_bytes": 4096,
-    "storage_policy": null
-  },
-  {
-    "datastore_path": "[NFS-05] SPECIAL2",
-    "folder": true,
-    "friendly_name": null,
-    "kind": "folder",
-    "modified": "2026-08-26T17:51:22+00:00",
-    "name": "SPECIAL2",
-    "path": "NFS-05:/SPECIAL2",
-    "size_bytes": 4096,
-    "storage_policy": null
-  },
-  {
-    "datastore_path": "[NFS-05] zcli-vsphere-test-1feaf8ec",
-    "folder": true,
-    "friendly_name": null,
-    "kind": "folder",
-    "modified": "2026-08-26T18:59:02+00:00",
-    "name": "zcli-vsphere-test-1feaf8ec",
-    "path": "NFS-05:/zcli-vsphere-test-1feaf8ec",
-    "size_bytes": 4096,
-    "storage_policy": null
-  },
-  {
-    "datastore_path": "[NFS-05] zcli-vsphere-test-4bff9d32",
-    "folder": true,
-    "friendly_name": null,
-    "kind": "folder",
-    "modified": "2026-08-26T18:59:12+00:00",
-    "name": "zcli-vsphere-test-4bff9d32",
-    "path": "NFS-05:/zcli-vsphere-test-4bff9d32",
     "size_bytes": 4096,
     "storage_policy": null
   }

@@ -1,10 +1,10 @@
 {
   "annotation": "",
   "guest_full_name": "Debian GNU/Linux 10 (64-bit)",
-  "instanceUuid": "5017e9a9-2cca-7bf1-cfd6-1e73c2d8465e",
-  "ip_address": "10.60.59.35",
+  "instanceUuid": "5034524b-c1aa-3b05-1244-96b739902376",
+  "ip_address": "10.60.108.35",
   "memory_mb": 4096,
-  "moref": "vm-450",
+  "moref": "vm-44",
   "name": "zbox-35",
   "num_cpu": 2,
   "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
@@ -32,13 +32,13 @@
       "guest_os": "Debian GNU/Linux 10 (64-bit)",
       "hardware_version": "vmx-22",
       "hostname": "zbox-35",
-      "ip": "10.60.59.35",
+      "ip": "10.60.108.35",
       "iso": null,
       "power": "poweredOn",
       "template": false
     },
     "ids": {
-      "moref": "vm-450",
+      "moref": "vm-44",
       "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35"
     },
     "network": [
@@ -46,57 +46,57 @@
         "backing": "std",
         "connected": true,
         "label": "nic0",
-        "mac": "00:50:56:97:0f:19",
+        "mac": "00:50:56:b4:44:73",
         "network": "mgmt-domain-cl01-vds01-pg-vm-mgmt"
       }
     ],
     "placement": {
       "folder": "/mgmt-domain-dc01/vm/zcli-templates",
-      "host": "esxi11.zcli-qa.zpod.io",
-      "host_moref": "host-12"
+      "host": "esxi12.zcli-qa.zpod.io",
+      "host_moref": "host-26"
     },
     "resources": {
       "cpu": {
         "hot_add": false,
         "num_cores_per_socket": 2,
         "num_cpu": 2,
-        "overall_cpu_usage_mhz": 61
+        "overall_cpu_usage_mhz": 30
       },
       "memory": {
         "configured_memory_mb": 4096,
-        "guest_memory_usage_mb": 3072,
+        "guest_memory_usage_mb": 40,
         "hot_add": false
       }
     },
     "storage": {
-      "committed_bytes": 29291676958,
-      "configured_bytes": 47244640256,
+      "committed_bytes": 95863670046,
+      "configured_bytes": 154618822656,
       "disk_bytes": 0,
       "measured": false,
       "other_bytes": 0,
       "policy": null,
       "snapshot_bytes": 0,
       "swap_bytes": 0,
-      "uncommitted_bytes": 17952963297
+      "uncommitted_bytes": 58755152609
     },
     "utilisation": {
       "cpu": {
-        "cpu_usage_mhz": 61,
-        "cpu_usage_percent": 1.0,
+        "cpu_usage_mhz": 30,
+        "cpu_usage_percent": 0.5,
         "max_cpu_mhz": 6186
       },
       "memory": {
-        "active_memory_mb": 3072,
-        "active_percent": 75.0,
-        "consumed_memory_mb": 413,
-        "consumed_percent": 10.1,
+        "active_memory_mb": 40,
+        "active_percent": 1.0,
+        "consumed_memory_mb": 1799,
+        "consumed_percent": 43.9,
         "total_memory_mb": 4096
       }
     },
     "vmware-tools": {
       "addresses": [
         {
-          "address": "10.60.59.35",
+          "address": "10.60.108.35",
           "on": null
         }
       ],
@@ -109,5 +109,5 @@
   },
   "tools": "guestToolsRunning",
   "type": "vm",
-  "uuid": "4217d939-5cdc-ea64-11c5-811e72c3f9bb"
+  "uuid": "42348399-e95f-9322-6374-786b34646191"
 }

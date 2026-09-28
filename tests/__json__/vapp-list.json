@@ -1,6 +1,6 @@
 [
   {
-    "moref": "resgroup-v48",
+    "moref": "resgroup-v43",
     "name": "zbox-lab",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab",
     "props": 0,

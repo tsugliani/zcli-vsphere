@@ -1,6 +1,6 @@
 {
   "capacity_bytes": 1081099079680,
-  "free_bytes": 1067637452800,
+  "free_bytes": 1081029697536,
   "moref": "datastore-15",
   "name": "NFS-01",
   "path": "/mgmt-domain-dc01/datastore/NFS-01",
@@ -12,11 +12,11 @@
     },
     "capacity": {
       "capacity_bytes": 1081099079680,
-      "free_bytes": 1067637452800,
+      "free_bytes": 1081029697536,
       "type": "NFS",
-      "uncommitted_bytes": 50379415552,
-      "used_bytes": 13461626880,
-      "used_percent": 1.2
+      "uncommitted_bytes": 8589934592,
+      "used_bytes": 69382144,
+      "used_percent": 0.0
     },
     "ids": {
       "moref": "datastore-15",
@@ -25,6 +25,6 @@
     "virtual-machines": []
   },
   "type": "ds",
-  "used_percent": 1.2,
+  "used_percent": 0.0,
   "vms": 0
 }

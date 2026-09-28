@@ -134,7 +134,7 @@
   },
   "collect": 0,
   "collect_for": 1,
-  "collect_for_objs": 5,
+  "collect_for_objs": 4,
   "prefetch": 1
  },
  "host-list": {
@@ -169,21 +169,21 @@
  },
  "ls-tree": {
   "cached": {
-   "cl": 25,
-   "dc": 25,
-   "ds": 25,
-   "f": 25,
-   "h": 25,
-   "pg": 29,
-   "pod": 25,
-   "rp": 25,
-   "tpl": 27,
-   "va": 37,
-   "vds": 25,
-   "vm": 27,
-   "vss": 25
+   "cl": 26,
+   "dc": 26,
+   "ds": 26,
+   "f": 26,
+   "h": 26,
+   "pg": 30,
+   "pod": 26,
+   "rp": 26,
+   "tpl": 28,
+   "va": 39,
+   "vds": 26,
+   "vm": 28,
+   "vss": 26
   },
-  "collect": 25,
+  "collect": 26,
   "collect_for": 0,
   "collect_for_objs": 0,
   "prefetch": 0
@@ -264,7 +264,7 @@
   },
   "collect": 0,
   "collect_for": 1,
-  "collect_for_objs": 21,
+  "collect_for_objs": 19,
   "prefetch": 0
  },
  "snapshot-tree": {

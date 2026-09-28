@@ -95,7 +95,7 @@ def test_a_directory_lists_its_files_with_kind_and_size(monkeypatch):
     result, out = cli(monkeypatch, ["datastore", "files", "list", "NFS-05:/ISOS"])
 
     assert result.exit_code == 0, out
-    assert "zcli-demo.iso" in out
+    assert "debian-13-trixie-mini.iso" in out
     # The kind comes from the class vCenter answers with, not from the extension: this is
     # what makes an ISO findable in a folder of VM files.
     assert "iso" in out
@@ -108,7 +108,8 @@ def test_a_listing_says_what_it_counted(monkeypatch):
 
 
 def test_a_tree_draws_the_stems_the_rest_of_the_tool_draws(monkeypatch):
-    result, out = cli(monkeypatch, ["datastore", "files", "list", "NFS-02", "--tree"])
+    result, out = cli(monkeypatch, ["datastore", "files", "list",
+                                    "mgmt-domain-cl01-ds-vsan01", "--tree"])
 
     assert result.exit_code == 0, out
     assert "├─" in out and "└─" in out, "the tree is drawn with render.tree_prefixes"
@@ -121,9 +122,9 @@ def test_a_listing_in_json_carries_both_spellings_and_the_machine_values(monkeyp
     rows = json.loads(out)
     assert rows and isinstance(rows, list)
     row = rows[0]
-    assert row["name"] == "zcli-demo.iso"
-    assert row["path"] == "NFS-05:/ISOS/zcli-demo.iso"
-    assert row["datastore_path"] == "[NFS-05] ISOS/zcli-demo.iso"
+    assert row["name"] == "debian-13-trixie-mini.iso"
+    assert row["path"] == "NFS-05:/ISOS/debian-13-trixie-mini.iso"
+    assert row["datastore_path"] == "[NFS-05] ISOS/debian-13-trixie-mini.iso"
     assert row["kind"] == "iso"
     assert isinstance(row["size_bytes"], int), "a size a script has to parse is not a size"
     assert row["folder"] is False
@@ -194,10 +195,10 @@ def test_an_upload_that_would_overwrite_is_refused_before_a_byte_leaves(monkeypa
                                                                         tmp_path):
     """The refusal an operator meets most, and the one worth being sure of.
 
-    The fixture already has `NFS-05:/ISOS/zcli-demo.iso` on it — recorded from the lab this
+    The fixture already has `NFS-05:/ISOS/debian-13-trixie-mini.iso` on it — recorded from the lab this
     feature was built against — so this is the real check the real command makes.
     """
-    source = tmp_path / "zcli-demo.iso"
+    source = tmp_path / "debian-13-trixie-mini.iso"
     source.write_bytes(b"x" * 16)
 
     result, out = cli(monkeypatch, ["datastore", "files", "upload", str(source),
@@ -247,13 +248,13 @@ def test_the_iso_flag_takes_the_spelling_the_upload_prints(monkeypatch):
     seen: list[str] = []
     monkeypatch.setattr(ops, "mount_iso", lambda vm, path: seen.append(path) or "mounted")
 
-    for spelling in ("NFS-05:/ISOS/zcli-demo.iso", "[NFS-05] ISOS/zcli-demo.iso",
-                     "NFS-05/ISOS/zcli-demo.iso"):
+    for spelling in ("NFS-05:/ISOS/debian-13-trixie-mini.iso", "[NFS-05] ISOS/debian-13-trixie-mini.iso",
+                     "NFS-05/ISOS/debian-13-trixie-mini.iso"):
         result, out = invoke(monkeypatch, ["vm", "hw", "iso", "zbox-35", "--iso", spelling],
                              session=demo_session())
         assert result.exit_code == 0, out
 
-    assert seen == ["[NFS-05] ISOS/zcli-demo.iso"] * 3, (
+    assert seen == ["[NFS-05] ISOS/debian-13-trixie-mini.iso"] * 3, (
         "every spelling has to reach vCenter as the one vCenter takes")
 
 
@@ -358,7 +359,7 @@ def test_a_vsan_folder_is_shown_by_the_name_a_person_knows(monkeypatch):
     assert result.exit_code == 0, out
     assert "vcsa/" in out, "the friendly name is what the row is called"
     assert "OBJECT" in out, "and the UUID keeps a column, because the path is made of it"
-    assert "340b876a" in out
+    assert "0a36a16a" in out
 
 
 def test_the_object_column_only_appears_where_there_are_object_names(monkeypatch):
@@ -682,14 +683,14 @@ def test_what_would_go_is_drawn_before_anything_goes(monkeypatch):
     assert result.exit_code == 0, out
     assert "Files to be deleted:" in out
     assert "NFS-05:/ISOS/" in out, "the target is named in full"
-    assert "zcli-demo.iso" in out, "and everything under it"
+    assert "debian-13-trixie-mini.iso" in out, "and everything under it"
     assert "nothing was deleted" in out
 
 
 def test_a_single_file_is_one_line_rather_than_a_tree_of_one_thing(monkeypatch):
     _result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "rm",
-                                     "NFS-05:/ISOS/zcli-demo.iso"])
-    assert "NFS-05:/ISOS/zcli-demo.iso" in out
+                                     "NFS-05:/ISOS/debian-13-trixie-mini.iso"])
+    assert "NFS-05:/ISOS/debian-13-trixie-mini.iso" in out
     assert "├─" not in out and "└─" not in out
     assert "1 file" in out
 
@@ -734,7 +735,7 @@ def test_the_plan_of_a_delete_says_what_it_would_take_in_json(monkeypatch):
     assert payload["path"] == "NFS-05:/ISOS"
     assert payload["folder"] is True
     assert payload["files"] >= 1
-    assert [row["name"] for row in payload["contents"]] == ["zcli-demo.iso"]
+    assert [row["name"] for row in payload["contents"]] == ["debian-13-trixie-mini.iso"]
 
 
 def test_deleting_something_that_is_not_there_says_so(monkeypatch):

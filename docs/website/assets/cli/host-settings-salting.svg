@@ -19,77 +19,76 @@
         font-weight: 700;
     }
 
-    .terminal-3837515592-matrix {
+    .terminal-106092455-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-3837515592-title {
+    .terminal-106092455-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-3837515592-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-3837515592-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-3837515592-r3 { fill: #ced6e0 }
-.terminal-3837515592-r4 { fill: #5fb6b6;font-weight: bold }
-.terminal-3837515592-r5 { fill: #737e8c }
-.terminal-3837515592-r6 { fill: #f0c24b }
+    .terminal-106092455-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-106092455-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-106092455-r3 { fill: #ced6e0 }
+.terminal-106092455-r4 { fill: #5fb6b6;font-weight: bold }
+.terminal-106092455-r5 { fill: #737e8c }
     </style>
 
     <defs>
-    <clipPath id="terminal-3837515592-clip-terminal">
+    <clipPath id="terminal-106092455-clip-terminal">
       <rect x="0" y="0" width="1365.3999999999999" height="413.79999999999995" />
     </clipPath>
-    <clipPath id="terminal-3837515592-line-0">
+    <clipPath id="terminal-106092455-line-0">
     <rect x="0" y="1.5" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-1">
+<clipPath id="terminal-106092455-line-1">
     <rect x="0" y="25.9" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-2">
+<clipPath id="terminal-106092455-line-2">
     <rect x="0" y="50.3" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-3">
+<clipPath id="terminal-106092455-line-3">
     <rect x="0" y="74.7" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-4">
+<clipPath id="terminal-106092455-line-4">
     <rect x="0" y="99.1" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-5">
+<clipPath id="terminal-106092455-line-5">
     <rect x="0" y="123.5" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-6">
+<clipPath id="terminal-106092455-line-6">
     <rect x="0" y="147.9" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-7">
+<clipPath id="terminal-106092455-line-7">
     <rect x="0" y="172.3" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-8">
+<clipPath id="terminal-106092455-line-8">
     <rect x="0" y="196.7" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-9">
+<clipPath id="terminal-106092455-line-9">
     <rect x="0" y="221.1" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-10">
+<clipPath id="terminal-106092455-line-10">
     <rect x="0" y="245.5" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-11">
+<clipPath id="terminal-106092455-line-11">
     <rect x="0" y="269.9" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-12">
+<clipPath id="terminal-106092455-line-12">
     <rect x="0" y="294.3" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-13">
+<clipPath id="terminal-106092455-line-13">
     <rect x="0" y="318.7" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-14">
+<clipPath id="terminal-106092455-line-14">
     <rect x="0" y="343.1" width="1366.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3837515592-line-15">
+<clipPath id="terminal-106092455-line-15">
     <rect x="0" y="367.5" width="1366.4" height="24.65"/>
             </clipPath>
     </defs>
@@ -101,26 +100,26 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-3837515592-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-106092455-clip-terminal)">
     
-    <g class="terminal-3837515592-matrix">
-    <text class="terminal-3837515592-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3837515592-line-0)">$&#160;</text><text class="terminal-3837515592-r2" x="24.4" y="20" textLength="1049.2" clip-path="url(#terminal-3837515592-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;host&#160;settings&#160;get&#160;esxi11.zcli-qa.zpod.io&#160;Mem.ShareForceSalting</text><text class="terminal-3837515592-r3" x="1366.4" y="20" textLength="12.2" clip-path="url(#terminal-3837515592-line-0)">
-</text><text class="terminal-3837515592-r3" x="1366.4" y="44.4" textLength="12.2" clip-path="url(#terminal-3837515592-line-1)">
-</text><text class="terminal-3837515592-r4" x="24.4" y="68.8" textLength="85.4" clip-path="url(#terminal-3837515592-line-2)">SETTING</text><text class="terminal-3837515592-r3" x="1366.4" y="68.8" textLength="12.2" clip-path="url(#terminal-3837515592-line-2)">
-</text><text class="terminal-3837515592-r5" x="48.8" y="93.2" textLength="170.8" clip-path="url(#terminal-3837515592-line-3)">key&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3837515592-r3" x="219.6" y="93.2" textLength="256.2" clip-path="url(#terminal-3837515592-line-3)">Mem.ShareForceSalting</text><text class="terminal-3837515592-r3" x="1366.4" y="93.2" textLength="12.2" clip-path="url(#terminal-3837515592-line-3)">
-</text><text class="terminal-3837515592-r5" x="48.8" y="117.6" textLength="170.8" clip-path="url(#terminal-3837515592-line-4)">value&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3837515592-r6" x="219.6" y="117.6" textLength="12.2" clip-path="url(#terminal-3837515592-line-4)">0</text><text class="terminal-3837515592-r3" x="1366.4" y="117.6" textLength="12.2" clip-path="url(#terminal-3837515592-line-4)">
-</text><text class="terminal-3837515592-r5" x="48.8" y="142" textLength="170.8" clip-path="url(#terminal-3837515592-line-5)">default&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3837515592-r5" x="219.6" y="142" textLength="12.2" clip-path="url(#terminal-3837515592-line-5)">2</text><text class="terminal-3837515592-r3" x="1366.4" y="142" textLength="12.2" clip-path="url(#terminal-3837515592-line-5)">
-</text><text class="terminal-3837515592-r5" x="48.8" y="166.4" textLength="170.8" clip-path="url(#terminal-3837515592-line-6)">type&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3837515592-r5" x="219.6" y="166.4" textLength="48.8" clip-path="url(#terminal-3837515592-line-6)">long</text><text class="terminal-3837515592-r3" x="1366.4" y="166.4" textLength="12.2" clip-path="url(#terminal-3837515592-line-6)">
-</text><text class="terminal-3837515592-r5" x="48.8" y="190.8" textLength="170.8" clip-path="url(#terminal-3837515592-line-7)">range&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3837515592-r5" x="219.6" y="190.8" textLength="36.6" clip-path="url(#terminal-3837515592-line-7)">0-2</text><text class="terminal-3837515592-r3" x="1366.4" y="190.8" textLength="12.2" clip-path="url(#terminal-3837515592-line-7)">
-</text><text class="terminal-3837515592-r5" x="48.8" y="215.2" textLength="170.8" clip-path="url(#terminal-3837515592-line-8)">label&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3837515592-r5" x="219.6" y="215.2" textLength="231.8" clip-path="url(#terminal-3837515592-line-8)">Share&#160;force&#160;salting</text><text class="terminal-3837515592-r3" x="1366.4" y="215.2" textLength="12.2" clip-path="url(#terminal-3837515592-line-8)">
-</text><text class="terminal-3837515592-r5" x="48.8" y="239.6" textLength="170.8" clip-path="url(#terminal-3837515592-line-9)">what&#160;it&#160;does&#160;&#160;</text><text class="terminal-3837515592-r5" x="219.6" y="239.6" textLength="1122.4" clip-path="url(#terminal-3837515592-line-9)">PShare&#160;salting&#160;lets&#160;you&#160;limit&#160;the&#160;transparent&#160;page&#160;sharing&#160;only&#160;between&#160;a&#160;set&#160;of&#160;VMs.&#160;PShare</text><text class="terminal-3837515592-r3" x="1366.4" y="239.6" textLength="12.2" clip-path="url(#terminal-3837515592-line-9)">
-</text><text class="terminal-3837515592-r5" x="219.6" y="264" textLength="1122.4" clip-path="url(#terminal-3837515592-line-10)">salting&#160;is&#160;controlled&#160;by&#160;the&#160;VMX&#160;sched.mem.pshare.salt&#160;option.&#160;The&#160;PShare&#160;salting&#160;option&#160;has</text><text class="terminal-3837515592-r3" x="1366.4" y="264" textLength="12.2" clip-path="url(#terminal-3837515592-line-10)">
-</text><text class="terminal-3837515592-r5" x="219.6" y="288.4" textLength="927.2" clip-path="url(#terminal-3837515592-line-11)">three&#160;states:&#160;0&#160;-&#160;no&#160;salting&#160;or&#160;isolation&#160;between&#160;VMs;&#160;1&#160;-&#160;VMs&#160;that&#160;have&#160;the</text><text class="terminal-3837515592-r3" x="1366.4" y="288.4" textLength="12.2" clip-path="url(#terminal-3837515592-line-11)">
-</text><text class="terminal-3837515592-r5" x="219.6" y="312.8" textLength="1146.8" clip-path="url(#terminal-3837515592-line-12)">sched.mem.pshare.salt&#160;option&#160;set&#160;are&#160;able&#160;to&#160;share&#160;memory&#160;with&#160;VMs&#160;with&#160;the&#160;same&#160;salt;&#160;2&#160;-&#160;VMs</text><text class="terminal-3837515592-r3" x="1366.4" y="312.8" textLength="12.2" clip-path="url(#terminal-3837515592-line-12)">
-</text><text class="terminal-3837515592-r5" x="219.6" y="337.2" textLength="1122.4" clip-path="url(#terminal-3837515592-line-13)">that&#160;do&#160;not&#160;have&#160;the&#160;sched.mem.pshare.salt&#160;option&#160;set&#160;cannot&#160;share&#160;memory&#160;with&#160;any&#160;other&#160;VM,</text><text class="terminal-3837515592-r3" x="1366.4" y="337.2" textLength="12.2" clip-path="url(#terminal-3837515592-line-13)">
-</text><text class="terminal-3837515592-r5" x="219.6" y="361.6" textLength="1085.8" clip-path="url(#terminal-3837515592-line-14)">page&#160;sharing&#160;is&#160;possible&#160;only&#160;inside&#160;the&#160;VM.&#160;If&#160;the&#160;&#160;sched.mem.pshare.salt&#160;is&#160;present&#160;but</text><text class="terminal-3837515592-r3" x="1366.4" y="361.6" textLength="12.2" clip-path="url(#terminal-3837515592-line-14)">
-</text><text class="terminal-3837515592-r5" x="219.6" y="386" textLength="475.8" clip-path="url(#terminal-3837515592-line-15)">empty,&#160;the&#160;VM&#160;gets&#160;its&#160;own&#160;unique&#160;salt.</text><text class="terminal-3837515592-r3" x="1366.4" y="386" textLength="12.2" clip-path="url(#terminal-3837515592-line-15)">
-</text><text class="terminal-3837515592-r3" x="1366.4" y="410.4" textLength="12.2" clip-path="url(#terminal-3837515592-line-16)">
+    <g class="terminal-106092455-matrix">
+    <text class="terminal-106092455-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-106092455-line-0)">$&#160;</text><text class="terminal-106092455-r2" x="24.4" y="20" textLength="1049.2" clip-path="url(#terminal-106092455-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;host&#160;settings&#160;get&#160;esxi11.zcli-qa.zpod.io&#160;Mem.ShareForceSalting</text><text class="terminal-106092455-r3" x="1366.4" y="20" textLength="12.2" clip-path="url(#terminal-106092455-line-0)">
+</text><text class="terminal-106092455-r3" x="1366.4" y="44.4" textLength="12.2" clip-path="url(#terminal-106092455-line-1)">
+</text><text class="terminal-106092455-r4" x="24.4" y="68.8" textLength="85.4" clip-path="url(#terminal-106092455-line-2)">SETTING</text><text class="terminal-106092455-r3" x="1366.4" y="68.8" textLength="12.2" clip-path="url(#terminal-106092455-line-2)">
+</text><text class="terminal-106092455-r5" x="48.8" y="93.2" textLength="170.8" clip-path="url(#terminal-106092455-line-3)">key&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-106092455-r3" x="219.6" y="93.2" textLength="256.2" clip-path="url(#terminal-106092455-line-3)">Mem.ShareForceSalting</text><text class="terminal-106092455-r3" x="1366.4" y="93.2" textLength="12.2" clip-path="url(#terminal-106092455-line-3)">
+</text><text class="terminal-106092455-r5" x="48.8" y="117.6" textLength="170.8" clip-path="url(#terminal-106092455-line-4)">value&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-106092455-r3" x="219.6" y="117.6" textLength="12.2" clip-path="url(#terminal-106092455-line-4)">2</text><text class="terminal-106092455-r3" x="1366.4" y="117.6" textLength="12.2" clip-path="url(#terminal-106092455-line-4)">
+</text><text class="terminal-106092455-r5" x="48.8" y="142" textLength="170.8" clip-path="url(#terminal-106092455-line-5)">default&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-106092455-r5" x="219.6" y="142" textLength="12.2" clip-path="url(#terminal-106092455-line-5)">2</text><text class="terminal-106092455-r3" x="1366.4" y="142" textLength="12.2" clip-path="url(#terminal-106092455-line-5)">
+</text><text class="terminal-106092455-r5" x="48.8" y="166.4" textLength="170.8" clip-path="url(#terminal-106092455-line-6)">type&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-106092455-r5" x="219.6" y="166.4" textLength="48.8" clip-path="url(#terminal-106092455-line-6)">long</text><text class="terminal-106092455-r3" x="1366.4" y="166.4" textLength="12.2" clip-path="url(#terminal-106092455-line-6)">
+</text><text class="terminal-106092455-r5" x="48.8" y="190.8" textLength="170.8" clip-path="url(#terminal-106092455-line-7)">range&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-106092455-r5" x="219.6" y="190.8" textLength="36.6" clip-path="url(#terminal-106092455-line-7)">0-2</text><text class="terminal-106092455-r3" x="1366.4" y="190.8" textLength="12.2" clip-path="url(#terminal-106092455-line-7)">
+</text><text class="terminal-106092455-r5" x="48.8" y="215.2" textLength="170.8" clip-path="url(#terminal-106092455-line-8)">label&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-106092455-r5" x="219.6" y="215.2" textLength="231.8" clip-path="url(#terminal-106092455-line-8)">Share&#160;force&#160;salting</text><text class="terminal-106092455-r3" x="1366.4" y="215.2" textLength="12.2" clip-path="url(#terminal-106092455-line-8)">
+</text><text class="terminal-106092455-r5" x="48.8" y="239.6" textLength="170.8" clip-path="url(#terminal-106092455-line-9)">what&#160;it&#160;does&#160;&#160;</text><text class="terminal-106092455-r5" x="219.6" y="239.6" textLength="1122.4" clip-path="url(#terminal-106092455-line-9)">PShare&#160;salting&#160;lets&#160;you&#160;limit&#160;the&#160;transparent&#160;page&#160;sharing&#160;only&#160;between&#160;a&#160;set&#160;of&#160;VMs.&#160;PShare</text><text class="terminal-106092455-r3" x="1366.4" y="239.6" textLength="12.2" clip-path="url(#terminal-106092455-line-9)">
+</text><text class="terminal-106092455-r5" x="219.6" y="264" textLength="1122.4" clip-path="url(#terminal-106092455-line-10)">salting&#160;is&#160;controlled&#160;by&#160;the&#160;VMX&#160;sched.mem.pshare.salt&#160;option.&#160;The&#160;PShare&#160;salting&#160;option&#160;has</text><text class="terminal-106092455-r3" x="1366.4" y="264" textLength="12.2" clip-path="url(#terminal-106092455-line-10)">
+</text><text class="terminal-106092455-r5" x="219.6" y="288.4" textLength="927.2" clip-path="url(#terminal-106092455-line-11)">three&#160;states:&#160;0&#160;-&#160;no&#160;salting&#160;or&#160;isolation&#160;between&#160;VMs;&#160;1&#160;-&#160;VMs&#160;that&#160;have&#160;the</text><text class="terminal-106092455-r3" x="1366.4" y="288.4" textLength="12.2" clip-path="url(#terminal-106092455-line-11)">
+</text><text class="terminal-106092455-r5" x="219.6" y="312.8" textLength="1146.8" clip-path="url(#terminal-106092455-line-12)">sched.mem.pshare.salt&#160;option&#160;set&#160;are&#160;able&#160;to&#160;share&#160;memory&#160;with&#160;VMs&#160;with&#160;the&#160;same&#160;salt;&#160;2&#160;-&#160;VMs</text><text class="terminal-106092455-r3" x="1366.4" y="312.8" textLength="12.2" clip-path="url(#terminal-106092455-line-12)">
+</text><text class="terminal-106092455-r5" x="219.6" y="337.2" textLength="1122.4" clip-path="url(#terminal-106092455-line-13)">that&#160;do&#160;not&#160;have&#160;the&#160;sched.mem.pshare.salt&#160;option&#160;set&#160;cannot&#160;share&#160;memory&#160;with&#160;any&#160;other&#160;VM,</text><text class="terminal-106092455-r3" x="1366.4" y="337.2" textLength="12.2" clip-path="url(#terminal-106092455-line-13)">
+</text><text class="terminal-106092455-r5" x="219.6" y="361.6" textLength="1085.8" clip-path="url(#terminal-106092455-line-14)">page&#160;sharing&#160;is&#160;possible&#160;only&#160;inside&#160;the&#160;VM.&#160;If&#160;the&#160;&#160;sched.mem.pshare.salt&#160;is&#160;present&#160;but</text><text class="terminal-106092455-r3" x="1366.4" y="361.6" textLength="12.2" clip-path="url(#terminal-106092455-line-14)">
+</text><text class="terminal-106092455-r5" x="219.6" y="386" textLength="475.8" clip-path="url(#terminal-106092455-line-15)">empty,&#160;the&#160;VM&#160;gets&#160;its&#160;own&#160;unique&#160;salt.</text><text class="terminal-106092455-r3" x="1366.4" y="386" textLength="12.2" clip-path="url(#terminal-106092455-line-15)">
+</text><text class="terminal-106092455-r3" x="1366.4" y="410.4" textLength="12.2" clip-path="url(#terminal-106092455-line-16)">
 </text>
     </g>
     </g>

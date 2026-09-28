@@ -26,11 +26,11 @@
     "moref": "dvportgroup-23",
     "name": "mgmt-domain-cl01-vds01-pg-vm-mgmt",
     "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vm-mgmt",
-    "ports": 16,
+    "ports": 13,
     "switch": "mgmt-domain-cl01-vds01",
     "type": "pg",
     "vlan": null,
-    "vms": 23
+    "vms": 22
   },
   {
     "hosts": 3,
@@ -56,7 +56,7 @@
   },
   {
     "hosts": 3,
-    "moref": "dvportgroup-76",
+    "moref": "dvportgroup-316",
     "name": "VLAN42",
     "path": "/mgmt-domain-dc01/network/VLAN42",
     "ports": 8,
@@ -67,7 +67,7 @@
   },
   {
     "hosts": 3,
-    "moref": "dvportgroup-77",
+    "moref": "dvportgroup-317",
     "name": "VLAN43",
     "path": "/mgmt-domain-dc01/network/VLAN43",
     "ports": 8,
@@ -78,7 +78,7 @@
   },
   {
     "hosts": 3,
-    "moref": "dvportgroup-80",
+    "moref": "dvportgroup-318",
     "name": "VLAN44",
     "path": "/mgmt-domain-dc01/network/VLAN44",
     "ports": 8,
@@ -89,9 +89,53 @@
   },
   {
     "hosts": 3,
-    "moref": "network-258",
+    "moref": "network-305",
+    "name": "lab-dmz",
+    "path": "/mgmt-domain-dc01/network/lab-dmz",
+    "ports": null,
+    "switch": "vSwitch-lab",
+    "type": "pg",
+    "vlan": 20,
+    "vms": 0
+  },
+  {
+    "hosts": 3,
+    "moref": "network-304",
     "name": "lab-isolated",
     "path": "/mgmt-domain-dc01/network/lab-isolated",
+    "ports": null,
+    "switch": "vSwitch-lab",
+    "type": "pg",
+    "vlan": null,
+    "vms": 0
+  },
+  {
+    "hosts": 1,
+    "moref": "network-308",
+    "name": "lab-priv-278419",
+    "path": "/mgmt-domain-dc01/network/lab-priv-278419",
+    "ports": null,
+    "switch": "vSwitch-lab",
+    "type": "pg",
+    "vlan": null,
+    "vms": 0
+  },
+  {
+    "hosts": 1,
+    "moref": "network-306",
+    "name": "lab-priv-d097a7",
+    "path": "/mgmt-domain-dc01/network/lab-priv-d097a7",
+    "ports": null,
+    "switch": "vSwitch-lab",
+    "type": "pg",
+    "vlan": null,
+    "vms": 0
+  },
+  {
+    "hosts": 1,
+    "moref": "network-307",
+    "name": "lab-priv-d2c968",
+    "path": "/mgmt-domain-dc01/network/lab-priv-d2c968",
     "ports": null,
     "switch": "vSwitch-lab",
     "type": "pg",

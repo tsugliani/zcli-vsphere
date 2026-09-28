@@ -1632,7 +1632,17 @@ def build() -> None:
 
     historical = tuple(text for version in ("main", *(r.version for r in _releases))
                        for text in gallery_captures(version))
-    colours = variables_css(captured, historical)
+    # A frozen changelog page (see `_is_frozen_changelog`) is never rewritten, so a colour it
+    # baked as a variable must stay declared even after the live capture that first produced
+    # it has moved on — a composite amber that shifted when an estate metric moved, say —
+    # or the page renders that element as nothing. Keep every variable the frozen pages
+    # already on disk read, the same guarantee `historical` gives the release galleries.
+    frozen_refs = tuple(
+        f"#{hexval}"
+        for page in sorted(OUT.glob("changelog-*.html"))
+        if page.name != "changelog-main.html"
+        for hexval in set(re.findall(r"var\(--c-([0-9a-f]{6})\)", page.read_text())))
+    colours = variables_css(captured, historical + frozen_refs)
     (assets / "site.css").write_text(
         font_face() + CSS + colours + counts_css() + version_css())
     (assets / "nav.js").write_text(nav_js())

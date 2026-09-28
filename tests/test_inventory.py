@@ -199,7 +199,7 @@ def test_search_groups_by_type(demo_session):
 
 
 def test_search_matches_ip_not_just_name(demo_session):
-    grouped = inventory.search(demo_session, "10.60.59.35", ("vm",))
+    grouped = inventory.search(demo_session, "10.60.108.35", ("vm",))
     assert [r["name"] for r in grouped["vm"]] == ["zbox-35"]
 
 

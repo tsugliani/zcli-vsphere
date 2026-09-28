@@ -19,53 +19,53 @@
         font-weight: 700;
     }
 
-    .terminal-3687614149-matrix {
+    .terminal-4158621991-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-3687614149-title {
+    .terminal-4158621991-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-3687614149-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-3687614149-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-3687614149-r3 { fill: #ced6e0 }
-.terminal-3687614149-r4 { fill: #5fb6b6 }
-.terminal-3687614149-r5 { fill: #737e8c }
-.terminal-3687614149-r6 { fill: #f0c24b }
+    .terminal-4158621991-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-4158621991-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-4158621991-r3 { fill: #ced6e0 }
+.terminal-4158621991-r4 { fill: #5fb6b6 }
+.terminal-4158621991-r5 { fill: #737e8c }
+.terminal-4158621991-r6 { fill: #f0c24b }
     </style>
 
     <defs>
-    <clipPath id="terminal-3687614149-clip-terminal">
+    <clipPath id="terminal-4158621991-clip-terminal">
       <rect x="0" y="0" width="718.8" height="218.6" />
     </clipPath>
-    <clipPath id="terminal-3687614149-line-0">
+    <clipPath id="terminal-4158621991-line-0">
     <rect x="0" y="1.5" width="719.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3687614149-line-1">
+<clipPath id="terminal-4158621991-line-1">
     <rect x="0" y="25.9" width="719.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3687614149-line-2">
+<clipPath id="terminal-4158621991-line-2">
     <rect x="0" y="50.3" width="719.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3687614149-line-3">
+<clipPath id="terminal-4158621991-line-3">
     <rect x="0" y="74.7" width="719.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3687614149-line-4">
+<clipPath id="terminal-4158621991-line-4">
     <rect x="0" y="99.1" width="719.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3687614149-line-5">
+<clipPath id="terminal-4158621991-line-5">
     <rect x="0" y="123.5" width="719.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3687614149-line-6">
+<clipPath id="terminal-4158621991-line-6">
     <rect x="0" y="147.9" width="719.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3687614149-line-7">
+<clipPath id="terminal-4158621991-line-7">
     <rect x="0" y="172.3" width="719.8" height="24.65"/>
             </clipPath>
     </defs>
@@ -77,18 +77,18 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-3687614149-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-4158621991-clip-terminal)">
     
-    <g class="terminal-3687614149-matrix">
-    <text class="terminal-3687614149-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3687614149-line-0)">$&#160;</text><text class="terminal-3687614149-r2" x="24.4" y="20" textLength="695.4" clip-path="url(#terminal-3687614149-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;datastore&#160;files&#160;list&#160;NFS-05:/ISOS</text><text class="terminal-3687614149-r3" x="719.8" y="20" textLength="12.2" clip-path="url(#terminal-3687614149-line-0)">
-</text><text class="terminal-3687614149-r3" x="719.8" y="44.4" textLength="12.2" clip-path="url(#terminal-3687614149-line-1)">
-</text><text class="terminal-3687614149-r4" x="24.4" y="68.8" textLength="146.4" clip-path="url(#terminal-3687614149-line-2)">NFS-05:/ISOS</text><text class="terminal-3687614149-r3" x="719.8" y="68.8" textLength="12.2" clip-path="url(#terminal-3687614149-line-2)">
-</text><text class="terminal-3687614149-r3" x="719.8" y="93.2" textLength="12.2" clip-path="url(#terminal-3687614149-line-3)">
-</text><text class="terminal-3687614149-r5" x="24.4" y="117.6" textLength="158.6" clip-path="url(#terminal-3687614149-line-4)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3687614149-r5" x="207.4" y="117.6" textLength="48.8" clip-path="url(#terminal-3687614149-line-4)">KIND</text><text class="terminal-3687614149-r5" x="280.6" y="117.6" textLength="73.2" clip-path="url(#terminal-3687614149-line-4)">&#160;&#160;SIZE</text><text class="terminal-3687614149-r5" x="378.2" y="117.6" textLength="195.2" clip-path="url(#terminal-3687614149-line-4)">MODIFIED&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3687614149-r3" x="719.8" y="117.6" textLength="12.2" clip-path="url(#terminal-3687614149-line-4)">
-</text><text class="terminal-3687614149-r6" x="24.4" y="142" textLength="158.6" clip-path="url(#terminal-3687614149-line-5)">zcli-demo.iso</text><text class="terminal-3687614149-r5" x="207.4" y="142" textLength="48.8" clip-path="url(#terminal-3687614149-line-5)">iso&#160;</text><text class="terminal-3687614149-r3" x="280.6" y="142" textLength="73.2" clip-path="url(#terminal-3687614149-line-5)">900&#160;KB</text><text class="terminal-3687614149-r5" x="378.2" y="142" textLength="195.2" clip-path="url(#terminal-3687614149-line-5)">2026-08-26&#160;18:09</text><text class="terminal-3687614149-r3" x="719.8" y="142" textLength="12.2" clip-path="url(#terminal-3687614149-line-5)">
-</text><text class="terminal-3687614149-r3" x="719.8" y="166.4" textLength="12.2" clip-path="url(#terminal-3687614149-line-6)">
-</text><text class="terminal-3687614149-r5" x="48.8" y="190.8" textLength="109.8" clip-path="url(#terminal-3687614149-line-7)">1&#160;file(s)</text><text class="terminal-3687614149-r5" x="158.6" y="190.8" textLength="109.8" clip-path="url(#terminal-3687614149-line-7)">&#160;·&#160;900&#160;KB</text><text class="terminal-3687614149-r3" x="719.8" y="190.8" textLength="12.2" clip-path="url(#terminal-3687614149-line-7)">
-</text><text class="terminal-3687614149-r3" x="719.8" y="215.2" textLength="12.2" clip-path="url(#terminal-3687614149-line-8)">
+    <g class="terminal-4158621991-matrix">
+    <text class="terminal-4158621991-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-4158621991-line-0)">$&#160;</text><text class="terminal-4158621991-r2" x="24.4" y="20" textLength="695.4" clip-path="url(#terminal-4158621991-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;datastore&#160;files&#160;list&#160;NFS-05:/ISOS</text><text class="terminal-4158621991-r3" x="719.8" y="20" textLength="12.2" clip-path="url(#terminal-4158621991-line-0)">
+</text><text class="terminal-4158621991-r3" x="719.8" y="44.4" textLength="12.2" clip-path="url(#terminal-4158621991-line-1)">
+</text><text class="terminal-4158621991-r4" x="24.4" y="68.8" textLength="146.4" clip-path="url(#terminal-4158621991-line-2)">NFS-05:/ISOS</text><text class="terminal-4158621991-r3" x="719.8" y="68.8" textLength="12.2" clip-path="url(#terminal-4158621991-line-2)">
+</text><text class="terminal-4158621991-r3" x="719.8" y="93.2" textLength="12.2" clip-path="url(#terminal-4158621991-line-3)">
+</text><text class="terminal-4158621991-r5" x="24.4" y="117.6" textLength="305" clip-path="url(#terminal-4158621991-line-4)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4158621991-r5" x="353.8" y="117.6" textLength="48.8" clip-path="url(#terminal-4158621991-line-4)">KIND</text><text class="terminal-4158621991-r5" x="427" y="117.6" textLength="61" clip-path="url(#terminal-4158621991-line-4)">&#160;SIZE</text><text class="terminal-4158621991-r5" x="512.4" y="117.6" textLength="195.2" clip-path="url(#terminal-4158621991-line-4)">MODIFIED&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4158621991-r3" x="719.8" y="117.6" textLength="12.2" clip-path="url(#terminal-4158621991-line-4)">
+</text><text class="terminal-4158621991-r6" x="24.4" y="142" textLength="305" clip-path="url(#terminal-4158621991-line-5)">debian-13-trixie-mini.iso</text><text class="terminal-4158621991-r5" x="353.8" y="142" textLength="48.8" clip-path="url(#terminal-4158621991-line-5)">iso&#160;</text><text class="terminal-4158621991-r3" x="427" y="142" textLength="61" clip-path="url(#terminal-4158621991-line-5)">64&#160;MB</text><text class="terminal-4158621991-r5" x="512.4" y="142" textLength="195.2" clip-path="url(#terminal-4158621991-line-5)">2026-09-11&#160;10:51</text><text class="terminal-4158621991-r3" x="719.8" y="142" textLength="12.2" clip-path="url(#terminal-4158621991-line-5)">
+</text><text class="terminal-4158621991-r3" x="719.8" y="166.4" textLength="12.2" clip-path="url(#terminal-4158621991-line-6)">
+</text><text class="terminal-4158621991-r5" x="48.8" y="190.8" textLength="109.8" clip-path="url(#terminal-4158621991-line-7)">1&#160;file(s)</text><text class="terminal-4158621991-r5" x="158.6" y="190.8" textLength="97.6" clip-path="url(#terminal-4158621991-line-7)">&#160;·&#160;64&#160;MB</text><text class="terminal-4158621991-r3" x="719.8" y="190.8" textLength="12.2" clip-path="url(#terminal-4158621991-line-7)">
+</text><text class="terminal-4158621991-r3" x="719.8" y="215.2" textLength="12.2" clip-path="url(#terminal-4158621991-line-8)">
 </text>
     </g>
     </g>

@@ -21,8 +21,9 @@ same ones an operator would type — so this doubles as a worked example of the 
   or this does it for you if the template is in the catalog;
 * for ``zbox-iso-demo``'s CD-ROM, an ISO on the files datastore (``tests/lab.toml``'s
   ``iso``): without it the box is still built, just with an empty drive;
-* for ``zbox-policy-demo``'s mixed-policy disks, the vSAN storage policy named below must
-  exist — SPBM policies are a vCenter concern this tool does not reach into.
+* for ``zbox-policy-demo``'s mixed-policy disks, the two storage policies named below —
+  which ``ensure_policy`` creates for you, so this is only a prerequisite when that step is
+  skipped with ``--only``.
 """
 
 from __future__ import annotations
@@ -55,14 +56,14 @@ DVPG = "mgmt-domain-cl01-vds01-pg-vm-mgmt"
 
 # The vSAN storage policy the lab makes for itself: an FTT=0 policy, the redundancy a
 # single-node zPod's vSAN wants, created idempotently with `policy storage create` since 0.3.17.
-# zbox-policy-demo's second disk sits on it — the disk-to-policy assignment is still done in
-# the client, but the policy itself is no longer a manual prerequisite.
+# zbox-policy-demo's first disk sits on it — `ensure_policy_demo` binds the disk to it through
+# the API, since the CLI still has no disk-policy-assign command.
 FTT0_POLICY = "zpod-ftt0"
 
 # The tag-based policy, the counterpart that matches a non-vSAN datastore (NFS-01). Creating
-# it also creates the `tier` category and `standard` tag, datastore-associable. Tagging
-# NFS-01 with it, and putting a zbox-policy-demo disk on it, are still client actions — the
-# tool has no `datastore tag` or disk-policy-assign command yet.
+# it also creates the `tier` category and `standard` tag, datastore-associable. `ensure_policy_demo`
+# now tags NFS-01 with it and puts zbox-policy-demo's second disk there, through the REST tag
+# API and the API — the CLI has no `datastore tag` or disk-policy-assign command.
 TAG_POLICY = "nfs-standard"
 TAG_RULE = "tier:standard"
 
@@ -92,6 +93,49 @@ VSWITCH_SHARED_PGS = [("lab-isolated", 0), ("lab-dmz", 20)]
 # so the name looks arbitrary yet is identical across runs: a truly random one would make
 # this step create a new portgroup every time and break the idempotency the tool promises.
 VSWITCH_PRIVATE_PREFIX = "lab-priv-"
+
+# The duplicate-name pair: two VMs that share one name, in two folders (vSphere allows a
+# name to repeat across folders). It exists so the TUI and the CLI can prove they mark a
+# task on the *one* VM it ran against, by moref, not on its same-named twin — the bug that
+# lit both spinners when the match was on the name vCenter reports. The demo's task list
+# and two contract tests hard-require two rows with this exact name and distinct morefs.
+DUP_NAME = "zbox-duplicate"
+DUP_FOLDERS = ("/mgmt-domain-dc01/vm/dup-a", "/mgmt-domain-dc01/vm/dup-b")
+
+# The mixed-storage-policy demo: a small VM whose two disks sit on two different policies,
+# which is what the `policy storage` captures and the website's per-disk pages are of. The
+# CLI cannot create a bare VM, tag a datastore or bind a disk to a policy, so this reaches
+# the API — the work the closing note used to hand to an operator by hand. Disk 0 (8 GB) on
+# the vSAN datastore under `zpod-ftt0`; disk 1 (8 GB) on NFS-01 under `nfs-standard`, whose
+# tag rule needs NFS-01 carrying `tier:standard` first.
+POLICY_DEMO = "zbox-policy-demo"
+POLICY_DEMO_FOLDER = "/mgmt-domain-dc01/vm"     # the vm root, as the recording had it
+POLICY_DEMO_DISK_GB = 8
+POLICY_DEMO_NFS = "NFS-01"
+
+# The child resource pool the "detail: resource pool" page is of — its shares, limits and
+# reservations are the numbers that page exists to render, so they are set to match. Created
+# through the API: the CLI reads resource pools but has no command to make one. It also holds
+# two VMs, so its "configured memory" is a real sum rather than zero, the way the page shows it.
+POOL_NAME = "zpod-workloads"
+POOL_MEMBERS = ("zbox-41", "zbox-42")
+
+# A standing empty VM folder, so the folder-removal pages and tests have a folder they are
+# allowed to remove without taking a workload with it.
+EMPTY_FOLDER = "/mgmt-domain-dc01/vm/lab-staging"
+
+# The datastore cluster the Storage-DRS page is of: two NFS datastores under one StoragePod
+# with SDRS on, in manual mode. Also API-only — `datastore cluster` lists and inspects, it
+# does not create — and its members are the file datastores that must be mounted first.
+DSCLUSTER_NAME = "sddc-ds-cluster"
+DSCLUSTER_MEMBERS = ("NFS-02", "NFS-03")
+
+# The VLAN-tagged distributed portgroups the network pages show beside the system ones — a
+# few plain VLANs, the everyday case a VCF deploy does not create. API-only, like the switch:
+# `network vds` lists and inspects a distributed switch, it does not add a portgroup to one.
+VDS_NAME = "mgmt-domain-cl01-vds01"
+VDS_VLAN_PGS = {"VLAN42": 42, "VLAN43": 43, "VLAN44": 44}
+VDS_PG_PORTS = 8
 
 
 @dataclass
@@ -337,6 +381,278 @@ def ensure_vswitch(run: Runner) -> None:
             print(f"  {name}: added portgroup {pg_name} (vlan {vlan})")
 
 
+def ensure_duplicates(run: Runner) -> None:
+    """Deploy the two same-named ``zbox-duplicate`` VMs, one per folder, idempotently.
+
+    A per-folder check, not ``run.exists``: that matches by name, and the whole point here
+    is two VMs with one name, so the first would make it call the second "already there".
+    Each copy is a plain clone of the template, left powered off — nothing reads its guest,
+    only that two rows share the name with distinct morefs.
+    """
+    import json
+
+    print(f"vm {DUP_NAME} (the duplicate-name pair)")
+    listing = run.run("--json", "vm", "list", capture=True, check=False)
+    try:
+        rows = json.loads(listing) if listing.strip() else []
+    except json.JSONDecodeError:
+        rows = []
+    folders = run.run("--json", "folder", "list", capture=True, check=False)
+    try:
+        have_folders = {f.get("path") for f in (json.loads(folders) if folders.strip() else [])}
+    except json.JSONDecodeError:
+        have_folders = set()
+
+    # A standing empty folder, kept beside the duplicate pair because both are VM-tree
+    # folders this tool owns. It carries nothing — that is the point; the folder-removal
+    # pages need one that can be removed without taking a workload with it.
+    if EMPTY_FOLDER not in have_folders:
+        run.run("folder", "create", EMPTY_FOLDER)
+        print(f"  created empty folder {EMPTY_FOLDER}")
+    else:
+        print(f"  ✓ empty folder {EMPTY_FOLDER} present")
+
+    for folder in DUP_FOLDERS:
+        if folder not in have_folders:
+            run.run("folder", "create", folder)
+            print(f"  created folder {folder}")
+        here = any(r.get("name") == DUP_NAME
+                   and (r.get("path") or "").rsplit("/", 1)[0] == folder for r in rows)
+        if here:
+            print(f"  ✓ {DUP_NAME} already in {folder}")
+            continue
+        run.run("vm", "deploy", "--template", TEMPLATE, "--name", DUP_NAME,
+                "--datastore", DATASTORE, "--folder", folder, "-y")
+        print(f"  deployed {DUP_NAME} into {folder}")
+
+
+def ensure_policy_demo(run: Runner) -> None:
+    """Create the mixed-storage-policy demo VM via the API, idempotently.
+
+    The CLI has no command to make a bare VM, tag a datastore, or bind a disk to a storage
+    policy, so this one reaches the vCenter directly — the work the closing note used to
+    hand to an operator. It builds a small VM (1 vCPU, 512 MB, no guest) with two 8 GB
+    disks: disk 0 on the vSAN datastore under ``zpod-ftt0``, disk 1 on NFS-01 under
+    ``nfs-standard``, whose tag rule needs NFS-01 carrying ``tier:standard`` first. If the
+    VM is already there it is left alone.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import config, log, ops, policies, rest
+    from zcli_vsphere.vsphere import connect
+
+    print(f"vm {POLICY_DEMO}")
+    if run.exists("vm", POLICY_DEMO):
+        print("  ✓ already there")
+        return
+    if run.dry_run:
+        print(f"    would create {POLICY_DEMO}: 1 vCPU/512 MB, disk0 {POLICY_DEMO_DISK_GB} GB "
+              f"{DATASTORE} ({FTT0_POLICY}), disk1 {POLICY_DEMO_DISK_GB} GB {POLICY_DEMO_NFS} "
+              f"({TAG_POLICY}); {POLICY_DEMO_NFS} tagged {TAG_RULE}")
+        return
+
+    log.setup(quiet=True)
+    env = config.resolve_env(config.load(), run.env)
+    session = connect(env)
+
+    pm = policies.manager(session)
+    ids = {name: pid for pid, name in policies._policy_names(pm).items()}
+    ftt0, nfs = ids.get(FTT0_POLICY), ids.get(TAG_POLICY)
+    if not ftt0 or not nfs:
+        raise SystemExit(f"! missing storage policies — run ensure_policy first "
+                         f"({FTT0_POLICY}={ftt0}, {TAG_POLICY}={nfs})")
+
+    stores = {r["obj"].name: r["obj"] for r in session.collect(vim.Datastore, ("name",))}
+    vsan, nfs_ds = stores.get(DATASTORE), stores.get(POLICY_DEMO_NFS)
+    if vsan is None or nfs_ds is None:
+        raise SystemExit(f"! datastore missing ({DATASTORE}={vsan}, {POLICY_DEMO_NFS}={nfs_ds})")
+
+    # The tag the second disk's policy matches on. Attached to the datastore, not a VM.
+    client = rest.client_for(session)
+    client.attach(client.find_tag(TAG_RULE), nfs_ds._moId, kind="Datastore")
+    print(f"  tagged {POLICY_DEMO_NFS} {TAG_RULE}")
+
+    dc = session.collect(vim.Datacenter, ("name", "vmFolder"))[0]["obj"]
+    host = session.collect(vim.HostSystem, ("name",))[0]["obj"]
+    pool = host.parent.resourcePool  # the cluster's root resource pool
+
+    kb = POLICY_DEMO_DISK_GB * 1024 * 1024
+    scsi = vim.vm.device.VirtualDeviceSpec(
+        operation="add",
+        device=vim.vm.device.VirtualLsiLogicController(
+            key=1000, busNumber=0, sharedBus="noSharing"))
+
+    def _disk(key: int, unit: int, store, profile_id: str):
+        return vim.vm.device.VirtualDeviceSpec(
+            operation="add", fileOperation="create",
+            device=vim.vm.device.VirtualDisk(
+                key=key, controllerKey=1000, unitNumber=unit, capacityInKB=kb,
+                backing=vim.vm.device.VirtualDisk.FlatVer2BackingInfo(
+                    diskMode="persistent", thinProvisioned=True, datastore=store,
+                    fileName=f"[{store.name}]")),
+            profile=[vim.vm.DefinedProfileSpec(profileId=profile_id)])
+
+    spec = vim.vm.ConfigSpec(
+        name=POLICY_DEMO, guestId="otherGuest64", numCPUs=1, memoryMB=512,
+        files=vim.vm.FileInfo(vmPathName=f"[{DATASTORE}]"),
+        deviceChange=[scsi, _disk(-101, 0, vsan, ftt0), _disk(-102, 1, nfs_ds, nfs)])
+    ops.task(dc.vmFolder.CreateVM_Task(config=spec, pool=pool, host=host))
+    print(f"  created {POLICY_DEMO}: disk0 on {DATASTORE} ({FTT0_POLICY}), "
+          f"disk1 on {POLICY_DEMO_NFS} ({TAG_POLICY})")
+
+    session.invalidate()
+    vm = next((r["obj"] for r in session.collect(vim.VirtualMachine, ("name",))
+               if r["obj"].name == POLICY_DEMO), None)
+    if vm is not None:
+        ops.task(vm.PowerOnVM_Task())
+        print("  powered on")
+
+
+def ensure_pool(run: Runner) -> None:
+    """Create the ``zpod-workloads`` child resource pool via the API, idempotently.
+
+    The CLI reads resource pools but cannot make one. Its shares, limits and reservations
+    are set to the values the detail page renders — a custom CPU share and a normal memory
+    share, one expandable reservation and one not — so the picture stays the one that page
+    was drawn against. If the pool is already there it is left alone.
+    """
+    import json
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import config, log
+    from zcli_vsphere.vsphere import connect
+
+    print(f"resource pool {POOL_NAME}")
+    listing = run.run("--json", "pool", "list", capture=True, check=False)
+    try:
+        rows = json.loads(listing) if listing.strip() else []
+    except json.JSONDecodeError:
+        rows = []
+    if run.dry_run:
+        verb = "ensure members of" if any(r.get("name") == POOL_NAME for r in rows) else "create"
+        print(f"    would {verb} {POOL_NAME} ({', '.join(POOL_MEMBERS)})")
+        return
+
+    log.setup(quiet=True)
+    session = connect(config.resolve_env(config.load(), run.env))
+    cluster = session.collect(vim.ClusterComputeResource, ("name", "resourcePool"))[0]["obj"]
+    root = cluster.resourcePool
+    pool = next((child for child in root.resourcePool if child.name == POOL_NAME), None)
+    if pool is None:
+        spec = vim.ResourceConfigSpec(
+            cpuAllocation=vim.ResourceAllocationInfo(
+                reservation=8000, limit=48000, expandableReservation=True,
+                shares=vim.SharesInfo(level=vim.SharesInfo.Level.custom, shares=8000)),
+            memoryAllocation=vim.ResourceAllocationInfo(
+                reservation=16384, limit=131072, expandableReservation=False,
+                shares=vim.SharesInfo(level=vim.SharesInfo.Level.normal, shares=163840)))
+        pool = root.CreateResourcePool(name=POOL_NAME, spec=spec)
+        print(f"  created {POOL_NAME}")
+    else:
+        print(f"  ✓ {POOL_NAME} present")
+
+    # Two VMs live in it, so the pool's "configured memory" is their sum rather than zero.
+    here = {vm.name for vm in pool.vm}
+    vms = {r["obj"].name: r["obj"] for r in session.collect(vim.VirtualMachine, ("name",))}
+    move = [vms[m] for m in POOL_MEMBERS if m in vms and m not in here]
+    if move:
+        pool.MoveIntoResourcePool(list=move)
+        print(f"  moved {', '.join(vm.name for vm in move)} into {POOL_NAME}")
+
+
+def ensure_dscluster(run: Runner) -> None:
+    """Create the ``sddc-ds-cluster`` datastore cluster via the API, idempotently.
+
+    A StoragePod holding two NFS datastores with Storage DRS enabled in manual mode — the
+    shape the Storage-DRS pages are of. The CLI lists and inspects datastore clusters but
+    cannot make one, so this reaches the API: create the pod in the datastore folder, move
+    the members in, then configure SDRS. Needs the member datastores mounted first (see the
+    closing note). If the cluster is already there it is left alone.
+    """
+    import json
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import config, log, ops
+    from zcli_vsphere.vsphere import connect
+
+    print(f"datastore cluster {DSCLUSTER_NAME}")
+    listing = run.run("--json", "datastore", "cluster", "list", capture=True, check=False)
+    try:
+        rows = json.loads(listing) if listing.strip() else []
+    except json.JSONDecodeError:
+        rows = []
+    if any(r.get("name") == DSCLUSTER_NAME for r in rows):
+        print("  ✓ already there")
+        return
+    if run.dry_run:
+        print(f"    would create {DSCLUSTER_NAME} with {', '.join(DSCLUSTER_MEMBERS)} + SDRS")
+        return
+
+    log.setup(quiet=True)
+    session = connect(config.resolve_env(config.load(), run.env))
+    stores = {r["obj"].name: r["obj"] for r in session.collect(vim.Datastore, ("name",))}
+    missing = [m for m in DSCLUSTER_MEMBERS if m not in stores]
+    if missing:
+        raise SystemExit(f"! member datastore(s) not mounted: {', '.join(missing)} — mount "
+                         "the file datastores first (see the closing note)")
+    ds_folder = session.collect(vim.Datacenter, ("name", "datastoreFolder"))[0]["obj"].datastoreFolder
+    pod = ds_folder.CreateStoragePod(name=DSCLUSTER_NAME)
+    ops.task(pod.MoveIntoFolder_Task(list=[stores[m] for m in DSCLUSTER_MEMBERS]))
+    srm = session.si.content.storageResourceManager
+    spec = vim.storageDrs.ConfigSpec(podConfigSpec=vim.storageDrs.PodConfigSpec(
+        enabled=True, defaultVmBehavior="manual", defaultIntraVmAffinity=True,
+        ioLoadBalanceEnabled=False, loadBalanceInterval=480))
+    ops.task(srm.ConfigureStorageDrsForPod_Task(pod=pod, spec=spec, modify=True))
+    print(f"  created {DSCLUSTER_NAME} with {', '.join(DSCLUSTER_MEMBERS)} + SDRS (manual)")
+
+
+def ensure_dvportgroups(run: Runner) -> None:
+    """Create the VLAN-tagged distributed portgroups on the VDS, idempotently.
+
+    ``network vds`` lists and inspects a distributed switch but cannot add a portgroup to
+    one, so this reaches the API. Each is a static (early-binding) portgroup carrying one
+    VLAN. Only the ones missing are added, so a second run does nothing.
+    """
+    import json
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import config, log, ops
+    from zcli_vsphere.vsphere import connect
+
+    print(f"dvportgroups on {VDS_NAME}")
+    listing = run.run("--json", "network", "list", capture=True, check=False)
+    try:
+        have = {r.get("name") for r in (json.loads(listing) if listing.strip() else [])}
+    except json.JSONDecodeError:
+        have = set()
+    todo = {name: vlan for name, vlan in VDS_VLAN_PGS.items() if name not in have}
+    if not todo:
+        print("  ✓ already there")
+        return
+    if run.dry_run:
+        print(f"    would create {', '.join(sorted(todo))} on {VDS_NAME}")
+        return
+
+    log.setup(quiet=True)
+    session = connect(config.resolve_env(config.load(), run.env))
+    dvs = next((r["obj"] for r in session.collect(vim.DistributedVirtualSwitch, ("name",))
+                if r["obj"].name == VDS_NAME), None)
+    if dvs is None:
+        raise SystemExit(f"! distributed switch {VDS_NAME} not found")
+    vmware = vim.dvs.VmwareDistributedVirtualSwitch
+    specs = [
+        vim.dvs.DistributedVirtualPortgroup.ConfigSpec(
+            name=name, numPorts=VDS_PG_PORTS, type="earlyBinding",
+            defaultPortConfig=vmware.VmwarePortConfigPolicy(
+                vlan=vmware.VlanIdSpec(vlanId=vlan, inherited=False)))
+        for name, vlan in sorted(todo.items())]
+    ops.task(dvs.AddDVPortgroup_Task(specs))
+    print(f"  created {', '.join(sorted(todo))}")
+
+
 def ensure_iso(run: Runner) -> str | None:
     """Fetch the Debian ISO, upload it with `datastore files upload`, return its path.
 
@@ -461,7 +777,9 @@ def main() -> None:
 
     run = Runner(args.env, dry_run=args.dry_run)
     wanted = [vm for vm in VMS if not args.only or vm.name == args.only]
-    if args.only and not wanted and args.only not in (VAPP, TEMPLATE, FTT0_POLICY, VSWITCH):
+    if args.only and not wanted and args.only not in (
+            VAPP, TEMPLATE, FTT0_POLICY, VSWITCH, DUP_NAME, POLICY_DEMO,
+            POOL_NAME, DSCLUSTER_NAME, VDS_NAME):
         raise SystemExit(f"no object named {args.only!r} — have: "
                          + ", ".join(vm.name for vm in VMS))
 
@@ -476,6 +794,16 @@ def main() -> None:
         ensure_policy(run)
     if not args.only or args.only == VSWITCH:
         ensure_vswitch(run)
+    if not args.only or args.only == DUP_NAME:
+        ensure_duplicates(run)
+    if not args.only or args.only == POLICY_DEMO:
+        ensure_policy_demo(run)
+    if not args.only or args.only == POOL_NAME:
+        ensure_pool(run)
+    if not args.only or args.only == DSCLUSTER_NAME:
+        ensure_dscluster(run)
+    if not args.only or args.only == VDS_NAME:
+        ensure_dvportgroups(run)
 
     # The ISO is fetched and uploaded once, before the box that mounts it is built.
     iso_path = None
@@ -496,10 +824,6 @@ def main() -> None:
 
     print()
     print("standing objects ensured. Left to do by hand, because the CLI has no command:")
-    print(f"  · the mixed-policy demo — tag NFS-01 with {TAG_RULE!r}, put one zbox-policy-demo "
-          f"disk on {FTT0_POLICY!r} (vSAN) and one on {TAG_POLICY!r} (NFS-01). Both policies "
-          "are created for you; tagging a datastore and assigning a disk's policy are client "
-          "actions the tool has no command for yet")
     print("  · mount the file datastores (NFS-02/05) on the hosts — see tests/lab.toml")
 
 

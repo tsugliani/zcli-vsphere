@@ -402,7 +402,7 @@ def test_a_standard_switch_lists_its_own_host_s_portgroups(monkeypatch):
     assert result.exit_code == 0, out
     body = [line for line in out.splitlines() if "─" in line]
     assert body, "no portgroup was drawn under any standard switch"
-    assert all("lab-isolated" in line or "vSwitch" in line for line in body)
+    assert all("lab-" in line or "vSwitch" in line for line in body)
 
 
 def test_a_portgroup_under_a_switch_borrows_no_switch_value(monkeypatch):

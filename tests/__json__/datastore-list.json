@@ -1,62 +1,62 @@
 [
   {
     "capacity_bytes": 2705395286016,
-    "free_bytes": 1599160316037,
+    "free_bytes": 872931058794,
     "moref": "datastore-16",
     "name": "mgmt-domain-cl01-ds-vsan01",
     "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
     "type": "ds",
-    "used_percent": 40.9,
-    "vms": 22
+    "used_percent": 67.7,
+    "vms": 20
   },
   {
     "capacity_bytes": 1081099079680,
-    "free_bytes": 1067637452800,
+    "free_bytes": 1081029697536,
     "moref": "datastore-15",
     "name": "NFS-01",
     "path": "/mgmt-domain-dc01/datastore/NFS-01",
     "type": "ds",
-    "used_percent": 1.2,
+    "used_percent": 0.0,
     "vms": 0
   },
   {
     "capacity_bytes": 1081099079680,
-    "free_bytes": 1067637452800,
-    "moref": "datastore-64",
+    "free_bytes": 1081029697536,
+    "moref": "datastore-61",
     "name": "NFS-02",
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-02",
     "type": "ds",
-    "used_percent": 1.2,
+    "used_percent": 0.0,
     "vms": 2
   },
   {
     "capacity_bytes": 1081099079680,
-    "free_bytes": 1067637452800,
-    "moref": "datastore-65",
+    "free_bytes": 1081029697536,
+    "moref": "datastore-62",
     "name": "NFS-03",
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-03",
     "type": "ds",
-    "used_percent": 1.2,
+    "used_percent": 0.0,
     "vms": 0
   },
   {
     "capacity_bytes": 1081099079680,
-    "free_bytes": 1067637465088,
-    "moref": "datastore-86",
+    "free_bytes": 1081029697536,
+    "moref": "datastore-63",
     "name": "NFS-04",
     "path": "/mgmt-domain-dc01/datastore/NFS-04",
     "type": "ds",
-    "used_percent": 1.2,
+    "used_percent": 0.0,
     "vms": 2
   },
   {
     "capacity_bytes": 1081099079680,
-    "free_bytes": 1067637452800,
-    "moref": "datastore-84",
+    "free_bytes": 1081029697536,
+    "moref": "datastore-64",
     "name": "NFS-05",
     "path": "/mgmt-domain-dc01/datastore/NFS-05",
     "type": "ds",
-    "used_percent": 1.2,
-    "vms": 2
+    "used_percent": 0.0,
+    "vms": 3
   }
 ]

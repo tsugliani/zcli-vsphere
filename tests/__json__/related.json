@@ -1,6 +1,6 @@
 {
   "object": {
-    "moref": "vm-450",
+    "moref": "vm-44",
     "name": "zbox-35",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
     "type": "vm"
@@ -13,9 +13,9 @@
       "type": "cl"
     },
     {
-      "moref": "host-12",
-      "name": "esxi11.zcli-qa.zpod.io",
-      "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io",
+      "moref": "host-26",
+      "name": "esxi12.zcli-qa.zpod.io",
+      "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi12.zcli-qa.zpod.io",
       "type": "h"
     },
     {

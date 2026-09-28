@@ -42,7 +42,12 @@ def test_no_command_asks_more_questions_than_it_did_at_the_last_release():
     from tools.call_drift import compare
 
     # name: the reason the rise is deliberate. Emptied at each release.
-    DECLARED: dict[str, str] = {}
+    DECLARED: dict[str, str] = {
+        "ls-tree": "the lab regained the standing fixtures a reset had lost — a datastore "
+                   "cluster, a child resource pool, the duplicate-name folders, the VLAN "
+                   "distributed portgroups and an empty folder — and `ls --tree` walks all "
+                   "of them, so the full-tree read asks more than at 0.3.19 when they were gone",
+    }
 
     drift = compare()
     undeclared = {name: f"{was} → {is_}"

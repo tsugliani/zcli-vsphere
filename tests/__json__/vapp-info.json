@@ -1,11 +1,11 @@
 {
-  "moref": "resgroup-v48",
+  "moref": "resgroup-v43",
   "name": "zbox-lab",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab",
   "props": 0,
   "sections": {
     "ids": {
-      "moref": "resgroup-v48",
+      "moref": "resgroup-v43",
       "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab"
     },
     "properties": [],
@@ -14,18 +14,18 @@
     },
     "virtual-machines": [
       {
-        "ip_address": "10.60.59.58",
+        "ip_address": "10.60.108.58",
         "memory_mb": 4096,
-        "moref": "vm-46",
+        "moref": "vm-48",
         "name": "zbox-03",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-03",
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.59.51",
+        "ip_address": "10.60.108.51",
         "memory_mb": 4096,
-        "moref": "vm-47",
+        "moref": "vm-49",
         "name": "zbox-04",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-04",

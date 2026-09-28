@@ -7063,7 +7063,7 @@ def test_settings_set_takes_several_keys_through_repeatable_set(monkeypatch):
     # Both keys, on one host, dry-run so nothing is written against the demo estate.
     result, out = invoke(monkeypatch, [
         "--dry-run", "host", "settings", "set", "esxi11",
-        "--set", "Mem.ShareForceSalting=2", "--set", "Mem.AllocGuestLargePage=1"],
+        "--set", "Mem.ShareForceSalting=0", "--set", "Mem.AllocGuestLargePage=0"],
         session=demo_session())
     assert result.exit_code == 0, out
     assert "Mem.ShareForceSalting" in out and "Mem.AllocGuestLargePage" in out

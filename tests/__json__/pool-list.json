@@ -1,7 +1,7 @@
 [
   {
     "cpu_limit_mhz": 126654,
-    "memory_limit_mb": 249474,
+    "memory_limit_mb": 249924,
     "moref": "resgroup-10",
     "name": "Resources",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
@@ -9,12 +9,12 @@
       "level": "normal"
     },
     "type": "rp",
-    "vms": 19
+    "vms": 17
   },
   {
     "cpu_limit_mhz": 48000,
     "memory_limit_mb": 131072,
-    "moref": "resgroup-70",
+    "moref": "resgroup-314",
     "name": "zpod-workloads",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zpod-workloads",
     "shares": {
