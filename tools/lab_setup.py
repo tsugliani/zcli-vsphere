@@ -77,6 +77,22 @@ ISO_DATASTORE = "NFS-05"      # tests/lab.toml's files_datastore for the zpod la
 ISO_DIR = "ISOS"
 ISO_CACHE = Path.home() / ".cache" / "zcli-vsphere" / ISO_NAME
 
+# The standing standard vSwitch every network capture shows, on each host. The CLI lists
+# and inspects standard vSwitches but has no command to *create* one, so this is the single
+# step that reaches the host API directly instead of shelling out to `zcli-vsphere` — the
+# documented exception the closing note used to call "left to do by hand".
+VSWITCH = "vSwitch-lab"
+VSWITCH_MTU = 1500
+# Portgroups carrying the SAME name on every host: the tree merges these into one row,
+# counted `HOSTS 3`, which is the standard-vSwitch case worth showing. (name, vlanId); 0 is
+# untagged.
+VSWITCH_SHARED_PGS = [("lab-isolated", 0), ("lab-dmz", 20)]
+# One portgroup unique to each host — the case where two hosts running a switch of the same
+# name disagree, which a merged view must not hide. The suffix is derived from the host name
+# so the name looks arbitrary yet is identical across runs: a truly random one would make
+# this step create a new portgroup every time and break the idempotency the tool promises.
+VSWITCH_PRIVATE_PREFIX = "lab-priv-"
+
 
 @dataclass
 class Vm:
@@ -258,6 +274,69 @@ def ensure_policy(run: Runner) -> None:
                 "-d", "generic policy for a tagged datastore — NFS/VMFS or vSAN")
 
 
+def ensure_vswitch(run: Runner) -> None:
+    """Create the standing ``vSwitch-lab`` standard vSwitch on every host, idempotently.
+
+    The one step that is *not* a ``zcli-vsphere`` command: the CLI lists and inspects
+    standard vSwitches but cannot create one, so this reaches ``HostNetworkSystem``
+    directly. It adds only what is missing — the switch if absent, then each portgroup if
+    absent — so a second run against a lab that already has it does nothing.
+
+    Two kinds of portgroup, on purpose. ``VSWITCH_SHARED_PGS`` carry the same name on all
+    three hosts, so the network tree merges them into one row counted ``HOSTS 3`` — the
+    standard-vSwitch case the captures exist to show. One private portgroup per host carries
+    a name unique to that host (a stable suffix of the host name), the case where two hosts
+    running a switch of the same name disagree, which a merged view must not quietly hide.
+    """
+    import hashlib
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import config, log
+    from zcli_vsphere.vsphere import connect
+
+    print(f"vSwitch {VSWITCH}")
+    if run.dry_run:
+        shared = ", ".join(name for name, _ in VSWITCH_SHARED_PGS)
+        print(f"    would ensure {VSWITCH} on every host, with portgroups {shared} "
+              f"(shared) and one {VSWITCH_PRIVATE_PREFIX}<per-host> each")
+        return
+
+    log.setup(quiet=True)
+    env = config.resolve_env(config.load(), run.env)
+    session = connect(env)
+    hosts = session.collect(vim.HostSystem, ("name", "config.network"))
+
+    for host in sorted(hosts, key=lambda h: h.get("name", "")):
+        name = host.get("name", "?")
+        network = host.get("config.network")
+        if network is None:
+            print(f"  {name}: no network config — skipped")
+            continue
+        ns = host["obj"].configManager.networkSystem
+        have_sw = {s.name for s in (network.vswitch or [])}
+        have_pg = {p.spec.name for p in (network.portgroup or [])
+                   if getattr(getattr(p, "spec", None), "name", None)}
+
+        if VSWITCH not in have_sw:
+            spec = vim.host.VirtualSwitch.Specification(numPorts=128, mtu=VSWITCH_MTU)
+            ns.AddVirtualSwitch(vswitchName=VSWITCH, spec=spec)
+            print(f"  {name}: created {VSWITCH}")
+        else:
+            print(f"  {name}: {VSWITCH} present")
+
+        suffix = hashlib.sha1(name.encode()).hexdigest()[:6]  # noqa: S324 - a label, not a digest
+        wanted = [*VSWITCH_SHARED_PGS, (f"{VSWITCH_PRIVATE_PREFIX}{suffix}", 0)]
+        for pg_name, vlan in wanted:
+            if pg_name in have_pg:
+                continue
+            pgspec = vim.host.PortGroup.Specification(
+                name=pg_name, vlanId=vlan, vswitchName=VSWITCH,
+                policy=vim.host.NetworkPolicy())
+            ns.AddPortGroup(portgrp=pgspec)
+            print(f"  {name}: added portgroup {pg_name} (vlan {vlan})")
+
+
 def ensure_iso(run: Runner) -> str | None:
     """Fetch the Debian ISO, upload it with `datastore files upload`, return its path.
 
@@ -382,7 +461,7 @@ def main() -> None:
 
     run = Runner(args.env, dry_run=args.dry_run)
     wanted = [vm for vm in VMS if not args.only or vm.name == args.only]
-    if args.only and not wanted and args.only not in (VAPP, TEMPLATE, FTT0_POLICY):
+    if args.only and not wanted and args.only not in (VAPP, TEMPLATE, FTT0_POLICY, VSWITCH):
         raise SystemExit(f"no object named {args.only!r} — have: "
                          + ", ".join(vm.name for vm in VMS))
 
@@ -395,6 +474,8 @@ def main() -> None:
         ensure_vapp(run)
     if not args.only or args.only == FTT0_POLICY:
         ensure_policy(run)
+    if not args.only or args.only == VSWITCH:
+        ensure_vswitch(run)
 
     # The ISO is fetched and uploaded once, before the box that mounts it is built.
     iso_path = None
