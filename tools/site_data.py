@@ -2168,16 +2168,22 @@ TOPICS: tuple[Page, ...] = (
             <code>ZCLI_VSPHERE_CONFIG_DIR</code> at <code>/config</code>, so a bind mount there
             brings every vCenter you have registered with it: the encrypted store and its key
             sit side by side in that directory.</p>
-            <p>Where is that directory? Ask the tool — <code>zcli-vsphere config path</code>
-            prints every location and marks which exist. It is not always the platform
-            default: <code>XDG_CONFIG_HOME</code> moves it, on macOS too, which is why the
-            config often lives under <code>~/.config/zcli-vsphere</code>.</p>
+            <p>Where is that directory? <strong>If zcli-vsphere already runs on this
+            host</strong>, <code>zcli-vsphere config path</code> prints exactly where — mount
+            the folder on its <code>config</code> line. <strong>If Docker is your only
+            copy</strong> — the likely case, having just built the image — there is nothing to
+            find yet: mount any directory writable and <code>env add</code> in the container
+            creates the store there. The platform default is <code>~/.config/zcli-vsphere</code>
+            on Linux and <code>~/Library/Application&nbsp;Support/zcli-vsphere</code> on macOS;
+            <code>XDG_CONFIG_HOME</code> moves it on either.</p>
           </div>
           <pre class="term">$ docker build -t zcli-vsphere .
 
-# find your config dir, then mount the folder that holds config.enc
-$ zcli-vsphere config path
-$ CFG="${ZCLI_VSPHERE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/zcli-vsphere}"
+# point Docker at the folder holding config.enc:
+#   installed on this host?  `zcli-vsphere config path` prints it
+#   Docker only?  pick any dir — `env add` in the container creates it there
+$ CFG="$HOME/.config/zcli-vsphere"                       # Linux
+# CFG="$HOME/Library/Application Support/zcli-vsphere"   # macOS
 
 $ docker run --rm -it -v "$CFG:/config" zcli-vsphere ls /
 $ docker run --rm -it -v "$CFG:/config" zcli-vsphere tui</pre>

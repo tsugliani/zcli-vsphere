@@ -237,21 +237,24 @@ the image points `ZCLI_VSPHERE_CONFIG_DIR` at `/config`, so bind-mount your own 
 every vCenter you have registered comes with it (the encrypted store and its key live side
 by side in that directory).
 
-Mount the directory that actually holds `config.enc` — and it is not always the OS default:
-if you have `XDG_CONFIG_HOME` set (common on customized macOS setups) it wins, so the store
-is at `$XDG_CONFIG_HOME/zcli-vsphere`, not under `~/Library/Application Support`. Ask the
-tool rather than guess — `zcli-vsphere config path` prints every location and which exist —
-and mount the folder shown on the `config` line (the one holding `config.enc` and `key`):
+Mount the directory that actually holds `config.enc` and `key`. **If you already run
+zcli-vsphere on this host**, ask it — `zcli-vsphere config path` prints exactly where that
+is, and you mount the folder shown on its `config` line. **If Docker is your only copy of
+the tool** — the likely case, since you just built the image — there is nothing to find
+yet: mount any directory (writable) and `env add` *in the container* creates the store
+there. The platform default is `~/.config/zcli-vsphere` on Linux and `~/Library/Application
+Support/zcli-vsphere` on macOS — or `$XDG_CONFIG_HOME/zcli-vsphere` on either, when that is
+set.
 
 ```sh
 docker build -t zcli-vsphere .
 
-zcli-vsphere config path          # find your config dir — mount the folder holding config.enc
-
-# it is $ZCLI_VSPHERE_CONFIG_DIR if set, else $XDG_CONFIG_HOME/zcli-vsphere if that is set,
-# else the platform default (~/.config/zcli-vsphere on Linux, ~/Library/Application
-# Support/zcli-vsphere on macOS). For a typical XDG setup:
-CFG="${ZCLI_VSPHERE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/zcli-vsphere}"
+# Point Docker at the folder that holds config.enc + key:
+#   • already have zcli-vsphere on this host?  `zcli-vsphere config path` prints it.
+#   • Docker is your only copy?  pick any dir — `env add` in the container creates it there.
+CFG="$HOME/.config/zcli-vsphere"                          # Linux default
+# CFG="$HOME/Library/Application Support/zcli-vsphere"    # macOS default
+# CFG="$XDG_CONFIG_HOME/zcli-vsphere"                     # either, when XDG_CONFIG_HOME is set
 
 # mount it; :ro to browse, drop :ro to let `env add` persist back to the host
 docker run --rm -it -v "$CFG:/config" zcli-vsphere ls /
