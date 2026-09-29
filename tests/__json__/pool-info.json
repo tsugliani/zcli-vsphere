@@ -1,6 +1,6 @@
 {
   "cpu_limit_mhz": 126654,
-  "memory_limit_mb": 249924,
+  "memory_limit_mb": 249962,
   "moref": "resgroup-10",
   "name": "Resources",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
@@ -9,8 +9,8 @@
       "expandable": true,
       "limit_mhz": 126654,
       "max_usage_mhz": 126654,
-      "overall_cpu_demand_mhz": 23377,
-      "overall_cpu_usage_mhz": 22294,
+      "overall_cpu_demand_mhz": 22540,
+      "overall_cpu_usage_mhz": 21643,
       "reservation_mhz": 126654,
       "reservation_used_mhz": 14000,
       "shares": {
@@ -25,20 +25,20 @@
     },
     "memory": {
       "ballooned_memory_mb": 0,
-      "configured_memory_mb": 192000,
+      "configured_memory_mb": 196096,
       "expandable": true,
-      "guest_memory_usage_mb": 39154,
-      "host_memory_usage_mb": 166772,
-      "limit_mb": 249924,
-      "max_usage_bytes": 262084231168,
-      "reservation_mb": 249924,
-      "reservation_used_bytes": 44967133184,
+      "guest_memory_usage_mb": 47930,
+      "host_memory_usage_mb": 167921,
+      "limit_mb": 249962,
+      "max_usage_bytes": 262103105536,
+      "reservation_mb": 249962,
+      "reservation_used_bytes": 45051019264,
       "shares": {
         "level": "normal",
         "shares": 163840
       },
       "swapped_memory_mb": 0,
-      "unreserved_for_vm_bytes": 217117097984
+      "unreserved_for_vm_bytes": 217052086272
     },
     "pools-and-vapps": [
       {
@@ -207,6 +207,15 @@
         "num_cpu": 1,
         "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
         "power_state": "poweredOn"
+      },
+      {
+        "ip_address": "10.60.108.59",
+        "memory_mb": 4096,
+        "moref": "vm-328",
+        "name": "zbox-snapshots",
+        "num_cpu": 2,
+        "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-snapshots",
+        "power_state": "poweredOn"
       }
     ]
   },
@@ -214,5 +223,5 @@
     "level": "normal"
   },
   "type": "rp",
-  "vms": 17
+  "vms": 18
 }

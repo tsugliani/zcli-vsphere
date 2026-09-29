@@ -336,6 +336,13 @@
     "type": "vm"
   },
   {
+    "depth": 4,
+    "moref": "vm-328",
+    "name": "zbox-snapshots",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-snapshots",
+    "type": "vm"
+  },
+  {
     "depth": 1,
     "moref": "group-n7",
     "name": "network",

@@ -1,13 +1,13 @@
 [
   {
     "capacity_bytes": 2705395286016,
-    "free_bytes": 872931058794,
+    "free_bytes": 762644903568,
     "moref": "datastore-16",
     "name": "mgmt-domain-cl01-ds-vsan01",
     "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
     "type": "ds",
-    "used_percent": 67.7,
-    "vms": 20
+    "used_percent": 71.8,
+    "vms": 21
   },
   {
     "capacity_bytes": 1081099079680,

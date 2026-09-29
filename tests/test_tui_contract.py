@@ -11200,8 +11200,11 @@ def test_a_detail_page_stays_within_its_round_trip_budget():
     # from local rather than print the old blanket, and wrong, "pins this VM to its host".
     # Lazy — a VM with no CD, or a client device, never makes the read — but the fixture's
     # first VM carries an ISO, so the measured worst case is 3.
+    # `tpl` went 2 → 3 the same way `vm` did, and for the same reason: a template is drawn
+    # by the VM detail page, and the first one in the fixture now carries a connected ISO,
+    # so the page reads the datastore inventory once to tell a shared ISO from a local one.
     BUDGET = {"vm": 3, "h": 5, "cl": 5, "ds": 21, "pg": 9, "va": 4, "rp": 8, "vc": 14,
-              "tpl": 2, "pod": 4}
+              "tpl": 3, "pod": 4}
 
     class _Counted(DemoSession):
         """A demo session that remembers how often it was asked for anything.

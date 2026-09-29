@@ -1,38 +1,38 @@
 [
   {
-    "cpu_usage_percent": 13.3,
-    "memory_usage_percent": 70.0,
+    "cpu_usage_percent": 8.9,
+    "memory_usage_percent": 69.6,
     "moref": "host-12",
     "name": "esxi11.zcli-qa.zpod.io",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io",
     "status": "connected",
     "type": "h",
-    "uptime_seconds": 1645746,
+    "uptime_seconds": 1746085,
     "ver": "9.1.1",
     "vms": 8
   },
   {
-    "cpu_usage_percent": 21.1,
-    "memory_usage_percent": 69.1,
+    "cpu_usage_percent": 25.0,
+    "memory_usage_percent": 70.8,
     "moref": "host-26",
     "name": "esxi12.zcli-qa.zpod.io",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi12.zcli-qa.zpod.io",
     "status": "connected",
     "type": "h",
-    "uptime_seconds": 1645739,
+    "uptime_seconds": 1746058,
     "ver": "9.1.1",
-    "vms": 8
+    "vms": 7
   },
   {
-    "cpu_usage_percent": 27.6,
-    "memory_usage_percent": 69.2,
+    "cpu_usage_percent": 27.7,
+    "memory_usage_percent": 68.9,
     "moref": "host-27",
     "name": "esxi13.zcli-qa.zpod.io",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi13.zcli-qa.zpod.io",
     "status": "connected",
     "type": "h",
-    "uptime_seconds": 1645739,
+    "uptime_seconds": 1746057,
     "ver": "9.1.1",
-    "vms": 6
+    "vms": 8
   }
 ]

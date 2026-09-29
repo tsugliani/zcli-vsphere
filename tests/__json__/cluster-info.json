@@ -41,37 +41,37 @@
         "memory_size_bytes": 137433645056,
         "moref": "host-12",
         "name": "esxi11.zcli-qa.zpod.io",
-        "overall_cpu_usage_mhz": 6601,
-        "overall_memory_usage_mb": 91790
+        "overall_cpu_usage_mhz": 4424,
+        "overall_memory_usage_mb": 91198
       },
       {
         "cpu_capacity_mhz": 49488,
         "memory_size_bytes": 137433645056,
         "moref": "host-26",
         "name": "esxi12.zcli-qa.zpod.io",
-        "overall_cpu_usage_mhz": 10439,
-        "overall_memory_usage_mb": 90525
+        "overall_cpu_usage_mhz": 12396,
+        "overall_memory_usage_mb": 92770
       },
       {
         "cpu_capacity_mhz": 49488,
         "memory_size_bytes": 137433645056,
         "moref": "host-27",
         "name": "esxi13.zcli-qa.zpod.io",
-        "overall_cpu_usage_mhz": 13664,
-        "overall_memory_usage_mb": 90722
+        "overall_cpu_usage_mhz": 13711,
+        "overall_memory_usage_mb": 90341
       }
     ],
     "utilisation": {
       "cpu": {
-        "cpu_usage_percent": 20.7,
+        "cpu_usage_percent": 20.6,
         "total_cpu_mhz": 148464,
-        "used_cpu_mhz": 30704
+        "used_cpu_mhz": 30531
       },
       "memory": {
         "active_memory_mb": 0,
         "active_percent": 0.0,
-        "consumed_memory_mb": 273037,
-        "consumed_percent": 69.4,
+        "consumed_memory_mb": 274309,
+        "consumed_percent": 69.8,
         "total_memory_mb": 393201
       },
       "network_kbps": 0.0
@@ -246,6 +246,15 @@
         "name": "zbox-policy-demo",
         "num_cpu": 1,
         "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
+        "power_state": "poweredOn"
+      },
+      {
+        "ip_address": "10.60.108.59",
+        "memory_mb": 4096,
+        "moref": "vm-328",
+        "name": "zbox-snapshots",
+        "num_cpu": 2,
+        "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-snapshots",
         "power_state": "poweredOn"
       }
     ]

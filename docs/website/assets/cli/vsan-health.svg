@@ -19,120 +19,120 @@
         font-weight: 700;
     }
 
-    .terminal-3347126357-matrix {
+    .terminal-3265014670-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-3347126357-title {
+    .terminal-3265014670-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-3347126357-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-3347126357-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-3347126357-r3 { fill: #ced6e0 }
-.terminal-3347126357-r4 { fill: #e0904f }
-.terminal-3347126357-r5 { fill: #737e8c }
-.terminal-3347126357-r6 { fill: #6ea9dc }
-.terminal-3347126357-r7 { fill: #61bc8d }
+    .terminal-3265014670-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-3265014670-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-3265014670-r3 { fill: #ced6e0 }
+.terminal-3265014670-r4 { fill: #e0904f }
+.terminal-3265014670-r5 { fill: #737e8c }
+.terminal-3265014670-r6 { fill: #6ea9dc }
+.terminal-3265014670-r7 { fill: #61bc8d }
     </style>
 
     <defs>
-    <clipPath id="terminal-3347126357-clip-terminal">
+    <clipPath id="terminal-3265014670-clip-terminal">
       <rect x="0" y="0" width="1463.0" height="755.4" />
     </clipPath>
-    <clipPath id="terminal-3347126357-line-0">
+    <clipPath id="terminal-3265014670-line-0">
     <rect x="0" y="1.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-1">
+<clipPath id="terminal-3265014670-line-1">
     <rect x="0" y="25.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-2">
+<clipPath id="terminal-3265014670-line-2">
     <rect x="0" y="50.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-3">
+<clipPath id="terminal-3265014670-line-3">
     <rect x="0" y="74.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-4">
+<clipPath id="terminal-3265014670-line-4">
     <rect x="0" y="99.1" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-5">
+<clipPath id="terminal-3265014670-line-5">
     <rect x="0" y="123.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-6">
+<clipPath id="terminal-3265014670-line-6">
     <rect x="0" y="147.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-7">
+<clipPath id="terminal-3265014670-line-7">
     <rect x="0" y="172.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-8">
+<clipPath id="terminal-3265014670-line-8">
     <rect x="0" y="196.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-9">
+<clipPath id="terminal-3265014670-line-9">
     <rect x="0" y="221.1" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-10">
+<clipPath id="terminal-3265014670-line-10">
     <rect x="0" y="245.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-11">
+<clipPath id="terminal-3265014670-line-11">
     <rect x="0" y="269.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-12">
+<clipPath id="terminal-3265014670-line-12">
     <rect x="0" y="294.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-13">
+<clipPath id="terminal-3265014670-line-13">
     <rect x="0" y="318.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-14">
+<clipPath id="terminal-3265014670-line-14">
     <rect x="0" y="343.1" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-15">
+<clipPath id="terminal-3265014670-line-15">
     <rect x="0" y="367.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-16">
+<clipPath id="terminal-3265014670-line-16">
     <rect x="0" y="391.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-17">
+<clipPath id="terminal-3265014670-line-17">
     <rect x="0" y="416.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-18">
+<clipPath id="terminal-3265014670-line-18">
     <rect x="0" y="440.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-19">
+<clipPath id="terminal-3265014670-line-19">
     <rect x="0" y="465.1" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-20">
+<clipPath id="terminal-3265014670-line-20">
     <rect x="0" y="489.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-21">
+<clipPath id="terminal-3265014670-line-21">
     <rect x="0" y="513.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-22">
+<clipPath id="terminal-3265014670-line-22">
     <rect x="0" y="538.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-23">
+<clipPath id="terminal-3265014670-line-23">
     <rect x="0" y="562.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-24">
+<clipPath id="terminal-3265014670-line-24">
     <rect x="0" y="587.1" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-25">
+<clipPath id="terminal-3265014670-line-25">
     <rect x="0" y="611.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-26">
+<clipPath id="terminal-3265014670-line-26">
     <rect x="0" y="635.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-27">
+<clipPath id="terminal-3265014670-line-27">
     <rect x="0" y="660.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-28">
+<clipPath id="terminal-3265014670-line-28">
     <rect x="0" y="684.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3347126357-line-29">
+<clipPath id="terminal-3265014670-line-29">
     <rect x="0" y="709.1" width="1464" height="24.65"/>
             </clipPath>
     </defs>
@@ -144,40 +144,40 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-3347126357-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-3265014670-clip-terminal)">
     
-    <g class="terminal-3347126357-matrix">
-    <text class="terminal-3347126357-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3347126357-line-0)">$&#160;</text><text class="terminal-3347126357-r2" x="24.4" y="20" textLength="427" clip-path="url(#terminal-3347126357-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vsan&#160;health</text><text class="terminal-3347126357-r3" x="1464" y="20" textLength="12.2" clip-path="url(#terminal-3347126357-line-0)">
-</text><text class="terminal-3347126357-r3" x="1464" y="44.4" textLength="12.2" clip-path="url(#terminal-3347126357-line-1)">
-</text><text class="terminal-3347126357-r3" x="24.4" y="68.8" textLength="219.6" clip-path="url(#terminal-3347126357-line-2)">mgmt-domain-cl01&#160;&#160;</text><text class="terminal-3347126357-r4" x="244" y="68.8" textLength="73.2" clip-path="url(#terminal-3347126357-line-2)">YELLOW</text><text class="terminal-3347126357-r3" x="1464" y="68.8" textLength="12.2" clip-path="url(#terminal-3347126357-line-2)">
-</text><text class="terminal-3347126357-r3" x="1464" y="93.2" textLength="12.2" clip-path="url(#terminal-3347126357-line-3)">
-</text><text class="terminal-3347126357-r5" x="24.4" y="117.6" textLength="488" clip-path="url(#terminal-3347126357-line-4)">CHECK&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r5" x="536.8" y="117.6" textLength="73.2" clip-path="url(#terminal-3347126357-line-4)">HEALTH</text><text class="terminal-3347126357-r3" x="1464" y="117.6" textLength="12.2" clip-path="url(#terminal-3347126357-line-4)">
-</text><text class="terminal-3347126357-r3" x="24.4" y="142" textLength="488" clip-path="url(#terminal-3347126357-line-5)">Cluster&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r4" x="536.8" y="142" textLength="73.2" clip-path="url(#terminal-3347126357-line-5)">yellow</text><text class="terminal-3347126357-r3" x="1464" y="142" textLength="12.2" clip-path="url(#terminal-3347126357-line-5)">
-</text><text class="terminal-3347126357-r3" x="24.4" y="166.4" textLength="488" clip-path="url(#terminal-3347126357-line-6)">Capacity&#160;utilization&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r4" x="536.8" y="166.4" textLength="73.2" clip-path="url(#terminal-3347126357-line-6)">yellow</text><text class="terminal-3347126357-r3" x="1464" y="166.4" textLength="12.2" clip-path="url(#terminal-3347126357-line-6)">
-</text><text class="terminal-3347126357-r3" x="24.4" y="190.8" textLength="488" clip-path="url(#terminal-3347126357-line-7)">Hardware&#160;compatibility&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r4" x="536.8" y="190.8" textLength="73.2" clip-path="url(#terminal-3347126357-line-7)">yellow</text><text class="terminal-3347126357-r3" x="1464" y="190.8" textLength="12.2" clip-path="url(#terminal-3347126357-line-7)">
-</text><text class="terminal-3347126357-r3" x="24.4" y="215.2" textLength="488" clip-path="url(#terminal-3347126357-line-8)">Online&#160;health&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r6" x="536.8" y="215.2" textLength="73.2" clip-path="url(#terminal-3347126357-line-8)">info&#160;&#160;</text><text class="terminal-3347126357-r3" x="1464" y="215.2" textLength="12.2" clip-path="url(#terminal-3347126357-line-8)">
-</text><text class="terminal-3347126357-r3" x="24.4" y="239.6" textLength="488" clip-path="url(#terminal-3347126357-line-9)">Network&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r7" x="536.8" y="239.6" textLength="73.2" clip-path="url(#terminal-3347126357-line-9)">green&#160;</text><text class="terminal-3347126357-r3" x="1464" y="239.6" textLength="12.2" clip-path="url(#terminal-3347126357-line-9)">
-</text><text class="terminal-3347126357-r3" x="24.4" y="264" textLength="488" clip-path="url(#terminal-3347126357-line-10)">Physical&#160;disk&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r7" x="536.8" y="264" textLength="73.2" clip-path="url(#terminal-3347126357-line-10)">green&#160;</text><text class="terminal-3347126357-r3" x="1464" y="264" textLength="12.2" clip-path="url(#terminal-3347126357-line-10)">
-</text><text class="terminal-3347126357-r3" x="24.4" y="288.4" textLength="488" clip-path="url(#terminal-3347126357-line-11)">Data&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r7" x="536.8" y="288.4" textLength="73.2" clip-path="url(#terminal-3347126357-line-11)">green&#160;</text><text class="terminal-3347126357-r3" x="1464" y="288.4" textLength="12.2" clip-path="url(#terminal-3347126357-line-11)">
-</text><text class="terminal-3347126357-r3" x="24.4" y="312.8" textLength="488" clip-path="url(#terminal-3347126357-line-12)">Performance&#160;service&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r7" x="536.8" y="312.8" textLength="73.2" clip-path="url(#terminal-3347126357-line-12)">green&#160;</text><text class="terminal-3347126357-r3" x="1464" y="312.8" textLength="12.2" clip-path="url(#terminal-3347126357-line-12)">
-</text><text class="terminal-3347126357-r3" x="1464" y="337.2" textLength="12.2" clip-path="url(#terminal-3347126357-line-13)">
-</text><text class="terminal-3347126357-r5" x="24.4" y="361.6" textLength="183" clip-path="url(#terminal-3347126357-line-14)">NEEDS&#160;ATTENTION</text><text class="terminal-3347126357-r3" x="1464" y="361.6" textLength="12.2" clip-path="url(#terminal-3347126357-line-14)">
-</text><text class="terminal-3347126357-r3" x="1464" y="386" textLength="12.2" clip-path="url(#terminal-3347126357-line-15)">
-</text><text class="terminal-3347126357-r4" x="24.4" y="410.4" textLength="97.6" clip-path="url(#terminal-3347126357-line-16)">yellow&#160;&#160;</text><text class="terminal-3347126357-r5" x="122" y="410.4" textLength="122" clip-path="url(#terminal-3347126357-line-16)">Cluster&#160;·&#160;</text><text class="terminal-3347126357-r3" x="244" y="410.4" textLength="280.6" clip-path="url(#terminal-3347126357-line-16)">vSAN&#160;cluster&#160;compliance</text><text class="terminal-3347126357-r3" x="1464" y="410.4" textLength="12.2" clip-path="url(#terminal-3347126357-line-16)">
-</text><text class="terminal-3347126357-r5" x="146.4" y="434.8" textLength="1268.8" clip-path="url(#terminal-3347126357-line-17)">This&#160;check&#160;validates&#160;that&#160;the&#160;storage&#160;configurations&#160;are&#160;compliant&#160;with&#160;the&#160;configured&#160;vSAN&#160;cluster&#160;for&#160;</text><text class="terminal-3347126357-r3" x="1464" y="434.8" textLength="12.2" clip-path="url(#terminal-3347126357-line-17)">
-</text><text class="terminal-3347126357-r5" x="146.4" y="459.2" textLength="549" clip-path="url(#terminal-3347126357-line-18)">optimal&#160;storage&#160;availability&#160;and&#160;performance.</text><text class="terminal-3347126357-r3" x="1464" y="459.2" textLength="12.2" clip-path="url(#terminal-3347126357-line-18)">
-</text><text class="terminal-3347126357-r4" x="24.4" y="483.6" textLength="97.6" clip-path="url(#terminal-3347126357-line-19)">yellow&#160;&#160;</text><text class="terminal-3347126357-r5" x="122" y="483.6" textLength="122" clip-path="url(#terminal-3347126357-line-19)">Cluster&#160;·&#160;</text><text class="terminal-3347126357-r3" x="244" y="483.6" textLength="207.4" clip-path="url(#terminal-3347126357-line-19)">vSAN&#160;Disk&#160;Balance</text><text class="terminal-3347126357-r3" x="1464" y="483.6" textLength="12.2" clip-path="url(#terminal-3347126357-line-19)">
-</text><text class="terminal-3347126357-r5" x="146.4" y="508" textLength="597.8" clip-path="url(#terminal-3347126357-line-20)">Checks&#160;the&#160;vSAN&#160;disk&#160;balance&#160;status&#160;on&#160;all&#160;hosts.</text><text class="terminal-3347126357-r3" x="1464" y="508" textLength="12.2" clip-path="url(#terminal-3347126357-line-20)">
-</text><text class="terminal-3347126357-r4" x="24.4" y="532.4" textLength="97.6" clip-path="url(#terminal-3347126357-line-21)">yellow&#160;&#160;</text><text class="terminal-3347126357-r5" x="122" y="532.4" textLength="122" clip-path="url(#terminal-3347126357-line-21)">Cluster&#160;·&#160;</text><text class="terminal-3347126357-r3" x="244" y="532.4" textLength="280.6" clip-path="url(#terminal-3347126357-line-21)">vSAN&#160;Managed&#160;disk&#160;claim</text><text class="terminal-3347126357-r3" x="1464" y="532.4" textLength="12.2" clip-path="url(#terminal-3347126357-line-21)">
-</text><text class="terminal-3347126357-r5" x="146.4" y="556.8" textLength="829.6" clip-path="url(#terminal-3347126357-line-22)">Checks&#160;if&#160;any&#160;HCL&#160;compatible&#160;and&#160;eligible&#160;disk&#160;failed&#160;to&#160;be&#160;claimed.</text><text class="terminal-3347126357-r3" x="1464" y="556.8" textLength="12.2" clip-path="url(#terminal-3347126357-line-22)">
-</text><text class="terminal-3347126357-r4" x="24.4" y="581.2" textLength="97.6" clip-path="url(#terminal-3347126357-line-23)">yellow&#160;&#160;</text><text class="terminal-3347126357-r5" x="122" y="581.2" textLength="280.6" clip-path="url(#terminal-3347126357-line-23)">Capacity&#160;utilization&#160;·&#160;</text><text class="terminal-3347126357-r3" x="402.6" y="581.2" textLength="158.6" clip-path="url(#terminal-3347126357-line-23)">Storage&#160;space</text><text class="terminal-3347126357-r3" x="1464" y="581.2" textLength="12.2" clip-path="url(#terminal-3347126357-line-23)">
-</text><text class="terminal-3347126357-r5" x="146.4" y="605.6" textLength="805.2" clip-path="url(#terminal-3347126357-line-24)">Checks&#160;for&#160;free&#160;capacity&#160;tier&#160;disk&#160;space&#160;across&#160;the&#160;entire&#160;cluster</text><text class="terminal-3347126357-r3" x="1464" y="605.6" textLength="12.2" clip-path="url(#terminal-3347126357-line-24)">
-</text><text class="terminal-3347126357-r4" x="24.4" y="630" textLength="97.6" clip-path="url(#terminal-3347126357-line-25)">yellow&#160;&#160;</text><text class="terminal-3347126357-r5" x="122" y="630" textLength="305" clip-path="url(#terminal-3347126357-line-25)">Hardware&#160;compatibility&#160;·&#160;</text><text class="terminal-3347126357-r3" x="427" y="630" textLength="378.2" clip-path="url(#terminal-3347126357-line-25)">NVMe&#160;device&#160;is&#160;VMware&#160;certified</text><text class="terminal-3347126357-r3" x="1464" y="630" textLength="12.2" clip-path="url(#terminal-3347126357-line-25)">
-</text><text class="terminal-3347126357-r5" x="146.4" y="654.4" textLength="1317.6" clip-path="url(#terminal-3347126357-line-26)">Checks&#160;if&#160;the&#160;NVMe&#160;device(s)&#160;in&#160;this&#160;vSAN&#160;cluster&#160;is/are&#160;compatible&#160;with&#160;the&#160;vSAN&#160;configuration&#160;type&#160;as&#160;per&#160;</text><text class="terminal-3347126357-r3" x="1464" y="654.4" textLength="12.2" clip-path="url(#terminal-3347126357-line-26)">
-</text><text class="terminal-3347126357-r5" x="146.4" y="678.8" textLength="463.6" clip-path="url(#terminal-3347126357-line-27)">vSAN&#160;VCG&#160;(VMware&#160;Compatibility&#160;Guide).</text><text class="terminal-3347126357-r3" x="1464" y="678.8" textLength="12.2" clip-path="url(#terminal-3347126357-line-27)">
-</text><text class="terminal-3347126357-r6" x="24.4" y="703.2" textLength="97.6" clip-path="url(#terminal-3347126357-line-28)">info&#160;&#160;&#160;&#160;</text><text class="terminal-3347126357-r5" x="122" y="703.2" textLength="195.2" clip-path="url(#terminal-3347126357-line-28)">Online&#160;health&#160;·&#160;</text><text class="terminal-3347126357-r3" x="317.2" y="703.2" textLength="244" clip-path="url(#terminal-3347126357-line-28)">vSAN&#160;Support&#160;Insight</text><text class="terminal-3347126357-r3" x="1464" y="703.2" textLength="12.2" clip-path="url(#terminal-3347126357-line-28)">
-</text><text class="terminal-3347126357-r5" x="146.4" y="727.6" textLength="414.8" clip-path="url(#terminal-3347126357-line-29)">vSAN&#160;Support&#160;Insight&#160;Health&#160;Check.</text><text class="terminal-3347126357-r3" x="1464" y="727.6" textLength="12.2" clip-path="url(#terminal-3347126357-line-29)">
-</text><text class="terminal-3347126357-r3" x="1464" y="752" textLength="12.2" clip-path="url(#terminal-3347126357-line-30)">
+    <g class="terminal-3265014670-matrix">
+    <text class="terminal-3265014670-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3265014670-line-0)">$&#160;</text><text class="terminal-3265014670-r2" x="24.4" y="20" textLength="427" clip-path="url(#terminal-3265014670-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vsan&#160;health</text><text class="terminal-3265014670-r3" x="1464" y="20" textLength="12.2" clip-path="url(#terminal-3265014670-line-0)">
+</text><text class="terminal-3265014670-r3" x="1464" y="44.4" textLength="12.2" clip-path="url(#terminal-3265014670-line-1)">
+</text><text class="terminal-3265014670-r3" x="24.4" y="68.8" textLength="219.6" clip-path="url(#terminal-3265014670-line-2)">mgmt-domain-cl01&#160;&#160;</text><text class="terminal-3265014670-r4" x="244" y="68.8" textLength="73.2" clip-path="url(#terminal-3265014670-line-2)">YELLOW</text><text class="terminal-3265014670-r3" x="1464" y="68.8" textLength="12.2" clip-path="url(#terminal-3265014670-line-2)">
+</text><text class="terminal-3265014670-r3" x="1464" y="93.2" textLength="12.2" clip-path="url(#terminal-3265014670-line-3)">
+</text><text class="terminal-3265014670-r5" x="24.4" y="117.6" textLength="488" clip-path="url(#terminal-3265014670-line-4)">CHECK&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r5" x="536.8" y="117.6" textLength="73.2" clip-path="url(#terminal-3265014670-line-4)">HEALTH</text><text class="terminal-3265014670-r3" x="1464" y="117.6" textLength="12.2" clip-path="url(#terminal-3265014670-line-4)">
+</text><text class="terminal-3265014670-r3" x="24.4" y="142" textLength="488" clip-path="url(#terminal-3265014670-line-5)">Cluster&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r4" x="536.8" y="142" textLength="73.2" clip-path="url(#terminal-3265014670-line-5)">yellow</text><text class="terminal-3265014670-r3" x="1464" y="142" textLength="12.2" clip-path="url(#terminal-3265014670-line-5)">
+</text><text class="terminal-3265014670-r3" x="24.4" y="166.4" textLength="488" clip-path="url(#terminal-3265014670-line-6)">Capacity&#160;utilization&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r4" x="536.8" y="166.4" textLength="73.2" clip-path="url(#terminal-3265014670-line-6)">yellow</text><text class="terminal-3265014670-r3" x="1464" y="166.4" textLength="12.2" clip-path="url(#terminal-3265014670-line-6)">
+</text><text class="terminal-3265014670-r3" x="24.4" y="190.8" textLength="488" clip-path="url(#terminal-3265014670-line-7)">Hardware&#160;compatibility&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r4" x="536.8" y="190.8" textLength="73.2" clip-path="url(#terminal-3265014670-line-7)">yellow</text><text class="terminal-3265014670-r3" x="1464" y="190.8" textLength="12.2" clip-path="url(#terminal-3265014670-line-7)">
+</text><text class="terminal-3265014670-r3" x="24.4" y="215.2" textLength="488" clip-path="url(#terminal-3265014670-line-8)">Online&#160;health&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r6" x="536.8" y="215.2" textLength="73.2" clip-path="url(#terminal-3265014670-line-8)">info&#160;&#160;</text><text class="terminal-3265014670-r3" x="1464" y="215.2" textLength="12.2" clip-path="url(#terminal-3265014670-line-8)">
+</text><text class="terminal-3265014670-r3" x="24.4" y="239.6" textLength="488" clip-path="url(#terminal-3265014670-line-9)">Network&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r7" x="536.8" y="239.6" textLength="73.2" clip-path="url(#terminal-3265014670-line-9)">green&#160;</text><text class="terminal-3265014670-r3" x="1464" y="239.6" textLength="12.2" clip-path="url(#terminal-3265014670-line-9)">
+</text><text class="terminal-3265014670-r3" x="24.4" y="264" textLength="488" clip-path="url(#terminal-3265014670-line-10)">Physical&#160;disk&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r7" x="536.8" y="264" textLength="73.2" clip-path="url(#terminal-3265014670-line-10)">green&#160;</text><text class="terminal-3265014670-r3" x="1464" y="264" textLength="12.2" clip-path="url(#terminal-3265014670-line-10)">
+</text><text class="terminal-3265014670-r3" x="24.4" y="288.4" textLength="488" clip-path="url(#terminal-3265014670-line-11)">Data&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r7" x="536.8" y="288.4" textLength="73.2" clip-path="url(#terminal-3265014670-line-11)">green&#160;</text><text class="terminal-3265014670-r3" x="1464" y="288.4" textLength="12.2" clip-path="url(#terminal-3265014670-line-11)">
+</text><text class="terminal-3265014670-r3" x="24.4" y="312.8" textLength="488" clip-path="url(#terminal-3265014670-line-12)">Performance&#160;service&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r7" x="536.8" y="312.8" textLength="73.2" clip-path="url(#terminal-3265014670-line-12)">green&#160;</text><text class="terminal-3265014670-r3" x="1464" y="312.8" textLength="12.2" clip-path="url(#terminal-3265014670-line-12)">
+</text><text class="terminal-3265014670-r3" x="1464" y="337.2" textLength="12.2" clip-path="url(#terminal-3265014670-line-13)">
+</text><text class="terminal-3265014670-r5" x="24.4" y="361.6" textLength="183" clip-path="url(#terminal-3265014670-line-14)">NEEDS&#160;ATTENTION</text><text class="terminal-3265014670-r3" x="1464" y="361.6" textLength="12.2" clip-path="url(#terminal-3265014670-line-14)">
+</text><text class="terminal-3265014670-r3" x="1464" y="386" textLength="12.2" clip-path="url(#terminal-3265014670-line-15)">
+</text><text class="terminal-3265014670-r4" x="24.4" y="410.4" textLength="97.6" clip-path="url(#terminal-3265014670-line-16)">yellow&#160;&#160;</text><text class="terminal-3265014670-r5" x="122" y="410.4" textLength="122" clip-path="url(#terminal-3265014670-line-16)">Cluster&#160;·&#160;</text><text class="terminal-3265014670-r3" x="244" y="410.4" textLength="280.6" clip-path="url(#terminal-3265014670-line-16)">vSAN&#160;cluster&#160;compliance</text><text class="terminal-3265014670-r3" x="1464" y="410.4" textLength="12.2" clip-path="url(#terminal-3265014670-line-16)">
+</text><text class="terminal-3265014670-r5" x="146.4" y="434.8" textLength="1268.8" clip-path="url(#terminal-3265014670-line-17)">This&#160;check&#160;validates&#160;that&#160;the&#160;storage&#160;configurations&#160;are&#160;compliant&#160;with&#160;the&#160;configured&#160;vSAN&#160;cluster&#160;for&#160;</text><text class="terminal-3265014670-r3" x="1464" y="434.8" textLength="12.2" clip-path="url(#terminal-3265014670-line-17)">
+</text><text class="terminal-3265014670-r5" x="146.4" y="459.2" textLength="549" clip-path="url(#terminal-3265014670-line-18)">optimal&#160;storage&#160;availability&#160;and&#160;performance.</text><text class="terminal-3265014670-r3" x="1464" y="459.2" textLength="12.2" clip-path="url(#terminal-3265014670-line-18)">
+</text><text class="terminal-3265014670-r4" x="24.4" y="483.6" textLength="97.6" clip-path="url(#terminal-3265014670-line-19)">yellow&#160;&#160;</text><text class="terminal-3265014670-r5" x="122" y="483.6" textLength="122" clip-path="url(#terminal-3265014670-line-19)">Cluster&#160;·&#160;</text><text class="terminal-3265014670-r3" x="244" y="483.6" textLength="280.6" clip-path="url(#terminal-3265014670-line-19)">vSAN&#160;Managed&#160;disk&#160;claim</text><text class="terminal-3265014670-r3" x="1464" y="483.6" textLength="12.2" clip-path="url(#terminal-3265014670-line-19)">
+</text><text class="terminal-3265014670-r5" x="146.4" y="508" textLength="829.6" clip-path="url(#terminal-3265014670-line-20)">Checks&#160;if&#160;any&#160;HCL&#160;compatible&#160;and&#160;eligible&#160;disk&#160;failed&#160;to&#160;be&#160;claimed.</text><text class="terminal-3265014670-r3" x="1464" y="508" textLength="12.2" clip-path="url(#terminal-3265014670-line-20)">
+</text><text class="terminal-3265014670-r4" x="24.4" y="532.4" textLength="97.6" clip-path="url(#terminal-3265014670-line-21)">yellow&#160;&#160;</text><text class="terminal-3265014670-r5" x="122" y="532.4" textLength="280.6" clip-path="url(#terminal-3265014670-line-21)">Capacity&#160;utilization&#160;·&#160;</text><text class="terminal-3265014670-r3" x="402.6" y="532.4" textLength="158.6" clip-path="url(#terminal-3265014670-line-21)">Storage&#160;space</text><text class="terminal-3265014670-r3" x="1464" y="532.4" textLength="12.2" clip-path="url(#terminal-3265014670-line-21)">
+</text><text class="terminal-3265014670-r5" x="146.4" y="556.8" textLength="805.2" clip-path="url(#terminal-3265014670-line-22)">Checks&#160;for&#160;free&#160;capacity&#160;tier&#160;disk&#160;space&#160;across&#160;the&#160;entire&#160;cluster</text><text class="terminal-3265014670-r3" x="1464" y="556.8" textLength="12.2" clip-path="url(#terminal-3265014670-line-22)">
+</text><text class="terminal-3265014670-r4" x="24.4" y="581.2" textLength="97.6" clip-path="url(#terminal-3265014670-line-23)">yellow&#160;&#160;</text><text class="terminal-3265014670-r5" x="122" y="581.2" textLength="280.6" clip-path="url(#terminal-3265014670-line-23)">Capacity&#160;utilization&#160;·&#160;</text><text class="terminal-3265014670-r3" x="402.6" y="581.2" textLength="439.2" clip-path="url(#terminal-3265014670-line-23)">What&#160;if&#160;the&#160;most&#160;consumed&#160;host&#160;fails</text><text class="terminal-3265014670-r3" x="1464" y="581.2" textLength="12.2" clip-path="url(#terminal-3265014670-line-23)">
+</text><text class="terminal-3265014670-r5" x="146.4" y="605.6" textLength="1110.2" clip-path="url(#terminal-3265014670-line-24)">Checks&#160;the&#160;vSAN&#160;component&#160;limits,&#160;disk&#160;space&#160;and&#160;RC&#160;reservations&#160;assuming&#160;one&#160;host&#160;failure.</text><text class="terminal-3265014670-r3" x="1464" y="605.6" textLength="12.2" clip-path="url(#terminal-3265014670-line-24)">
+</text><text class="terminal-3265014670-r4" x="24.4" y="630" textLength="97.6" clip-path="url(#terminal-3265014670-line-25)">yellow&#160;&#160;</text><text class="terminal-3265014670-r5" x="122" y="630" textLength="305" clip-path="url(#terminal-3265014670-line-25)">Hardware&#160;compatibility&#160;·&#160;</text><text class="terminal-3265014670-r3" x="427" y="630" textLength="378.2" clip-path="url(#terminal-3265014670-line-25)">NVMe&#160;device&#160;is&#160;VMware&#160;certified</text><text class="terminal-3265014670-r3" x="1464" y="630" textLength="12.2" clip-path="url(#terminal-3265014670-line-25)">
+</text><text class="terminal-3265014670-r5" x="146.4" y="654.4" textLength="1317.6" clip-path="url(#terminal-3265014670-line-26)">Checks&#160;if&#160;the&#160;NVMe&#160;device(s)&#160;in&#160;this&#160;vSAN&#160;cluster&#160;is/are&#160;compatible&#160;with&#160;the&#160;vSAN&#160;configuration&#160;type&#160;as&#160;per&#160;</text><text class="terminal-3265014670-r3" x="1464" y="654.4" textLength="12.2" clip-path="url(#terminal-3265014670-line-26)">
+</text><text class="terminal-3265014670-r5" x="146.4" y="678.8" textLength="463.6" clip-path="url(#terminal-3265014670-line-27)">vSAN&#160;VCG&#160;(VMware&#160;Compatibility&#160;Guide).</text><text class="terminal-3265014670-r3" x="1464" y="678.8" textLength="12.2" clip-path="url(#terminal-3265014670-line-27)">
+</text><text class="terminal-3265014670-r6" x="24.4" y="703.2" textLength="97.6" clip-path="url(#terminal-3265014670-line-28)">info&#160;&#160;&#160;&#160;</text><text class="terminal-3265014670-r5" x="122" y="703.2" textLength="195.2" clip-path="url(#terminal-3265014670-line-28)">Online&#160;health&#160;·&#160;</text><text class="terminal-3265014670-r3" x="317.2" y="703.2" textLength="244" clip-path="url(#terminal-3265014670-line-28)">vSAN&#160;Support&#160;Insight</text><text class="terminal-3265014670-r3" x="1464" y="703.2" textLength="12.2" clip-path="url(#terminal-3265014670-line-28)">
+</text><text class="terminal-3265014670-r5" x="146.4" y="727.6" textLength="414.8" clip-path="url(#terminal-3265014670-line-29)">vSAN&#160;Support&#160;Insight&#160;Health&#160;Check.</text><text class="terminal-3265014670-r3" x="1464" y="727.6" textLength="12.2" clip-path="url(#terminal-3265014670-line-29)">
+</text><text class="terminal-3265014670-r3" x="1464" y="752" textLength="12.2" clip-path="url(#terminal-3265014670-line-30)">
 </text>
     </g>
     </g>

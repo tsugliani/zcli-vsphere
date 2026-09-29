@@ -60,6 +60,12 @@
     "type": "vm"
   },
   {
+    "moref": "vm-328",
+    "name": "zbox-snapshots",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-snapshots",
+    "type": "vm"
+  },
+  {
     "moref": "vm-42",
     "name": "zbox-13.6",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",

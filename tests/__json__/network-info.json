@@ -3,7 +3,7 @@
   "moref": "dvportgroup-23",
   "name": "mgmt-domain-cl01-vds01-pg-vm-mgmt",
   "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vm-mgmt",
-  "ports": 13,
+  "ports": 14,
   "sections": {
     "ids": {
       "moref": "dvportgroup-23",
@@ -11,7 +11,7 @@
     },
     "network": {
       "kind": "dvpg",
-      "ports": 13,
+      "ports": 14,
       "switch": "mgmt-domain-cl01-vds01",
       "vlan": null
     },
@@ -213,11 +213,20 @@
         "num_cpu": 1,
         "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
         "power_state": "poweredOn"
+      },
+      {
+        "ip_address": "10.60.108.59",
+        "memory_mb": 4096,
+        "moref": "vm-328",
+        "name": "zbox-snapshots",
+        "num_cpu": 2,
+        "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-snapshots",
+        "power_state": "poweredOn"
       }
     ]
   },
   "switch": "mgmt-domain-cl01-vds01",
   "type": "pg",
   "vlan": null,
-  "vms": 22
+  "vms": 23
 }

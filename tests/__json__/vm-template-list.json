@@ -6,7 +6,7 @@
     "name": "vcf-services-runtime-template-9.1.1.0.25714471",
     "num_cpu": 6,
     "path": "/mgmt-domain-dc01/vm/vcf-templates/vcf-services-runtime-template-9.1.1.0.25714471",
-    "size_bytes": 175750061752,
+    "size_bytes": 109178068664,
     "type": "tpl"
   },
   {

@@ -226,5 +226,17 @@
     "power_state": "poweredOn",
     "tools": "guestToolsNotRunning",
     "type": "vm"
+  },
+  {
+    "guest_full_name": "Debian GNU/Linux 10 (64-bit)",
+    "ip_address": "10.60.108.59",
+    "memory_mb": 4096,
+    "moref": "vm-328",
+    "name": "zbox-snapshots",
+    "num_cpu": 2,
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-snapshots",
+    "power_state": "poweredOn",
+    "tools": "guestToolsRunning",
+    "type": "vm"
   }
 ]
