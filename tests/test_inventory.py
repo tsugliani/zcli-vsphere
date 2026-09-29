@@ -199,7 +199,10 @@ def test_search_groups_by_type(demo_session):
 
 
 def test_search_matches_ip_not_just_name(demo_session):
-    grouped = inventory.search(demo_session, "10.60.108.35", ("vm",))
+    # zbox-35's own address, read from the fixture rather than written out: the lab hands it
+    # {subnet}.35 and the subnet moves, so a literal here goes stale on the next re-record.
+    zbox35 = inventory.resolve(demo_session, "zbox-35", "vm")[0]
+    grouped = inventory.search(demo_session, zbox35["guest.ipAddress"], ("vm",))
     assert [r["name"] for r in grouped["vm"]] == ["zbox-35"]
 
 

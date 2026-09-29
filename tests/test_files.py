@@ -13,6 +13,7 @@ nothing to test against without one.
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -359,7 +360,9 @@ def test_a_vsan_folder_is_shown_by_the_name_a_person_knows(monkeypatch):
     assert result.exit_code == 0, out
     assert "vcsa/" in out, "the friendly name is what the row is called"
     assert "OBJECT" in out, "and the UUID keeps a column, because the path is made of it"
-    assert "0a36a16a" in out
+    # A vSAN object UUID, whatever it happens to be — vSAN assigns a fresh one every time the
+    # folder is created, so this asserts the shape rather than a literal that goes stale.
+    assert re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-", out), "a UUID keeps the column"
 
 
 def test_the_object_column_only_appears_where_there_are_object_names(monkeypatch):

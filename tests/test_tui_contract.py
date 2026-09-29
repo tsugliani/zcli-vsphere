@@ -5938,6 +5938,7 @@ def _ssh_from_the_pane(monkeypatch, *, typed: str, exit_code=0, missing=False):
 
     seen: list[list[str]] = []
     shown: list[str] = []
+    picked: dict[str, str] = {}
 
     def call(argv, *_a, **_kw):
         seen.append(list(argv))
@@ -5955,6 +5956,7 @@ def _ssh_from_the_pane(monkeypatch, *, typed: str, exit_code=0, missing=False):
             row = next(r for r in app.session.cached("vm")
                        if r.get("guest.ipAddress")
                        and r.get("runtime.powerState") == "poweredOn")
+            picked["ip"] = row["guest.ipAddress"]
             app.push_screen(DetailScreen(row))
             await settle(pilot)
             page = app.screen
@@ -5968,7 +5970,7 @@ def _ssh_from_the_pane(monkeypatch, *, typed: str, exit_code=0, missing=False):
 
     said = asyncio.run(run())
     monkeypatch.setattr(builtins, "print", real_print)
-    return seen, said.plain, _style_of(said), "\n".join(shown)
+    return seen, said.plain, _style_of(said), "\n".join(shown), picked["ip"]
 
 
 def _style_of(content) -> str:
@@ -5992,8 +5994,8 @@ def test_a_refused_ssh_says_so_instead_of_reporting_a_round_trip(monkeypatch):
     failure, and a failure holds the screen so ssh's own message can be read first."""
     from zcli_vsphere import theme
 
-    seen, said, style, printed = _ssh_from_the_pane(monkeypatch, typed="root",
-                                                    exit_code=255)
+    seen, said, style, printed, _ip = _ssh_from_the_pane(
+        monkeypatch, typed="root", exit_code=255)
 
     assert seen and seen[0][0] == "ssh", "the session never ran"
     assert "255" in said, f"a refused connection must say so, not {said!r}"
@@ -6007,10 +6009,10 @@ def test_a_session_that_worked_still_reports_a_round_trip(monkeypatch):
     """The other half: a clean exit is the ordinary case and must stay quiet and green."""
     from zcli_vsphere import theme
 
-    seen, said, style, printed = _ssh_from_the_pane(monkeypatch, typed="root")
+    seen, said, style, printed, ip = _ssh_from_the_pane(monkeypatch, typed="root")
 
-    assert seen == [["ssh", "root@10.60.108.4"]], seen
-    assert said.strip() == "back from ssh root@10.60.108.4", said
+    assert seen == [["ssh", f"root@{ip}"]], seen
+    assert said.strip() == f"back from ssh root@{ip}", said
     assert style == theme.GREEN
     assert "press enter" not in printed, "a session that worked must not hold the screen"
 
@@ -6019,20 +6021,20 @@ def test_the_tui_hands_ssh_an_argument_list_and_not_a_split_string(monkeypatch):
     """The box has always accepted anything, and the command was a string put back through
     `split()`. `ssh a b@address` is a connection to a host called `a` running the remote
     command `b@address` — a machine nobody named, running something nobody typed."""
-    seen, said, _style, _printed = _ssh_from_the_pane(monkeypatch, typed="a b")
-    assert seen == [["ssh", "a b@10.60.108.4"]], (
+    seen, said, _style, _printed, ip = _ssh_from_the_pane(monkeypatch, typed="a b")
+    assert seen == [["ssh", f"a b@{ip}"]], (
         f"a username with a space must stay one argument, not {seen!r}")
 
     # And `shlex.join` quotes what a shell would need quoting, so the line the pane echoes
     # is one that can be pasted back rather than one that would be re-split differently.
-    assert "'a b@10.60.108.4'" in said, said
+    assert f"'a b@{ip}'" in said, said
 
 
 def test_ssh_that_is_not_installed_says_that_rather_than_nothing(monkeypatch):
     from zcli_vsphere import theme
 
-    _seen, said, style, _printed = _ssh_from_the_pane(monkeypatch, typed="root",
-                                                      missing=True)
+    _seen, said, style, _printed, _ip = _ssh_from_the_pane(
+        monkeypatch, typed="root", missing=True)
     assert "not on PATH" in said, said
     assert style == theme.RED
 
@@ -6042,7 +6044,7 @@ def test_an_empty_ssh_prompt_is_answered_rather_than_ignored(monkeypatch):
     None` branch — the pane closed, nothing happened, and nothing was said, which reads
     exactly like a broken key. Escape still says nothing, because cancelling is an answer;
     telling the two apart is why the prompt returns `None` for one and `""` for the other."""
-    seen, said, _style, _printed = _ssh_from_the_pane(monkeypatch, typed="")
+    seen, said, _style, _printed, _ip = _ssh_from_the_pane(monkeypatch, typed="")
     assert seen == [], "an empty box must not connect as nobody"
     assert "no user given" in said, f"an empty answer was ignored silently: {said!r}"
 

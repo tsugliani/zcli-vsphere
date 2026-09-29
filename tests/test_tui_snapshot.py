@@ -357,7 +357,10 @@ def test_palette_finds_an_ip_address(snap_compare):
 
     The address is one the recorded estate and the live lab both carry — zbox-35's — so the
     website can pair this with a CLI capture of the same search rather than a different one."""
-    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+k", *"10.60.59.35"))
+    # Read from the fixture, not written out: the lab hands zbox-35 {subnet}.35 and the
+    # subnet moves, so a literal here searches for an address the estate no longer has.
+    ip = next(r for r in DemoSession().cached("vm") if r["name"] == "zbox-35")["guest.ipAddress"]
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+k", *ip))
 
 
 def test_palette_finds_across_two_vcenters(snap_compare):
@@ -368,8 +371,10 @@ def test_palette_finds_across_two_vcenters(snap_compare):
         other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
         pilot.app.sessions["lab"] = other
         await settle(pilot)
+        ip = next(r for r in pilot.app.session.cached("vm")
+                  if r["name"] == "zbox-35")["guest.ipAddress"]
         await pilot.press("ctrl+k")
-        for key in "10.60.59.35":
+        for key in ip:
             await pilot.press(key)
         await settle(pilot)
 
