@@ -284,26 +284,28 @@ def test_no_snapshot_is_taken_a_frame_early():
         "which waits for the app to go quiet after each key")
 
 
-def test_the_mac_the_website_searches_for_is_the_one_the_estate_has():
-    """`find-mac` types an address into a picture, and the picture must find something.
+def test_the_address_the_find_shots_search_for_is_zbox_35s():
+    """`find-ip` and `find-mac` type an address into a picture, and it must find something.
 
-    The website answers "by address or MAC" on both surfaces: the palette types a MAC and
-    the CLI runs `find <mac>`. Both have to be the *same* address or the page shows one
-    question asked two ways — which it did, the fixture inventing its own MACs while the
-    capture searched the lab's. The addresses are recorded now, and this is what says so
-    when the lab hands `zbox-35` a new adapter: a capture of a search that found nothing
-    reads as the feature being broken.
+    The website answers "by address or MAC" on both surfaces: the palette types one and the
+    CLI runs `find <it>`, and both search for `zbox-35`. They have to be the *same* address
+    or the page shows one question asked two ways — which it did once, the fixture inventing
+    its own MACs while the capture searched the lab's. The shots no longer carry a literal:
+    `cli_shots._zbox35_identity` reads the address and MAC from the recorded estate at
+    capture time. This checks that resolution finds zbox-35's real values, so a re-record
+    keeps the shots current on its own and a capture is never a search that found nothing.
     """
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-    from cli_shots import MAC_OF_ZBOX_35
+    from cli_shots import _zbox35_identity
 
     from zcli_vsphere import inventory
 
     session = demo.DemoSession()
     row = next(r for r in inventory.rows_for(session, "vm") if r["name"] == "zbox-35")
+    address, mac = _zbox35_identity("zcli-qa")
+    assert address == row.get("guest.ipAddress"), (
+        f"the find shots resolve to {address}, zbox-35 answers on {row.get('guest.ipAddress')}")
     macs = inventory.macs(session).get(row["moref"], [])
-    assert MAC_OF_ZBOX_35 in macs, (
-        f"the shot list searches for {MAC_OF_ZBOX_35}, and zbox-35 answers on {macs} — "
-        "re-record the estate and update the literal in `tools/cli_shots.py`")
+    assert mac in macs, f"the find shots resolve to {mac}, zbox-35's MACs are {macs}"

@@ -561,7 +561,12 @@ def _cli_gallery() -> str:
     import sys
     from pathlib import Path as _Path
     sys.path.insert(0, str(_Path(__file__).resolve().parent))
-    from cli_shots import SHOTS
+    from cli_shots import ADDRESS_OF_ZBOX_35, MAC_OF_ZBOX_35, SHOTS, _zbox35_identity
+
+    # The find-by-address shots carry tokens the capture resolves from the estate; resolve
+    # them here too so the caption reads the address the picture searched, not the token.
+    address, mac = _zbox35_identity("zcli-qa")
+    fill = {ADDRESS_OF_ZBOX_35: address, MAC_OF_ZBOX_35: mac}
 
     groups: dict[str, list[tuple[str, list]]] = {}
     for entry in SHOTS:
@@ -578,7 +583,7 @@ def _cli_gallery() -> str:
             svg = cli_shot(name, f"gc{n}")
             if not svg:
                 continue
-            command = "zcli-vsphere " + " ".join(argv)
+            command = "zcli-vsphere " + " ".join(fill.get(a, a) for a in argv)
             figures.append(_bigshot(f"<code>{html_mod.escape(command)}</code>", svg))
         if figures:
             out.append(_gallery_group(_CLI_GROUPS.get(group, group.title()), figures))

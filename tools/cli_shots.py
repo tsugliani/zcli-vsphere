@@ -81,10 +81,35 @@ from zcli_vsphere import config  # noqa: E402
 # needs the machine is the one ordering this must not get wrong.
 STAGED_VM = "zbox-hwshot"
 
-# The address `zbox-35` answers on, as the lab assigned it. Written out rather than looked
-# up so the shot list stays a list of commands somebody could type — and checked against
-# the recorded estate by a test, which is what stops it going stale in silence.
-MAC_OF_ZBOX_35 = "00:50:56:b4:44:73"  # as recorded from the lab; reassigned if zbox-35 is redeployed
+# The find-by-address shots search for zbox-35 — an address the recorded estate the TUI
+# draws and the live lab this runs against both carry. These are tokens, not literals:
+# `main` fills them in from the recorded estate for the capture environment just before the
+# shot runs (`_zbox35_identity`). So the shot stays a real `find <address>` an operator could
+# type, but the lab can renumber zbox-35 — a new subnet, a new adapter — with nothing to keep
+# in step by hand, and a capture is never a picture of a search that found nothing.
+ADDRESS_OF_ZBOX_35 = "{zbox35-address}"
+MAC_OF_ZBOX_35 = "{zbox35-mac}"
+
+
+def _zbox35_identity(env: str) -> tuple[str, str]:
+    """zbox-35's guest address and MAC, read from the recorded estate for ``env``.
+
+    The estate is recorded from the same lab these captures run against, so the values it
+    holds are the ones the live lab will answer to — which is what lets reading them here,
+    rather than writing them out, keep the find shots current across a re-record for free.
+    """
+    import json
+
+    estate = ROOT / "zcli_vsphere" / "estates" / f"{env}.json"
+    if not estate.exists():
+        sys.exit(f"! no recorded estate for {env!r} — the find-by-address shots read "
+                 f"zbox-35's address from {estate}; record it first")
+    data = json.loads(estate.read_text())
+    vm = next((r for r in data["rows"]["vm"] if r.get("name") == "zbox-35"), None)
+    if vm is None or not vm.get("guest.ipAddress") or not data.get("macs", {}).get(vm["moref"]):
+        sys.exit(f"! zbox-35 has no recorded address/MAC in {estate} — deploy it with "
+                 "`lab_setup.py` and re-record before capturing the find-by-address shots")
+    return vm["guest.ipAddress"], data["macs"][vm["moref"]]
 
 # The other way a capture may name a mutating verb: because the picture *is* the tool
 # refusing it. `vm-hw-refused` upgrades a running VM, which vSphere will not do, and the
@@ -151,8 +176,8 @@ SHOTS: list[tuple] = [
     # Searching by the thing off a firewall log — an address — so the website can pair it
     # with the palette doing the same search rather than a different one. zbox-35's IP is in
     # both the recorded estate the TUI draws and the live lab this runs against.
-    ("find-ip", ["find", "10.60.108.35"]),
-    ("find-ip-all", ["--all-envs", "find", "10.60.108.35"]),
+    ("find-ip", ["find", ADDRESS_OF_ZBOX_35]),
+    ("find-ip-all", ["--all-envs", "find", ADDRESS_OF_ZBOX_35]),
     # A VM's folder on the vSAN datastore, with the SPBM policy behind each file joined on
     # as the last column — two disks in one folder on two different policies.
     ("ds-files-policies", ["datastore", "files", "list",
@@ -192,9 +217,9 @@ SHOTS: list[tuple] = [
     # carries a one-shot ticket.
     ("find-all-envs", ["--all-envs", "find", "zbox"]),
     # By address, which is the other half of how anybody actually searches: a MAC off a
-    # switch port or a DHCP lease, and no idea what the thing is called. The literal is
-    # `zbox-35`'s, and `test_estates.py` fails if the lab ever hands that VM another one —
-    # a capture of a search that found nothing would say the feature does not work.
+    # switch port or a DHCP lease, and no idea what the thing is called. It searches for
+    # `zbox-35`'s MAC, resolved from the recorded estate at capture time (see the token
+    # above) so the lab handing that VM a new adapter needs no edit here.
     ("find-mac", ["find", MAC_OF_ZBOX_35]),
     # Two named environments, which is the other half of the same idea and the one the
     # "two vCenters, one question" page is about.
@@ -805,6 +830,15 @@ def main() -> None:
     if not wanted:
         sys.exit(f"no shot named {args.only!r} — have: "
                  + ", ".join(shot[0] for shot in SHOTS))
+
+    # Fill the find-by-address tokens from the recorded estate for this environment, so the
+    # shots search for the address the lab actually assigned zbox-35 rather than a literal
+    # that goes stale on a re-record — see `_zbox35_identity`.
+    if any(shot[0] in ("find-ip", "find-ip-all", "find-mac") for shot in wanted):
+        address, mac = _zbox35_identity(args.env)
+        fill = {ADDRESS_OF_ZBOX_35: address, MAC_OF_ZBOX_35: mac}
+        wanted = [(shot[0], [fill.get(arg, arg) for arg in shot[1]], *shot[2:])
+                  for shot in wanted]
 
     known = refuse_foreign_environments(CAPTURE_CONFIG)
     print(f"capturing {len(wanted)} CLI shots against {args.env}, {args.jobs} at a time")
