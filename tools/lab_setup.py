@@ -137,6 +137,12 @@ VDS_NAME = "mgmt-domain-cl01-vds01"
 VDS_VLAN_PGS = {"VLAN42": 42, "VLAN43": 43, "VLAN44": 44}
 VDS_PG_PORTS = 8
 
+# A zbox with a real snapshot tree, so the `vm snapshot tree` and `vm snapshot info` captures
+# have a subject on this lab instead of borrowing another environment's. Three deep, the shape
+# the demo synthesises for zbox-03: a base, a branch off it taken with memory, and the branch
+# tip current.
+SNAPSHOT_VM = "zbox-snapshots"
+
 
 @dataclass
 class Vm:
@@ -653,6 +659,44 @@ def ensure_dvportgroups(run: Runner) -> None:
     print(f"  created {', '.join(sorted(todo))}")
 
 
+def ensure_snapshots(run: Runner) -> None:
+    """Deploy the snapshot-tree fixture VM and take a three-deep tree on it, idempotently.
+
+    Real snapshots, through the same ``vm snapshot create`` an operator runs — a base taken
+    powered off, a branch taken with memory once it is on, and the tip current — so the
+    ``vm snapshot tree`` and ``vm snapshot info`` captures have a subject on this lab rather
+    than pointing at another environment. If the VM already carries snapshots it is left alone.
+    """
+    import json
+
+    print(f"vm {SNAPSHOT_VM} (snapshot-tree fixture)")
+    if run.exists("vm", SNAPSHOT_VM):
+        listed = run.run("--json", "vm", "snapshot", "list", capture=True, check=False)
+        try:
+            rows = json.loads(listed) if listed.strip() else []
+        except json.JSONDecodeError:
+            rows = []
+        if any(r.get("vm") == SNAPSHOT_VM for r in rows):
+            print("  ✓ already there with snapshots")
+            return
+    if run.dry_run:
+        print(f"    would deploy {SNAPSHOT_VM} and take a three-deep snapshot tree on it")
+        return
+
+    if not run.exists("vm", SNAPSHOT_VM):
+        run.run("vm", "deploy", "--template", TEMPLATE, "--name", SNAPSHOT_VM,
+                "--datastore", DATASTORE, "--folder", FOLDER, "-y")
+        print(f"  deployed {SNAPSHOT_VM}")
+    run.run("vm", "snapshot", "create", SNAPSHOT_VM, "base install",
+            "--description", "the OVA, first boot")
+    run.run("vm", "on", SNAPSHOT_VM, check=False)
+    run.run("vm", "snapshot", "create", SNAPSHOT_VM, "before upgrade", "--memory",
+            "--description", "before the 9.1 upgrade")
+    run.run("vm", "snapshot", "create", SNAPSHOT_VM, "after upgrade",
+            "--description", "after the 9.1 upgrade")
+    print(f"  took a three-deep snapshot tree on {SNAPSHOT_VM}")
+
+
 def ensure_iso(run: Runner) -> str | None:
     """Fetch the Debian ISO, upload it with `datastore files upload`, return its path.
 
@@ -779,7 +823,7 @@ def main() -> None:
     wanted = [vm for vm in VMS if not args.only or vm.name == args.only]
     if args.only and not wanted and args.only not in (
             VAPP, TEMPLATE, FTT0_POLICY, VSWITCH, DUP_NAME, POLICY_DEMO,
-            POOL_NAME, DSCLUSTER_NAME, VDS_NAME):
+            POOL_NAME, DSCLUSTER_NAME, VDS_NAME, SNAPSHOT_VM):
         raise SystemExit(f"no object named {args.only!r} — have: "
                          + ", ".join(vm.name for vm in VMS))
 
@@ -804,6 +848,8 @@ def main() -> None:
         ensure_dscluster(run)
     if not args.only or args.only == VDS_NAME:
         ensure_dvportgroups(run)
+    if not args.only or args.only == SNAPSHOT_VM:
+        ensure_snapshots(run)
 
     # The ISO is fetched and uploaded once, before the box that mounts it is built.
     iso_path = None

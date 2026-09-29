@@ -404,7 +404,7 @@ RELEASES: tuple[Release, ...] = (
                 and prints it three ways — plain, <code>--json</code>, and here — with the
                 current node marked and every id in view.""",
                 cli="snapshot-tree",
-                command="zcli-vsphere -e vcf910400 vm snapshot tree",
+                command="zcli-vsphere -e zcli-qa vm snapshot tree",
             ),
             Case(
                 slug="rel-0314-protected",
@@ -417,7 +417,7 @@ RELEASES: tuple[Release, ...] = (
                 or revert, and why. It is a field in <code>--json</code>, so "everything the
                 guard covers" is one query rather than a discovery you make the hard way.""",
                 cli="protected",
-                command="zcli-vsphere -e vcf910400 vm protected",
+                command="zcli-vsphere -e zcli-qa vm protected",
             ),
             Case(
                 slug="rel-0314-networks",
@@ -625,7 +625,7 @@ RELEASES: tuple[Release, ...] = (
                 draws what would go, says whether children survive and whether you named the
                 node the VM would revert to, and then asks for the name to be typed.""",
                 cli="snapshot-tree",
-                command="zcli-vsphere -e vcf910400 vm snapshot tree",
+                command="zcli-vsphere -e zcli-qa vm snapshot tree",
                 note="`--memory` and `--quiesce` are refused rather than downgraded when "
                      "their precondition is missing: a crash-consistent copy wearing the "
                      "name `quiesced` is worse than an error.",
@@ -1459,7 +1459,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="detail_screen_vm",
                 cli="snapshot-tree",
                 keys="Enter, then the STORAGE section",
-                command="zcli-vsphere -e vcf910400 vm snapshot tree",
+                command="zcli-vsphere -e zcli-qa vm snapshot tree",
                 note="""Sizes are the redo logs the snapshots are pinning. On a branched
                 tree they are left blank rather than guessed — the nth redo log belongs to
                 the nth snapshot only on a straight chain.""",
@@ -1759,7 +1759,7 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "storage-policy": ("detail_screen_vm", "vm-storage",
                        "zcli-vsphere vm info zbox-35 -s storage"),
     "storage-snapshots": ("detail_screen_vm", "snapshot-tree",
-                          "zcli-vsphere -e vcf910400 vm snapshot tree"),
+                          "zcli-vsphere -e zcli-qa vm snapshot tree"),
     # Disk balance is the vSAN section's own figure, per device — the flat datastore list
     # does not carry it, so this reads it from the same place the pane does.
     "storage-balance": ("detail_screen_vsan_datastore", "ds-vsan",
@@ -3129,7 +3129,7 @@ ABOUT_PAGES: tuple[Page, ...] = (
                 <code>-e "a, b"</code> or <code>--all-envs</code> asks it of several vCenters
                 at once, each row named with the environment it came from.""",
                 cli="protected",
-                command="zcli-vsphere -e vcf910400 vm protected",
+                command="zcli-vsphere -e zcli-qa vm protected",
                 note="Reads only. There is no flag on this command and nothing it changes — "
                      "it answers one question: what will the tool refuse, and why.",
             ),
@@ -3476,7 +3476,7 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
                 prints; and the bare name, which is refused when it matches more than one —
                 with every candidate&#x27;s id, rather than a guess.""",
                 cli="snapshot-tree",
-                command="zcli-vsphere -e vcf910400 vm snapshot tree",
+                command="zcli-vsphere -e zcli-qa vm snapshot tree",
             ),
         ),
         extra="""<h3>What a removal says before it does anything</h3>

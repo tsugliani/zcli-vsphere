@@ -270,11 +270,15 @@ SHOTS: list[tuple] = [
     # tree and are refused by `REFUSED_VERBS`, so they are not captured. The tree is the one
     # worth a picture: the shape is the information.
     ("snapshot-list", ["-e", "zcli-qa, cloud", "vm", "snapshot", "list"]),
-    ("snapshot-tree", ["-e", "vcf910400", "vm", "snapshot", "tree"]),
-    ("snapshot-info", ["-e", "vcf910400", "vm", "snapshot", "info", "vcflicense"]),
-    # `vm protected` reads: the audit of what the guard refuses. vcf910400 runs a full set
-    # of appliances — vCenter, NSX, SDDC Manager, VCF Operations — so the picture is real.
-    ("protected", ["-e", "vcf910400", "vm", "protected"]),
+    # The tree and one node's detail, off zbox-snapshots — the fixture `tools/lab_setup.py`
+    # builds a real three-deep tree on, so both are captured on the same lab as everything
+    # else rather than borrowing another environment.
+    ("snapshot-tree", ["-e", "zcli-qa", "vm", "snapshot", "tree"]),
+    ("snapshot-info", ["-e", "zcli-qa", "vm", "snapshot", "info", "zbox-snapshots"]),
+    # `vm protected` reads: the audit of what the guard refuses. zcli-qa runs a full set of
+    # appliances — the vCenter, NSX, SDDC Manager, VCF Operations, the Cloud Proxy — every
+    # one recognised from its OVF, so the picture is real without a second environment.
+    ("protected", ["-e", "zcli-qa", "vm", "protected"]),
     # The same audit on the default lab, where the Photon-guest signal is what fires: the
     # sddcmgr, vcflicense and vcfservicesruntime-* VMs carry no OVF stamp and are listed
     # anyway, which is the picture the 0.3.15 rule exists for.
