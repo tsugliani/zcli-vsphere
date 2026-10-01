@@ -451,6 +451,15 @@ class EnvScreen(Screen):
 
         env.last_ok = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
         cfg = config.load()
+        # Seal the password if a passphrase is set — but only when it can be done without a
+        # prompt (a full-screen app has no clean way to ask); otherwise refuse rather than
+        # quietly store it in the clear.
+        if not config.passphrase_ready(cfg):
+            lines.append("\n not saved — this config is passphrase-protected\n", style=theme.RED)
+            lines.append(" set ZCLI_VSPHERE_PASSPHRASE, or add it from the CLI\n", style=theme.MUTED)
+            self.app.call_from_thread(self._show, lines)
+            return
+        env.password = config.seal_password(env.password, cfg)
         cfg.environments[env.name] = env
         if make_default or not cfg.default_env:
             cfg.default_env = env.name

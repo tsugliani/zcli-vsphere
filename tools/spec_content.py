@@ -71,10 +71,14 @@ SECTIONS: list[tuple] = [
              """Six fields and a toggle. <strong>Name</strong> is what you will type after
              <code>-e</code> for the rest of the environment's life, so it wants to be short:
              <code>cloud</code>, not <code>vcsa-prod-fra1</code>. <strong>Host</strong> is the
-             FQDN or the address — no scheme, no path. <strong>User</strong> is whatever your
+             FQDN or the address — no scheme, no path; paste a whole URL like
+             <code>https://vcsa.lab/</code> and it is trimmed to just that for you, a port in
+             it moving into <strong>Port</strong>. <strong>User</strong> is whatever your
              vCenter calls it, SSO or domain. The password is masked as you type it and never
              reaches shell history, a dotfile or the log; it goes straight into the encrypted
-             store. <strong>Port</strong> is 443 unless somebody moved it, and
+             store — and <code>config passphrase set</code> locks it behind a passphrase of
+             your own, so even that store cannot be read without it. <strong>Port</strong> is
+             443 unless somebody moved it, and
              <strong>sync method</strong> can stay on <code>auto</code> until a transfer
              gives you a reason to pin it.<br><br>
              <kbd>Tab</kbd> moves, <kbd>Enter</kbd> tests and saves — in that order, and there

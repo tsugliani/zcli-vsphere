@@ -47,6 +47,8 @@ COMMANDS_NOT_RUN_LIVE: dict[str, str] = {
     "config set": "writes the local config — unit-proven against the redirected config",
     "config settings": "reads the local config",
     "config show": "reads the local config",
+    "config passphrase change": "rewrites the local config's passphrase — unit-proven against the redirected config",
+    "config passphrase remove": "rewrites the local config — unit-proven against the redirected config",
     "config macro add": "writes the local macro table — unit-proven since 0.3.10",
     "config macro list": "reads the local macro table",
     "config macro rm": "writes the local macro table — unit-proven since 0.3.10",

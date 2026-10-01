@@ -8,6 +8,7 @@ unattended over SSH with no passphrase prompt.
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import json
 import os
@@ -16,8 +17,9 @@ from pathlib import Path
 from typing import Literal
 
 from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from platformdirs import user_cache_dir, user_config_dir
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from .errors import UsageError
 from .log import register_secret
@@ -108,6 +110,32 @@ class Template(BaseModel):
                     ).expanduser().resolve()
 
 
+def _split_host(raw: str) -> tuple[str, int | None]:
+    """A pasted vCenter URL or ``host[:port]`` reduced to its bare FQDN/IP, plus the port
+    if the string carried one.
+
+    `https://vcsa.test.com:8443/ui` → `("vcsa.test.com", 8443)`; a bare `vcsa.test.com` is
+    returned unchanged with no port. Case and IPv6 brackets are preserved — `urlparse`'s own
+    `.hostname` would lower-case and unbracket, and the `url` property needs the brackets back.
+    """
+    from urllib.parse import urlparse
+
+    candidate = raw if "://" in raw else "//" + raw
+    try:
+        parsed = urlparse(candidate)
+    except ValueError:
+        return raw, None
+    netloc = (parsed.netloc or "").rsplit("@", 1)[-1]  # drop any user:pass@
+    if not netloc:
+        return raw, None
+    host = netloc[: netloc.index("]") + 1] if netloc.startswith("[") else netloc.split(":", 1)[0]
+    try:
+        port = parsed.port
+    except ValueError:
+        port = None
+    return host or raw, port
+
+
 class Environment(BaseModel):
     name: str
     host: str
@@ -120,6 +148,24 @@ class Environment(BaseModel):
     sync_method: SyncMethod = "auto"
     api_version: str | None = None
     last_ok: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _normalize_host(cls, data):
+        """Accept a pasted URL in the host field and keep only the FQDN/IP — the contract
+        the website already states ("no scheme, no path"). A `:port` in the paste moves into
+        `port`, but only when `port` is still the 443 default, so an explicit port is kept.
+        Runs on both surfaces, since both build this model."""
+        if not isinstance(data, dict):
+            return data
+        host = data.get("host")
+        if not isinstance(host, str) or not host.strip():
+            return data
+        cleaned, parsed_port = _split_host(host.strip())
+        data = {**data, "host": cleaned}
+        if parsed_port is not None and int(data.get("port") or 443) == 443:
+            data["port"] = parsed_port
+        return data
 
     @property
     def url(self) -> str:
@@ -299,6 +345,20 @@ class ProtectedEntry(BaseModel):
     added: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
+class PassphraseMeta(BaseModel):
+    """What re-derives the password key from the passphrase — never the key, never the
+    passphrase. The scrypt parameters, the salt, and a verifier token (`Fernet(key).encrypt
+    (b"ok")`) so a wrong passphrase is caught before it is used. Its presence on `Config` is
+    the whole opt-in: absent means passwords are stored exactly as before, in the clear
+    inside the outer Fernet blob, and nothing ever prompts."""
+
+    salt: str
+    n: int = 2**15
+    r: int = 8
+    p: int = 1
+    check: str = ""
+
+
 class Config(BaseModel):
     version: int = 1
     settings: Settings = Field(default_factory=Settings)
@@ -313,6 +373,10 @@ class Config(BaseModel):
     # audit can name where an entry lives without connecting. See `AGENTS.md` §8b.
     protected: dict[str, list[ProtectedEntry]] = Field(default_factory=dict)
     vcenter_labels: dict[str, str] = Field(default_factory=dict)
+    # Opt-in password protection. None (the default) == passwords in the clear inside the
+    # outer Fernet blob, as it has always been. Set, and each password is sealed under a
+    # passphrase-derived key — see `seal_password`/`open_password` and `config passphrase`.
+    passphrase: PassphraseMeta | None = None
 
 
 # ── Paths ────────────────────────────────────────────────────────────────────
@@ -358,6 +422,144 @@ def _fernet() -> Fernet:
         with contextlib.suppress(OSError):
             path.chmod(0o600)
     return Fernet(path.read_bytes())
+
+
+# ── Opt-in passphrase layer for passwords ─────────────────────────────────────
+#
+# The store above defends a leaked backup, but not someone who already has your UID — the
+# key sits beside the data. This second lock covers the one thing that matters, the
+# password, with a key derived from a passphrase and never written down. It is off unless
+# `Config.passphrase` is set, and it is read lazily — only `resolve_env` (i.e. connecting)
+# ever unlocks, so listing environments or printing paths never prompts.
+
+_ENC_PREFIX = "zcli-enc:"
+_passphrase_cache: str | None = None   # unlocked once per process, never persisted
+
+
+def _derive_key(passphrase: str, meta: PassphraseMeta) -> bytes:
+    """A Fernet key from the passphrase and the stored salt, via scrypt."""
+    kdf = Scrypt(salt=base64.urlsafe_b64decode(meta.salt), length=32, n=meta.n, r=meta.r, p=meta.p)
+    return base64.urlsafe_b64encode(kdf.derive(passphrase.encode()))
+
+
+def _verify_passphrase(candidate: str, meta: PassphraseMeta) -> bool:
+    try:
+        Fernet(_derive_key(candidate, meta)).decrypt(meta.check.encode())
+    except (InvalidToken, ValueError):
+        return False
+    return True
+
+
+def _passphrase(cfg: Config) -> str:
+    """The passphrase that unlocks this config's passwords: the env var, a value already
+    unlocked in this process, or an interactive prompt — in that order. Never stored, and
+    never asked for when stdin is not a terminal, so a script gets a clear error rather than
+    a hang."""
+    global _passphrase_cache
+    meta = cfg.passphrase
+    if meta is None:
+        raise UsageError("no passphrase is set on this config")
+
+    supplied = env_var("PASSPHRASE")
+    if supplied is not None:
+        if not _verify_passphrase(supplied, meta):
+            raise UsageError("ZCLI_VSPHERE_PASSPHRASE does not match this config")
+        _passphrase_cache = supplied
+        return supplied
+
+    if _passphrase_cache is not None and _verify_passphrase(_passphrase_cache, meta):
+        return _passphrase_cache
+
+    import getpass
+    import sys
+
+    if not sys.stdin.isatty():
+        raise UsageError(
+            "this config's passwords are passphrase-protected",
+            detail="no ZCLI_VSPHERE_PASSPHRASE is set and stdin is not a terminal to ask on",
+            hint="set ZCLI_VSPHERE_PASSPHRASE",
+        )
+    for _ in range(3):
+        candidate = getpass.getpass("Config passphrase: ")
+        if _verify_passphrase(candidate, meta):
+            _passphrase_cache = candidate
+            return candidate
+        print("  wrong passphrase", file=sys.stderr)
+    raise UsageError("wrong passphrase")
+
+
+def seal_password(plaintext: str, cfg: Config) -> str:
+    """A password as it should be stored: sealed under the passphrase when one is set,
+    otherwise unchanged. A no-op on an empty or already-sealed value."""
+    if cfg.passphrase is None or not plaintext or plaintext.startswith(_ENC_PREFIX):
+        return plaintext
+    key = _derive_key(_passphrase(cfg), cfg.passphrase)
+    return _ENC_PREFIX + Fernet(key).encrypt(plaintext.encode()).decode()
+
+
+def open_password(stored: str, cfg: Config) -> str:
+    """A stored password as plaintext. A sealed one is decrypted (prompting for the
+    passphrase if needed); anything else — the common, unsealed case — is returned as-is,
+    so this is safe on every environment whether or not a passphrase is in play."""
+    if not stored.startswith(_ENC_PREFIX):
+        return stored
+    if cfg.passphrase is None:
+        raise UsageError(
+            "a stored password is sealed but the config has no passphrase metadata",
+            hint="the config may be from a newer version, or partially restored",
+        )
+    key = _derive_key(_passphrase(cfg), cfg.passphrase)
+    try:
+        plaintext = Fernet(key).decrypt(stored[len(_ENC_PREFIX):].encode()).decode()
+    except InvalidToken as exc:
+        raise UsageError("cannot decrypt a stored password with this passphrase") from exc
+    register_secret(plaintext)
+    return plaintext
+
+
+def set_passphrase(cfg: Config, passphrase: str) -> None:
+    """Turn the layer on, or change it: mint a fresh salt and re-seal every environment's
+    password under the new key. Existing passwords are read first under whatever applies
+    now, so an old passphrase in force is honoured and nothing is lost."""
+    global _passphrase_cache
+    plains = {name: open_password(env.password, cfg) for name, env in cfg.environments.items()}
+    meta = PassphraseMeta(salt=base64.urlsafe_b64encode(os.urandom(16)).decode())
+    meta.check = Fernet(_derive_key(passphrase, meta)).encrypt(b"ok").decode()
+    cfg.passphrase = meta
+    _passphrase_cache = passphrase
+    for name, env in cfg.environments.items():
+        env.password = seal_password(plains[name], cfg)
+
+
+def remove_passphrase(cfg: Config) -> None:
+    """Turn the layer off: decrypt every password back to plaintext and drop the metadata,
+    returning the store to exactly its pre-passphrase shape."""
+    global _passphrase_cache
+    plains = {name: open_password(env.password, cfg) for name, env in cfg.environments.items()}
+    cfg.passphrase = None
+    _passphrase_cache = None
+    for name, env in cfg.environments.items():
+        env.password = plains[name]
+
+
+def unlock(cfg: Config) -> None:
+    """Prompt for and validate the passphrase now, so a command can fail on a wrong one
+    before it starts changing anything. A no-op when no passphrase is set."""
+    if cfg.passphrase is not None:
+        _passphrase(cfg)
+
+
+def passphrase_ready(cfg: Config) -> bool:
+    """Whether a password can be sealed *without* an interactive prompt — true when no
+    passphrase is set, or one is already to hand (the env var, or unlocked earlier this
+    process). The TUI uses this: it cannot `getpass` under a running full-screen app, so it
+    refuses to save rather than store a password in the clear when a passphrase is active."""
+    if cfg.passphrase is None:
+        return True
+    supplied = env_var("PASSPHRASE")
+    if supplied is not None:
+        return _verify_passphrase(supplied, cfg.passphrase)
+    return _passphrase_cache is not None and _verify_passphrase(_passphrase_cache, cfg.passphrase)
 
 
 def settings() -> Settings:
@@ -514,6 +716,10 @@ def resolve_env(cfg: Config, name: str | None = None, *, insecure: bool | None =
             hint="zcli-vsphere env edit " + env.name,
         )
 
+    # Unlock a passphrase-sealed password here, the one place a connection env is built. A
+    # value already supplied by ZCLI_VSPHERE_PASSWORD above is plaintext and passes through
+    # untouched — so an override still means no prompt.
+    env.password = open_password(env.password, cfg)
     register_secret(env.password)
     from .log import mod
 

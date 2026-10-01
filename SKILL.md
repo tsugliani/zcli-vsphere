@@ -123,6 +123,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `tag` | `list` `vms` | `add` `rm` |
 | `template` | `list` `info` `inspect` `status` | `add` `set` `refresh` `rm` `unsync` `sync` `cache` ⛔ `edit` |
 | `config` | `path` `settings` `show` | `set` |
+| `config passphrase` | — | `set` `change` `remove` |
 | `config macro` | `list` | `add` `rm` |
 | `index` | `list` | `refresh` |
 

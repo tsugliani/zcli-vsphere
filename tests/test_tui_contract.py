@@ -235,6 +235,31 @@ def test_verify_toggle_maps_to_insecure_inverted():
         assert round_tripped is insecure, "saving must not flip the value"
 
 
+def test_env_form_strips_a_pasted_url_in_the_host_field():
+    """A pasted vCenter URL in the host field is reduced to the bare FQDN, and a pasted
+    port moves into Port — the same cleanup the CLI gets, since both build the model."""
+    import asyncio
+
+    from textual.widgets import Input
+
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.envs import EnvFormScreen
+
+    async def check() -> tuple[str, int]:
+        app = ZcliApp(None)
+        async with app.run_test(size=(90, 24)) as pilot:
+            await pilot.pause()
+            app.push_screen(EnvFormScreen())
+            await pilot.pause()
+            app.screen.query_one("#f-name", Input).value = "t"
+            app.screen.query_one("#f-host", Input).value = "https://vcsa.test.com:8443/ui"
+            app.screen.query_one("#f-user", Input).value = "u"
+            env = app.screen._collect()
+            return env.host, env.port
+
+    assert asyncio.run(check()) == ("vcsa.test.com", 8443)
+
+
 def test_env_form_has_no_datacenter_field():
     """Removed deliberately: it is auto-detected, and only multi-datacenter vCenters need
     an override, which the CLI flag covers."""

@@ -21,6 +21,128 @@ def _cfg_with_env(**overrides) -> config.Config:
     return config.Config(default_env="zcli-qa", environments={"zcli-qa": env})
 
 
+@pytest.fixture(autouse=True)
+def _forget_passphrase():
+    """The unlocked passphrase is cached per process; clear it around every test so one
+    test's unlock cannot leak into the next."""
+    config._passphrase_cache = None
+    yield
+    config._passphrase_cache = None
+
+
+# ── host-field URL normalization ──────────────────────────────────────────────
+
+
+def test_host_field_strips_a_pasted_url():
+    env = config.Environment(name="x", host="https://vcsa.test.com/", user="u")
+    assert (env.host, env.port) == ("vcsa.test.com", 443)
+
+
+def test_host_field_moves_a_pasted_port_into_port():
+    env = config.Environment(name="x", host="https://vcsa.test.com:8443/ui", user="u")
+    assert (env.host, env.port) == ("vcsa.test.com", 8443)
+
+
+def test_host_field_keeps_an_explicit_port_over_a_pasted_one():
+    env = config.Environment(name="x", host="https://vcsa.test.com:8443/", user="u", port=9999)
+    assert (env.host, env.port) == ("vcsa.test.com", 9999)
+
+
+def test_host_field_leaves_a_bare_fqdn_or_ip_alone():
+    assert config.Environment(name="x", host="vcsa.test.com", user="u").host == "vcsa.test.com"
+    assert config.Environment(name="x", host="10.0.0.5", user="u").host == "10.0.0.5"
+
+
+# ── opt-in passphrase on passwords ─────────────────────────────────────────────
+
+
+def test_no_passphrase_stores_passwords_as_before(monkeypatch):
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    config.save(_cfg_with_env())
+    cfg = config.load()
+    assert cfg.passphrase is None
+    assert config.resolve_env(cfg, "zcli-qa").password == "secret-value"  # no prompt
+
+
+def test_a_passphrase_seals_the_password_out_of_the_decrypted_blob(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    config.set_passphrase(cfg, "hunter2")
+    config.save(cfg)
+    # Decrypted with the key file beside it, the plaintext password is still not there.
+    decrypted = config._fernet().decrypt(config.config_path().read_bytes())
+    assert b"secret-value" not in decrypted
+    assert b"zcli-enc:" in decrypted
+
+
+def test_a_sealed_password_unlocks_with_the_passphrase(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    config.set_passphrase(cfg, "hunter2")
+    config.save(cfg)
+    config._passphrase_cache = None
+    assert config.resolve_env(config.load(), "zcli-qa").password == "secret-value"
+
+
+def test_the_wrong_passphrase_is_refused(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    config.set_passphrase(cfg, "hunter2")
+    config.save(cfg)
+    config._passphrase_cache = None
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "wrong")
+    with pytest.raises(UsageError):
+        config.resolve_env(config.load(), "zcli-qa")
+
+
+def test_a_sealed_config_without_a_passphrase_errors_rather_than_hangs(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    config.set_passphrase(cfg, "hunter2")
+    config.save(cfg)
+    config._passphrase_cache = None
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    # Guarantee it can never hang on a prompt: getpass must not be reached.
+    monkeypatch.setattr("getpass.getpass", lambda *a, **k: pytest.fail("prompted on no TTY"))
+    with pytest.raises(UsageError):
+        config.resolve_env(config.load(), "zcli-qa")
+
+
+def test_password_env_var_overrides_a_sealed_password_without_a_passphrase(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    config.set_passphrase(cfg, "hunter2")
+    config.save(cfg)
+    config._passphrase_cache = None
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSWORD", "from-the-env")
+    monkeypatch.setattr("getpass.getpass", lambda *a, **k: pytest.fail("prompted despite override"))
+    assert config.resolve_env(config.load(), "zcli-qa").password == "from-the-env"
+
+
+def test_removing_the_passphrase_restores_plaintext(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    config.set_passphrase(cfg, "hunter2")
+    config.remove_passphrase(cfg)
+    config.save(cfg)
+    assert cfg.passphrase is None
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    assert config.resolve_env(config.load(), "zcli-qa").password == "secret-value"  # no prompt
+
+
+def test_passphrase_ready_gates_prompt_free_sealing(monkeypatch):
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    cfg = _cfg_with_env()
+    assert config.passphrase_ready(cfg) is True, "no passphrase set → always ready"
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    config.set_passphrase(cfg, "hunter2")
+    config._passphrase_cache = None
+    assert config.passphrase_ready(cfg) is True, "env var present → ready"
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    assert config.passphrase_ready(cfg) is False, "sealed, no env var, not unlocked → not ready"
+
+
 def test_round_trip_is_encrypted_on_disk():
     config.save(_cfg_with_env())
     blob = config.config_path().read_bytes()

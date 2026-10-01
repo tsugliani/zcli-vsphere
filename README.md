@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-2039%20unit%20%C2%B7%20109%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-2054%20unit%20%C2%B7%20109%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -625,6 +625,7 @@ both spellings invites you to wonder how they differ.
 | `tag` | `list` · `vms` · `add` · `rm` | the tag catalogue itself |
 | `template` | `add` · `list` · `info` · `inspect` · `set` · `edit` · `refresh` · `rm` · `unsync` · `sync` · `cache` · `status` | your OVA catalogue, and syncing it into a vCenter |
 | `config` | `path` · `set` · `settings` · `show` | where things live, what is set, and saved keystroke macros |
+| `config passphrase` | `set` · `change` · `remove` |  |
 | `config macro` | `add` · `list` · `rm` | reusable `vm keys` sequences |
 | `index` | `list` · `refresh` | the local cross-environment search index |
 

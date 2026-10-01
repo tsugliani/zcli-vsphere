@@ -15,6 +15,9 @@ from ..objects import ago
 
 app = typer.Typer(no_args_is_help=True)
 config_app = typer.Typer(no_args_is_help=True)
+passphrase_app = typer.Typer(no_args_is_help=True)
+config_app.add_typer(passphrase_app, name="passphrase",
+                     help="Protect stored passwords with a passphrase (opt-in).")
 
 _TRUTHY = {"on", "true", "yes", "1"}
 _FALSY = {"off", "false", "no", "0"}
@@ -116,6 +119,9 @@ def env_add(
         )
 
     env.last_ok = _now()
+    # Seal the password only after the probe has used the plaintext to connect, and only if
+    # a passphrase is set on this config — otherwise it is stored as before.
+    env.password = config.seal_password(env.password, cfg)
     cfg.environments[name] = env
     if default or not cfg.default_env:
         cfg.default_env = name
@@ -334,6 +340,68 @@ def env_info(ctx: typer.Context, name: str = typer.Argument(None)) -> None:
 
 
 # ── config ───────────────────────────────────────────────────────────────────
+
+
+@passphrase_app.command("set")
+def passphrase_set(ctx: typer.Context) -> None:
+    """Protect stored passwords with a passphrase.
+
+    A key is derived from the passphrase (scrypt) and the passwords are re-encrypted with
+    it; the passphrase itself is never written to disk. After this, connecting asks for it
+    once per shell — or reads ZCLI_VSPHERE_PASSPHRASE for unattended use. Nothing else about
+    the config changes, and `config passphrase remove` puts it back.
+    """
+    from . import state_of
+
+    cfg = state_of(ctx).cfg
+    out = render.console()
+    if cfg.passphrase is not None:
+        raise UsageError("a passphrase is already set",
+                         hint="zcli-vsphere config passphrase change")
+    new = typer.prompt("  New passphrase", hide_input=True)
+    if not new:
+        raise UsageError("the passphrase cannot be empty")
+    if typer.prompt("  Confirm passphrase", hide_input=True) != new:
+        raise UsageError("the two passphrases did not match")
+    config.set_passphrase(cfg, new)
+    config.save(cfg)
+    out.print(Padding(Text(f"{theme.OK} stored passwords are now passphrase-protected",
+                           style="ok"), (1, 0, 1, 2)))
+
+
+@passphrase_app.command("change")
+def passphrase_change(ctx: typer.Context) -> None:
+    """Change the passphrase: asks for the current one, then the new one."""
+    from . import state_of
+
+    cfg = state_of(ctx).cfg
+    out = render.console()
+    if cfg.passphrase is None:
+        raise UsageError("no passphrase is set", hint="zcli-vsphere config passphrase set")
+    config.unlock(cfg)  # validate the current one before changing anything
+    new = typer.prompt("  New passphrase", hide_input=True)
+    if not new:
+        raise UsageError("the passphrase cannot be empty")
+    if typer.prompt("  Confirm passphrase", hide_input=True) != new:
+        raise UsageError("the two passphrases did not match")
+    config.set_passphrase(cfg, new)
+    config.save(cfg)
+    out.print(Padding(Text(f"{theme.OK} passphrase changed", style="ok"), (1, 0, 1, 2)))
+
+
+@passphrase_app.command("remove")
+def passphrase_remove(ctx: typer.Context) -> None:
+    """Remove the passphrase, returning passwords to the default storage."""
+    from . import state_of
+
+    cfg = state_of(ctx).cfg
+    out = render.console()
+    if cfg.passphrase is None:
+        raise UsageError("no passphrase is set")
+    config.remove_passphrase(cfg)  # prompts for the current passphrase to unlock first
+    config.save(cfg)
+    out.print(Padding(Text(f"{theme.OK} passphrase removed — passwords stored as before",
+                           style="ok"), (1, 0, 1, 2)))
 
 
 @config_app.command("path")

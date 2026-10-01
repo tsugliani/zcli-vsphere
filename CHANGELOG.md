@@ -42,6 +42,25 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+- **Opt-in passphrase protection for stored vCenter passwords.** The store has always been
+  encrypted, but the key sits beside it — enough against a leaked backup or a synced
+  dotfiles repo, not against someone who already has your login. `config passphrase set`
+  now derives a key from a passphrase of your own (scrypt) and seals every stored password
+  with it; the passphrase is never written down, so a password can no longer be read from
+  your files alone. It is asked for only when you connect — listing environments or printing
+  paths never prompts — and `ZCLI_VSPHERE_PASSPHRASE` supplies it unattended (for SSH/CI).
+  Off until you run the command: leave it alone and passwords are stored exactly as before,
+  with nothing new to answer. `config passphrase change` and `config passphrase remove` move
+  it or take it back off.
+
+### Changed
+- **A vCenter URL pasted into the host field is trimmed to the bare FQDN or IP.** Pasting
+  `https://vcsa.lab/` — or `vcsa.lab:8443/ui` — into `env add` or the TUI add-environment
+  form now stores `vcsa.lab`, with scheme, path and trailing slash dropped, and a port in the
+  URL moved into the Port field (unless you chose one yourself). The host was taken verbatim
+  before, so a pasted URL quietly broke the connection test.
+
 ### Fixed
 - **A connected ISO on a shared datastore no longer flags a VM as un-migratable.** The
   maintenance-mode evacuation pre-flight (`host info`, entering maintenance) listed any VM
