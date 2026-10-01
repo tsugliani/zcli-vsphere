@@ -4247,6 +4247,84 @@ $ zcli-vsphere --json datastore files list mgmt-domain-cl01-ds-vsan01 --tree \\
             ),
         ),
     ),
+    Page(
+        slug="uc-passphrase",
+        title="Lock stored credentials behind a passphrase",
+        blurb="Opt-in passphrase protection for the credential store — on both surfaces, and in CI",
+        intro="""<p>The vCenter passwords this tool keeps are encrypted at rest, but the key
+        sits in the config directory beside them — enough against a leaked backup or a synced
+        dotfiles repo, not against someone who already has your login. A passphrase seals each
+        password with a key derived from it and <em>never written down</em>, so a copy of the
+        config cannot be read without the passphrase you chose. It is opt-in, reversible, and
+        asked for only when you connect — and for unattended use it comes from
+        <code>ZCLI_VSPHERE_PASSPHRASE</code> rather than a prompt.</p>
+        <pre class="term">$ zcli-vsphere config passphrase set
+  New passphrase:
+  Confirm passphrase:
+
+   <span class="g">&#10003;</span> stored passwords are now passphrase-protected</pre>
+        <p>Nothing else about the store changes, and leaving it off is a supported choice:
+        with no passphrase set, passwords are kept exactly as before and nothing ever
+        prompts.</p>""",
+        cases=(
+            Case(
+                slug="pp-store",
+                title="The credentials it protects",
+                prose="""Both surfaces list the environments you have registered — each a
+                vCenter with a stored password. <code>env list</code> on the command line and
+                the environment manager (<kbd>Ctrl</kbd>+<kbd>E</kbd>) in the app read the
+                same encrypted store; the passphrase locks the passwords inside it, leaving
+                everything the list shows — names, hosts, users — exactly as it was.""",
+                cli="env-list",
+                tui="env_manager",
+                command="zcli-vsphere env list",
+                note="Neither surface ever shows a password: the list is names and hosts, and "
+                     "the passphrase lives only in memory or the environment variable.",
+            ),
+        ),
+        extra="""<div class="prose">
+        <h3>Change it, or take it off</h3>
+        <p><code>change</code> asks for the current passphrase and then the new one;
+        <code>remove</code> unlocks once and returns the passwords to the default store, back
+        to exactly how they were kept before.</p>
+        <pre class="term">$ zcli-vsphere config passphrase change
+  Config passphrase:
+  New passphrase:
+  Confirm passphrase:
+
+   <span class="g">&#10003;</span> passphrase changed
+
+$ zcli-vsphere config passphrase remove
+  Config passphrase:
+
+   <span class="g">&#10003;</span> passphrase removed &mdash; passwords stored as before</pre>
+        <h3>Adding a vCenter, either way</h3>
+        <p>Registering an environment still works on both surfaces, and the new password is
+        sealed as it is saved. On the command line <code>env add</code> prompts for it and
+        tests the connection before writing. In the app the add form (<kbd>a</kbd> in the
+        environment manager) does the same &mdash; and because a full-screen app has no clean
+        way to ask for the passphrase, it will <em>refuse to save rather than store a password
+        in the clear</em> when a passphrase is set and not already to hand: set
+        <code>ZCLI_VSPHERE_PASSPHRASE</code> for the session, or add the environment from the
+        command line.</p>
+        <h3>Unattended, and in CI</h3>
+        <p>A sealed config asks for the passphrase once per shell. A pipeline has no terminal
+        to ask on, so set <code>ZCLI_VSPHERE_PASSPHRASE</code> from a secret and every command
+        unlocks without a prompt &mdash; and a missing or wrong one fails loudly rather than
+        hanging:</p>
+        <pre class="term"><span class="m"># from a CI secret, never a command-line argument</span>
+$ export ZCLI_VSPHERE_PASSPHRASE="$CI_ZCLI_PASSPHRASE"
+$ zcli-vsphere env test cloud
+
+$ unset ZCLI_VSPHERE_PASSPHRASE
+$ zcli-vsphere env test cloud
+  <span class="r">&#10007; usage</span>  this config's passwords are passphrase-protected
+           <span class="m">no ZCLI_VSPHERE_PASSPHRASE is set and stdin is not a terminal to ask on</span></pre>
+        <p>For a vCenter whose password you would rather not store at all,
+        <code>ZCLI_VSPHERE_PASSWORD</code> supplies it per command and bypasses the store
+        entirely &mdash; no passphrase involved.</p>
+        </div>""",
+    ),
 )
 
 

@@ -46,6 +46,9 @@ NOT_RUN: dict[str, str] = {
     "vm xvmotion": "moves a VM to a second vCenter — needs one; covered live",
     "env version": "fetches release feeds over the network",
     "config path": "prints a path on the machine it runs on",
+    "config passphrase set": "prompts for the new passphrase; with no stdin Click aborts first",
+    "config passphrase change": "prompts for the current and the new passphrase",
+    "config passphrase remove": "prompts for the current passphrase to unlock first",
     "host ssh": "execs ssh",
     "vm ssh": "execs ssh",
     "host esxcli": "runs a live esxcli round trip — the fixture has no esxcli handler; "
