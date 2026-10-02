@@ -465,6 +465,40 @@ def test_config_show_is_json_when_it_is_read_by_something_else(monkeypatch):
     assert json.loads(flagged) == payload
 
 
+def test_config_show_says_whether_the_passwords_are_sealed_and_counts_the_guest_logins(monkeypatch):
+    """Asked for: after `config passphrase set`, `config show` said nothing about it. The
+    summary now has one line on the passwords — sealed and how they unlock, or in the clear
+    with the command that seals them — and one on the guest logins the store also holds."""
+    from rich.console import Console
+
+    from tests.clirun import invoke
+
+    # The summary is for a terminal; piped, the command is JSON (the test above).
+    monkeypatch.setattr(Console, "is_terminal", property(lambda self: True))
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    cfg = _cfg_with_env()
+    config.put_guest_credential(cfg, "uuid-A", "vm-44", user="root", password="guest-secret",
+                                name="zbox-35", label="zcli-qa")
+    config.save(cfg)
+    result, out = invoke(monkeypatch, ["config", "show"])
+    assert result.exit_code == 0, out
+    assert "in the clear" in out and "config passphrase set" in out
+    assert "GUEST LOGINS" in out and "1 — zcli-vsphere vm guest login --list" in out
+    assert "guest-secret" not in out and "secret-value" not in out
+
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    config.set_passphrase(cfg, "hunter2")
+    config.save(cfg)
+    result, out = invoke(monkeypatch, ["config", "show"])
+    assert "sealed under a passphrase" in out and "ZCLI_VSPHERE_PASSPHRASE" in out, out
+
+    # Sealed, nothing unlocked: it says the question will come at connect time.
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE")
+    config._passphrase_cache = None
+    result, out = invoke(monkeypatch, ["config", "show"])
+    assert "sealed under a passphrase" in out and "asked for when a command connects" in out
+
+
 def test_config_path_says_which_of_the_paths_are_there(monkeypatch):
     """It listed where things would live. Which of them exist is the first question asked
     of that list, and the log — the one path a bug report needs — was not on it."""

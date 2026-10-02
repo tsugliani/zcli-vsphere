@@ -804,6 +804,15 @@ def config_show(ctx: typer.Context) -> None:
             (Text(name, style="ink"),
              Text(macro.description or f"{len(macro.items)} keystrokes", style="muted"))
             for name, macro in cfg.macros.items()]))
+    # The guest logins the `vm guest` commands saved: how many, and where the full listing
+    # is. Counted here rather than tabled, because `vm guest login --list` already draws
+    # the table and a second copy of it is a second place to keep right.
+    logins = sum(len(per_vcenter) for per_vcenter in cfg.guest_credentials.values())
+    blocks.append(("GUEST LOGINS", [
+        (Text("saved", style="muted"),
+         Text(f"{logins} — zcli-vsphere vm guest login --list", style="ink") if logins
+         else Text("none — `vm guest login VM -U root`", style="muted")),
+    ]))
     blocks.append(("SETTINGS", [
         (Text("changed", style="muted"),
          Text(", ".join(name.replace("_", "-") for name in changed), style="val")
@@ -812,7 +821,28 @@ def config_show(ctx: typer.Context) -> None:
     ]))
     blocks.append(("STORED IN", [
         (Text("file", style="muted"), Text(str(config.config_path()), style="ink")),
+        # Whether the passwords inside that file — the vCenters' and the guests' — sit
+        # under the passphrase or only under the key beside the file. The one fact about
+        # the store somebody asks `config show` for after `config passphrase set`, and the
+        # summary did not say it.
+        (Text("passwords", style="muted"), _passphrase_state(cfg)),
         (Text("whole thing", style="muted"),
          Text("zcli-vsphere config show --json", style="ink")),
     ]))
     render.sections(blocks, width=18)
+
+
+def _passphrase_state(cfg: config.Config) -> Text:
+    """One line on the passphrase: on and unlocked, on and not, or off."""
+    if cfg.passphrase is None:
+        line = Text("in the clear inside the encrypted file", style="ink")
+        line.append("   zcli-vsphere config passphrase set", style="muted")
+        return line
+    line = Text(f"{theme.OK} sealed under a passphrase", style="ok")
+    if config.env_var("PASSPHRASE") is not None:
+        line.append("   unlocked by ZCLI_VSPHERE_PASSPHRASE", style="muted")
+    elif config.passphrase_ready(cfg):
+        line.append("   unlocked this process", style="muted")
+    else:
+        line.append("   asked for when a command connects", style="muted")
+    return line

@@ -1073,6 +1073,11 @@ nothing needs saving for a one-off; <code>vm guest login --list</code> says whic
 </ul>
 <h3>Changed</h3>
 <ul>
+<li><strong><code>config show</code> says whether the stored passwords are sealed.</strong> The terminal summary gained
+a <code>passwords</code> line — sealed under a passphrase and how it unlocks (the variable, this
+process, or the question at connect time), or in the clear with the command that seals
+them — and a <code>GUEST LOGINS</code> count, since the store now holds those too. It used to list
+everything in the file except the one fact <code>config passphrase set</code> had just changed.</li>
 <li><strong>The TUI host field strips a pasted URL as you paste it, not only on save.</strong> Pasting
 <code>https://vcsa.lab/websso</code> into the add-environment form now rewrites the field to the bare
 <code>vcsa.lab</code> the moment it lands — and moves a port into Port — rather than leaving the URL

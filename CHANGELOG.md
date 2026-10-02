@@ -64,6 +64,11 @@ if it is stale.
   `vm guest logout` forgets it.
 
 ### Changed
+- **`config show` says whether the stored passwords are sealed.** The terminal summary gained
+  a `passwords` line — sealed under a passphrase and how it unlocks (the variable, this
+  process, or the question at connect time), or in the clear with the command that seals
+  them — and a `GUEST LOGINS` count, since the store now holds those too. It used to list
+  everything in the file except the one fact `config passphrase set` had just changed.
 - **The TUI host field strips a pasted URL as you paste it, not only on save.** Pasting
   `https://vcsa.lab/websso` into the add-environment form now rewrites the field to the bare
   `vcsa.lab` the moment it lands — and moves a port into Port — rather than leaving the URL
