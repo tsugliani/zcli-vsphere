@@ -48,6 +48,28 @@ CAPTURE_CONFIG = Path(
     or Path.home() / ".config" / "zcli-vsphere-captures"
 )
 
+def guest_login(env: str) -> dict[str, str]:
+    """The guest OS login the `vm guest` captures run with, from `tests/lab.toml`.
+
+    The same login the live tier uses, read from the one file that is the allow list, so a
+    capture of a guest's processes is taken the way the test is — and a lab that names no
+    guest in its target block simply gets no guest shots.
+    """
+    import tomllib
+
+    spec = tomllib.loads((ROOT / "tests" / "lab.toml").read_text())
+    target = ((spec.get("env") or {}).get(env) or {}).get("target") or {}
+    if not target.get("guest_user"):
+        return {}
+    return {"ZCLI_VSPHERE_GUEST_USER": target["guest_user"],
+            "ZCLI_VSPHERE_GUEST_PASSWORD": target.get("guest_password", "")}
+
+
+def _capture_env(env: str) -> dict[str, str]:
+    """What every capture subprocess runs under: the capture-only config, and the guest login."""
+    return {**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG), **guest_login(env)}
+
+
 # How many captures run at once. Six because that is where the wall time stops falling on
 # the machine this is refreshed from — past it the vCenter is not the limit and neither is
 # the network, the box simply runs out of cores to start interpreters on. `--jobs` lowers
@@ -384,6 +406,15 @@ SHOTS: list[tuple] = [
     # The other direction. Both keys here were written *by the guest* with
     # `vmtoolsd --cmd datasets-set-entry`, over no network, and read back from vCenter.
     ("guest-beacon", ["vm", "guest", "get-all", "zbox-35", "-d", "com.zpod.beacon"]),
+    # Inside the guest, over Tools: its processes, a read-only command and its answer, its
+    # files. `run` is judged by `is_read_only` on the command's first word, as esxcli is on
+    # its verb; the guest login comes from tests/lab.toml through `_capture_env`. zbox-35,
+    # so each pairs with the pane picture the fixture draws over the same VM.
+    # Filtered: a real guest lists a hundred kernel threads before its first daemon, and a
+    # picture of them is a picture of nothing. `systemd` is the half-dozen that run the box.
+    ("guest-ps", ["vm", "guest", "ps", "zbox-35", "--filter", "systemd"]),
+    ("guest-run", ["vm", "guest", "run", "zbox-35", "uname -a", "-y"]),
+    ("guest-files", ["vm", "guest", "files", "list", "zbox-35", "/var/log"]),
     # Every environment's index, in inventory order, with what the index is for above it.
     ("index-refresh", ["index", "refresh", "--all-envs"]),
     # The two halves of the export choice, as plans: what an OVA of this template would
@@ -486,6 +517,11 @@ GROUPS = frozenset({"vm", "host", "cluster", "datastore", "network", "ds", "net"
 # either: `_credentials(prompt=False)` hands back `None` and the plan says *would prompt*.
 DRY_RUN_SAFE = frozenset({"mount", "add", "rm", "mkdir", "upload", "export", "run", "kill", "mv"})
 
+# What `vm guest run` may be told to run in a capture: commands that only read the guest.
+# Judged on the first word of the line, the way esxcli is judged on its verb.
+GUEST_READS = frozenset({"uname", "uptime", "hostname", "id", "cat", "ls", "df", "free",
+                         "date", "whoami", "ps"})
+
 
 def is_read_only(argv: list[str]) -> tuple[bool, str]:
     """Whether a shot only reads. Returns the offending word when it does not.
@@ -514,6 +550,15 @@ def is_read_only(argv: list[str]) -> tuple[bool, str]:
             return True, ""  # a namespace with no verb browses what is under it
         _ns, verb, _opts = esxcli.split_command(tail)
         return (esxcli.is_read(verb), "" if esxcli.is_read(verb) else f"esxcli {verb}")
+
+    if "guest" in argv and "run" in argv and "--dry-run" not in argv:
+        # The other passthrough: `vm guest run VM "<line>"` executes whatever the line says
+        # inside somebody's guest, so like esxcli it is judged on what it is told to run
+        # rather than on the verb `run` — an allow-list of commands that only read.
+        tail = [token for token in argv[argv.index("run") + 1:] if not token.startswith("-")]
+        line = tail[1] if len(tail) > 1 else ""
+        head = line.split()[0] if line.split() else ""
+        return (head in GUEST_READS, "" if head in GUEST_READS else f"guest run {head or '?'}")
 
     dry = "--dry-run" in argv
     for word in argv:
@@ -627,7 +672,7 @@ def _run(env: str, argv: list[str], width: int, html: Path | None = None) -> str
     return subprocess.run(
         ["uv", "run", "zcli-vsphere", "-e", env, *extra, *argv],
         cwd=ROOT, capture_output=True, text=True,
-        env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),
+        env={**_capture_env(env),
              "COLUMNS": str(width)},
     ).stdout
 
@@ -732,7 +777,7 @@ def _shoot(env: str, name: str, argv: list[str], width: int, suffixes: tuple[str
         ["uv", "run", "zcli-vsphere", *prefix, *flags, *argv],
         cwd=ROOT, capture_output=True, text=True,
         # The CLI draws to the terminal width it is told about; a capture has no terminal.
-        env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),
+        env={**_capture_env(env),
              "COLUMNS": str(width)},
     )
     kept = " (kept the previous one)" if any(f.exists() for f in finals.values()) else ""
@@ -825,7 +870,7 @@ def stage(env: str, argv: list[str]) -> tuple[bool, str]:
     result = subprocess.run(
         ["uv", "run", "zcli-vsphere", "-e", env, *argv],
         cwd=ROOT, capture_output=True, text=True,
-        env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),
+        env={**_capture_env(env),
              "COLUMNS": str(CLI_WIDTH)},
     )
     return result.returncode == 0, (result.stderr or result.stdout).strip()[:110]

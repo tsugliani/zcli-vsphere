@@ -47,7 +47,9 @@ iso = "[NFS-05] ISOS/debian-13-trixie-mini.iso"
 # A standing guest with Tools running, for the `vm guest` commands: the live tier lists its
 # processes, runs a read-only command in it, and puts files under /tmp that it removes
 # again. The login is the one `tools/lab_setup.py` sets on every zbox through the OVF.
-guest_vm       = "zbox-35"
+# Not zbox-35: that one is on the operator's declared protected list, so every guest write
+# against it is refused by design — which the guard test below counts on.
+guest_vm       = "zbox-04"
 guest_user     = "root"
 guest_password = "VMware1!"
 

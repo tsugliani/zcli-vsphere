@@ -130,14 +130,26 @@ def _print_processes(row: dict, found: list[guest.Process], total: int) -> None:
         out.print(Padding(Text(f"no processes in {row['name']}"
                                + (" match" if total else ""), style="muted"), (0, 0, 1, 2)))
         return
+    pid_w = max(len("PID"), *(len(str(p.pid)) for p in found))
+    user_w = max(len("USER"), *(len(p.owner) for p in found))
+    stamp_w = len("MM-DD HH:MM")
+    name_w = max(len("NAME"), *(len(p.name) for p in found))
+    # The command column is last and the one that gives way. Its cap is a measurement
+    # against the terminal, never a constant, and Rich does the cutting: a `no_wrap` column
+    # with no cap measures as its longest cell, which on a real guest is a kernel thread's
+    # argument list — the table outgrew the terminal and Rich squeezed PID, USER and STARTED
+    # to nothing to make room for it.
+    # Five columns at `padding=(0, 1)` is a cell either side of each, and the grid is
+    # indented two: fourteen cells of chrome before a character of content.
+    room = render.console().width - (pid_w + user_w + stamp_w + name_w + 14)
+    longest = max(len("COMMAND"), *(len(p.cmd) for p in found))
     grid = render.grid(padding=(0, 1))
-    grid.add_column("PID", width=len("PID"), justify="right")
-    grid.add_column("USER", width=len("USER"))
-    grid.add_column("STARTED", width=len("MM-DD HH:MM"))
-    grid.add_column("NAME", width=len("NAME"))
-    # Last, and the one that gives way: a command line is as long as somebody made it, and
-    # an ellipsis at the end of it beats a row that wraps into a second one.
-    grid.add_column("COMMAND", no_wrap=True, overflow="ellipsis")
+    grid.add_column("PID", width=pid_w, justify="right")
+    grid.add_column("USER", width=user_w)
+    grid.add_column("STARTED", width=stamp_w)
+    grid.add_column("NAME", width=name_w)
+    grid.add_column("COMMAND", width=max(len("COMMAND"), min(longest, room)), no_wrap=True,
+                    overflow="ellipsis")
     for proc in found:
         grid.add_row(
             Text(str(proc.pid), style="muted"),
@@ -340,12 +352,13 @@ def _register_run(guest_app: typer.Typer) -> None:
             out.print()
             return
         else:
-            # Raw, to stdout, as the guest wrote it: no markup, no padding, no colour — the
-            # output is somebody else's and may be piped on.
-            sys.stdout.write(result.output)
-            if result.output and not result.output.endswith("\n"):
-                sys.stdout.write("\n")
-            sys.stdout.flush()
+            # Raw, as the guest wrote it: no markup, no wrapping, no padding, no colour — the
+            # output is somebody else's and may be piped on. Through the console's low-level
+            # `out` rather than `sys.stdout`, so a `--svg` capture records it too.
+            text = result.output
+            if text and not text.endswith("\n"):
+                text += "\n"
+            out.out(text, highlight=False, end="")
             if result.truncated:
                 render.err_console().print(
                     f"  … output cut at {file_size(result.output_bytes)}", style="warn")

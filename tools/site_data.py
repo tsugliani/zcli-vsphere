@@ -1834,14 +1834,16 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "op-svmotion": ("svmotion_pane_shows_what_the_move_would_cost", "",
                     "zcli-vsphere --dry-run vm move zbox-35 --datastore NFS-01"),
     "op-console": ("every_pane_has_a_picture[detail.ConsoleScreen]", "", ""),
-    # The three guest-operations panes. The CLI halves are `vm guest ps zbox-35`,
-    # `vm guest run zbox-35 "uname -a"` and `vm guest files list zbox-35 /var/log`, to be
-    # captured from the lab (`tools/cli_shots.py zcli-qa`, the `guest-*` shots) the next time
-    # it is reachable; until then the prose carries the command lines and the pictures are
-    # the TUI's, as `op-console` beside them.
-    "op-guest-ps": ("every_pane_has_a_picture[guest.GuestProcessScreen]", "", ""),
-    "op-guest-run": ("every_pane_has_a_picture[guest.GuestRunScreen]", "", ""),
-    "op-guest-files": ("every_pane_has_a_picture[guest.GuestFilesScreen]", "", ""),
+    # The three guest-operations panes, each beside the command that answers the same
+    # question about the same VM: the pane pictures are drawn over zbox-35 in the fixture,
+    # and the captures are zbox-35 on the lab. `run` carries `-y` because the capture has
+    # nobody to answer the confirmation, and the documented sweep runs the same line.
+    "op-guest-ps": ("every_pane_has_a_picture[guest.GuestProcessScreen]", "guest-ps",
+                    "zcli-vsphere vm guest ps zbox-35 --filter systemd"),
+    "op-guest-run": ("every_pane_has_a_picture[guest.GuestRunScreen]", "guest-run",
+                     "zcli-vsphere vm guest run zbox-35 'uname -a' -y"),
+    "op-guest-files": ("every_pane_has_a_picture[guest.GuestFilesScreen]", "guest-files",
+                       "zcli-vsphere vm guest files list zbox-35 /var/log"),
     # No TUI half: data sets are a CLI feature so far, and an empty string is how this
     # table says "nothing to show" rather than "nobody looked".
     "op-datasets": ("", "guest-datasets", "zcli-vsphere vm guest list zbox-35"),
@@ -4368,6 +4370,93 @@ $ zcli-vsphere env test cloud
         <p>For a vCenter whose password you would rather not store at all,
         <code>ZCLI_VSPHERE_PASSWORD</code> supplies it per command and bypasses the store
         entirely &mdash; no passphrase involved.</p>
+        </div>""",
+    ),
+    Page(
+        slug="uc-guest",
+        title="Inside a guest you cannot ssh to",
+        blurb="Its processes, a command and its answer, its files — over VMware Tools, with "
+              "no network to the VM",
+        intro="""<p>The VM is up, the console shows a login prompt, and nothing else reaches
+        it: the address is wrong, the firewall is wrong, or the service you would use to fix
+        either is the one that is down. The reflex is the console — type blind into a tty,
+        read the answer off a screenshot. Every VM with VMware Tools has a better channel
+        already open: Tools can list what runs inside, start a program, and move a file in
+        either direction, over the VMX channel rather than the guest&#x27;s network.</p>
+        <p><code>vm guest</code> puts the three behind one login. The guest account is asked
+        for once &mdash; <code>vm guest login</code> remembers it per VM, sealed under the
+        config passphrase when one is set &mdash; and the TUI asks the same question once per
+        VM and offers to keep it. Every write is refused on a protected VM before anything is
+        asked, and a delete never takes a root or a directory with anything in it.</p>""",
+        cases=(
+            Case(
+                slug="processes",
+                title="What is it running?",
+                prose="""<kbd>t</kbd> on the VM, or <code>vm guest ps</code>: pid, owner,
+                when it started, the command line, straight from vmtoolsd. The pane opens on
+                its filter because a guest has hundreds of these, and <kbd>K</kbd> ends the
+                one under the cursor behind the red confirm &mdash; the same sentence the CLI
+                prints before <code>vm guest kill</code>.""",
+                tui="every_pane_has_a_picture[guest.GuestProcessScreen]",
+                cli="guest-ps",
+                command="zcli-vsphere vm guest ps zbox-35 --filter systemd",
+                note="The same rows on both surfaces, from one library call — filtered here, "
+                     "because a real guest lists a hundred kernel threads first. `--json` carries "
+                     "the machine values — an integer pid, an ISO start time, a boolean "
+                     "`running` — for the script that wants them.",
+            ),
+            Case(
+                slug="run",
+                title="Ask it directly",
+                prose="""Tools starts a program and returns a pid; it has no stdout. So the
+                command runs through the guest&#x27;s shell with its output into a temporary
+                file in the guest, the process is watched until it ends, and the file comes
+                back and is removed. What the guest printed is printed here, as it was, and
+                the exit code is the guest&#x27;s own &mdash; <code>grep</code>&#x27;s 1 and
+                <code>systemctl</code>&#x27;s 3 come back untouched. The pane keeps a history
+                with the code at the end of each echoed line.""",
+                tui="every_pane_has_a_picture[guest.GuestRunScreen]",
+                cli="guest-run",
+                command="zcli-vsphere vm guest run zbox-35 'uname -a' -y",
+                note="A command asks first; `-y` skips the question, `--detach` returns the pid "
+                     "without waiting, and a timeout leaves the job running and names the pid "
+                     "and the file its output is still going into.",
+            ),
+            Case(
+                slug="files",
+                title="Fetch the log, put the fix back",
+                prose="""<kbd>f</kbd> on the VM browses its filesystem: directories first,
+                <kbd>⏎</kbd> into one and onto a file to fetch it, <kbd>←</kbd> back up,
+                <kbd>u</kbd> to send a file, <kbd>m</kbd> for a directory, <kbd>D</kbd> behind
+                the red confirm. The command line has the same six &mdash;
+                <code>list</code>, <code>download</code>, <code>upload</code>,
+                <code>mkdir</code>, <code>rm</code>, <code>mv</code> &mdash; with the same
+                refusals, because the check is in the library both of them call.""",
+                tui="every_pane_has_a_picture[guest.GuestFilesScreen]",
+                cli="guest-files",
+                command="zcli-vsphere vm guest files list zbox-35 /var/log",
+                note="There is no recursive delete, here or on a datastore: a directory is "
+                     "emptied one decision per object, and a root is refused by name before a "
+                     "password is asked for.",
+            ),
+        ),
+        extra="""<div class="prose">
+        <h3>One login, three places it can come from</h3>
+        <pre class="term"><span class="m"># remember it per VM — tested against the guest first, sealed under the passphrase when one is set</span>
+$ zcli-vsphere vm guest login zbox-35 -U root
+   ✓ saved     root@zbox-35                          sealed under the passphrase
+
+<span class="m"># or for a one-off: the flag, with the password from the environment or a hidden prompt</span>
+$ ZCLI_VSPHERE_GUEST_PASSWORD="$PW" zcli-vsphere vm guest ps zbox-35 -U root
+
+<span class="m"># which VMs have one — never the password</span>
+$ zcli-vsphere vm guest login --list
+  VM       MOREF  USER  SAVED       VCENTER
+  zbox-35  vm-44  root  2026-10-02  zcli-qa</pre>
+        <p>A dry run never asks for a password: <code>--dry-run vm guest run</code> prints
+        the shell line, where the output would go and whose login it would use, and stops.
+        The protected guard runs before the plan &mdash; <code>vm guest run vcsa &hellip;</code>
+        is refused with the shield, as every other impacting verb on the appliance is.</p>
         </div>""",
     ),
 )

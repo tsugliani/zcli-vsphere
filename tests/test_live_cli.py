@@ -2525,6 +2525,12 @@ def test_a_snapshot_with_memory_needs_a_running_vm(monkeypatch, live_session, ta
 # ── inside the guest, over Tools ─────────────────────────────────────────────
 
 
+def _said(result, out: str) -> str:
+    """What a failed command printed, both streams: the refusal is on stderr, and an
+    assertion message that shows only stdout shows nothing when a command refuses."""
+    return (out + "\n" + (getattr(result, "stderr", "") or ""))[-600:]
+
+
 def _guest(live_config, monkeypatch) -> str:
     """The lab's standing guest for these, with its login exported the way an operator
     would export it — or a skip where the lab names none."""
@@ -2546,7 +2552,7 @@ def test_the_guests_processes_are_listed_through_tools(monkeypatch, live_session
     assert 1 in pids, "a Linux guest has an init"
     assert any("vmtoolsd" in proc["name"] for proc in data["processes"]), "Tools answered this"
     result, out = cli(monkeypatch, live_session, ["vm", "guest", "ps", vm, "--filter", "vmtoolsd"])
-    assert result.exit_code == OK and "vmtoolsd" in out, out[-400:]
+    assert result.exit_code == OK and "vmtoolsd" in out, _said(result, out)
 
 
 @e2e
@@ -2557,7 +2563,7 @@ def test_a_command_runs_in_the_guest_and_its_exit_code_comes_back(monkeypatch, l
     command's — the one passthrough of its kind (design/cli.md §zcli_error)."""
     vm = _guest(live_config, monkeypatch)
     result, out = cli(monkeypatch, live_session, ["vm", "guest", "run", vm, "uname -a", "-y"])
-    assert result.exit_code == OK, out[-400:]
+    assert result.exit_code == OK, _said(result, out)
     assert out.startswith("Linux"), out[:200]
 
     data = payload(monkeypatch, live_session, ["vm", "guest", "run", vm, "hostname", "-y"])
@@ -2565,7 +2571,7 @@ def test_a_command_runs_in_the_guest_and_its_exit_code_comes_back(monkeypatch, l
     assert data["shell"] == "/bin/sh" and not data["timed_out"]
 
     result, out = cli(monkeypatch, live_session, ["vm", "guest", "run", vm, "exit 3", "-y"])
-    assert result.exit_code == 3, out[-400:]
+    assert result.exit_code == 3, _said(result, out)
 
     # Nothing left behind: the capture file is deleted whether or not the command failed.
     listed = payload(monkeypatch, live_session, ["vm", "guest", "files", "list", vm, "/tmp",
@@ -2587,12 +2593,12 @@ def test_files_go_into_the_guest_and_come_back_out(monkeypatch, live_session, li
     try:
         for _ in range(2):
             result, out = cli(monkeypatch, live_session, ["vm", "guest", "files", "mkdir", vm, base])
-            assert result.exit_code == OK, out[-400:]
+            assert result.exit_code == OK, _said(result, out)
         assert "already there" in out.lower()
 
         result, out = cli(monkeypatch, live_session,
                           ["vm", "guest", "files", "upload", vm, str(source), base])
-        assert result.exit_code == OK, out[-400:]
+        assert result.exit_code == OK, _said(result, out)
         result, out = cli(monkeypatch, live_session,
                           ["vm", "guest", "files", "upload", vm, str(source), base])
         assert result.exit_code == USAGE, "an upload overwrote without --force"
@@ -2606,13 +2612,13 @@ def test_files_go_into_the_guest_and_come_back_out(monkeypatch, live_session, li
         back.mkdir()
         result, out = cli(monkeypatch, live_session,
                           ["vm", "guest", "files", "download", vm, f"{base}/note.txt", str(back)])
-        assert result.exit_code == OK, out[-400:]
+        assert result.exit_code == OK, _said(result, out)
         assert (back / "note.txt").read_bytes() == source.read_bytes()
 
         result, out = cli(monkeypatch, live_session,
                           ["vm", "guest", "files", "mv", vm, f"{base}/note.txt",
                            f"{base}/renamed.txt", "-y"])
-        assert result.exit_code == OK, out[-400:]
+        assert result.exit_code == OK, _said(result, out)
 
         # The guards, against the real thing: the root, and the directory while it is full.
         result, out = cli(monkeypatch, live_session, ["vm", "guest", "files", "rm", vm, "/", "-y"])
@@ -2622,9 +2628,9 @@ def test_files_go_into_the_guest_and_come_back_out(monkeypatch, live_session, li
 
         result, out = cli(monkeypatch, live_session,
                           ["vm", "guest", "files", "rm", vm, f"{base}/renamed.txt", "-y"])
-        assert result.exit_code == OK, out[-400:]
+        assert result.exit_code == OK, _said(result, out)
         result, out = cli(monkeypatch, live_session, ["vm", "guest", "files", "rm", vm, base, "-y"])
-        assert result.exit_code == OK, out[-400:]
+        assert result.exit_code == OK, _said(result, out)
         result, out = cli(monkeypatch, live_session, ["vm", "guest", "files", "list", vm, base])
         assert result.exit_code == 4, "the directory is still there"
     finally:
@@ -2648,20 +2654,26 @@ def test_a_wrong_guest_login_exits_3_and_a_kill_of_pid_one_is_refused_by_the_gue
     vm = _guest(live_config, monkeypatch)
     monkeypatch.setenv("ZCLI_VSPHERE_GUEST_PASSWORD", "not-the-password")
     result, out = cli(monkeypatch, live_session, ["vm", "guest", "ps", vm])
-    assert result.exit_code == 3, out[-400:]
+    assert result.exit_code == 3, _said(result, out)
 
     _guest(live_config, monkeypatch)
     result, out = cli(monkeypatch, live_session, ["vm", "guest", "kill", vm, "1", "-y"])
-    assert result.exit_code == 5, out[-400:]
+    assert result.exit_code == 5, _said(result, out)
 
 
-def test_a_guest_login_is_saved_sealed_and_forgotten(monkeypatch, live_session, live_config):
-    """`vm guest login` tests the account against the real guest and saves it in the
-    redirected config; the commands then run with no variable set; `logout` forgets it."""
+def test_a_guest_login_is_saved_sealed_and_forgotten(monkeypatch, live_session, live_config,
+                                                     tmp_path):
+    """`vm guest login` tests the account against the real guest and saves it in a config of
+    this test's own; the commands then run with no variable set; `logout` forgets it.
+
+    The live tier connects under the operator's real config, and `config.save` refuses to
+    write that one from under pytest — rightly. So the config directory is redirected here,
+    for the two commands that write it."""
+    monkeypatch.setenv("ZCLI_VSPHERE_CONFIG_DIR", str(tmp_path))
     vm = _guest(live_config, monkeypatch)
     result, out = cli(monkeypatch, live_session,
                       ["vm", "guest", "login", vm, "-U", live_config["target"]["guest_user"]])
-    assert result.exit_code == OK, out[-400:]
+    assert result.exit_code == OK, _said(result, out)
 
     monkeypatch.delenv("ZCLI_VSPHERE_GUEST_USER")
     monkeypatch.delenv("ZCLI_VSPHERE_GUEST_PASSWORD")
@@ -2672,6 +2684,6 @@ def test_a_guest_login_is_saved_sealed_and_forgotten(monkeypatch, live_session, 
     assert live_config["target"]["guest_password"] not in out
 
     result, out = cli(monkeypatch, live_session, ["vm", "guest", "logout", vm])
-    assert result.exit_code == OK, out[-400:]
+    assert result.exit_code == OK, _said(result, out)
     result, out = cli(monkeypatch, live_session, ["vm", "guest", "logout", vm])
     assert result.exit_code == 4
