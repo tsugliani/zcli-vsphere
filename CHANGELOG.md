@@ -64,6 +64,13 @@ if it is stale.
   `vm guest logout` forgets it.
 
 ### Changed
+- **`vm guest info` draws the Tools block the VM page draws.** It used to hand-draw its own:
+  the raw API words (`guestToolsRunning`, `guestToolsUnmanaged`) and every address in the
+  grey that means *context*, which on a guest with four networks left the one thing the
+  command is run for unreadable. It prints the shared block now — `running` and `unmanaged
+  (open-vm-tools)` in the state colours, the guest-ops line, and each address in the IP
+  colour with its interface beside it — so the command and the page cannot disagree.
+  `--json` is unchanged.
 - **`config show` says whether the stored passwords are sealed.** The terminal summary gained
   a `passwords` line — sealed under a passphrase and how it unlocks (the variable, this
   process, or the question at connect time), or in the clear with the command that seals

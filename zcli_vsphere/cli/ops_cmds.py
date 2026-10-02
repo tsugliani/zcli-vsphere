@@ -770,33 +770,27 @@ def register(vm_app: typer.Typer) -> None:
             )
             return
 
+        # The Tools block the VM page draws, through the same builder — decoded words
+        # (`running`, `unmanaged (open-vm-tools)`) in the state colours, every address in
+        # the IP role with its interface muted beside it, and the guest-ops line. This
+        # command used to draw its own: the raw API enums, and every address in the grey
+        # that means *context*, which on a VM with four networks left the one thing the
+        # command is run for unreadable.
+        from .. import pageview
+        from .pages import _as_kv
+
+        tools = _as_kv([("TOOLS", pageview.tools_rows(row, row.get("obj")))])
         render.sections(
             [
                 (
                     "GUEST",
                     [
-                        render.kv("os", guest.guestFullName or theme.DASH),
-                        render.kv("family", guest.guestFamily or theme.DASH),
-                        render.kv("hostname", guest.hostName or theme.DASH),
+                        # No `family` here: the shared block carries it.
+                        render.kv("os", guest.guestFullName or theme.DASH, style="ink"),
+                        render.kv("hostname", guest.hostName or theme.DASH, style="ink"),
                     ],
                 ),
-                (
-                    "TOOLS",
-                    [
-                        render.kv(
-                            "status",
-                            guest.toolsRunningStatus or theme.DASH,
-                            style="ok" if guest.toolsRunningStatus == "guestToolsRunning" else "warn",
-                        ),
-                        render.kv("version", guest.toolsVersion or theme.DASH),
-                        render.kv("currency", guest.toolsVersionStatus2 or theme.DASH),
-                    ],
-                ),
-                (
-                    "ADDRESSES",
-                    [render.kv("primary", guest.ipAddress or theme.DASH)]
-                    + [("", Text(a, style="muted")) for a in addresses],
-                ),
+                *tools,
             ]
         )
 

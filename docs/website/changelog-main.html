@@ -1073,6 +1073,12 @@ nothing needs saving for a one-off; <code>vm guest login --list</code> says whic
 </ul>
 <h3>Changed</h3>
 <ul>
+<li><strong><code>vm guest info</code> draws the Tools block the VM page draws.</strong> It used to hand-draw its own:
+the raw API words (<code>guestToolsRunning</code>, <code>guestToolsUnmanaged</code>) and every address in the
+grey that means <em>context</em>, which on a guest with four networks left the one thing the
+command is run for unreadable. It prints the shared block now — <code>running</code> and <code>unmanaged (open-vm-tools)</code> in the state colours, the guest-ops line, and each address in the IP
+colour with its interface beside it — so the command and the page cannot disagree.
+<code>--json</code> is unchanged.</li>
 <li><strong><code>config show</code> says whether the stored passwords are sealed.</strong> The terminal summary gained
 a <code>passwords</code> line — sealed under a passphrase and how it unlocks (the variable, this
 process, or the question at connect time), or in the clear with the command that seals

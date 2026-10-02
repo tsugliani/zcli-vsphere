@@ -504,3 +504,23 @@ def test_a_large_upload_is_flagged_as_slow_before_the_bar(monkeypatch, tmp_path)
     assert result.exit_code == 0, out
     assert "VMware Tools" in out and out.index("VMware Tools") < out.index("upload")
     assert "/tmp/big.bin" in out
+
+
+# ── guest info draws the page's Tools block ──────────────────────────────────
+
+
+def test_guest_info_draws_the_tools_block_the_vm_page_draws(monkeypatch):
+    """Asked for: every row of `vm guest info` was in the grey that means *context*, and the
+    Tools rows were the raw API words. It prints the shared `pageview.tools_rows` now — the
+    decoded state, the guest-ops line, each address in the IP role with its interface —
+    so the command and the page cannot disagree about what Tools is doing."""
+    result, out = cli(monkeypatch, ["vm", "guest", "info", VM])
+    assert result.exit_code == 0, out
+    assert "GUEST" in out and "TOOLS" in out
+    assert "running" in out and "guestToolsRunning" not in out, "decoded, not the enum"
+    assert "guest ops" in out and "available" in out
+    assert "addresses" in out and "10.60.108.35" in out.split("addresses", 1)[1]
+    assert out.count("family") == 1, "the shared block carries family; GUEST does not repeat it"
+    # The JSON contract is untouched: the raw machine values, as recorded.
+    data = payload(monkeypatch, ["vm", "guest", "info", VM])
+    assert data["tools_status"] == "guestToolsRunning" and data["ip"] == "10.60.108.35"
