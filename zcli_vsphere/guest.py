@@ -558,11 +558,17 @@ def shell_line(command: str, *, windows: bool, capture: str | None = None) -> tu
     single quotes the way a shell does, so `shlex.quote` is the right quoting and the
     redirect goes *inside* the `-c` string where the guest's `sh` reads it. Windows: the
     string is handed to `CreateProcess` verbatim and `cmd /c` does its own parsing.
+
+    The command runs in a **subshell** and the redirect is on the subshell, not on the
+    line: a redirect binds to the last simple command, so `echo a; echo b 1>&2; exit 4`
+    with `>file 2>&1` appended captured only the `exit` — nothing — and the first live run
+    of a compound line came back empty with the right exit code. `exit N` inside the
+    subshell is still the shell's own status, so the code comes back untouched.
     """
     if windows:
-        line = command if capture is None else f'{command} > "{capture}" 2>&1'
+        line = command if capture is None else f'( {command} ) > "{capture}" 2>&1'
         return WINDOWS_SHELL, f"/c {line}"
-    line = command if capture is None else f"{command} >{shlex.quote(capture)} 2>&1"
+    line = command if capture is None else f"( {command} ) >{shlex.quote(capture)} 2>&1"
     return POSIX_SHELL, f"-c {shlex.quote(line)}"
 
 

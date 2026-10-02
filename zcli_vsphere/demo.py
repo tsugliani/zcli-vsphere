@@ -1402,7 +1402,9 @@ _OS_RELEASE = (
 
 # What the shell says to the commands a reader is likely to try. `sleep` never finishes,
 # so a timeout has something to time out on. Anything else is echoed back with exit 0.
-_REDIRECT = re.compile(r"^(?P<command>.*?)\s*>(?P<file>\S+)\s+2>&1$")
+# The shape `guest.shell_line` builds for a captured run: the command in a subshell, the
+# redirect on the subshell.
+_REDIRECT = re.compile(r"^\(\s*(?P<command>.*?)\s*\)\s*>(?P<file>\S+)\s+2>&1$")
 
 
 def _guest_root(path: str) -> str:

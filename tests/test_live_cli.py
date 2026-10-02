@@ -2573,6 +2573,17 @@ def test_a_command_runs_in_the_guest_and_its_exit_code_comes_back(monkeypatch, l
     result, out = cli(monkeypatch, live_session, ["vm", "guest", "run", vm, "exit 3", "-y"])
     assert result.exit_code == 3, _said(result, out)
 
+    # Both streams, in order, from a compound line — the case that came back empty on the
+    # first live run, because the redirect bound to the last simple command alone.
+    # `--json` still exits with the guest's code, so this is not `payload()`.
+    result, out = cli(monkeypatch, live_session,
+                      ["--json", "vm", "guest", "run", vm,
+                       "echo to-stdout; echo to-stderr 1>&2; exit 4", "-y"])
+    assert result.exit_code == 4, _said(result, out)
+    data = json.loads(out)
+    assert data["exit_code"] == 4
+    assert data["output"] == "to-stdout\nto-stderr\n", data["output"]
+
     # Nothing left behind: the capture file is deleted whether or not the command failed.
     listed = payload(monkeypatch, live_session, ["vm", "guest", "files", "list", vm, "/tmp",
                                                  "--match", "^zcli-"])

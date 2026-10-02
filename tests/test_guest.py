@@ -156,7 +156,12 @@ def test_the_posix_run_line_quotes_the_command_and_redirects_inside_sh():
     program, arguments = guest.shell_line("echo 'hi there'", windows=False,
                                           capture="/tmp/zcli-1.out")
     assert program == "/bin/sh"
-    assert arguments == "-c 'echo '\"'\"'hi there'\"'\"' >/tmp/zcli-1.out 2>&1'"
+    assert arguments == "-c '( echo '\"'\"'hi there'\"'\"' ) >/tmp/zcli-1.out 2>&1'"
+    # The subshell is the point: a redirect binds to the last simple command, so without
+    # it a compound line captured only its `exit` — found live, on the first such line.
+    _, arguments = guest.shell_line("echo a; echo b 1>&2; exit 4", windows=False,
+                                    capture="/tmp/zcli-2.out")
+    assert arguments == "-c '( echo a; echo b 1>&2; exit 4 ) >/tmp/zcli-2.out 2>&1'"
     # Detached: the command alone, quoted once.
     assert guest.shell_line("uname -a", windows=False) == ("/bin/sh", "-c 'uname -a'")
 
@@ -165,7 +170,7 @@ def test_the_windows_run_line_uses_cmd_and_quotes_the_capture_file():
     program, arguments = guest.shell_line("dir C:\\", windows=True,
                                           capture=r"C:\Windows\Temp\zcli-1.out")
     assert program == r"C:\Windows\System32\cmd.exe"
-    assert arguments == '/c dir C:\\ > "C:\\Windows\\Temp\\zcli-1.out" 2>&1'
+    assert arguments == '/c ( dir C:\\ ) > "C:\\Windows\\Temp\\zcli-1.out" 2>&1'
     assert guest.shell_line("ipconfig", windows=True) == (program, "/c ipconfig")
 
 
@@ -216,7 +221,7 @@ def test_run_polls_until_the_process_has_an_end_time_and_returns_its_exit_code()
     assert (result.exit_code, result.output, result.pid) == (3, "done\n", 4242)
     assert not result.timed_out and not result.detached
     assert calls[0] == "temp"
-    assert calls[1] == "start /bin/sh -c 'exit 3 >/tmp/zcli-0001.out 2>&1'"
+    assert calls[1] == "start /bin/sh -c '( exit 3 ) >/tmp/zcli-0001.out 2>&1'"
     assert calls.count("list [4242]") == 3, "two polls while running, one that saw the end"
     assert calls[-2:] == ["transfer /tmp/zcli-0001.out", "delete /tmp/zcli-0001.out"]
 
