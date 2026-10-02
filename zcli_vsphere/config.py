@@ -562,6 +562,24 @@ def passphrase_ready(cfg: Config) -> bool:
     return _passphrase_cache is not None and _verify_passphrase(_passphrase_cache, cfg.passphrase)
 
 
+def put_environment(cfg: Config, env: Environment, *, original_name: str | None = None,
+                    make_default: bool = False) -> None:
+    """Add or update an environment, handling a rename cleanly.
+
+    The entry always lands under its current name. When ``original_name`` differs — an edit
+    that renamed it — the entry it was stored under before is removed rather than left behind
+    as a duplicate, and the saved default follows the rename instead of being orphaned on a
+    name that no longer exists. Environments are a dict keyed by name, so a rename is a new
+    key, and nothing here was deleting the old one."""
+    cfg.environments[env.name] = env
+    if original_name and original_name != env.name:
+        cfg.environments.pop(original_name, None)
+        if cfg.default_env == original_name:
+            cfg.default_env = env.name
+    if make_default or not cfg.default_env:
+        cfg.default_env = env.name
+
+
 def settings() -> Settings:
     """The display settings, or the defaults if the store is missing or unreadable.
 

@@ -147,7 +147,8 @@ class EnvFormScreen(ModalScreen[config.Environment | None]):
         env = self._collect()
         if env is not None:
             env_default = self.query_one("#f-default", Toggle).value
-            self.dismiss((env, env_default))  # type: ignore[arg-type]
+            original_name = self.original.name if self.original else None
+            self.dismiss((env, env_default, original_name))  # type: ignore[arg-type]
 
     def action_cancel(self) -> None:
         self.dismiss(None)
@@ -417,10 +418,15 @@ class EnvScreen(Screen):
     def _save(self, result) -> None:
         if not result:
             return
-        env, make_default = result
+        env, make_default, original_name = result
+        # Refuse a rename (or add) onto a name another environment already holds, before the
+        # probe, rather than silently overwriting it.
+        if env.name != original_name and env.name in config.load().environments:
+            self.notify(f"an environment named {env.name} already exists", severity="error")
+            return
         # Always test before saving: there is no way to store an environment that has
         # never worked, on either surface.
-        self._probe(env, save=True, make_default=make_default)
+        self._probe(env, save=True, make_default=make_default, original_name=original_name)
 
     def action_test(self) -> None:
         env = self._current()
@@ -433,7 +439,8 @@ class EnvScreen(Screen):
     # and retrying it silently before showing a toast would be the pane failing to do its
     # one job. Named here because an audit read the missing decorator as an oversight.
     @work(thread=True, exclusive=True, group="probe")
-    def _probe(self, env: config.Environment, *, save: bool, make_default: bool) -> None:
+    def _probe(self, env: config.Environment, *, save: bool, make_default: bool,
+               original_name: str | None = None) -> None:
         lines = Text()
         ok = True
         for step in probe.probe(env):
@@ -460,9 +467,7 @@ class EnvScreen(Screen):
             self.app.call_from_thread(self._show, lines)
             return
         env.password = config.seal_password(env.password, cfg)
-        cfg.environments[env.name] = env
-        if make_default or not cfg.default_env:
-            cfg.default_env = env.name
+        config.put_environment(cfg, env, original_name=original_name, make_default=make_default)
         config.save(cfg)
 
         first_run = self.app.session is None

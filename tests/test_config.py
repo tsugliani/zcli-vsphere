@@ -143,6 +143,39 @@ def test_passphrase_ready_gates_prompt_free_sealing(monkeypatch):
     assert config.passphrase_ready(cfg) is False, "sealed, no env var, not unlocked → not ready"
 
 
+# ── put_environment: add, update, rename ───────────────────────────────────────
+
+
+def test_put_environment_renames_without_leaving_a_duplicate():
+    env = config.Environment(name="old", host="h", user="u", password="p")
+    cfg = config.Config(default_env="old", environments={"old": env})
+    config.put_environment(cfg, env.model_copy(update={"name": "new"}), original_name="old")
+    assert set(cfg.environments) == {"new"}, "the old name must not linger as a duplicate"
+    assert cfg.default_env == "new", "the saved default follows the rename"
+
+
+def test_put_environment_updates_in_place_without_renaming():
+    cfg = config.Config(default_env="a", environments={
+        "a": config.Environment(name="a", host="h", user="u")})
+    config.put_environment(cfg, config.Environment(name="a", host="h2", user="u"), original_name="a")
+    assert set(cfg.environments) == {"a"}
+    assert cfg.environments["a"].host == "h2"
+
+
+def test_put_environment_adds_and_makes_the_first_one_default():
+    cfg = config.Config()
+    config.put_environment(cfg, config.Environment(name="prod", host="h", user="u"))
+    assert set(cfg.environments) == {"prod"} and cfg.default_env == "prod"
+
+
+def test_put_environment_make_default_moves_the_default():
+    cfg = config.Config(default_env="a", environments={
+        "a": config.Environment(name="a", host="h", user="u"),
+        "b": config.Environment(name="b", host="h", user="u")})
+    config.put_environment(cfg, cfg.environments["b"], original_name="b", make_default=True)
+    assert cfg.default_env == "b"
+
+
 def test_round_trip_is_encrypted_on_disk():
     config.save(_cfg_with_env())
     blob = config.config_path().read_bytes()
