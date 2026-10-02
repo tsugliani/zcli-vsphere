@@ -23,6 +23,7 @@ from types import SimpleNamespace as N
 import pytest
 from typer.testing import CliRunner
 
+from tests.clirun import invoke
 from tests.commands import leaf_commands
 
 pytestmark = pytest.mark.unit
@@ -489,6 +490,111 @@ def test_removing_the_default_environment_hands_the_default_on(monkeypatch):
     after = config.load()
     assert "lab" not in after.environments
     assert after.default_env == "prod", f"the default was left dangling: {after.default_env}"
+
+
+def test_env_add_strips_a_url_host_and_lifts_the_port(monkeypatch):
+    """The CLI surface of the host normalization. The model validator does the work, but
+    the website tells operators to paste a vCenter URL into `env add --host`, so the
+    command itself is driven here — not only the type it builds."""
+    from zcli_vsphere import config
+    from zcli_vsphere.cli import env_cmds
+
+    monkeypatch.setattr(env_cmds, "_run_probe", lambda env: True)  # no network from a unit test
+    result, out = invoke(monkeypatch, [
+        "env", "add", "lab",
+        "--host", "https://vcsa.test.com:8443/ui",
+        "--user", "u", "--password", "p",
+        "--port", "443", "--verify", "--method", "auto",
+    ])
+
+    assert result.exit_code == 0, out
+    env = config.load().environments["lab"]
+    assert (env.host, env.port) == ("vcsa.test.com", 8443), "the URL was saved verbatim"
+
+
+# ── config passphrase ────────────────────────────────────────────────────────
+#
+# The seal/unlock/rekey logic is proven at the config layer in test_config.py; what is
+# driven here is the command wrapper around it — the prompts, the guards, and that the
+# change actually reaches disk. These prompt, so the documented-command sweep skips them
+# (tests/commands.py, test_documented_commands.py); this is where they run.
+
+
+def _seed_plaintext_lab() -> None:
+    from zcli_vsphere import config
+
+    env = config.Environment(name="lab", host="h", user="u", password="secret-value")
+    config.save(config.Config(default_env="lab", environments={"lab": env}))
+
+
+def test_config_passphrase_set_seals_the_stored_password(monkeypatch):
+    import typer
+
+    from zcli_vsphere import config
+
+    _seed_plaintext_lab()
+    config._passphrase_cache = None
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    monkeypatch.setattr(typer, "prompt", lambda *a, **k: "hunter2")  # new, then confirm
+
+    result, out = invoke(monkeypatch, ["config", "passphrase", "set"])
+
+    assert result.exit_code == 0, out
+    assert config.load().passphrase is not None
+    raw = config._fernet().decrypt(config.config_path().read_bytes())
+    assert b"secret-value" not in raw and b"zcli-enc:" in raw, "the password was left in the clear"
+    config._passphrase_cache = None
+
+
+def test_config_passphrase_change_rekeys_the_store(monkeypatch):
+    import typer
+
+    from zcli_vsphere import config
+    from zcli_vsphere.errors import UsageError
+
+    env = config.Environment(name="lab", host="h", user="u", password="secret-value")
+    cfg = config.Config(default_env="lab", environments={"lab": env})
+    config.set_passphrase(cfg, "hunter2")
+    config.save(cfg)
+
+    # As if the operator unlocked interactively this shell: the current passphrase is to
+    # hand, no env var in force (which would be validated against the *new* meta mid-reseal).
+    config._passphrase_cache = "hunter2"
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    monkeypatch.setattr(typer, "prompt", lambda *a, **k: "newpass")  # new, then confirm
+
+    result, out = invoke(monkeypatch, ["config", "passphrase", "change"])
+    assert result.exit_code == 0, out
+
+    config._passphrase_cache = None
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "newpass")
+    assert config.resolve_env(config.load(), "lab").password == "secret-value"
+
+    config._passphrase_cache = None
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    with pytest.raises(UsageError):
+        config.resolve_env(config.load(), "lab")  # the old passphrase no longer opens it
+    config._passphrase_cache = None
+
+
+def test_config_passphrase_remove_restores_plaintext(monkeypatch):
+    from zcli_vsphere import config
+
+    env = config.Environment(name="lab", host="h", user="u", password="secret-value")
+    cfg = config.Config(default_env="lab", environments={"lab": env})
+    config.set_passphrase(cfg, "hunter2")
+    config.save(cfg)
+    config._passphrase_cache = None
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")  # unlock the current one to strip it
+
+    result, out = invoke(monkeypatch, ["config", "passphrase", "remove"])
+    assert result.exit_code == 0, out
+
+    after = config.load()
+    assert after.passphrase is None
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE", raising=False)
+    assert config.resolve_env(after, "lab").password == "secret-value"  # no prompt
+    config._passphrase_cache = None
 
 
 # ── --svg, the output as a picture ───────────────────────────────────────────
