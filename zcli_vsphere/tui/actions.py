@@ -141,6 +141,24 @@ VM_ACTIONS = (
     # Opens a pane rather than reporting a 200-character URL into a one-line status bar.
     Action("l", "console links", lambda session, row, value=None: _console(session, row),
            note="web + vmrc", opens="console"),
+    # The three doors into the guest, over Tools, beside the other ways of talking to it
+    # (`k`, `c`, `l`) and nowhere near `d`/`o`/`e`. All three open a pane and run nothing on
+    # the keystroke: the operations inside them — kill, upload, delete — are confirmed
+    # there, where the row they act on is under the cursor. `t` for the process list, as
+    # `top`; `f` for the files. `!` is what "run a shell command" is called in vim, less,
+    # mutt and ranger, and it is nobody's reflex for anything else — the same grounds `+`
+    # was chosen on for the NFS datastore; shifted on QWERTY and QWERTZ, unshifted on
+    # AZERTY, present on all of them. It is the one of the three that is guarded: a command
+    # inside a management appliance is an outage by another route, and `ops.IMPACTING`
+    # lists it so a declared or recognised VM greys the row.
+    Action("t", "guest processes", lambda session, row, value=None: "",
+           needs="poweredOn", requires="tools", note="list · kill", opens="guest-ps"),
+    Action("exclamation_mark", "run in guest", lambda session, row, value=None: "",
+           needs="poweredOn", requires="tools", note="a command, and its output",
+           opens="guest-run", key_label="!", guarded=True),
+    Action("f", "guest files", lambda session, row, value=None: "",
+           needs="poweredOn", requires="tools", note="browse · download · upload",
+           opens="guest-files"),
     # `V` beside `X`, so the pair reads as what it is: vMotion within this vCenter,
     # cross-vCenter vMotion out of it. Uppercase for the same reason `X` is — a migration
     # is not something a neighbouring keystroke should start by accident.

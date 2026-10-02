@@ -5821,9 +5821,12 @@ def test_a_protected_vm_wears_the_chip_and_its_pane_greys_the_guarded_verbs():
     from zcli_vsphere.tui import actions as action_table
 
     guarded = [a for a in action_table.VM_ACTIONS if a.guarded]
+    # `run in guest` is the one guest-operations door that is guarded: a command inside a
+    # management appliance is an outage by another route. The process and file panes are
+    # reads that grey their own write keys instead (`ops.protection_of`).
     assert sorted(a.label for a in guarded) == sorted(
         ("shutdown guest", "restart guest", "power off", "reset", "upgrade hardware",
-         "destroy", "grow disk", "modify NIC connection")), \
+         "destroy", "grow disk", "modify NIC connection", "run in guest")), \
         "the guarded set is the guard's own verb list"
     for action in guarded:
         assert not action_table.available(action, row), action.label
@@ -12107,3 +12110,374 @@ def test_a_detail_page_follows_the_object_it_is_about():
     assert len(row.get("host") or []) == 1, (
         "the page kept the old row — every block reads from it, and painting new blocks "
         "from an old row is how a page comes to disagree with itself")
+
+
+# ── inside the guest: the three panes and the login they share ───────────────
+
+
+def _guest_pane(kind, keys=(), *, vm="zbox-35", auth=True, patches=(), start=None,
+                history=None, before=None):
+    """One of the guest panes over the recorded estate's own guest fake, driven by keys.
+
+    `auth=True` hands the pane the fixture's login so it reads at once; `auth=False` leaves
+    it to ask, which is how the login modal is driven. `patches` are `(module, name, value)`
+    triples applied for the run — the config's passphrase state, a transfer stub.
+    """
+    import asyncio
+
+    import pytest
+
+    from tests.pilot import settle
+    from zcli_vsphere import guest
+    from zcli_vsphere.demo import GUEST_PASSWORD, GUEST_USER, DemoSession
+    from zcli_vsphere.tui import guest as pane_module
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def run():
+        monkeypatch = pytest.MonkeyPatch()
+        for module, name, value in patches:
+            monkeypatch.setattr(module, name, value)
+        try:
+            app = ZcliApp(DemoSession())
+            async with app.run_test(size=(120, 30)) as pilot:
+                row = next(r for r in app.session.cached("vm") if r["name"] == vm)
+                creds = guest.Credentials(GUEST_USER, GUEST_PASSWORD) if auth else None
+                if kind == "ps":
+                    screen = pane_module.GuestProcessScreen(app.session, row, auth=creds)
+                elif kind == "files":
+                    screen = pane_module.GuestFilesScreen(app.session, row, auth=creds,
+                                                          start=start)
+                else:
+                    screen = pane_module.GuestRunScreen(app.session, row, auth=creds,
+                                                        history=history)
+                if before:
+                    before(screen)
+                app.push_screen(screen)
+                await settle(pilot)
+                for key in keys:
+                    await pilot.press(key)
+                    await settle(pilot)
+                top = app.screen
+                state = {"screen": screen, "top": type(top).__name__, "top_screen": top,
+                         "notes": [str(n.message) for n in app._notifications],
+                         "focused": app.focused, "auth": dict(app.guest_auth)}
+                if kind != "run":
+                    state["body"] = screen._body().plain
+                    state["title"] = screen._title()
+                    state["hints"] = screen._hints().plain
+                    state["cursor"] = screen.cursor
+                    state["error"] = screen.error
+                else:
+                    state["body"] = screen._body().plain
+                    state["hints"] = screen._hints().plain
+                if kind == "files":
+                    state["folder"] = screen.folder.display
+                    state["result"] = screen._result().plain
+                if type(top).__name__ == "GuestLoginScreen":
+                    state["login_user"] = top.query_one("#glogin-user").value
+                    state["login_password"] = top.query_one("#glogin-password").value
+                    state["login_remember"] = bool(top.query("#glogin-remember"))
+                    state["login_error"] = (top.query_one("#glogin-error").render().plain
+                                            if top.query("#glogin-error") else "")
+                    state["login_sealed"] = bool(top.query("#glogin-sealed"))
+                    state["login_hints"] = top.query_one("#glogin-hint").render().plain
+                if type(top).__name__ == "ConfirmActionScreen":
+                    state["confirm_body"] = top._body().plain
+                    state["confirm_destructive"] = top.destructive
+                if type(top).__name__ == "PromptScreen":
+                    state["prompt"] = top.question
+                    state["prompt_value"] = top.query_one("#prompt-input").value
+                return state
+        finally:
+            monkeypatch.undo()
+
+    return asyncio.run(run())
+
+
+def test_the_process_pane_lists_pid_name_owner_and_command():
+    """Asked for: `t` on a VM shows what the guest is running, through Tools."""
+    state = _guest_pane("ps")
+    assert "systemd" in state["body"] and "vmtoolsd" in state["body"]
+    assert "/sbin/init" in state["body"], "the command line is on the row"
+    assert "root" in state["body"]
+    assert state["title"].endswith("guest processes   8")
+    # The filter has focus on open: hundreds of processes is a list you type at.
+    assert state["focused"] is not None and state["focused"].id == "gps-filter"
+    assert "type filter" in state["hints"]
+
+
+def test_the_process_filter_narrows_and_enter_hands_focus_to_the_list():
+    state = _guest_pane("ps", keys=["s", "s", "h"])
+    assert "sshd" in state["body"] and "systemd-udevd" not in state["body"]
+    assert "1 of 8" in state["title"]
+    state = _guest_pane("ps", keys=["s", "s", "h", "enter"])
+    assert state["focused"] is None, "enter left the filter so the letters reach the pane"
+    assert "K kill" in state["hints"] and "^F filter" in state["hints"]
+
+
+def test_kill_asks_with_the_red_confirm_in_the_cli_s_words():
+    """The same sentence the CLI prints, from one constant, so the two cannot disagree.
+
+    Holds: design/tui.md §zcli_confirm
+    """
+    from zcli_vsphere import guest
+
+    state = _guest_pane("ps", keys=["enter", "down", "down", "down", "K"])
+    assert state["top"] == "ConfirmActionScreen"
+    assert state["confirm_destructive"] is True
+    assert guest.KILL_CONSEQUENCE in state["confirm_body"]
+    assert "612" in state["confirm_body"] and "sshd" in state["confirm_body"]
+
+
+def test_y_kills_the_process_under_the_cursor_and_the_list_is_read_again():
+    state = _guest_pane("ps", keys=["enter", "down", "down", "down", "K", "y"])
+    assert state["top"] == "GuestProcessScreen"
+    assert "killed sshd (612)" in state["notes"]
+    assert "sshd" not in state["body"]
+    assert state["title"].endswith("guest processes   7")
+
+
+def test_declining_the_kill_kills_nothing():
+    state = _guest_pane("ps", keys=["enter", "down", "down", "down", "K", "n"])
+    assert state["notes"] == [] and "sshd" in state["body"]
+
+
+def test_a_protected_vm_lists_its_processes_and_offers_no_kill():
+    """A protected object stays readable; what it does not get is the key. The footer says
+    what the pane will do, and `K` on it does nothing (AGENTS.md §8b)."""
+    state = _guest_pane("ps", vm="sddcmgr", keys=["enter", "K"])
+    assert state["screen"].protected
+    assert "protected · read-only" in state["body"]
+    assert "K kill" not in state["hints"]
+    assert state["top"] == "GuestProcessScreen", "K opened a confirm on a protected VM"
+
+
+def test_the_file_pane_lists_directories_first_with_a_way_up():
+    """Asked for: `f` on a VM browses its filesystem — directories first, `..` on top."""
+    from zcli_vsphere import guest
+
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"))
+    body = state["body"]
+    assert body.index("..") < body.index("apt") < body.index("journal") < body.index("auth.log")
+    assert "dir" in body and "file" in body and "rw-r-----" in body
+    assert state["title"] == "zbox-35 · /var/log"
+    assert "⏎ enter" in state["hints"] and "← up" in state["hints"]
+    assert state["focused"] is None, "nothing takes focus, so the arrows reach the pane"
+
+
+def test_enter_descends_and_left_ascends_and_the_title_follows():
+    from zcli_vsphere import guest
+
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"), keys=["down", "enter"])
+    assert state["folder"] == "/var/log/apt" and state["title"] == "zbox-35 · /var/log/apt"
+    assert "empty" in state["body"]
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"), keys=["left"])
+    assert state["folder"] == "/var"
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"), keys=["backspace"])
+    assert state["folder"] == "/var", "⌫ is ← for a hand that is already on the letters"
+
+
+def test_left_at_the_root_does_nothing_and_never_closes_the_pane():
+    """Coming out of the top node is leaving, and leaving is `esc`.
+
+    Holds: design/tui.md §zcli_files
+    """
+    state = _guest_pane("files", keys=["left", "left", "left"])
+    assert state["top"] == "GuestFilesScreen" and state["folder"] == "/"
+    assert ".." not in state["body"], "the root has nothing above it"
+    assert "← up" not in state["hints"], "the footer says what the key will do now"
+
+
+def test_the_filter_is_hidden_until_asked_for_and_escape_steps_back_out_of_it():
+    from zcli_vsphere import guest
+
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"),
+                        keys=["ctrl+f", "s", "y", "s"])
+    assert state["focused"] is not None and state["focused"].id == "gfiles-filter"
+    assert "syslog" in state["body"] and "auth.log" not in state["body"]
+    assert "2 of 5" in state["title"]
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"),
+                        keys=["ctrl+f", "s", "y", "s", "escape"])
+    assert state["top"] == "GuestFilesScreen" and "auth.log" in state["body"]
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"),
+                        keys=["ctrl+f", "s", "y", "s", "escape", "escape"])
+    assert state["top"] == "ExplorerScreen", "the second escape closes the pane"
+
+
+def test_enter_on_a_file_asks_where_to_save_it_with_a_sensible_default():
+    from zcli_vsphere import guest
+
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"),
+                        keys=["down", "down", "down", "enter"])
+    assert state["top"] == "PromptScreen"
+    assert state["prompt"] == "save auth.log to"
+    assert state["prompt_value"].endswith("/auth.log")
+    assert "⏎ download" in state["hints"], "over a file, enter means fetch it"
+
+
+def test_delete_is_refused_before_it_is_asked_on_a_directory_with_anything_in_it():
+    """Refuse by identity, before the confirm is drawn — the library's guard, the one the
+    CLI makes.
+
+    Holds: design/README.md §Guardrails
+    """
+    state = _guest_pane("files", keys=["D"])  # the cursor opens on /etc, which has files in it
+    assert state["top"] == "GuestFilesScreen", "a confirm was drawn for a refused delete"
+    assert state["error"] and "not empty" in state["error"]
+    assert "etc" in state["body"], "nothing was removed"
+
+
+def test_delete_confirms_in_red_and_removes_the_file():
+    from zcli_vsphere import guest
+
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"),
+                        keys=["down", "down", "down", "D"])
+    assert state["top"] == "ConfirmActionScreen" and state["confirm_destructive"]
+    assert guest.REMOVE_FILE_CONSEQUENCE in state["confirm_body"]
+    assert "/var/log/auth.log" in state["confirm_body"]
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"),
+                        keys=["down", "down", "down", "D", "y"])
+    assert "deleted /var/log/auth.log" in state["notes"]
+    assert "auth.log" not in state["body"]
+
+
+def test_upload_and_mkdir_open_a_prompt_and_run_nothing_on_the_keystroke():
+    """`u` and `m` are bare letters that *open* something, which the rules allow.
+
+    Holds: design/tui.md §Nothing irreversible on a bare letter
+    """
+    from zcli_vsphere import guest
+
+    state = _guest_pane("files", start=guest.GuestPath.parse("/tmp"), keys=["u"])
+    assert state["top"] == "PromptScreen" and state["prompt"].startswith("local file to upload")
+    state = _guest_pane("files", start=guest.GuestPath.parse("/tmp"), keys=["m"])
+    assert state["top"] == "PromptScreen" and state["prompt"] == "new directory under /tmp"
+    state = _guest_pane("files", start=guest.GuestPath.parse("/tmp"),
+                        keys=["m", "s", "t", "a", "g", "i", "n", "g", "enter"])
+    assert "created /tmp/staging" in state["notes"]
+    assert "staging" in state["body"]
+
+
+def test_a_protected_vm_s_files_are_listed_and_the_write_keys_are_withheld():
+    state = _guest_pane("files", vm="sddcmgr", keys=["u"])
+    assert state["screen"].protected
+    assert "u upload" not in state["hints"] and "D delete" not in state["hints"]
+    assert state["top"] == "GuestFilesScreen", "u opened a prompt on a protected VM"
+
+
+def test_a_transfer_draws_a_bar_in_the_result_line():
+    """`zcli_result` inside the pane, margin on both edges, the migration panes' shape.
+
+    Holds: design/tui.md §zcli_files
+    """
+    from zcli_vsphere import theme
+
+    def mid_transfer(screen):
+        screen.busy = True
+        screen.bar = True
+        screen.percent = 27.0
+        screen.doing = "downloading syslog"
+
+    state = _guest_pane("files", before=mid_transfer)
+    assert "downloading syslog" in state["result"]
+    assert theme.BAR_FULL in state["result"] and theme.BAR_EMPTY in state["result"]
+    assert state["hints"].strip() == "downloading syslog…", "the footer says what is happening"
+
+
+def test_a_guest_pane_asks_for_a_login_once_and_keeps_it_on_the_app():
+    """No saved login: the pane opens the login modal over itself; a right answer reads the
+    guest and is kept for the session, so the next pane on this VM does not ask."""
+    state = _guest_pane("ps", auth=False)
+    assert state["top"] == "GuestLoginScreen"
+    assert state["login_user"] == "" and state["login_remember"]
+    keys = ["r", "o", "o", "t", "tab", *"VMware1", "exclamation_mark", "enter"]
+    state = _guest_pane("ps", auth=False, keys=keys)
+    assert state["top"] == "GuestProcessScreen"
+    assert "systemd" in state["body"]
+    assert list(state["auth"].values())[0].user == "root"
+
+
+def test_cancelling_the_login_closes_the_pane():
+    state = _guest_pane("ps", auth=False, keys=["escape"])
+    assert state["top"] == "ExplorerScreen"
+
+
+def test_a_refused_password_is_reported_in_the_modal_not_a_toast():
+    """The modal is where the answer is typed; a toast dismisses itself.
+
+    Holds: design/tui.md §zcli_login
+    """
+    keys = ["r", "o", "o", "t", "tab", *"nope", "enter"]
+    state = _guest_pane("ps", auth=False, keys=keys)
+    assert state["top"] == "GuestLoginScreen"
+    assert "refused" in state["login_error"]
+    assert state["login_user"] == "root" and state["login_password"] == ""
+    assert state["notes"] == [] and state["auth"] == {}
+
+
+def test_the_login_is_remembered_only_after_a_read_it_worked_for():
+    from zcli_vsphere import guest
+
+    remembered = []
+    patches = [(guest, "remember", lambda cfg, session, row, user, password:
+                remembered.append((row["name"], user, password)) or False)]
+    # Ticking the box with a wrong password writes nothing.
+    keys = ["r", "o", "o", "t", "tab", *"nope", "tab", "space", "enter"]
+    state = _guest_pane("ps", auth=False, keys=keys, patches=patches)
+    assert state["top"] == "GuestLoginScreen" and remembered == []
+    keys = ["r", "o", "o", "t", "tab", *"VMware1", "exclamation_mark", "tab", "space", "enter"]
+    state = _guest_pane("ps", auth=False, keys=keys, patches=patches)
+    assert state["top"] == "GuestProcessScreen"
+    assert remembered == [("zbox-35", "root", "VMware1!")]
+    assert "remembered root for zbox-35" in state["notes"]
+
+
+def test_a_sealed_store_offers_no_remember_box_and_says_why():
+    from zcli_vsphere import config
+
+    state = _guest_pane("ps", auth=False, patches=[(config, "passphrase_ready", lambda cfg: False)])
+    assert state["top"] == "GuestLoginScreen"
+    assert not state["login_remember"] and state["login_sealed"]
+    assert "space remember" not in state["login_hints"], "the footer says what the keys do now"
+
+
+def test_a_saved_login_skips_the_modal():
+    from zcli_vsphere import guest
+    from zcli_vsphere.demo import GUEST_PASSWORD, GUEST_USER
+
+    saved = guest.Credentials(GUEST_USER, GUEST_PASSWORD, source="saved")
+    patches = [(guest, "saved_credentials", lambda cfg, session, row, prompt=True: saved)]
+    state = _guest_pane("files", auth=False, patches=patches)
+    assert state["top"] == "GuestFilesScreen" and "etc" in state["body"]
+
+
+def test_run_in_guest_shows_the_command_its_output_and_the_exit_code():
+    """Asked for: `!` on a VM runs a command and shows what it printed; the exit code sits at
+    the end of the echoed line in the health colours."""
+    from zcli_vsphere import theme
+
+    state = _guest_pane("run", keys=[*"uname -a", "enter"])
+    assert "$ uname -a" in state["body"] and f"{theme.OK} exit 0" in state["body"]
+    assert "Linux zbox-35" in state["body"]
+    assert "⏎ run" in state["hints"]
+    state = _guest_pane("run", keys=[*"exit 3", "enter"])
+    assert f"{theme.FAIL} exit 3" in state["body"]
+
+
+def test_the_run_pane_keeps_its_history_and_copies_the_last_output():
+    state = _guest_pane("run", keys=[*"uname -a", "enter", *"hostname", "enter", "ctrl+y"])
+    body = state["body"]
+    assert body.index("$ uname -a") < body.index("$ hostname")
+    assert any(note.startswith("copied 1 lines") for note in state["notes"]), state["notes"]
+
+
+def test_parent_is_the_same_gesture_as_back():
+    """`←` up one directory is `←` out of the tree node, the inspector's reading — declared
+    the same gesture so it is no exception to one-meaning-everywhere.
+
+    Holds: design/tui.md §The four kinds
+    """
+    from tools import keymap
+
+    assert keymap.gesture("parent") == "back"
+    assert ("left", "guest") not in keymap.EXCEPTIONS

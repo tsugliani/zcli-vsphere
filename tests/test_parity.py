@@ -273,6 +273,10 @@ ACTION_TO_COMMAND = {
     ("vm", "grow disk"): "vm disk",          # `vm disk grow`, a nested group
     ("vm", "upgrade hardware"): "vm hw",     # `vm hw upgrade`, the same nested shape
     ("vm", "destroy"): "vm rm",
+    # The three guest-operations doors. `guest files` is a nested group, like `vm disk`.
+    ("vm", "guest processes"): "vm guest ps",
+    ("vm", "run in guest"): "vm guest run",
+    ("vm", "guest files"): "vm guest files",
     ("ds", "mount on other hosts"): "ds mount",
     ("ds", "add an NFS datastore"): "ds add",
     ("ds", "remove from hosts"): "ds rm",
@@ -1138,12 +1142,12 @@ ONE_SURFACE_ONLY = {
     # that is not a person — a pipeline, a boot script, a Terraform output — and a form to
     # fill in is the wrong shape for that.
     "uc-datasets": "a CLI-driven automation feature by decision — no pane is owed",
-    # Datastore files have no pane yet, and the page says so rather than borrowing one. A
-    # file browser is a fourth kind of pane and `design/tui.md` describes three; adding one
-    # is a design decision to take deliberately rather than a side effect of shipping the
-    # commands. Until then this page is CLI only and honest about it.
-    "uc-iso": "the datastore file commands have no TUI pane yet — see design/tui.md",
-    "uc-policy": "datastore file listings have no TUI pane yet — see design/tui.md",
+    # Datastore files have no pane yet, and the page says so rather than borrowing one. The
+    # shape now exists — `zcli_files` in `design/tui.md`, drawn for the guest's files — and
+    # wiring it to a datastore's browser is a follow-up to take deliberately rather than a
+    # side effect of this release. Until then these pages are CLI only and honest about it.
+    "uc-iso": "the datastore file commands have no TUI pane yet — zcli_files is the shape",
+    "uc-policy": "datastore file listings have no TUI pane yet — zcli_files is the shape",
     # Storage-policy management is a CLI feature by decision: like esxcli and data sets, it
     # is driven by a pipeline rebuilding a lab, and a create/update/rm pane is a fourth kind
     # of thing `design/tui.md` does not describe.

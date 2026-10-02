@@ -226,6 +226,11 @@ And the same pane once a task is running — the bottom two lines are what gets 
     └────────────────────────────────────────────────────┘
 ```
 
+A modal's body may also be a list you *walk* — the guest file browser descends on `⏎` and
+comes back up on `←` — and it is still this shape, with a path in its title; see
+`zcli_files`. The login it asks for first is `zcli_login`, and the command pane beside it,
+a field over a body of text, is `zcli_run`: three panes, one skeleton.
+
 ---
 
 ## Content elements
@@ -741,8 +746,10 @@ what it filters.
     └────────────────────────────────────────────────────┘
 ```
 
-**Displayed** — Palette, search, child picker, events pane, the NIC pane's portgroup list.
-Focused the moment the list it filters appears.
+**Displayed** — Palette, search, child picker, events pane, the NIC pane's portgroup list,
+the guest process pane (focused on open: hundreds of rows is a list you type at) and the
+guest file browser (hidden until `^F`, because that pane spends letters). Focused the moment
+the list it filters appears.
 
 **Constraints** — One line, no chrome, one shared rule for all five. The cursor lands on the
 first match after typing, so `⏎` takes the row you meant. A focused filter consumes
@@ -751,7 +758,7 @@ printable keys, which is *why* a pane can still bind bare letters.
 **Impact** — Five copies of one rule is how the sixth was forgotten.
 
 **Today** — `Input`, `#palette-input, #picker-input, #events-filter, #searchbox,
-#nics-filter`.
+#nics-filter, #gps-filter, #gfiles-filter`.
 
 ### `zcli_toggle`
 
@@ -813,6 +820,135 @@ you picked.
 understood.
 
 **Today** — drawn in `mount.py` (`_paint`, `_picker`); there is no widget.
+
+### `zcli_files`
+
+```
+    ┌─ zbox-35 · /var/log ───────────────────────────────────────────────────┐
+    │      KIND  NAME        SIZE     MODIFIED     OWNER  MODE               │  zcli_columns
+    │  ▸   up    ..                                                          │
+    │      dir   apt                  09-30 06:25  root   rwxr-xr-x          │  directories first
+    │      dir   journal              09-28 11:02  root   rwxr-sr-x          │
+    │      file  auth.log    48 KB    10-02 09:41  root   rw-r-----          │  then files
+    │      file  syslog      2.1 MB   10-02 09:44  root   rw-r-----          │
+    │      link  localtime   33 B     09-28 11:00  root   rwxrwxrwx          │
+    │                                                                        │
+    │   ███████████░░░░░░░░░░░░░░░░░░░░░░░░  27%                             │  zcli_result
+    │   downloading syslog → ~/Downloads/syslog …                            │
+    ├────────────────────────────────────────────────────────────────────────┤
+    │   ⏎ enter   ← up   u upload   m mkdir   D delete   ^Y copy   ^F filter   r refresh   q/esc close │
+    └────────────────────────────────────────────────────────────────────────┘
+```
+
+**Structure** — A `zcli_modal` whose body is a list you *walk*: the title carries the object
+and the directory, the body lists what is in it, the hints change with the row under the
+cursor — `⏎ enter` over a directory, `⏎ download` over a file. **It is not a fourth body.**
+Title, body, hints, from `zcli_panel`; what is new is a path in the title and two more
+meanings for the arrows. `zcli_result` grows the transfer bar, margin on both edges, by the
+rule the migration panes keep.
+
+**Displayed** — The guest file browser, from `f` on a VM's actions pane. The datastore file
+commands have no pane yet; when they get one it is this shape.
+
+**Constraints** —
+
+- **Forward goes into the thing under the cursor**: `⏎`/`→` into a directory, and for a
+  file, into getting it — the download prompt. One gesture here as everywhere.
+- **Up is one directory, never out of the pane.** `←`/`⌫` climb; at the root they do
+  nothing, because coming out of the top node is leaving, and leaving is `esc`. This is the
+  inspector's reading of `←` — out of the tree node — declared the same gesture as `back`
+  in `tools/keymap.py`, so it is no exception.
+- **Directories first, then files**, each kind one lowercase word. Columns measured, never
+  constants.
+- **The filter is hidden until `^F`**, because the pane spends letters — `u`, `m`, `D` — and
+  a focused filter would swallow them. `esc` steps back out of the filter before it closes
+  the pane.
+- **The letters, with their reasons.** `u upload` and `m mkdir` *open a prompt* and run
+  nothing on the keystroke. `D delete` is uppercase because `d` already means disconnect
+  (NIC pane), delete-a-catalog-entry and destroy (actions pane), and it reaches the red
+  `zcli_confirm`, never the guest. No other screen binds any of the three, so none is a
+  context key.
+- **Every write is refused before it is asked.** A root, a directory with anything in it:
+  the library's guard, the one the CLI makes, answers before the confirm is drawn
+  (`design/README.md` §Guardrails). A protected VM lists; it does not offer the keys.
+- **A transfer owns the pane.** `esc` while one runs is refused with a toast rather than
+  killing the worker mid-stream.
+
+**Impact** — A file browser was the one pane this project refused to draw for a year
+because it looked like a new shape. Drawn as a modal with a path in its title it is the same
+shape, and the test that walks every pane's skeleton proves it.
+
+**Today** — `GuestFilesScreen` in `tui/guest.py`: `#gfiles`, `#gfiles-filter`,
+`#gfiles-body`, `#gfiles-result`, `#gfiles-hint`. `mv` has no key yet.
+
+### `zcli_login`
+
+```
+    ┌─ zbox-35 · guest login ────────────────────────────┐
+    │   User       root                                  │  zcli_field
+    │   Password   ••••••••                              │  zcli_field, masked
+    │  ▸[x] remember for this VM                         │  zcli_toggle
+    │   ✗ the guest refused these credentials            │  red, only after a refusal
+    ├────────────────────────────────────────────────────┤
+    │   ⏎ log in   tab field   space remember   esc cancel │
+    └────────────────────────────────────────────────────┘
+```
+
+**Structure** — A `zcli_modal` of two `zcli_field`s and one `zcli_toggle`: who, the secret,
+and whether to keep it.
+
+**Displayed** — Before a guest pane opens, once per VM per session, when no login is saved
+for it. The three guest panes share it.
+
+**Constraints** —
+
+- **A refusal is shown in the modal**, in red, with the user kept and the password cleared
+  — never as a toast. The modal is where the answer is typed, and a toast dismisses itself.
+- **Remembered only after the first successful read.** A wrong password is never written.
+- **When the store is sealed and not unlocked, the toggle is not offered** and the modal says
+  why, in the words the environment form uses: a full-screen app cannot ask for the
+  passphrase, and storing a password in the clear beside sealed ones is worse than asking
+  again next time.
+
+**Impact** — The one place a password is typed into the TUI, so the one place its mistakes
+have to be caught.
+
+**Today** — `GuestLoginScreen` in `tui/guest.py`: `#glogin`, `#glogin-user`,
+`#glogin-password`, `#glogin-remember`.
+
+### `zcli_run`
+
+```
+    ┌─ zbox-35 · run in guest ───────────────────────────────────────────────┐
+    │  command — e.g. uname -a                                               │  zcli_field, focused
+    │  $ uname -a                                                   ✓ exit 0 │
+    │  Linux zbox-35 6.1.0-18-amd64 #1 SMP … GNU/Linux                       │
+    │  $ systemctl status sshd                                      ✗ exit 3 │
+    │  ○ ssh.service - OpenBSD Secure Shell server                           │
+    ├────────────────────────────────────────────────────────────────────────┤
+    │   ⏎ run   ^Y copy output   PgUp/PgDn scroll   esc close                │
+    └────────────────────────────────────────────────────────────────────────┘
+```
+
+**Structure** — A `zcli_field` over a `zcli_panel_body` of text: type a command, read its
+answer, type the next.
+
+**Displayed** — From `!` on a VM's actions pane.
+
+**Constraints** —
+
+- **The field keeps focus**, so the pane binds nothing on a bare letter; the body is read by
+  `PgUp`/`PgDn`.
+- **The exit code sits at the end of the echoed command, in the health colours**, because
+  `✓ 0` and `✗ 3` are the answer most of the time. A timed-out command keeps its pid on the
+  line, since it is still running.
+- **No confirmation**: the typed line is the deliberate act, as `k send keys` is. Closing the
+  pane while a command runs does not stop it — the toast says so, with the pid.
+
+**Impact** — The second command after reading the first is the normal case; a prompt that
+closed into a result pane would cost four keystrokes a command.
+
+**Today** — `GuestRunScreen` in `tui/guest.py`: `#grun`, `#grun-command`, `#grun-output`.
 
 ---
 
@@ -876,6 +1012,12 @@ does not — an exception cannot arrive without a written reason:
   one VM's legs and its footer names both. `d` is the one worth noting, since it is
   `destroy` on the actions pane: here it unplugs a virtual cable and leaves the
   portgroup recorded, so the worst outcome of a misfire is pressing `c`.
+
+A letter no other screen binds is not a context key and is not listed here: `u`, `m` and
+`D` in `zcli_files`, `K` in the guest process pane. Their reasons are written in their own
+sections, and the conflict guard would name them the day another screen took one.
+`zcli_run` binds no letter at all — its field keeps focus — and `zcli_login` binds only
+`⏎` and `esc`.
 
 ## Nothing irreversible on a bare letter
 

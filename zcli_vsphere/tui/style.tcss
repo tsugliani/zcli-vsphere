@@ -244,7 +244,8 @@ PaletteScreen {
    No border and no padding above or below, because these are not fields on a form. They
    are the top line of a list you are already looking at, and a box drawn around one makes
    the list below it look like something else. */
-#palette-input, #picker-input, #events-filter, #searchbox, #nics-filter {
+#palette-input, #picker-input, #events-filter, #searchbox, #nics-filter, #gps-filter,
+#gfiles-filter, #grun-command {
     height: 1;
     border: none;
     background: $zc-panel;
@@ -252,7 +253,8 @@ PaletteScreen {
     padding: 0 1;
 }
 
-#palette-input:focus, #picker-input:focus, #searchbox:focus, #nics-filter:focus {
+#palette-input:focus, #picker-input:focus, #searchbox:focus, #nics-filter:focus,
+#gps-filter:focus, #gfiles-filter:focus, #grun-command:focus {
     border: none;
 }
 
@@ -746,7 +748,7 @@ ValueScreen {
 
    Margin on *both* edges. A margin above alone only moves the crowding down — the sentence
    stops touching the content and starts touching the shortcut bar instead. */
-#vmotion-result, #svmotion-result, #xvm-result {
+#vmotion-result, #svmotion-result, #xvm-result, #gfiles-result {
     height: auto;
     padding: 0 2;
     margin: 1 0;
@@ -795,6 +797,42 @@ ValueScreen {
 
 #nics-body {
     height: 1fr;
+}
+
+/* ── inside the guest (t · ! · f) ──────────────────────────────────────────── */
+/* Width and height only; border, bars and padding come from the skeleton. The process
+   and file panes are lists with a filter, the NIC pane's terms; the run pane is prose to
+   scroll, the log viewer's; the login is a form, the prompt's. */
+#gps, #gfiles {
+    width: 96;
+    max-height: 85%;
+}
+
+#gps-body, #gfiles-body {
+    height: 1fr;
+}
+
+/* One row per process and per file, never two. A command line is as long as somebody made
+   it, and a `Static` wraps by default — so the row ran on to a second line that read as a
+   second process. Cut at the edge with an ellipsis instead; the last column is the one
+   that gives way, as in every grid the CLI draws. Textual's `Static` converts a Rich `Text`
+   to its own `Content` and drops Rich's `no_wrap`, so the rule has to be here. */
+#gps-list, #gfiles-list {
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+#grun {
+    width: 96;
+    height: 85%;
+}
+
+#grun-body {
+    height: 1fr;
+}
+
+#glogin {
+    max-width: 64;
 }
 
 /* The one pane whose content is prose: forty wrapped messages, and the reason to open it

@@ -169,7 +169,8 @@ Every command that can destroy something is built the same way, and the API call
    message: a datastore's **root**, the **dotted directories vSphere keeps** on one
    (`.vSphere-HA`, `.dvsData`, `.vsan.stats`), a **registered VM's home** — refused *by the
    VM's name*, which is the fact the operator needs — the **four folders a datacenter
-   owns**, and a **folder with anything in it**.
+   owns**, a **folder with anything in it** — and inside a guest, over Tools, **its root and
+   any directory with anything in it**; there is no recursive delete there either.
 2. **Resolve the whole plan and show it.** Every name to an object, every path to what is
    under it. `--dry-run` prints exactly this and stops.
 3. **Ask, defaulting to no** — `zcli_confirm` on both surfaces, in the same words.

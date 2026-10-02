@@ -1853,6 +1853,18 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
             from .nics import NicScreen
 
             self.app.push_screen(NicScreen(self.app.session, self.row))
+        elif action.opens == "guest-ps":
+            from .guest import GuestProcessScreen
+
+            self.app.push_screen(GuestProcessScreen(self.app.session, self.row))
+        elif action.opens == "guest-run":
+            from .guest import GuestRunScreen
+
+            self.app.push_screen(GuestRunScreen(self.app.session, self.row))
+        elif action.opens == "guest-files":
+            from .guest import GuestFilesScreen
+
+            self.app.push_screen(GuestFilesScreen(self.app.session, self.row))
         elif action.opens == "vmotion":
             from .vmotion import VMotionScreen
 

@@ -1899,6 +1899,10 @@ class ZcliApp(App):
         from .jobs import Registry
 
         self.sync_jobs = Registry()
+        # Guest logins typed this session, by (environment, moref): asked for once per VM,
+        # kept for as long as the app runs, never written unless the operator ticked the box.
+        # One vCenter's vm-123 is not another's, hence the environment in the key.
+        self.guest_auth: dict[tuple[str, str], object] = {}
         # Read once. Screens ask the app rather than decrypting the config every repaint.
         from .. import config as _config
 

@@ -46,6 +46,9 @@ SAME = {
     # out of the section, out of the tree node.
     "leave": "back", "close": "back", "cancel": "back", "no": "back",
     "previous_section": "back", "previous_tab": "back", "previous_view": "back",
+    # Up one directory in the guest file browser: `←` leaves the node you are in, which
+    # is what it does in the inspector's tree, and the pane itself is left with `esc`.
+    "parent": "back",
     # Moving the cursor without committing to anything.
     "next": "move", "prev": "move", "up": "move", "down": "move",
     # The rest: same idea, different pane vocabulary.

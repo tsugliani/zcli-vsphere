@@ -71,6 +71,10 @@ FACTORIES = {
     "detail.PromptScreen": lambda app: _prompt(app),
     "envs.ConfirmScreen": lambda app: _env_confirm(app),
     "envs.EnvFormScreen": lambda app: _env_form(app),
+    "guest.GuestFilesScreen": lambda app: _guest_files(app),
+    "guest.GuestLoginScreen": lambda app: _guest_login(app),
+    "guest.GuestProcessScreen": lambda app: _guest_processes(app),
+    "guest.GuestRunScreen": lambda app: _guest_run(app),
     "help.HelpScreen": lambda app: _help(app),
     "inspector.InspectorScreen": lambda app: _inspector(app),
     "logs.LogScreen": lambda app: _logs(app),
@@ -213,6 +217,63 @@ def _nics(app):
     from zcli_vsphere.tui.nics import NicScreen
 
     return NicScreen(app.session, {**_vm_row(app), "obj": None})
+
+
+def _vm_named(app, name: str) -> dict:
+    """One VM by name — the website pairs each pane's picture with a CLI capture of the
+    same object, and `zbox-35` is the one the captures use."""
+    for row in app.session.cached("vm"):
+        if row.get("name") == name:
+            return row
+    raise AssertionError(f"no VM named {name} in the fixture")
+
+
+def _guest_auth():
+    """The fixture's own guest login, so the panes draw the recorded estate's guest fake
+    rather than opening the login modal over themselves."""
+    from zcli_vsphere import guest
+    from zcli_vsphere.demo import GUEST_PASSWORD, GUEST_USER
+
+    return guest.Credentials(GUEST_USER, GUEST_PASSWORD)
+
+
+def _guest_processes(app):
+    from zcli_vsphere.tui.guest import GuestProcessScreen
+
+    return GuestProcessScreen(app.session, _vm_named(app, "zbox-35"), auth=_guest_auth())
+
+
+def _guest_files(app):
+    from zcli_vsphere import guest
+    from zcli_vsphere.tui.guest import GuestFilesScreen
+
+    return GuestFilesScreen(app.session, _vm_named(app, "zbox-35"), auth=_guest_auth(),
+                            start=guest.GuestPath.parse("/var/log"))
+
+
+def _guest_run(app):
+    from zcli_vsphere import guest
+    from zcli_vsphere.tui.guest import GuestRunScreen, Run
+
+    # Two commands already answered, so the picture shows the shape: the echoed line with
+    # its exit code at the end, in the health colours, and the output under it.
+    uname = Run("uname -a", result=guest.RunResult(
+        pid=4200, command="uname -a", shell="/bin/sh", exit_code=0,
+        output="Linux zbox-35 6.1.0-18-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.76-1 "
+               "(2024-02-01) x86_64 GNU/Linux\n", output_bytes=98, duration_s=0.4))
+    sshd = Run("systemctl status ssh --no-pager", result=guest.RunResult(
+        pid=4201, command="systemctl status ssh --no-pager", shell="/bin/sh", exit_code=3,
+        output="○ ssh.service - OpenBSD Secure Shell server\n"
+               "     Loaded: loaded (/lib/systemd/system/ssh.service; enabled)\n"
+               "     Active: inactive (dead)\n", output_bytes=131, duration_s=0.5))
+    return GuestRunScreen(app.session, _vm_named(app, "zbox-35"), auth=_guest_auth(),
+                          history=[uname, sshd])
+
+
+def _guest_login(app):
+    from zcli_vsphere.tui.guest import GuestLoginScreen
+
+    return GuestLoginScreen("zbox-35", user="root")
 
 
 def _releases(app):

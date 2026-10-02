@@ -4373,7 +4373,7 @@ def pretty_key(key: str) -> str:
     NAMES = {"enter": "⏎", "escape": "Esc", "space": "Space", "tab": "Tab",
              "shift+tab": "Shift+Tab", "up": "↑", "down": "↓", "left": "←",
              "right": "→", "question_mark": "?", "slash": "/", "plus_sign": "+",
-             "minus": "-", "backspace": "⌫", "full_stop": "."}
+             "minus": "-", "backspace": "⌫", "full_stop": ".", "exclamation_mark": "!"}
     if key in NAMES:
         return NAMES[key]
     if key.startswith("ctrl+"):
