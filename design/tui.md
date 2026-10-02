@@ -871,8 +871,14 @@ commands have no pane yet; when they get one it is this shape.
 - **Every write is refused before it is asked.** A root, a directory with anything in it:
   the library's guard, the one the CLI makes, answers before the confirm is drawn
   (`design/README.md` §Guardrails). A protected VM lists; it does not offer the keys.
-- **A transfer owns the pane.** `esc` while one runs is refused with a toast rather than
-  killing the worker mid-stream.
+- **Transfers are slow, and the pane says so.** They go through VMware Tools at a few
+  megabytes a second: fine for a script or a log, not for a disk image. The sentence sits in
+  the result line while the pane is idle, and a transfer above 64 MB is asked about first,
+  in the amber `zcli_confirm`, before a byte moves — said, never refused.
+- **`esc` aborts a running transfer.** The worker sees the flag at the next chunk; the
+  partial file goes with it, on whichever side it had landed. The same flag reads the
+  worker's own cancellation, so quitting the app ends a transfer rather than waiting on it —
+  a 900 MB download once held the app open to the last byte.
 
 **Impact** — A file browser was the one pane this project refused to draw for a year
 because it looked like a new shape. Drawn as a modal with a path in its title it is the same

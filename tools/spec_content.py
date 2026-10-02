@@ -1051,6 +1051,11 @@ $ echo $?
 $ zcli-vsphere vm guest files download zbox-35 /var/log/syslog ./zbox-35-syslog
    download   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% syslog  2 MB
    ✓ wrote     ./zbox-35-syslog   2 MB</pre>
+             <p class="aside">Transfers go through VMware Tools at a few megabytes a
+             second: fine for a script or a log, not for a disk image. The pane says so
+             while it is idle, both surfaces ask before moving anything above 64 MB, and a
+             running transfer is stopped with <kbd>esc</kbd> in the pane or Ctrl+C on the
+             command line — the partial file goes with it.</p>
              <p class="aside">The file browser is the pane this project declined to draw
              for a year, because it looked like a fourth kind of pane. Drawn as a modal
              with a path in its title it is the same shape as every other — see

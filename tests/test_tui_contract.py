@@ -12381,7 +12381,9 @@ def test_a_transfer_draws_a_bar_in_the_result_line():
     state = _guest_pane("files", before=mid_transfer)
     assert "downloading syslog" in state["result"]
     assert theme.BAR_FULL in state["result"] and theme.BAR_EMPTY in state["result"]
-    assert state["hints"].strip() == "downloading syslog…", "the footer says what is happening"
+    hints = state["hints"]
+    assert "downloading syslog…" in hints, "the footer says what is happening"
+    assert "esc abort" in hints, "and that esc stops it"
 
 
 def test_a_guest_pane_asks_for_a_login_once_and_keeps_it_on_the_app():
@@ -12481,3 +12483,65 @@ def test_parent_is_the_same_gesture_as_back():
 
     assert keymap.gesture("parent") == "back"
     assert ("left", "guest") not in keymap.EXCEPTIONS
+
+
+def test_the_file_pane_says_transfers_are_slow_while_idle():
+    """Asked for: a note that Tools transfers are fine for small files and scripts and not
+    for large ones — in the result line, where the bar will go, so it is read before ⏎.
+
+    Holds: design/tui.md §zcli_files
+    """
+    from zcli_vsphere import guest
+
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"))
+    assert guest.TRANSFER_NOTE in state["result"]
+
+
+def test_a_large_download_is_asked_about_before_a_byte_moves():
+    from zcli_vsphere import guest
+
+    patches = [(guest, "SLOW_TRANSFER_BYTES", 1000)]
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"),
+                        keys=["down", "down", "down", "down", "down", "enter", "enter"],
+                        patches=patches)
+    assert state["top"] == "ConfirmActionScreen", "a 2 MB file over a 1 KB threshold asks first"
+    assert guest.TRANSFER_NOTE in state["confirm_body"]
+    assert "2 MB" in state["confirm_body"], "the size is on the question"
+    assert state["confirm_destructive"] is False, "a note, not a destroy"
+
+
+def test_escape_aborts_a_running_transfer_and_nothing_is_kept(tmp_path):
+    """Asked for: a 900 MB download could not be stopped, and the app could not quit. `esc`
+    now sets a flag the library reads between chunks; the partial file goes with it.
+
+    Holds: design/tui.md §zcli_files
+    """
+    import threading
+
+    from zcli_vsphere import guest
+    from zcli_vsphere.errors import Aborted
+
+    started = threading.Event()
+    seen = {}
+
+    def slow_download(session, vm, creds, path, local, *, force=False, on_progress=None,
+                      cancel=None):
+        started.set()
+        on_progress(guest.Transfer(total=100, sent=27))
+        # Block, as a real transfer does, until the pane tells us to stop.
+        for _ in range(400):
+            if cancel is not None and cancel.is_set():
+                seen["cancelled"] = True
+                raise Aborted("download cancelled")
+            threading.Event().wait(0.01)
+        seen["cancelled"] = False
+        return guest.Transfer(total=100, sent=100)
+
+    patches = [(guest, "download", slow_download)]
+    # Enter on syslog, accept the default destination, then esc while the bar is drawn.
+    state = _guest_pane("files", start=guest.GuestPath.parse("/var/log"), patches=patches,
+                        keys=["down", "down", "down", "enter", "enter", "escape"])
+    assert seen.get("cancelled") is True, "esc did not reach the transfer"
+    assert state["top"] == "GuestFilesScreen", "aborting a transfer must not close the pane"
+    assert "nothing kept" in state["result"]
+    assert not state["screen"].busy

@@ -134,14 +134,23 @@ class _Transport:
             raise TaskFailed("could not read the output")
         return self.data[:limit], len(self.data) > limit
 
-    def fetch_to(self, url, path, on_chunk):
+    def fetch_to(self, url, path, on_chunk, cancel=None):
         self.fetched.append(url)
+        if cancel is not None and cancel.is_set():
+            from zcli_vsphere.errors import Aborted
+
+            Path(path).write_bytes(self.data[:1])  # a chunk landed, then the flag was seen
+            raise Aborted("download cancelled")
         Path(path).write_bytes(self.data)
         on_chunk(len(self.data))
         return len(self.data)
 
-    def put(self, url, local, size, on_chunk):
+    def put(self, url, local, size, on_chunk, cancel=None):
         self.put_calls.append((url, size))
+        if cancel is not None and cancel.is_set():
+            from zcli_vsphere.errors import Aborted
+
+            raise Aborted("upload cancelled")
         on_chunk(size)
 
 
@@ -353,6 +362,20 @@ def test_mv_refuses_a_root_on_either_side():
                        guest.GuestPath.parse(dst))
 
 
+def test_the_certificate_rule_follows_the_host_the_transfer_url_names():
+    """The lab hands back the ESXi host's own address, not `*`: the session's `insecure`
+    flag is about vCenter and says nothing about that host's certificate, which is taken
+    on trust as the NFC leg takes it. A URL on vCenter itself keeps vCenter's rule."""
+    verifying = _session()
+    verifying.env = N(host="vcsa.lab", insecure=False, name="lab")
+    transport = guest._HttpxTransport(verifying)
+    assert transport._verify("https://*/guestFile?id=1&token=t") is True
+    assert transport._verify("https://VCSA.lab:443/guestFile?id=1&token=t") is True
+    assert transport._verify("https://esxi13.lab:443/guestFile?id=1&token=t") is False
+    insecure = _session()  # the stub's env says insecure=True
+    assert guest._HttpxTransport(insecure)._verify("https://*/guestFile?id=1") is False
+
+
 def test_the_transfer_url_takes_the_session_host_for_the_star(monkeypatch):
     """The API hands back `https://*/guestFile?…`; through vCenter the star is vCenter's own
     address, which is also why vCenter's `insecure` rule is the one that applies."""
@@ -494,3 +517,65 @@ def test_root_of_follows_the_guest_family():
     assert guest.root_of(_vm()).text == "/"
     assert guest.root_of(_vm(family="windowsGuest")).text == "C:\\"
     assert guest.is_windows(_vm(family="windowsGuest"))
+
+
+# ── stopping a transfer ──────────────────────────────────────────────────────
+
+
+def test_a_cancelled_download_stops_and_leaves_no_part_file(tmp_path):
+    """`esc` in the pane, or the app quitting: the worker sees the flag between chunks and
+    the `.part` goes with it — nothing half-written is left beside the destination."""
+    import threading
+
+    from zcli_vsphere.errors import Aborted
+
+    session = _session(files=N(InitiateFileTransferFromGuest=lambda vm, auth, path: N(
+        url="https://*/guestFile?id=3&token=d", size=6, attributes=None)))
+    session._guest_http = _Transport(b"hello\n")
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(Aborted):
+        guest.download(session, _vm(), CREDS, guest.GuestPath.parse("/etc/hostname"), tmp_path,
+                       cancel=cancel)
+    assert not list(tmp_path.iterdir()), "a cancelled download left something behind"
+
+
+def test_a_cancelled_upload_removes_what_had_landed_in_the_guest(tmp_path):
+    import threading
+
+    from zcli_vsphere.errors import Aborted
+
+    deleted = []
+    session = _session(files=N(
+        ListFilesInGuest=lambda *a: N(files=[_file("tmp", "directory")], remaining=0),
+        InitiateFileTransferToGuest=lambda *a: "https://*/guestFile?id=2&token=u",
+        DeleteFileInGuest=lambda vm, auth, path: deleted.append(path)))
+    session._guest_http = _Transport()
+    local = tmp_path / "fix.sh"
+    local.write_text("echo hi\n")
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(Aborted):
+        guest.upload(session, _vm(), CREDS, local, guest.GuestPath.parse("/tmp"), cancel=cancel)
+    assert deleted == ["/tmp/fix.sh"], "half a file in the guest is worse than none"
+
+
+def test_abandoning_a_run_stops_polling_and_keeps_the_capture_file():
+    """Closing the pane or quitting the app stops the *waiting*, not the command: it carries
+    on in the guest, still writing, so its file is not deleted from under it."""
+    import threading
+
+    from zcli_vsphere.errors import Aborted
+
+    session, calls = _run_session(polls_before_end=10_000)
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(Aborted):
+        guest.run(session, _vm(), CREDS, "sleep 300", poll=0, cancel=cancel)
+    assert any(call.startswith("start") for call in calls)
+    assert not any(call.startswith("delete") for call in calls), "the file is still being written"
+
+
+def test_the_slow_transfer_threshold_is_a_size_not_a_refusal():
+    assert guest.SLOW_TRANSFER_BYTES == 64 * 1024 * 1024
+    assert "VMware Tools" in guest.TRANSFER_NOTE and "slow" in guest.TRANSFER_NOTE

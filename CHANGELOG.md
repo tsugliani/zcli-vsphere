@@ -51,7 +51,11 @@ if it is stale.
   returns the PID instead, `--timeout` bounds the wait). The writes ask first, `--dry-run`
   shows the plan without asking for a password, and they are refused outright on a protected
   VM — the management appliances can be looked at, not run against. `files rm` takes a file
-  or an empty directory and never a root; there is no recursive delete.
+  or an empty directory and never a root; there is no recursive delete. Transfers go through
+  Tools at a few megabytes a second — fine for a script or a log, not a disk image — so the
+  file pane says so while idle, both surfaces ask before moving anything above 64 MB, and a
+  running transfer is aborted with `esc` in the pane or Ctrl+C on the command line, the
+  partial file removed with it.
 - **Guest logins are remembered per VM.** `vm guest login zbox-35 -U root` tests the account
   and stores it in the encrypted config — sealed under the passphrase when `config passphrase
   set` is in force, re-sealed when the passphrase changes, redacted by `config show`. Every

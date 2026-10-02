@@ -4435,9 +4435,10 @@ $ zcli-vsphere env test cloud
                 tui="every_pane_has_a_picture[guest.GuestFilesScreen]",
                 cli="guest-files",
                 command="zcli-vsphere vm guest files list zbox-35 /var/log",
-                note="There is no recursive delete, here or on a datastore: a directory is "
-                     "emptied one decision per object, and a root is refused by name before a "
-                     "password is asked for.",
+                note="Transfers go through Tools at a few megabytes a second — fine for a "
+                     "script or a log, not a disk image; both surfaces say so, ask above 64 MB, "
+                     "and `esc` or Ctrl+C aborts one. There is no recursive delete, here or on "
+                     "a datastore: a root is refused by name before a password is asked for.",
             ),
         ),
         extra="""<div class="prose">

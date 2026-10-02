@@ -474,3 +474,33 @@ def test_login_without_a_vm_or_list_is_a_usage_error(monkeypatch):
     assert result.exit_code == 2, out
     result, out = cli(monkeypatch, ["vm", "guest", "login", "--list"])
     assert result.exit_code == 0 and "no guest logins saved" in out
+
+
+# ── the slow-transfer note ───────────────────────────────────────────────────
+
+
+def test_a_large_download_is_flagged_as_slow_before_the_bar(monkeypatch, tmp_path):
+    """Said, not refused: one amber line naming the size and the reason, above the bar, and
+    silent under `--json` and `--quiet`."""
+    monkeypatch.setattr(guest, "SLOW_TRANSFER_BYTES", 1000)   # syslog is a couple of MB
+    result, out = cli(monkeypatch, ["vm", "guest", "files", "download", VM, "/var/log/syslog",
+                                    str(tmp_path)])
+    assert result.exit_code == 0, out
+    assert "VMware Tools" in out and out.index("VMware Tools") < out.index("download")
+    assert (tmp_path / "syslog").exists(), "a note is not a refusal"
+    result, out = cli(monkeypatch, ["vm", "guest", "files", "download", VM, "/etc/hostname",
+                                    str(tmp_path)])
+    assert "VMware Tools" not in out, "a small file gets no lecture"
+    result, out = cli(monkeypatch, ["--quiet", "vm", "guest", "files", "download", VM,
+                                    "/var/log/syslog", str(tmp_path / "again")])
+    assert "VMware Tools" not in out
+
+
+def test_a_large_upload_is_flagged_as_slow_before_the_bar(monkeypatch, tmp_path):
+    monkeypatch.setattr(guest, "SLOW_TRANSFER_BYTES", 10)
+    source = tmp_path / "big.bin"
+    source.write_bytes(b"x" * 64)
+    result, out = cli(monkeypatch, ["vm", "guest", "files", "upload", VM, str(source), "/tmp"])
+    assert result.exit_code == 0, out
+    assert "VMware Tools" in out and out.index("VMware Tools") < out.index("upload")
+    assert "/tmp/big.bin" in out

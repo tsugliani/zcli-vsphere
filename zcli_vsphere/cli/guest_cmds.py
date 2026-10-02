@@ -559,6 +559,14 @@ def _print_listing(row: dict, where: guest.GuestPath, listing: guest.Listing, *,
     out.print(Padding(summary, (1, 0, 1, 2)))
 
 
+def _slow_note(out, size: int, *, quiet: bool) -> None:
+    """One amber line before a transfer worth a second thought — said, not refused."""
+    if quiet or size <= guest.SLOW_TRANSFER_BYTES:
+        return
+    out.print(Padding(Text(f"{theme.WARN} {file_size(size)} — {guest.TRANSFER_NOTE}",
+                           style="warn"), (0, 0, 1, 2)))
+
+
 def _transfer_bar(out, label: str, note: str, *, quiet: bool):
     columns = [
         TextColumn(f"   [dim]{label:<10}[/dim]"),
@@ -618,7 +626,9 @@ def _register_file_reads(files_app: typer.Typer) -> None:
         """Bring one file out of the guest.
 
         The only thing written is on this side, and even that is refused over a file that is
-        already there without `--force`.
+        already there without `--force`. Transfers go through VMware Tools and are slow: fine
+        for a script or a log, not for anything large — above 64 MB the command says so
+        before it starts. Ctrl+C stops one, and the partial file goes with it.
 
             zcli-vsphere vm guest files download zbox-35 /var/log/syslog
             zcli-vsphere vm guest files download zbox-35 /var/log/syslog ./zbox-35-syslog
@@ -635,9 +645,18 @@ def _register_file_reads(files_app: typer.Typer) -> None:
                              hint=f"zcli-vsphere vm guest files list {row['name']}")
         creds = _credentials(state, session, row, user)
         destination = Path(local).expanduser() if local else Path.cwd()
+        # Read first, so the size is known before the bar: a refusal is a refusal rather than
+        # a bar that turns into one, and a big file gets its one line of warning up front.
+        entry = guest.stat(session, row["obj"], creds, where)
+        if entry is None:
+            raise NotFound(f"no such file in {row['name']}: {where.display}")
+        if entry.is_dir:
+            raise UsageError(f"{where.display} is a directory, not a file",
+                             hint=f"zcli-vsphere vm guest files list {row['name']} {where.display}")
 
         out = render.console()
         out.print()
+        _slow_note(out, entry.size, quiet=state.as_json or state.quiet)
         bar, note = _transfer_bar(out, "download", where.name,
                                   quiet=state.as_json or state.quiet)
         with bar:
@@ -674,6 +693,9 @@ def _register_file_writes(files_app: typer.Typer) -> None:
 
         The target may be a directory — the file keeps its name — or the full path to write.
         Overwriting is refused without `--force`; refused outright on a protected VM.
+        Transfers go through VMware Tools and are slow: fine for a script or a log, not for
+        anything large — above 64 MB the command says so before it starts. Ctrl+C stops one,
+        and what had landed in the guest is removed again.
 
             zcli-vsphere vm guest files upload zbox-35 ./nginx.conf /etc/nginx/
             zcli-vsphere --dry-run vm guest files upload zbox-35 ./fix.sh /root/fix.sh
@@ -709,6 +731,7 @@ def _register_file_writes(files_app: typer.Typer) -> None:
 
         out = render.console()
         out.print()
+        _slow_note(out, size, quiet=state.as_json or state.quiet)
         bar, note = _transfer_bar(out, "upload", source.name, quiet=state.as_json or state.quiet)
         with bar:
             handle = bar.add_task("x", total=100, note=note)

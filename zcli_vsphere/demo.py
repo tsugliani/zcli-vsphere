@@ -1729,13 +1729,13 @@ class _DemoGuestHttp:
         data = self._ops.read(url)
         return data[:limit], len(data) > limit
 
-    def fetch_to(self, url: str, path: Path, on_chunk) -> int:
+    def fetch_to(self, url: str, path: Path, on_chunk, cancel=None) -> int:
         data = self._ops.read(url)
         path.write_bytes(data)
         on_chunk(len(data))
         return len(data)
 
-    def put(self, url: str, local: Path, size: int, on_chunk) -> None:
+    def put(self, url: str, local: Path, size: int, on_chunk, cancel=None) -> None:
         self._ops.write(url, local.read_bytes())
         on_chunk(size)
 

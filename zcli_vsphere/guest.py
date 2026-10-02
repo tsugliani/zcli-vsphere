@@ -42,7 +42,7 @@ from pathlib import Path
 from pyVmomi import vim, vmodl
 
 from . import config
-from .errors import AuthFailed, NotFound, TaskFailed, UsageError, fault_text
+from .errors import Aborted, AuthFailed, NotFound, TaskFailed, UsageError, fault_text
 from .log import mod, register_secret
 
 log = mod("guest")
@@ -58,6 +58,13 @@ MAX_OUTPUT = 8 * 1024 * 1024
 POLL = 0.5
 
 RUNNING = "guestToolsRunning"
+# Above this, a transfer is worth a second thought before it starts. Tools moves a file at
+# a few megabytes a second on a good day — a script or a log is a moment, a disk image is
+# an afternoon with no way to tell from this side how long it has left. Both surfaces say
+# so; neither refuses.
+SLOW_TRANSFER_BYTES = 64 * 1024 * 1024
+TRANSFER_NOTE = ("transfers go through VMware Tools and are slow — fine for a script or a "
+                 "log, not for anything large")
 POSIX_SHELL = "/bin/sh"
 # `ProgramSpec.programPath` must be absolute and Tools does not expand `%ComSpec%`.
 # Unverified against a Windows guest — see the module docstring.
@@ -572,11 +579,20 @@ def shell_line(command: str, *, windows: bool, capture: str | None = None) -> tu
     return POSIX_SHELL, f"-c {shlex.quote(line)}"
 
 
+def _check_cancel(cancel, what: str) -> None:
+    """`cancel` is anything with `is_set()` — a `threading.Event`, or the TUI's wrapper that
+    also reads its worker's cancellation, so quitting the app ends a transfer too."""
+    if cancel is not None and cancel.is_set():
+        raise Aborted(f"{what} cancelled")
+
+
 def _await_exit(session, vm, creds: Credentials, pid: int, *, timeout: float, poll: float,
                 on_wait: Callable[[float, int], None] | None,
-                started_at: float) -> tuple[int | None, bool, bool]:
-    """`(exit_code, timed_out, vanished)` once the process has ended or the clock has."""
+                started_at: float, cancel=None) -> tuple[int | None, bool, bool]:
+    """`(exit_code, timed_out, vanished)` once the process has ended or the clock has.
+    `cancel` stops the *waiting*, not the command — it carries on in the guest."""
     while True:
+        _check_cancel(cancel, "waiting for the command")
         found = processes(session, vm, creds, [pid])
         if not found:
             return None, False, True
@@ -603,7 +619,7 @@ def _delete_quietly(session, vm, creds: Credentials, path: str) -> None:
 def run(session, vm, creds: Credentials, command: str, *, timeout: float = 600.0,
         poll: float = POLL, detach: bool = False, cwd: str | None = None,
         max_output: int = MAX_OUTPUT,
-        on_wait: Callable[[float, int], None] | None = None) -> RunResult:
+        on_wait: Callable[[float, int], None] | None = None, cancel=None) -> RunResult:
     """Run a shell line in the guest and bring its output and exit code back.
 
     The protocol, since the API offers none: a temporary file is created in the guest's
@@ -636,17 +652,21 @@ def run(session, vm, creds: Credentials, command: str, *, timeout: float = 600.0
         out = str(files_mgr.CreateTemporaryFileInGuest(vm, creds.auth(), "zcli-", ".out", None))
     program, arguments = shell_line(command, windows=windows, capture=out)
 
-    timed_out = False
+    timed_out = abandoned = False
     try:
         pid = start(session, vm, creds, program, arguments, cwd=cwd)
-        exit_code, timed_out, vanished = _await_exit(
-            session, vm, creds, pid, timeout=timeout, poll=poll, on_wait=on_wait,
-            started_at=started_at)
+        try:
+            exit_code, timed_out, vanished = _await_exit(
+                session, vm, creds, pid, timeout=timeout, poll=poll, on_wait=on_wait,
+                started_at=started_at, cancel=cancel)
+        except Aborted:
+            abandoned = True  # still running, still writing: the file is its
+            raise
         with _faults("read the output", vm, creds, path=out):
             info = files_mgr.InitiateFileTransferFromGuest(vm, creds.auth(), out)
         raw, truncated = _transport(session).fetch(info.url, limit=max_output)
     finally:
-        if not timed_out:
+        if not timed_out and not abandoned:
             _delete_quietly(session, vm, creds, out)
 
     duration = time.monotonic() - started_at
@@ -665,10 +685,11 @@ def run(session, vm, creds: Credentials, command: str, *, timeout: float = 600.0
 class _HttpxTransport:
     """The HTTPS leg of a guest file transfer, to the URL the API handed out.
 
-    `*` stands for the host: through vCenter it is vCenter's own address and the request is
-    proxied to the ESXi host, so vCenter's certificate — and the session's `insecure` rule
-    for it — is the one in play. The URL carries its own token; the session cookie rides
-    along as it does on every other transfer here.
+    The API documents `*` standing for the host, to be replaced with the address the
+    session connects to; the lab hands back the ESXi host's own name instead, and the
+    transfer goes straight to it. Both are handled: `*` becomes vCenter, and the certificate
+    rule follows whichever host the URL names (`_verify`). The URL carries its own token;
+    the session cookie rides along as it does on every other transfer here.
     """
 
     def __init__(self, session):
@@ -677,15 +698,28 @@ class _HttpxTransport:
     def _url(self, url: str) -> str:
         return url.replace("*", self.session.env.host, 1)
 
+    def _verify(self, url: str) -> bool:
+        """Whose certificate is on this leg. Against the lab the URL named the ESXi host
+        itself (`https://esxi13…/guestFile?…`), not vCenter — so the session's `insecure`
+        says nothing about the certificate that will be presented, and the host's own is
+        taken on trust the way the NFC leg takes it on import and export. When the URL is
+        vCenter's, vCenter's rule applies."""
+        from urllib.parse import urlsplit
+
+        host = (urlsplit(self._url(url)).hostname or "").lower()
+        if host == self.session.env.host.lower():
+            return not self.session.env.insecure
+        return False
+
     def _headers(self) -> dict[str, str]:
         stub = getattr(getattr(self.session, "si", None), "_stub", None)
         cookie = getattr(stub, "cookie", None)
         return {"Cookie": cookie} if cookie else {}
 
-    def _client(self):
+    def _client(self, url: str):
         import httpx
 
-        return httpx.Client(verify=not self.session.env.insecure,
+        return httpx.Client(verify=self._verify(url),
                             timeout=httpx.Timeout(30.0, read=600.0, write=600.0))
 
     @staticmethod
@@ -702,7 +736,7 @@ class _HttpxTransport:
         chunks: list[bytes] = []
         total = 0
         truncated = False
-        with self._client() as client, \
+        with self._client(url) as client, \
                 client.stream("GET", self._url(url), headers=self._headers()) as response:
             self._check(response, "read", "the output")
             for chunk in response.iter_bytes(CHUNK):
@@ -714,22 +748,28 @@ class _HttpxTransport:
                 total += len(chunk)
         return b"".join(chunks), truncated
 
-    def fetch_to(self, url: str, path: Path, on_chunk: Callable[[int], None]) -> int:
+    def fetch_to(self, url: str, path: Path, on_chunk: Callable[[int], None],
+                 cancel=None) -> int:
         total = 0
-        with self._client() as client, \
+        with self._client(url) as client, \
                 client.stream("GET", self._url(url), headers=self._headers()) as response:
             self._check(response, "download", str(path))
             with path.open("wb") as handle:
                 for chunk in response.iter_bytes(CHUNK):
+                    _check_cancel(cancel, "download")
                     handle.write(chunk)
                     total += len(chunk)
                     on_chunk(len(chunk))
         return total
 
-    def put(self, url: str, local: Path, size: int, on_chunk: Callable[[int], None]) -> None:
+    def put(self, url: str, local: Path, size: int, on_chunk: Callable[[int], None],
+            cancel=None) -> None:
         def watched():
             with local.open("rb") as handle:
                 while chunk := handle.read(CHUNK):
+                    # Raised from inside the body iterator, which ends the request: httpx
+                    # closes the connection and the exception comes out of `client.put`.
+                    _check_cancel(cancel, "upload")
                     on_chunk(len(chunk))
                     yield chunk
 
@@ -737,7 +777,7 @@ class _HttpxTransport:
                    # An explicit length: the endpoint refuses a chunked upload, as the
                    # datastore one does.
                    "Content-Length": str(size)}
-        with self._client() as client:
+        with self._client(url) as client:
             response = client.put(self._url(url), headers=headers, content=watched())
         self._check(response, "upload", local.name)
 
@@ -804,10 +844,12 @@ def lands_at(session, vm, creds: Credentials, local: Path, path: GuestPath) -> G
 
 
 def download(session, vm, creds: Credentials, path: GuestPath, local: Path, *,
-             force: bool = False, on_progress: Callable[[Transfer], None] | None = None) -> Transfer:
+             force: bool = False, on_progress: Callable[[Transfer], None] | None = None,
+             cancel=None) -> Transfer:
     """Bring one file out of the guest, streamed to a `.part` beside the destination and
     renamed when whole. The only write is to the operator's own disk, and even that is
-    refused over an existing file without `force`."""
+    refused over an existing file without `force`. `cancel` (anything with `is_set()`) stops
+    it between chunks; the `.part` goes with it."""
     local = Path(local).expanduser()
     if local.is_dir():
         local = local / path.name
@@ -827,7 +869,7 @@ def download(session, vm, creds: Credentials, path: GuestPath, local: Path, *,
     local.parent.mkdir(parents=True, exist_ok=True)
     temporary = local.with_name(local.name + ".part")
     try:
-        _transport(session).fetch_to(info.url, temporary, advance)
+        _transport(session).fetch_to(info.url, temporary, advance, cancel=cancel)
         temporary.replace(local)
     finally:
         if temporary.exists():
@@ -837,10 +879,12 @@ def download(session, vm, creds: Credentials, path: GuestPath, local: Path, *,
 
 
 def upload(session, vm, creds: Credentials, local: Path, path: GuestPath, *,
-           force: bool = False, on_progress: Callable[[Transfer], None] | None = None) -> Transfer:
+           force: bool = False, on_progress: Callable[[Transfer], None] | None = None,
+           cancel=None) -> Transfer:
     """Put a local file into the guest. Refused on a protected VM, and refused over a file
     that is already there without `force` — vCenter's own `FileAlreadyExists` is that
-    refusal, so no round trip is spent checking first."""
+    refusal, so no round trip is spent checking first. A transfer that is cancelled, or
+    interrupted, removes what it had landed: half a file in the guest is worse than none."""
     from . import ops
 
     ops.refuse_if_protected(vm, "guest files upload")
@@ -864,7 +908,11 @@ def upload(session, vm, creds: Credentials, local: Path, path: GuestPath, *,
             on_progress(transfer)
 
     log.info(f"upload {local} → {target.display} in {vm.name} ({size} bytes)")
-    _transport(session).put(url, local, size, advance)
+    try:
+        _transport(session).put(url, local, size, advance, cancel=cancel)
+    except (Aborted, KeyboardInterrupt):
+        _delete_quietly(session, vm, creds, target.text)
+        raise
     return transfer
 
 

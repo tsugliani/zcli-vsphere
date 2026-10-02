@@ -13,6 +13,7 @@ sealed under a passphrase the app cannot ask for. See `design/tui.md` §`zcli_lo
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,9 +26,10 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Static
+from textual.worker import get_current_worker
 
 from .. import config, guest, ops, theme
-from ..errors import fault_text
+from ..errors import Aborted, fault_text
 from ..objects import file_size
 from ..vsphere import env_of
 from . import resilient
@@ -43,6 +45,23 @@ RUN_TIMEOUT = 60.0
 
 def _stamp(when) -> str:
     return when.strftime("%m-%d %H:%M") if when else ""
+
+
+class _WorkerCancel:
+    """What the library polls between chunks: the pane's own abort, *or* the worker's
+    cancellation — which is what quitting the app does to every running worker. Without the
+    second half a 900 MB download held the app open until the last byte, since a thread
+    cannot be interrupted and Textual waits for its workers on exit."""
+
+    def __init__(self, event: threading.Event):
+        self.event = event
+        try:
+            self.worker = get_current_worker()
+        except Exception:  # noqa: BLE001 - not on a worker thread: the event is all there is
+            self.worker = None
+
+    def is_set(self) -> bool:
+        return self.event.is_set() or bool(self.worker is not None and self.worker.is_cancelled)
 
 
 # ── the login ────────────────────────────────────────────────────────────────
@@ -507,6 +526,8 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self.percent = 0.0
         self.bar = False
         self.protected = ops.protection_of(row)
+        # One event per transfer; `esc` sets it and the worker sees it between chunks.
+        self._cancel = threading.Event()
 
     def compose(self) -> ComposeResult:
         with Vertical(id="gfiles", classes="pane-modal"):
@@ -597,7 +618,14 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
             self._paint()
             return
         if self.busy:
-            self.app.notify("wait for the transfer to finish")
+            if self.bar and not self._cancel.is_set():
+                # A transfer is the one thing in this pane worth stopping half-way: the
+                # worker sees the flag at the next chunk, the partial file goes with it.
+                self._cancel.set()
+                self.doing = f"aborting {self.doing}"
+                self._paint()
+            else:
+                self.app.notify("almost done — one moment")
             return
         self.dismiss(None)
 
@@ -653,17 +681,21 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
             local = Path(answer).expanduser()
             if local.is_dir():
                 local = local / entry.name
-            job = lambda on_progress, force: guest.download(  # noqa: E731
+            job = lambda on_progress, force, cancel: guest.download(  # noqa: E731
                 self.session, self._vm(), self.auth, entry.path, local, force=force,
-                on_progress=on_progress)
+                on_progress=on_progress, cancel=cancel)
             done = f"{entry.name} → {local} ({file_size(entry.size)})"
-            if local.exists():
+            # Two reasons to ask first, one question: a file in the way, and a size that
+            # makes the transfer an afternoon rather than a moment.
+            reasons = _transfer_reasons(entry.size, replaces=local.exists(),
+                                        replaced="the local file")
+            if reasons:
                 self.app.push_screen(
                     ConfirmActionScreen(f"download · {entry.name} · {self.row.get('name', '')}",
-                                        "replaces the local file",
-                                        details=[("local", str(local))]),
-                    lambda yes: self._start("downloading", entry.name, job, done, force=True)
-                    if yes else None)
+                                        reasons, details=[("size", file_size(entry.size)),
+                                                          ("to", str(local))]),
+                    lambda yes: self._start("downloading", entry.name, job, done,
+                                            force=local.exists()) if yes else None)
                 return
             self._start("downloading", entry.name, job, done)
 
@@ -681,18 +713,22 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
                 self.app.notify(f"no such file: {local}", severity="error")
                 return
             target = self.folder.child(local.name)
-            job = lambda on_progress, force: guest.upload(  # noqa: E731
+            size = local.stat().st_size
+            job = lambda on_progress, force, cancel: guest.upload(  # noqa: E731
                 self.session, self._vm(), self.auth, local, self.folder, force=force,
-                on_progress=on_progress)
-            done = f"{local.name} → {target.display} ({file_size(local.stat().st_size)})"
-            if any(entry.name == local.name for entry in self.entries):
+                on_progress=on_progress, cancel=cancel)
+            done = f"{local.name} → {target.display} ({file_size(size)})"
+            replaces = any(entry.name == local.name for entry in self.entries)
+            reasons = _transfer_reasons(size, replaces=replaces,
+                                        replaced="the file already in the guest")
+            if reasons:
                 self.app.push_screen(
                     ConfirmActionScreen(f"upload · {local.name} · {self.row.get('name', '')}",
-                                        "replaces the file already in the guest",
-                                        details=[("local", str(local)),
-                                                 ("guest", target.display)]),
-                    lambda yes: self._start("uploading", local.name, job, done, force=True)
-                    if yes else None)
+                                        reasons, details=[("size", file_size(size)),
+                                                          ("local", str(local)),
+                                                          ("guest", target.display)]),
+                    lambda yes: self._start("uploading", local.name, job, done,
+                                            force=replaces) if yes else None)
                 return
             self._start("uploading", local.name, job, done)
 
@@ -712,7 +748,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
             path = (guest.GuestPath.parse(name, windows=self.folder.windows)
                     if name.startswith(("/", "\\")) or ":" in name[:2]
                     else self.folder.child(name))
-            job = lambda on_progress, force: guest.mkdir(  # noqa: E731
+            job = lambda on_progress, force, cancel: guest.mkdir(  # noqa: E731
                 self.session, self._vm(), self.auth, path)
             self._start("creating", path.display, job, f"created {path.display}", bar=False)
 
@@ -762,7 +798,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         def answered(yes) -> None:
             if not yes:
                 return
-            job = lambda on_progress, force: guest.remove(  # noqa: E731
+            job = lambda on_progress, force, cancel: guest.remove(  # noqa: E731
                 self.session, self._vm(), self.auth, entry.path)
             self._start("deleting", entry.name, job, f"deleted {entry.path.display}", bar=False)
 
@@ -783,6 +819,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self.doing = f"{doing} {what}"
         self.percent = 0.0
         self.bar = bar
+        self._cancel = threading.Event()
         self._paint()
         self._work(job, done, force)
 
@@ -791,8 +828,13 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         def on_progress(transfer) -> None:
             self.app.call_from_thread(self._progress, transfer.percent)
 
+        cancel = _WorkerCancel(self._cancel)
         try:
-            job(on_progress, force)
+            job(on_progress, force, cancel)
+        except Aborted:
+            # The library removed the partial file on whichever side it had landed.
+            self.app.call_from_thread(self._finished, None, f"{self.doing} — nothing kept")
+            return
         except guest.LoginRefused:
             self.app.call_from_thread(self._finished, None, "the guest refused the login")
             return
@@ -826,6 +868,8 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
 
     def _hints(self) -> Text:
         if self.busy:
+            if self.bar and not self._cancel.is_set():
+                return pane_hints(("esc", "abort"), ("", f"{self.doing}…"))
             return pane_hints(("", f"{self.doing}…"))
         try:
             filtering = self.query_one("#gfiles-filter", Input).display
@@ -904,13 +948,24 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
             return Text(f"  {theme.FAIL} {self.error}", style=theme.RED)
         if self.done:
             return Text(f"  {theme.OK} {self.done}", style=theme.GREEN)
-        return Text("")
+        # Idle: the one thing worth knowing before pressing ⏎ on a file.
+        return Text(f"  {guest.TRANSFER_NOTE}", style=theme.MUTED)
 
     def _paint(self) -> None:
         self.query_one("#gfiles-title", PaneBar).update(pane_title(self._title()))
         self.query_one("#gfiles-hint", PaneBar).update(self._hints())
         self.query_one("#gfiles-list", Static).update(self._body())
         self.query_one("#gfiles-result", Static).update(self._result())
+
+
+def _transfer_reasons(size: int, *, replaces: bool, replaced: str) -> str:
+    """The sentence a transfer confirm says, or `""` when there is nothing to ask about."""
+    reasons = []
+    if replaces:
+        reasons.append(f"replaces {replaced}")
+    if size > guest.SLOW_TRANSFER_BYTES:
+        reasons.append(f"{file_size(size)} — {guest.TRANSFER_NOTE}")
+    return " · ".join(reasons)
 
 
 def _kind_word(entry: guest.GuestEntry) -> str:
@@ -995,7 +1050,12 @@ class GuestRunScreen(GuestAuth, ModalScreen[None]):
     def _run(self, run: Run) -> None:
         try:
             result = self.source(self.session, self._vm(), self.auth, run.command,
-                                 timeout=self.timeout)
+                                 timeout=self.timeout, cancel=_WorkerCancel(threading.Event()))
+        except Aborted:
+            # The pane was dismissed or the app quit: stop polling; the command carries on.
+            self.app.call_from_thread(self._ran, run, None,
+                                      "stopped waiting — the command carries on in the guest")
+            return
         except guest.LoginRefused:
             self.app.call_from_thread(self._refused_run, run)
             return
