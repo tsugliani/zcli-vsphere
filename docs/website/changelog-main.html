@@ -1554,45 +1554,7 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Added</h3>
-<ul>
-<li><strong>Opt-in passphrase protection for stored vCenter passwords.</strong> The store has always been
-encrypted, but the key sits beside it — enough against a leaked backup or a synced
-dotfiles repo, not against someone who already has your login. <code>config passphrase set</code>
-now derives a key from a passphrase of your own (scrypt) and seals every stored password
-with it; the passphrase is never written down, so a password can no longer be read from
-your files alone. It is asked for only when you connect — listing environments or printing
-paths never prompts — and <code>ZCLI_VSPHERE_PASSPHRASE</code> supplies it unattended (for SSH/CI).
-Off until you run the command: leave it alone and passwords are stored exactly as before,
-with nothing new to answer. <code>config passphrase change</code> and <code>config passphrase remove</code> move
-it or take it back off.</li>
-</ul>
-<h3>Changed</h3>
-<ul>
-<li><strong>A vCenter URL pasted into the host field is trimmed to the bare FQDN or IP.</strong> Pasting
-<code>https://vcsa.lab/</code> — or <code>vcsa.lab:8443/ui</code> — into <code>env add</code> or the TUI add-environment
-form now stores <code>vcsa.lab</code>, with scheme, path and trailing slash dropped, and a port in the
-URL moved into the Port field (unless you chose one yourself). The host was taken verbatim
-before, so a pasted URL quietly broke the connection test.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li><strong>A connected ISO on a shared datastore no longer flags a VM as un-migratable.</strong> The
-maintenance-mode evacuation pre-flight (<code>host info</code>, entering maintenance) listed any VM
-with a connected CD/DVD as one that &quot;cannot move&quot; — but an ISO on a datastore the other
-hosts also mount travels with the VM, so vMotion and a maintenance evacuation are
-unaffected. It is flagged now only when it truly pins the VM to this host: an ISO on a
-datastore no other host mounts, or a client / host-passthrough device with no datastore to
-follow at all.</li>
-<li><strong>A grouped <code>--tree</code> listing no longer draws a stray <code>│</code> between its top-level rows.</strong>
-<code>network vss list --tree</code>, <code>vds list --tree</code> and a multi-cluster <code>cluster list --tree</code> are
-grouped <em>lists</em> — each switch with its portgroups, each cluster with its hosts, one under
-the next — not one deep tree, so the vertical bar bridging the gap between groups
-(<code>│  └─</code>) read as a second tree laid over the first. Each top-level row is now its own
-root: its children hang under it with a clean <code>└─</code> / <code>├─</code>, and deeper nestings still
-branch as before.</li>
-</ul>
-</div>
+      <div class="relbody"><p>Nothing yet.</p></div>
     </details></div></main>
 </div>
 <script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/asciinema-player.min.js"></script><script src="assets/site.js"></script>

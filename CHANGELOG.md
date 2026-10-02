@@ -42,6 +42,8 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.20] — 2026-10-02
+
 ### Added
 - **Opt-in passphrase protection for stored vCenter passwords.** The store has always been
   encrypted, but the key sits beside it — enough against a leaked backup or a synced
@@ -76,6 +78,11 @@ if it is stale.
   (`│  └─`) read as a second tree laid over the first. Each top-level row is now its own
   root: its children hang under it with a clean `└─` / `├─`, and deeper nestings still
   branch as before.
+- **Renaming an environment in the TUI manager no longer leaves a duplicate.** Editing an
+  environment's name (`Ctrl+E`, then edit and save) stored it under the new name but kept the
+  old one as well, and could leave the saved default pointing at the name that no longer
+  existed. A rename now drops the previous entry and carries the default across with it, and
+  renaming onto a name another environment already holds is refused rather than overwriting it.
 
 ## [0.3.19] — 2026-09-22
 

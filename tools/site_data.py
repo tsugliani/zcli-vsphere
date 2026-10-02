@@ -97,6 +97,43 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.20",
+        date="2026-10-02",
+        headline="The release that let you lock the credential store behind a passphrase of "
+                 "your own. `config passphrase set` seals every stored vCenter password with a "
+                 "scrypt-derived key that is never written down — asked for only when you "
+                 "connect, and supplied by `ZCLI_VSPHERE_PASSPHRASE` for CI — and it is opt-in "
+                 "and reversible. Alongside it: a vCenter URL pasted into the host field is "
+                 "trimmed to the bare FQDN with its port moved into Port, and renaming an "
+                 "environment in the TUI no longer leaves a duplicate behind.",
+        highlights=(
+            Case(
+                slug="rel-0320-passphrase",
+                title="Lock the credential store behind a passphrase",
+                prose="""The environments you register — each a vCenter with a stored password —
+                are encrypted at rest, but the key sits beside them. <code>config passphrase
+                set</code> seals the passwords with a key derived from a passphrase of your own
+                and never written down, so a copy of the config cannot be read without it. It is
+                opt-in, asked for only when you connect, and <code>ZCLI_VSPHERE_PASSPHRASE</code>
+                supplies it unattended. The list still shows names, hosts and users — never a
+                password — on either surface.""",
+                cli="env-list",
+                tui="env_manager",
+                command="zcli-vsphere env list",
+            ),
+            Case(
+                slug="rel-0320-host",
+                title="A pasted URL becomes a clean host",
+                prose="""Paste <code>https://vcsa.lab:8443/ui</code> into the host field — in
+                <code>env add</code> or this form — and it is stored as the bare
+                <code>vcsa.lab</code>, with the scheme, path and slash dropped and the port moved
+                into Port. The field took the string verbatim before, so a pasted URL quietly
+                broke the connection test.""",
+                tui="env_add_form",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.19",
         date="2026-09-22",
         headline="The release that made vSphere HA something you read and reset from the command "
