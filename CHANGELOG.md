@@ -42,6 +42,8 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.21] — 2026-10-02
+
 ### Added
 - **Guest operations through VMware Tools: `vm guest ps`, `kill`, `run`, and a
   `vm guest files` group.** A VM with no network you can reach still has Tools, and Tools can

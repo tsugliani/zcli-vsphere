@@ -97,6 +97,63 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.21",
+        date="2026-10-02",
+        headline="The release that reaches inside a guest over VMware Tools. `vm guest ps`, "
+                 "`kill`, `run` and a `vm guest files` group — and `t`, `!` and `f` on a VM's "
+                 "actions pane — list what a guest is running, run a command and bring its "
+                 "output and exit code back, and browse, fetch, send, make and remove its "
+                 "files, with no network to the VM needed. Guest logins are remembered per VM "
+                 "and sealed under the config passphrase. Every write is refused on a "
+                 "protected VM before it is asked, a transfer can be aborted, and the pane "
+                 "says that Tools is slow before you move something large. Also fixed: the "
+                 "connection manager could not switch environments with a passphrase set — a "
+                 "0.3.20 regression — and `config show` now says whether the store is sealed.",
+        highlights=(
+            Case(
+                slug="rel-0321-files",
+                title="The guest's files, from the terminal",
+                prose="""<kbd>f</kbd> on a VM browses its filesystem: directories first,
+                <kbd>⏎</kbd> into one and onto a file to fetch it, <kbd>←</kbd> back up,
+                <kbd>u</kbd> to send one, <kbd>m</kbd> for a directory, <kbd>D</kbd> behind the
+                red confirm. The command line has the same six verbs with the same refusals —
+                never a root, never a directory with anything in it — because the check is in
+                the library both surfaces call. This is the pane the project declined to draw
+                for a year as a fourth kind of pane; drawn as a modal with a path in its title,
+                it is the same shape as every other.""",
+                tui="every_pane_has_a_picture[guest.GuestFilesScreen]",
+                cli="guest-files",
+                command="zcli-vsphere vm guest files list zbox-35 /var/log",
+            ),
+            Case(
+                slug="rel-0321-run",
+                title="Ask the guest directly",
+                prose="""Tools starts a program and returns a pid; it has no stdout. So
+                <kbd>!</kbd> and <code>vm guest run</code> run the line through the guest&#x27;s
+                shell with its output into a temporary file in the guest, wait for the process
+                to end, and bring the file back. What the guest printed is printed here, as it
+                was, and the exit code is the guest&#x27;s own — the one command in this tool
+                whose code is not its own, the way <code>host esxcli</code> is the one whose
+                output is not.""",
+                tui="every_pane_has_a_picture[guest.GuestRunScreen]",
+                cli="guest-run",
+                command="zcli-vsphere vm guest run zbox-35 'uname -a' -y",
+            ),
+            Case(
+                slug="rel-0321-ps",
+                title="What is it running?",
+                prose="""<kbd>t</kbd> on a VM, or <code>vm guest ps</code>: pid, owner, when it
+                started, the command line, from vmtoolsd. The pane opens on its filter because a
+                guest has a hundred of these, and <kbd>K</kbd> ends the one under the cursor
+                behind the red confirm — the same sentence the CLI prints before
+                <code>vm guest kill</code>. A protected VM is listed and not acted on.""",
+                tui="every_pane_has_a_picture[guest.GuestProcessScreen]",
+                cli="guest-ps",
+                command="zcli-vsphere vm guest ps zbox-35 --filter systemd",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.20",
         date="2026-10-02",
         headline="The release that let you lock the credential store behind a passphrase of "
