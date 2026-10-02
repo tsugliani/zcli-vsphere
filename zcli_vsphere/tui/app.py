@@ -2140,12 +2140,15 @@ class ZcliApp(App):
         environment already in the pool returns the session it already has rather than
         opening a second one to the same place.
         """
+        from .. import config as config_mod
         from ..vsphere import connect
 
         existing = self.sessions.get(env.name)
         if existing is not None:
             return existing
-        session = connect(env)
+        # The row's password may be sealed under the passphrase; `unsealed` opens it, or
+        # refuses with the reason when nothing in this process has unlocked it.
+        session = connect(config_mod.unsealed(env, config_mod.load(), prompt=False))
         self.sessions[env_of(session)] = session
         log.info(f"connected {env.name} · {len(self.sessions)} in the tree")
         # The first connection is also the active one: there is nothing else it could be.
@@ -2229,7 +2232,8 @@ class ZcliApp(App):
         from ..vsphere import connect
 
         try:
-            env = config_mod.load().environments[row["_env"]]
+            cfg = config_mod.load()
+            env = config_mod.unsealed(cfg.environments[row["_env"]], cfg, prompt=False)
             session = connect(env)
             live = inventory_mod.resolve_one(session, row["moref"], row.get("tag"))
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen

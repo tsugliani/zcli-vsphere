@@ -12545,3 +12545,142 @@ def test_escape_aborts_a_running_transfer_and_nothing_is_kept(tmp_path):
     assert state["top"] == "GuestFilesScreen", "aborting a transfer must not close the pane"
     assert "nothing kept" in state["result"]
     assert not state["screen"].busy
+
+
+def _sealed_manager(keys, *, unlocked: bool, connect_from=("envs",)):
+    """The connection manager over a config whose one environment is sealed under a
+    passphrase, with `connect` stubbed to record the environment it was handed."""
+    import asyncio
+
+    import pytest
+
+    from tests.pilot import settle
+    from zcli_vsphere import config
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui import app as app_module
+    from zcli_vsphere.tui import envs as envs_module
+    from zcli_vsphere.tui.app import ZcliApp
+
+    handed: list[str] = []
+
+    def fake_connect(env):
+        handed.append(env.password)
+        session = DemoSession()
+        session.env.name = env.name
+        return session
+
+    async def run():
+        monkeypatch = pytest.MonkeyPatch()
+        try:
+            monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+            cfg = config.Config(default_env="lab", environments={"lab": config.Environment(
+                name="lab", host="vcsa.lab.zpod.io", user="administrator@lab.zpod.io",
+                password="secret-value")})
+            config.set_passphrase(cfg, "hunter2")
+            config.save(cfg)
+            if not unlocked:
+                monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE")
+                config._passphrase_cache = None
+            for module in connect_from:
+                target = envs_module if module == "envs" else app_module
+                monkeypatch.setattr(target, "connect", fake_connect, raising=False)
+            import zcli_vsphere.vsphere as vsphere_module
+
+            monkeypatch.setattr(vsphere_module, "connect", fake_connect)
+
+            app = ZcliApp(DemoSession())
+            async with app.run_test(size=(120, 30)) as pilot:
+                await settle(pilot)
+                await pilot.press("ctrl+e")
+                await settle(pilot)
+                for key in keys:
+                    await pilot.press(key)
+                    await settle(pilot)
+                screen = app.screen
+                shown = ""
+                if type(screen).__name__ == "EnvScreen":
+                    shown = screen.query_one("#envbody").render().plain
+                return {"handed": handed, "top": type(screen).__name__,
+                        "sessions": set(app.sessions), "shown": shown,
+                        "notes": [str(n.message) for n in app._notifications]}
+        finally:
+            config._passphrase_cache = None
+            monkeypatch.undo()
+
+    return asyncio.run(run())
+
+
+def test_switching_environments_in_the_tui_unseals_the_password_first():
+    """Asked for: with a passphrase set, the connection manager could not switch to another
+    environment or add one to the tree — a huge regression. `resolve_env` was the one place
+    the password was unsealed, and the manager never went through it, so `connect` was
+    handed the `zcli-enc:` token as the password. Every TUI connection goes through
+    `config.unsealed` now.
+
+    Holds: design/tui.md §zcli_modal
+    """
+    state = _sealed_manager(["enter"], unlocked=True)
+    assert state["handed"] == ["secret-value"], state
+    assert state["top"] == "ExplorerScreen", "Enter switches to the environment"
+    assert "lab" in state["sessions"]
+
+
+def test_adding_an_environment_to_the_tree_unseals_the_password_first():
+    state = _sealed_manager(["c"], unlocked=True, connect_from=())
+    assert state["handed"] == ["secret-value"], state
+    assert "lab" in state["sessions"]
+
+
+def test_a_sealed_store_the_tui_cannot_unlock_is_refused_with_the_way_round_it():
+    """No variable, nothing unlocked in this process, and a full-screen app has nowhere to
+    ask: the manager says so in its own pane rather than trying the token as a password."""
+    state = _sealed_manager(["enter"], unlocked=False)
+    assert state["handed"] == [], "the sealed token was handed to connect"
+    assert state["top"] == "EnvScreen"
+    said = state["shown"] + " ".join(state["notes"])
+    assert "passphrase-protected" in said, said
+
+
+def test_testing_a_sealed_environment_in_the_manager_unseals_it_first():
+    """`t` probes the stored row; with the password still a token, the login step failed as
+    a wrong password. The probe is handed the opened copy now, and the store keeps the sealed one."""
+    import asyncio
+
+    import pytest
+
+    from tests.pilot import settle
+    from zcli_vsphere import config, probe
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    probed: list[str] = []
+
+    def fake_probe(env):
+        probed.append(env.password)
+        yield probe.Step("tcp", True, "reached", "1 ms")
+
+    async def run():
+        monkeypatch = pytest.MonkeyPatch()
+        try:
+            monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+            cfg = config.Config(default_env="lab", environments={"lab": config.Environment(
+                name="lab", host="vcsa.lab.zpod.io", user="administrator@lab.zpod.io",
+                password="secret-value")})
+            config.set_passphrase(cfg, "hunter2")
+            config.save(cfg)
+            monkeypatch.setattr(probe, "probe", fake_probe)
+            app = ZcliApp(DemoSession())
+            async with app.run_test(size=(120, 30)) as pilot:
+                await settle(pilot)
+                await pilot.press("ctrl+e")
+                await settle(pilot)
+                await pilot.press("t")
+                await settle(pilot)
+                return probed, config.load().environments["lab"].password
+        finally:
+            config._passphrase_cache = None
+            monkeypatch.undo()
+
+    handed, stored = asyncio.run(run())
+    assert handed == ["secret-value"], handed
+    assert stored.startswith("zcli-enc:"), "the store keeps the sealed one"

@@ -633,6 +633,18 @@ def _parent_moid(parent) -> str | None:
 def connect(env: Environment) -> Session:
     """Open a session. Failure modes are separated because the fix differs: a TLS
     complaint means --insecure, a login complaint means env edit."""
+    # A sealed token is not a password, and SmartConnect would try it as one and report
+    # "incorrect user name or password" — which sends somebody to check a password that was
+    # right all along. Refuse it by name instead: the caller skipped `config.resolve_env` or
+    # `config.unsealed`, which is where the passphrase layer comes off.
+    if env.password.startswith("zcli-enc:"):
+        from .errors import UsageError
+
+        raise UsageError(
+            f"{env.name}'s stored password is still sealed under the passphrase",
+            detail="the environment was handed to connect() without being unsealed first",
+            hint="set ZCLI_VSPHERE_PASSPHRASE, or connect from the command line once",
+        )
     register_secret(env.password)
     context = ssl._create_unverified_context() if env.insecure else ssl.create_default_context()
 

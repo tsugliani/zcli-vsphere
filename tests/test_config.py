@@ -606,3 +606,48 @@ def test_a_config_written_before_guest_logins_existed_loads_unchanged():
     cfg = config.Config.model_validate(data)
     assert cfg.guest_credentials == {}
     assert cfg.environments["zcli-qa"].password == "secret-value"
+
+
+# ── a stored environment, unsealed for connecting ──────────────────────────────
+
+
+def test_unsealed_opens_a_sealed_password_and_passes_a_clear_one_through(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    clear = cfg.environments["zcli-qa"]
+    assert config.unsealed(clear, cfg) is clear, "nothing to open, nothing copied"
+    config.set_passphrase(cfg, "hunter2")
+    sealed = cfg.environments["zcli-qa"]
+    opened = config.unsealed(sealed, cfg, prompt=False)
+    assert opened.password == "secret-value" and opened.host == sealed.host
+    assert sealed.password.startswith("zcli-enc:"), "the stored copy stays sealed"
+
+
+def test_unsealed_refuses_rather_than_prompts_when_told_not_to(monkeypatch):
+    """The TUI's reading: a full-screen app has nowhere to ask, so a sealed password with
+    no passphrase to hand is a refusal naming the two ways round it, never a `getpass`."""
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    config.set_passphrase(cfg, "hunter2")
+    monkeypatch.delenv("ZCLI_VSPHERE_PASSPHRASE")
+    config._passphrase_cache = None
+    with pytest.raises(UsageError) as raised:
+        config.unsealed(cfg.environments["zcli-qa"], cfg, prompt=False)
+    assert "passphrase-protected" in str(raised.value)
+    assert "ZCLI_VSPHERE_PASSPHRASE" in (raised.value.hint or "")
+    # Unlocked earlier in the process — which the CLI's connect does — and it opens.
+    config._passphrase_cache = "hunter2"
+    assert config.unsealed(cfg.environments["zcli-qa"], cfg, prompt=False).password == "secret-value"
+
+
+def test_connect_refuses_a_sealed_token_by_name_rather_than_trying_it_as_a_password(monkeypatch):
+    """`SmartConnect` would report *incorrect user name or password* for a `zcli-enc:` token
+    and send somebody to check a password that was right all along."""
+    from zcli_vsphere import vsphere
+
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    config.set_passphrase(cfg, "hunter2")
+    with pytest.raises(UsageError) as raised:
+        vsphere.connect(cfg.environments["zcli-qa"])
+    assert "still sealed" in str(raised.value)

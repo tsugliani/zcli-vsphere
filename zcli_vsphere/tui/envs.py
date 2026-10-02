@@ -469,6 +469,18 @@ class EnvScreen(Screen):
     def _probe(self, env: config.Environment, *, save: bool, make_default: bool,
                original_name: str | None = None) -> None:
         lines = Text()
+        # `t` on a stored row, or the form over one: the password may be the sealed token,
+        # which is not a password and would fail the login step as one. Open it first, or
+        # say why it cannot be opened here — a full-screen app has nowhere to ask.
+        try:
+            env = config.unsealed(env, config.load(), prompt=False)
+        except Exception as exc:  # noqa: BLE001 - the reason belongs in the pane
+            message = getattr(exc, "message", None) or str(exc)
+            lines.append(f" {theme.FAIL} {message}\n", style=theme.RED)
+            if getattr(exc, "hint", None):
+                lines.append(f" {exc.hint}\n", style=theme.MUTED)
+            self.app.call_from_thread(self._show, lines)
+            return
         ok = True
         for step in probe.probe(env):
             probe_step(lines, step)
@@ -493,9 +505,13 @@ class EnvScreen(Screen):
             lines.append(" set ZCLI_VSPHERE_PASSPHRASE, or add it from the CLI\n", style=theme.MUTED)
             self.app.call_from_thread(self._show, lines)
             return
+        # Sealed for the store, clear for the connection below: `connect` refuses a sealed
+        # token by name, and the first-run connect would have handed it one.
+        plain = env.password
         env.password = config.seal_password(env.password, cfg)
         config.put_environment(cfg, env, original_name=original_name, make_default=make_default)
         config.save(cfg)
+        env = env.model_copy(update={"password": plain})
 
         first_run = self.app.session is None
         lines.append(f"\n {theme.OK} saved\n", style=theme.GREEN)
@@ -554,7 +570,9 @@ class EnvScreen(Screen):
     @work(thread=True, exclusive=True, group="connect")
     def _connect(self, env: config.Environment) -> None:
         try:
-            session = connect(env)
+            # Off the stored row, so the password may be sealed: open it first, and refuse
+            # with the reason when it cannot be — a full-screen app has nowhere to ask.
+            session = connect(config.unsealed(env, config.load(), prompt=False))
         except Exception as exc:  # noqa: BLE001 - surfaced in the pane, not a crash
             message = getattr(exc, "message", None) or str(exc)
             self.app.call_from_thread(

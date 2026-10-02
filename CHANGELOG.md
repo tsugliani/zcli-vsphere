@@ -83,6 +83,15 @@ if it is stale.
   shows it in the field (and the field is tidied again when it loses focus).
 
 ### Fixed
+- **With a passphrase set, the TUI's connection manager could not switch environments or
+  add one to the tree.** `resolve_env` was the one place a stored password was unsealed, and
+  the manager never went through it: Enter, `c`, `t` and following a search hit into another
+  vCenter all handed `connect` the stored `zcli-enc:` token as the password, which vCenter
+  refused as a wrong one. Every connection from the TUI now goes through `config.unsealed`,
+  which opens the password when the passphrase is to hand — the variable, or the unlock the
+  CLI did when it started the app — and otherwise says so in the pane, with the two ways
+  round it, instead of trying the token. `connect` itself refuses a sealed token by name
+  now, so the failure can never again read as a wrong password.
 - **`config passphrase change` no longer fails when `ZCLI_VSPHERE_PASSPHRASE` is set.** With
   the variable holding the current passphrase — the unattended way to use the feature — the
   change read the passwords back correctly and then refused to re-seal them, because the

@@ -617,6 +617,35 @@ def forget_guest_credential(cfg: Config, vc_uuid: str, moref: str) -> bool:
     return True
 
 
+def unsealed(env: Environment, cfg: Config, *, prompt: bool = True) -> Environment:
+    """A stored environment as `connect` needs it: a copy with its password opened.
+
+    `resolve_env` does this for the command line, and was the one place it happened — so
+    every path that took an `Environment` straight out of `cfg.environments` and handed it
+    to `connect` sent the sealed `zcli-enc:` token as the password the day a passphrase was
+    set. The TUI's connection manager was three of those paths: switching environments,
+    adding one to the tree, following a search hit into another vCenter.
+
+    `prompt=False` is the TUI's reading: it cannot `getpass` under a full-screen app, so a
+    sealed password whose passphrase is not to hand is refused with the two ways round it
+    rather than asked for over the screen.
+    """
+    if not env.password.startswith(_ENC_PREFIX):
+        return env
+    if not prompt and not passphrase_ready(cfg):
+        raise UsageError(
+            "this config's passwords are passphrase-protected",
+            detail=f"{env.name}'s password is sealed, and nothing has unlocked the passphrase "
+                   "in this process",
+            hint="set ZCLI_VSPHERE_PASSPHRASE, or connect from the command line once — it "
+                 "asks, and the TUI started from that shell reuses the answer",
+        )
+    opened = env.model_copy()
+    opened.password = open_password(env.password, cfg)
+    register_secret(opened.password)
+    return opened
+
+
 def unlock(cfg: Config) -> None:
     """Prompt for and validate the passphrase now, so a command can fail on a wrong one
     before it starts changing anything. A no-op when no passphrase is set."""
