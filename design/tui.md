@@ -567,14 +567,14 @@ back with `escape` before closing.
 pane shape.** Every modal needs a snapshot; `tests/panes.py` discovers them and a pane with
 no picture fails the build.
 
-**A chooser marks where the object already is with `←`, not with a sentence.** At the end
-of the row, in amber, the arrow pointing back at the row and then the thing that is there —
-the VM's icon on a host or a datastore, the adapter's name on a portgroup. Never `the VM is
-here` in the last column: the row is already three or four columns of facts, and a sentence
-after the last of them reads as one more fact about the candidate rather than as a mark on
-it. The storage vMotion pane said exactly that after the free-space column, the NIC pane
-drew a green dot before the name, and the host vMotion pane drew the arrow — three panes,
-one fact, three marks.
+**A chooser marks where the object already is with `←`, and nothing else.** At the end of
+the row, in amber, the arrow pointing back at the row — no icon, no name, no sentence after
+it, so the mark is the same on every chooser whatever is being moved. Never `the VM is here`
+in the last column: the row is already three or four columns of facts, and a sentence after
+the last of them reads as one more fact about the candidate rather than as a mark on it.
+The storage vMotion pane said exactly that after the free-space column, the NIC pane drew a
+green dot before the name, and the host vMotion pane drew the arrow with the VM's icon —
+three panes, one fact, three marks.
 
 **A menu greys what it cannot run; a chooser omits what cannot be chosen.** The two look
 like the same rule and are not, and each has been changed to match the other at least once.

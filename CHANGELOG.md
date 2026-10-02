@@ -68,7 +68,7 @@ if it is stale.
   said `the VM is here` after the free-space column, where it read as one more fact about
   the datastore; the NIC pane drew a green dot before the portgroup the adapter was on; the
   host vMotion pane drew `←` and the VM's icon at the end of the row. All three draw the
-  arrow now — `←` in amber, then the thing that is there — and the rule is in `design/tui.md`.
+  bare arrow now — `←` in amber, nothing after it — and the rule is in `design/tui.md`.
 - **The `k send keys` prompt is a wrapping text box, not a one-line field.** A keystroke
   sequence is a paragraph you paste, and the one-line box scrolled it sideways so that
   neither its start nor its end was on screen. The prompt is four lines tall now, wraps,

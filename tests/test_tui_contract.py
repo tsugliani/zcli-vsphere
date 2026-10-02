@@ -11130,7 +11130,7 @@ def test_the_nic_pane_offers_the_networks_the_host_can_see_and_applies_one():
 
     # The mark every chooser uses: the arrow at the end of the row, then the adapter.
     marked = [line for line in listing["body"].splitlines() if "←" in line]
-    assert len(marked) == 1 and "VM Network" in marked[0] and "nic0" in marked[0], listing["body"]
+    assert len(marked) == 1 and "VM Network" in marked[0], listing["body"]
     assert "on this one now" not in listing["body"]
     assert theme.ON not in listing["body"], "the green dot gave way to the arrow"
 
@@ -12791,9 +12791,10 @@ def test_every_chooser_marks_where_the_object_is_with_an_arrow_not_a_sentence():
         "the arrow goes at the end of the row, after the free space")
     assert "←" not in candidate
 
-    # The NIC pane's portgroup stage: the one the adapter is on carries `← nic0`.
+    # The NIC pane's portgroup stage: the one the adapter is on carries the arrow — and only
+    # the arrow, so the mark is the same here as on a host or a datastore.
     state = _nic_pane(keys=["enter"], on="VM Network")
     marked = [line for line in state["body"].splitlines() if "VM Network" in line]
-    assert marked and "←" in marked[0] and "nic0" in marked[0], state["body"]
+    assert marked and marked[0].rstrip().endswith("←"), state["body"]
     assert all("←" not in line for line in state["body"].splitlines()
                if "zpod-trunk" in line), "only the row the adapter is on is marked"

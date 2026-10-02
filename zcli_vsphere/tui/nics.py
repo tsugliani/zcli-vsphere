@@ -379,10 +379,9 @@ class NicScreen(ModalScreen[None]):
             out.append(f"{net.get('_switch', '')}", style=theme.MUTED)
             if here:
                 # Where the adapter is now, the mark every chooser in this app uses: the
-                # arrow back at the row and the thing that is there, in amber. This pane
-                # drew a green dot before the name instead, and the three choosers marked
-                # the same fact three ways.
-                out.append("   ←  ", style=theme.AMBER)
-                out.append(self.picking.label, style=theme.AMBER)
+                # arrow back at the row, in amber, and nothing after it. This pane drew a
+                # green dot before the name instead, and the three choosers marked the same
+                # fact three ways.
+                out.append("   ←", style=theme.AMBER)
             out.append("\n")
         return out

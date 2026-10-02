@@ -213,10 +213,9 @@ class SvMotionScreen(ModalScreen[None]):
 
         if target.current:
             # Where the VM is now, as a mark rather than a sentence — the arrow back at the
-            # row and the VM's own icon, the way the vMotion pane marks its host. A sentence
-            # in the last column read as one more fact about the datastore.
-            out.append("   ←  ", style=theme.AMBER)
-            out.append_text(type_marker("vm", self.app.settings.icons))
+            # row, the way every chooser marks it. A sentence in the last column read as one
+            # more fact about the datastore.
+            out.append("   ←", style=theme.AMBER)
         elif target.verdict:
             out.append(f"   {theme.FAIL} {target.verdict}", style=theme.RED)
         elif not target.fits(moving):

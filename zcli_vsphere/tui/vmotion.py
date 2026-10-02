@@ -27,7 +27,7 @@ from .. import theme, vmotion
 from ..errors import fault_text
 from . import resilient
 from .panes import progress_bar
-from .widgets import PaneBar, pane_hints, pane_title, type_marker
+from .widgets import PaneBar, pane_hints, pane_title
 
 # Short on purpose: three of them sit on every row beside a hostname and a verdict, and
 # the question they answer is "roughly how loaded", not "to the nearest percent".
@@ -270,11 +270,11 @@ class VMotionScreen(ModalScreen[None]):
                 out.append_text(_load("act", host.active_pct))
                 out.append("  ")
                 if host.current:
-                    # Where the VM is now, as a mark rather than a sentence: an arrow back
-                    # at the hostname and the VM's own icon, in the colour this app uses
-                    # for "the thing you are working on".
-                    out.append("←  ", style=theme.AMBER)
-                    out.append_text(type_marker("vm", self.app.settings.icons))
+                    # Where the VM is now, as a mark rather than a sentence: the arrow back
+                    # at the row, in the colour this app uses for "the thing you are
+                    # working on" — and nothing after it, so the mark is the same on every
+                    # chooser whatever is being moved.
+                    out.append("←", style=theme.AMBER)
                 else:
                     out.append(self._note(host), style=self._note_style(host))
                 out.append("\n")
