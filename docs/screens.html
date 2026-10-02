@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 258 problems the build actually hit — including one where my own safety guard
+      records the 259 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 2219 unit &middot; 76 live read-only &middot; 67 live end-to-end</span>
+      <span><b>tests</b> 2224 unit &middot; 76 live read-only &middot; 67 live end-to-end</span>
       <span><b>screens</b> 46, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (258)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (259)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -4367,6 +4367,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-219">
+        <header>
+          <span class="num">219</span>
+          <div>
+            <h3>The fourth kind of pane was a modal with a path in its title</h3>
+            <p class="area">Design &middot; <span class="tag t-design">design</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Two use-case pages sat CLI-only for a year with the same excuse written beside them: a file browser is a fourth kind of pane and <code>design/tui.md</code> describes three. Then the guest-operations work needed one — <kbd>f</kbd> on a VM, its filesystem over VMware Tools — and the excuse had to be either honoured or examined.</dd>
+          <dt>Cause</dt><dd>The excuse was about the body, and nothing in a file listing is a new body. What was new was two more meanings for the arrows — <kbd>⏎</kbd> into a directory, <kbd>←</kbd> back up — and a title that moves. Neither is a shape; both are gestures the inventory tree and the object inspector already carry.</dd>
+          <dt>Fix</dt><dd><code>zcli_files</code>: a <code>zcli_modal</code> whose body is a list you walk, with the path in its title, written into the spec before the pane was. <kbd>←</kbd> up one directory is declared the same gesture as <em>back</em> in <code>tools/keymap.py</code> rather than an exception, so the one-meaning guard holds without a new pair in its list. The write keys are <kbd>u</kbd> and <kbd>m</kbd>, which open a prompt, and <kbd>D</kbd>, uppercase because <kbd>d</kbd> already means three things and this one reaches the red confirm, never the guest.</dd>
+          <dt>Why this way</dt><dd class="why">The skeleton guard that walks every pane proves it is the same shape as the others, which is the argument the spec makes in one sentence. The ONE_SURFACE_ONLY excuse for the datastore pages was rewritten rather than deleted — those pages are still CLI-only — to say that the shape now exists and wiring it to a datastore's browser is a follow-up to take deliberately. The three guest panes landed with four pictures and twenty-five contract tests, and the first picture caught a wrapped command line that read as a second process: Textual's <code>Static</code> drops Rich's <code>no_wrap</code>, so the rule is CSS.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-218">
         <header>
           <span class="num">218</span>
@@ -4409,7 +4425,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">2219</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">2224</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">76</td><td>a lab named in <code>tests/lab.toml</code></td><td>1.2 s</td></tr>
             <tr><td>live end-to-end</td><td class="n">67</td><td>+ <code>--live-e2e</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

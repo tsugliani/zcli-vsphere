@@ -4893,6 +4893,33 @@ ISSUES = [
        "afterwards found it.",
    tag="reported"),
 
+ dict(n=219, area="Design", title="The fourth kind of pane was a modal with a path in its title",
+   symptom="Two use-case pages sat CLI-only for a year with the same excuse written beside "
+           "them: a file browser is a fourth kind of pane and <code>design/tui.md</code> "
+           "describes three. Then the guest-operations work needed one — <kbd>f</kbd> on a "
+           "VM, its filesystem over VMware Tools — and the excuse had to be either honoured or "
+           "examined.",
+   cause="The excuse was about the body, and nothing in a file listing is a new body. What "
+         "was new was two more meanings for the arrows — <kbd>⏎</kbd> into a directory, "
+         "<kbd>←</kbd> back up — and a title that moves. Neither is a shape; both are "
+         "gestures the inventory tree and the object inspector already carry.",
+   fix="<code>zcli_files</code>: a <code>zcli_modal</code> whose body is a list you walk, "
+       "with the path in its title, written into the spec before the pane was. <kbd>←</kbd> "
+       "up one directory is declared the same gesture as <em>back</em> in "
+       "<code>tools/keymap.py</code> rather than an exception, so the one-meaning guard holds "
+       "without a new pair in its list. The write keys are <kbd>u</kbd> and <kbd>m</kbd>, "
+       "which open a prompt, and <kbd>D</kbd>, uppercase because <kbd>d</kbd> already means "
+       "three things and this one reaches the red confirm, never the guest.",
+   why="The skeleton guard that walks every pane proves it is the same shape as the others, "
+       "which is the argument the spec makes in one sentence. The ONE_SURFACE_ONLY excuse for "
+       "the datastore pages was rewritten rather than deleted — those pages are still "
+       "CLI-only — to say that the shape now exists and wiring it to a datastore's browser "
+       "is a follow-up to take deliberately. The three guest panes landed with four pictures "
+       "and twenty-five contract tests, and the first picture caught a wrapped command line "
+       "that read as a second process: Textual's <code>Static</code> drops Rich's "
+       "<code>no_wrap</code>, so the rule is CSS.",
+   tag="design"),
+
  dict(n=218, area="Testing", title="One hundred and fourteen commands, one of them ever run",
    symptom="Asked whether every CLI and TUI use case has a test. Measured rather than "
            "guessed: 114 CLI commands and exactly one of them — <code>vm xvmotion</code> — "

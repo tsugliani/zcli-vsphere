@@ -980,6 +980,82 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              Over ssh there is no local browser and no local VMRC, so both keys copy
              instead — Textual writes OSC 52, which reaches the machine your terminal is
              on rather than the one the app is running on.</p>"""),
+            ("op-guest-ps", "What the guest is running",
+             """A VM you cannot reach over the network still has VMware Tools, and Tools
+             can answer from inside. <kbd>t</kbd> on a VM lists its processes — pid, owner,
+             when it started, the command line — and <kbd>K</kbd> ends one behind the red
+             confirm. On the command line it is <code>vm guest ps</code> and
+             <code>vm guest kill</code>; the guest login comes from
+             <code>vm guest login</code>, <code>-U</code> with
+             <code>ZCLI_VSPHERE_GUEST_PASSWORD</code>, or a prompt, and the TUI asks for it
+             once per VM and offers to remember it.""",
+             [],
+             """<pre class="term">$ zcli-vsphere vm guest ps zbox-35 --filter sshd
+  PID  USER  STARTED      NAME  COMMAND
+  612  root  09-28 11:02  sshd  sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups
+  1 of 11 processes
+
+$ zcli-vsphere vm guest kill zbox-35 612
+  ⚠ KILL — pid 612 (sshd) in zbox-35
+    the process is terminated — it is not asked to exit cleanly
+  Kill pid 612? [y/N]:</pre>
+             <p class="aside">A protected VM — the vCenter this session runs through, a
+             management appliance, anything on the <code>protected</code> list — is listed
+             and not acted on: the pane withholds <kbd>K</kbd> and the command is refused
+             before it asks for a password.</p>"""),
+            ("op-guest-run", "A command, and its answer",
+             """Tools starts a program and hands back a pid, nothing more — there is no
+             stdout in the API. So <kbd>!</kbd> on a VM, and <code>vm guest run</code>, run
+             the line through the guest's shell with its output redirected into a temporary
+             file in the guest, wait for the process record to carry an end time, read the
+             file back and remove it. What the guest printed is printed here, as it was, and
+             <strong>the exit code is the guest's</strong>: the one command in this tool
+             whose code is not its own, the way <code>host esxcli</code> is the one whose
+             output is not. The pane keeps a history, the exit code at the end of each
+             echoed command in the health colours; the command asks first, and
+             <code>--detach</code> returns the pid without waiting.""",
+             [],
+             """<pre class="term">$ zcli-vsphere vm guest run zbox-35 "journalctl -b -p err --no-pager" -y
+-- No entries --
+$ echo $?
+0
+
+$ zcli-vsphere vm guest run zbox-35 "systemctl is-active nginx" -y
+inactive
+$ echo $?
+3</pre>
+             <p class="aside">A timeout does not kill the command — it may be the long job
+             you meant. The exit is 5, naming the pid and the file the output is still going
+             into, and <code>vm guest ps</code> and <code>vm guest kill</code> are the
+             hint.</p>"""),
+            ("op-guest-files", "The guest's files, from the terminal",
+             """<kbd>f</kbd> on a VM browses its filesystem: directories first, <kbd>⏎</kbd>
+             into one, <kbd>←</kbd> back up, <kbd>⏎</kbd> on a file to fetch it with a
+             progress bar in the pane, <kbd>u</kbd> to send one, <kbd>m</kbd> for a
+             directory, <kbd>D</kbd> behind the red confirm to remove one. The command line
+             has the same six as <code>vm guest files list|download|upload|mkdir|rm|mv</code>.
+             Every write is refused before it is asked, by the same check on both surfaces:
+             never a root, never a directory with anything in it — there is no recursive
+             delete here, as there is none for a datastore.""",
+             [],
+             """<pre class="term">$ zcli-vsphere vm guest files list zbox-35 /var/log
+  zbox-35:/var/log
+
+  NAME      KIND       SIZE  MODIFIED
+  apt/      directory        09-30 06:25
+  journal/  directory        09-28 11:02
+  auth.log  file      48 KB  10-02 09:41
+  syslog    file       2 MB  10-02 09:44
+  2 file(s) · 2 folder(s) · 2 MB
+
+$ zcli-vsphere vm guest files download zbox-35 /var/log/syslog ./zbox-35-syslog
+   download   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% syslog  2 MB
+   ✓ wrote     ./zbox-35-syslog   2 MB</pre>
+             <p class="aside">The file browser is the pane this project declined to draw
+             for a year, because it looked like a fourth kind of pane. Drawn as a modal
+             with a path in its title it is the same shape as every other — see
+             <code>zcli_files</code> in the design guide — and the datastore commands get
+             the same pane next.</p>"""),
 
             ("op-datasets", "Configuring a machine you cannot reach",
              """Everything above assumes you can get <em>to</em> the guest — a console, a

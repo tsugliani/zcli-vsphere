@@ -1834,6 +1834,14 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "op-svmotion": ("svmotion_pane_shows_what_the_move_would_cost", "",
                     "zcli-vsphere --dry-run vm move zbox-35 --datastore NFS-01"),
     "op-console": ("every_pane_has_a_picture[detail.ConsoleScreen]", "", ""),
+    # The three guest-operations panes. The CLI halves are `vm guest ps zbox-35`,
+    # `vm guest run zbox-35 "uname -a"` and `vm guest files list zbox-35 /var/log`, to be
+    # captured from the lab (`tools/cli_shots.py zcli-qa`, the `guest-*` shots) the next time
+    # it is reachable; until then the prose carries the command lines and the pictures are
+    # the TUI's, as `op-console` beside them.
+    "op-guest-ps": ("every_pane_has_a_picture[guest.GuestProcessScreen]", "", ""),
+    "op-guest-run": ("every_pane_has_a_picture[guest.GuestRunScreen]", "", ""),
+    "op-guest-files": ("every_pane_has_a_picture[guest.GuestFilesScreen]", "", ""),
     # No TUI half: data sets are a CLI feature so far, and an empty string is how this
     # table says "nothing to show" rather than "nobody looked".
     "op-datasets": ("", "guest-datasets", "zcli-vsphere vm guest list zbox-35"),
