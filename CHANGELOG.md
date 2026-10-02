@@ -42,6 +42,13 @@ if it is stale.
 
 ## [Unreleased]
 
+### Changed
+- **The TUI host field strips a pasted URL as you paste it, not only on save.** Pasting
+  `https://vcsa.lab/websso` into the add-environment form now rewrites the field to the bare
+  `vcsa.lab` the moment it lands — and moves a port into Port — rather than leaving the URL
+  on screen until the environment is saved. 0.3.20 already stored the stripped value; this
+  shows it in the field (and the field is tidied again when it loses focus).
+
 ## [0.3.20] — 2026-10-02
 
 ### Added

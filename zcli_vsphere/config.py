@@ -110,7 +110,7 @@ class Template(BaseModel):
                     ).expanduser().resolve()
 
 
-def _split_host(raw: str) -> tuple[str, int | None]:
+def split_host(raw: str) -> tuple[str, int | None]:
     """A pasted vCenter URL or ``host[:port]`` reduced to its bare FQDN/IP, plus the port
     if the string carried one.
 
@@ -161,7 +161,7 @@ class Environment(BaseModel):
         host = data.get("host")
         if not isinstance(host, str) or not host.strip():
             return data
-        cleaned, parsed_port = _split_host(host.strip())
+        cleaned, parsed_port = split_host(host.strip())
         data = {**data, "host": cleaned}
         if parsed_port is not None and int(data.get("port") or 443) == 443:
             data["port"] = parsed_port

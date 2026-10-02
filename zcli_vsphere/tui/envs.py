@@ -13,7 +13,7 @@ from __future__ import annotations
 import datetime as dt
 
 from rich.text import Text
-from textual import work
+from textual import events, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -142,6 +142,33 @@ class EnvFormScreen(ModalScreen[config.Environment | None]):
         if event.key == "enter":
             event.stop()
             self._submit()
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        # Strip a pasted URL to its host the moment it lands, so the field shows the FQDN
+        # rather than the scheme and path somebody pasted. Gated on "://" so it fires only on
+        # a real URL — typing a bare host, or a host:port by hand, is left alone until blur.
+        if event.input.id == "f-host" and "://" in event.value:
+            self._tidy_host()
+
+    def on_descendant_blur(self, event: events.DescendantBlur) -> None:
+        # What the live strip left — a host:port with no scheme, a trailing slash — is cleaned
+        # when the field loses focus (tabbing away, or clicking elsewhere).
+        if getattr(event.widget, "id", None) == "f-host":
+            self._tidy_host()
+
+    def _tidy_host(self) -> None:
+        """Reduce the host field to a bare FQDN/IP in place, moving a pasted port into Port.
+
+        Setting the value re-fires `Input.Changed`, but the cleaned value carries no "://",
+        so the live handler above no-ops on it — the rewrite settles in one step."""
+        field = self.query_one("#f-host", Input)
+        cleaned, port = config.split_host(field.value.strip())
+        if cleaned != field.value:
+            field.value = cleaned
+        if port is not None:
+            port_field = self.query_one("#f-port", Input)
+            if port_field.value.strip() in ("", "443"):
+                port_field.value = str(port)
 
     def _submit(self) -> None:
         env = self._collect()

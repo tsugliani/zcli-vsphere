@@ -260,6 +260,31 @@ def test_env_form_strips_a_pasted_url_in_the_host_field():
     assert asyncio.run(check()) == ("vcsa.test.com", 8443)
 
 
+def test_env_form_strips_a_pasted_url_live_in_the_field():
+    """Pasting a URL updates the visible host field at once — not only on save — so the
+    operator sees the bare FQDN rather than feeling they must fix the string by hand. The
+    port in the URL lands in Port."""
+    import asyncio
+
+    from textual.widgets import Input
+
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.envs import EnvFormScreen
+
+    async def check() -> tuple[str, str]:
+        app = ZcliApp(None)
+        async with app.run_test(size=(90, 24)) as pilot:
+            await pilot.pause()
+            app.push_screen(EnvFormScreen())
+            await pilot.pause()
+            host = app.screen.query_one("#f-host", Input)
+            host.value = "https://longtest.example.com:8443/websso"  # a paste
+            await pilot.pause()
+            return host.value, app.screen.query_one("#f-port", Input).value
+
+    assert asyncio.run(check()) == ("longtest.example.com", "8443")
+
+
 def test_env_form_has_no_datacenter_field():
     """Removed deliberately: it is auto-detected, and only multi-datacenter vCenters need
     an override, which the CLI flag covers."""
