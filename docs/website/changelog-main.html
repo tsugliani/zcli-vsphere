@@ -19,7 +19,7 @@
     
     <section class="gallery">
       <h3>TUI
-        <span class="galcount">11 captures — 8 more moved</span></h3>
+        <span class="galcount">13 captures — 10 more moved</span></h3>
       <div class="galgrid"><figure class="galshot">
         <figcaption><span class="galtag new">new</span>
           <code>every pane has a picture[guest.GuestFilesScreen]</code></figcaption>
@@ -1073,6 +1073,11 @@ nothing needs saving for a one-off; <code>vm guest login --list</code> says whic
 </ul>
 <h3>Changed</h3>
 <ul>
+<li><strong>Every chooser marks where the object already is the same way.</strong> The storage vMotion pane
+said <code>the VM is here</code> after the free-space column, where it read as one more fact about
+the datastore; the NIC pane drew a green dot before the portgroup the adapter was on; the
+host vMotion pane drew <code>←</code> and the VM's icon at the end of the row. All three draw the
+arrow now — <code>←</code> in amber, then the thing that is there — and the rule is in <code>design/tui.md</code>.</li>
 <li><strong>The <code>k send keys</code> prompt is a wrapping text box, not a one-line field.</strong> A keystroke
 sequence is a paragraph you paste, and the one-line box scrolled it sideways so that
 neither its start nor its end was on screen. The prompt is four lines tall now, wraps,

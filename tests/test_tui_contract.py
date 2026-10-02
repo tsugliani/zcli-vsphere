@@ -11128,9 +11128,11 @@ def test_the_nic_pane_offers_the_networks_the_host_can_see_and_applies_one():
     # row of facts is read as another fact.
     from zcli_vsphere import theme
 
-    marked = [line for line in listing["body"].splitlines() if theme.ON in line]
-    assert len(marked) == 1 and "VM Network" in marked[0], listing["body"]
+    # The mark every chooser uses: the arrow at the end of the row, then the adapter.
+    marked = [line for line in listing["body"].splitlines() if "←" in line]
+    assert len(marked) == 1 and "VM Network" in marked[0] and "nic0" in marked[0], listing["body"]
     assert "on this one now" not in listing["body"]
+    assert theme.ON not in listing["body"], "the green dot gave way to the arrow"
 
     # The cursor starts on the current network, so `down` is the first different one.
     moved = _nic_pane(["enter", "down", "enter"])
@@ -12746,3 +12748,52 @@ def test_the_keys_prompt_is_a_paragraph_that_wraps_and_still_confirms_on_enter()
     assert closed == "DetailScreen", "Enter did not confirm the sequence"
     assert sent == ["root enter pw"], "the sequence did not reach the sender as typed"
     assert one_line, "a prompt for a number grew into a paragraph"
+
+
+def test_every_chooser_marks_where_the_object_is_with_an_arrow_not_a_sentence():
+    """Asked for: the storage vMotion pane said `the VM is here` after the free-space column,
+    the NIC pane drew a green dot before the portgroup, the host vMotion pane drew `←` — one
+    fact, three marks. All three draw the arrow at the end of the row now.
+
+    Holds: design/tui.md §zcli_modal
+    """
+    import asyncio
+    import inspect
+
+    from tests.pilot import running, settle
+    from zcli_vsphere import svmotion
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui import nics as nics_module
+    from zcli_vsphere.tui import svmotion as svmotion_pane
+    from zcli_vsphere.tui.svmotion import SvMotionScreen
+
+    # The sentence is gone from the source, not just from one path through it.
+    assert "the VM is here" not in inspect.getsource(svmotion_pane)
+    assert "theme.ON if here" not in inspect.getsource(nics_module)
+
+    async def rows():
+        session = DemoSession()
+        row = next(r for r in session.cached("vm") if r["name"] == "zbox-35")
+        async with running(session, size=(120, 36)) as (app, pilot):
+            screen = SvMotionScreen(app.session, {**row, "obj": None})
+            app.push_screen(screen)
+            await settle(pilot)
+            here = svmotion.Target(name="NFS-02", moref="ds-2", capacity=10 * 1024**4,
+                                   free=4 * 1024**4, current=True)
+            other = svmotion.Target(name="NFS-01", moref="ds-1", capacity=10 * 1024**4,
+                                    free=8 * 1024**4)
+            screen.plan = svmotion.Plan(vm="zbox-35", moving=20 * 1024**3, targets=[here, other])
+            return screen._row_text(here, False).plain, screen._row_text(other, False).plain
+
+    current, candidate = asyncio.run(rows())
+    assert "←" in current and "is here" not in current, current
+    assert current.rstrip().endswith(("←", "")) or "←" in current.split("free", 1)[1], (
+        "the arrow goes at the end of the row, after the free space")
+    assert "←" not in candidate
+
+    # The NIC pane's portgroup stage: the one the adapter is on carries `← nic0`.
+    state = _nic_pane(keys=["enter"], on="VM Network")
+    marked = [line for line in state["body"].splitlines() if "VM Network" in line]
+    assert marked and "←" in marked[0] and "nic0" in marked[0], state["body"]
+    assert all("←" not in line for line in state["body"].splitlines()
+               if "zpod-trunk" in line), "only the row the adapter is on is marked"

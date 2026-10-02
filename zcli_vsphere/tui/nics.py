@@ -371,16 +371,18 @@ class NicScreen(ModalScreen[None]):
             here = self.picking is not None and net.get("name") == self.picking.network
             out.append(" ▸ " if current else "   ",
                        style=theme.AMBER if current else theme.LINE)
-            # A green dot for the one it is on, in the column before the name: the row is
-            # already three columns of facts, and a sentence at the end of one of them is
-            # read as another fact rather than as a marker.
-            out.append(f"{theme.ON if here else ' '} ",
-                       style=theme.GREEN if here else theme.LINE)
             out.append(f"{net.get('name', '?')[:width - 1]:<{width}}", style=theme.INK)
             out.append(f"{net.get('_kind', 'std'):<6}", style=theme.MUTED)
             vlan = net.get("_vlan")
             out.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}",
                        style=theme.VLAN if vlan else theme.MUTED)
             out.append(f"{net.get('_switch', '')}", style=theme.MUTED)
+            if here:
+                # Where the adapter is now, the mark every chooser in this app uses: the
+                # arrow back at the row and the thing that is there, in amber. This pane
+                # drew a green dot before the name instead, and the three choosers marked
+                # the same fact three ways.
+                out.append("   ←  ", style=theme.AMBER)
+                out.append(self.picking.label, style=theme.AMBER)
             out.append("\n")
         return out
