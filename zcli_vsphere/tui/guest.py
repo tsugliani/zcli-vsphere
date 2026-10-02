@@ -459,7 +459,8 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         for index, proc in enumerate(rows):
             current = index == self.cursor
             out.append(f"  {theme.CURSOR if current else ' '}  ", style=theme.AMBER)
-            out.append(f"{proc.pid:>{pid_w}}  ", style=theme.MUTED)
+            # An identity, in the hue the app gives one — the pid is what `K` acts on.
+            out.append(f"{proc.pid:>{pid_w}}  ", style=theme.MOREF)
             out.append(f"{proc.name:<{name_w}}  ", style=theme.INK)
             out.append(f"{proc.owner:<{owner_w}}  ", style=theme.MUTED)
             out.append(f"{_stamp(proc.started):<{stamp_w}}  ", style=theme.AGE)

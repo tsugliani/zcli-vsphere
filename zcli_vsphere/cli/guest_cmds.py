@@ -152,9 +152,11 @@ def _print_processes(row: dict, found: list[guest.Process], total: int) -> None:
                     overflow="ellipsis")
     for proc in found:
         grid.add_row(
-            Text(str(proc.pid), style="muted"),
+            # The pid is the process's identity — what `kill` takes — so it wears the hue
+            # this app gives an identity, as a moref does.
+            Text(str(proc.pid), style=theme.MOREF),
             Text(proc.owner, style="muted"),
-            Text(_stamp(proc.started), style="muted"),
+            Text(_stamp(proc.started), style=theme.AGE),
             Text(proc.name, style="ink"),
             Text(proc.cmd, style="muted"),
         )
@@ -397,12 +399,15 @@ def _print_logins(cfg: config.Config) -> None:
     grid.add_column("USER", width=len("USER"))
     grid.add_column("SAVED", width=len("SAVED"))
     grid.add_column("VCENTER", width=len("VCENTER"))
+    # The roles, not hues: a moref is an identity (`theme.MOREF`), the vCenter is the
+    # environment the `env list` column is drawn in (`theme.ENV`), a date is context for the
+    # value beside it (`theme.AGE`). The user is the value, in ink.
     for uuid, moref, entry in rows:
         grid.add_row(Text(entry.name or theme.DASH, style="ink"),
-                     Text(moref, style="muted"),
-                     Text(entry.user, style="accent"),
-                     Text(entry.saved or theme.DASH, style="muted"),
-                     Text(cfg.vcenter_labels.get(uuid) or uuid, style="muted"))
+                     Text(moref, style=theme.MOREF),
+                     Text(entry.user, style="ink"),
+                     Text(entry.saved or theme.DASH, style=theme.AGE),
+                     Text(cfg.vcenter_labels.get(uuid) or uuid, style=theme.ENV))
     out.print(Padding(grid, (0, 0, 0, 2)))
     sealed = "sealed under the passphrase" if cfg.passphrase is not None else "in the encrypted config"
     out.print(Padding(Text(f"{plural(len(rows), 'login')} · {sealed}", style="muted"),
@@ -538,7 +543,7 @@ def _print_listing(row: dict, where: guest.GuestPath, listing: guest.Listing, *,
         cells = [name,
                  Text(entry.kind, style="muted"),
                  Text("" if entry.is_dir else file_size(entry.size)),
-                 Text(_stamp(entry.modified), style="muted")]
+                 Text(_stamp(entry.modified), style=theme.AGE)]
         if long:
             cells += [Text(guest.mode_text(entry.mode), style="muted"),
                       Text(entry.owner or theme.DASH, style="muted"),

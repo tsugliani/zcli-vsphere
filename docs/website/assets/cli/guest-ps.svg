@@ -19,57 +19,58 @@
         font-weight: 700;
     }
 
-    .terminal-1583756981-matrix {
+    .terminal-1256535781-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-1583756981-title {
+    .terminal-1256535781-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-1583756981-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-1583756981-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-1583756981-r3 { fill: #ced6e0 }
-.terminal-1583756981-r4 { fill: #737e8c }
+    .terminal-1256535781-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-1256535781-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-1256535781-r3 { fill: #ced6e0 }
+.terminal-1256535781-r4 { fill: #737e8c }
+.terminal-1256535781-r5 { fill: #5fb6b6 }
     </style>
 
     <defs>
-    <clipPath id="terminal-1583756981-clip-terminal">
+    <clipPath id="terminal-1256535781-clip-terminal">
       <rect x="0" y="0" width="1414.1999999999998" height="267.4" />
     </clipPath>
-    <clipPath id="terminal-1583756981-line-0">
+    <clipPath id="terminal-1256535781-line-0">
     <rect x="0" y="1.5" width="1415.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1583756981-line-1">
+<clipPath id="terminal-1256535781-line-1">
     <rect x="0" y="25.9" width="1415.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1583756981-line-2">
+<clipPath id="terminal-1256535781-line-2">
     <rect x="0" y="50.3" width="1415.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1583756981-line-3">
+<clipPath id="terminal-1256535781-line-3">
     <rect x="0" y="74.7" width="1415.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1583756981-line-4">
+<clipPath id="terminal-1256535781-line-4">
     <rect x="0" y="99.1" width="1415.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1583756981-line-5">
+<clipPath id="terminal-1256535781-line-5">
     <rect x="0" y="123.5" width="1415.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1583756981-line-6">
+<clipPath id="terminal-1256535781-line-6">
     <rect x="0" y="147.9" width="1415.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1583756981-line-7">
+<clipPath id="terminal-1256535781-line-7">
     <rect x="0" y="172.3" width="1415.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1583756981-line-8">
+<clipPath id="terminal-1256535781-line-8">
     <rect x="0" y="196.7" width="1415.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1583756981-line-9">
+<clipPath id="terminal-1256535781-line-9">
     <rect x="0" y="221.1" width="1415.2" height="24.65"/>
             </clipPath>
     </defs>
@@ -81,20 +82,20 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-1583756981-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-1256535781-clip-terminal)">
     
-    <g class="terminal-1583756981-matrix">
-    <text class="terminal-1583756981-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1583756981-line-0)">$&#160;</text><text class="terminal-1583756981-r2" x="24.4" y="20" textLength="732" clip-path="url(#terminal-1583756981-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;guest&#160;ps&#160;zbox-35&#160;--filter&#160;systemd</text><text class="terminal-1583756981-r3" x="1415.2" y="20" textLength="12.2" clip-path="url(#terminal-1583756981-line-0)">
-</text><text class="terminal-1583756981-r3" x="1415.2" y="44.4" textLength="12.2" clip-path="url(#terminal-1583756981-line-1)">
-</text><text class="terminal-1583756981-r4" x="24.4" y="68.8" textLength="61" clip-path="url(#terminal-1583756981-line-2)">&#160;&#160;PID</text><text class="terminal-1583756981-r4" x="109.8" y="68.8" textLength="122" clip-path="url(#terminal-1583756981-line-2)">USER&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="256.2" y="68.8" textLength="134.2" clip-path="url(#terminal-1583756981-line-2)">STARTED&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="414.8" y="68.8" textLength="195.2" clip-path="url(#terminal-1583756981-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="634.4" y="68.8" textLength="780.8" clip-path="url(#terminal-1583756981-line-2)">COMMAND&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r3" x="1415.2" y="68.8" textLength="12.2" clip-path="url(#terminal-1583756981-line-2)">
-</text><text class="terminal-1583756981-r4" x="24.4" y="93.2" textLength="61" clip-path="url(#terminal-1583756981-line-3)">&#160;&#160;&#160;&#160;1</text><text class="terminal-1583756981-r4" x="109.8" y="93.2" textLength="122" clip-path="url(#terminal-1583756981-line-3)">root&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="256.2" y="93.2" textLength="134.2" clip-path="url(#terminal-1583756981-line-3)">09-11&#160;10:25</text><text class="terminal-1583756981-r3" x="414.8" y="93.2" textLength="195.2" clip-path="url(#terminal-1583756981-line-3)">systemd&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="634.4" y="93.2" textLength="780.8" clip-path="url(#terminal-1583756981-line-3)">/usr/lib/systemd/systemd&#160;--system&#160;--deserialize=10&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r3" x="1415.2" y="93.2" textLength="12.2" clip-path="url(#terminal-1583756981-line-3)">
-</text><text class="terminal-1583756981-r4" x="24.4" y="117.6" textLength="61" clip-path="url(#terminal-1583756981-line-4)">&#160;&#160;378</text><text class="terminal-1583756981-r4" x="109.8" y="117.6" textLength="122" clip-path="url(#terminal-1583756981-line-4)">root&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="256.2" y="117.6" textLength="134.2" clip-path="url(#terminal-1583756981-line-4)">09-11&#160;10:25</text><text class="terminal-1583756981-r3" x="414.8" y="117.6" textLength="195.2" clip-path="url(#terminal-1583756981-line-4)">systemd-udevd&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="634.4" y="117.6" textLength="780.8" clip-path="url(#terminal-1583756981-line-4)">/usr/lib/systemd/systemd-udevd&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r3" x="1415.2" y="117.6" textLength="12.2" clip-path="url(#terminal-1583756981-line-4)">
-</text><text class="terminal-1583756981-r4" x="24.4" y="142" textLength="61" clip-path="url(#terminal-1583756981-line-5)">&#160;&#160;731</text><text class="terminal-1583756981-r4" x="109.8" y="142" textLength="122" clip-path="url(#terminal-1583756981-line-5)">messagebus</text><text class="terminal-1583756981-r4" x="256.2" y="142" textLength="134.2" clip-path="url(#terminal-1583756981-line-5)">09-11&#160;10:25</text><text class="terminal-1583756981-r3" x="414.8" y="142" textLength="195.2" clip-path="url(#terminal-1583756981-line-5)">dbus-daemon&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="634.4" y="142" textLength="780.8" clip-path="url(#terminal-1583756981-line-5)">/usr/bin/dbus-daemon&#160;--system&#160;--address=systemd:&#160;--nofork&#160;--nop…</text><text class="terminal-1583756981-r3" x="1415.2" y="142" textLength="12.2" clip-path="url(#terminal-1583756981-line-5)">
-</text><text class="terminal-1583756981-r4" x="24.4" y="166.4" textLength="61" clip-path="url(#terminal-1583756981-line-6)">&#160;&#160;746</text><text class="terminal-1583756981-r4" x="109.8" y="166.4" textLength="122" clip-path="url(#terminal-1583756981-line-6)">root&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="256.2" y="166.4" textLength="134.2" clip-path="url(#terminal-1583756981-line-6)">09-11&#160;10:25</text><text class="terminal-1583756981-r3" x="414.8" y="166.4" textLength="195.2" clip-path="url(#terminal-1583756981-line-6)">systemd-logind&#160;&#160;</text><text class="terminal-1583756981-r4" x="634.4" y="166.4" textLength="780.8" clip-path="url(#terminal-1583756981-line-6)">/usr/lib/systemd/systemd-logind&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r3" x="1415.2" y="166.4" textLength="12.2" clip-path="url(#terminal-1583756981-line-6)">
-</text><text class="terminal-1583756981-r4" x="24.4" y="190.8" textLength="61" clip-path="url(#terminal-1583756981-line-7)">15718</text><text class="terminal-1583756981-r4" x="109.8" y="190.8" textLength="122" clip-path="url(#terminal-1583756981-line-7)">root&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r4" x="256.2" y="190.8" textLength="134.2" clip-path="url(#terminal-1583756981-line-7)">09-13&#160;06:56</text><text class="terminal-1583756981-r3" x="414.8" y="190.8" textLength="195.2" clip-path="url(#terminal-1583756981-line-7)">systemd-journald</text><text class="terminal-1583756981-r4" x="634.4" y="190.8" textLength="780.8" clip-path="url(#terminal-1583756981-line-7)">/usr/lib/systemd/systemd-journald&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1583756981-r3" x="1415.2" y="190.8" textLength="12.2" clip-path="url(#terminal-1583756981-line-7)">
-</text><text class="terminal-1583756981-r3" x="1415.2" y="215.2" textLength="12.2" clip-path="url(#terminal-1583756981-line-8)">
-</text><text class="terminal-1583756981-r4" x="24.4" y="239.6" textLength="219.6" clip-path="url(#terminal-1583756981-line-9)">5&#160;of&#160;134&#160;processes</text><text class="terminal-1583756981-r3" x="1415.2" y="239.6" textLength="12.2" clip-path="url(#terminal-1583756981-line-9)">
-</text><text class="terminal-1583756981-r3" x="1415.2" y="264" textLength="12.2" clip-path="url(#terminal-1583756981-line-10)">
+    <g class="terminal-1256535781-matrix">
+    <text class="terminal-1256535781-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1256535781-line-0)">$&#160;</text><text class="terminal-1256535781-r2" x="24.4" y="20" textLength="732" clip-path="url(#terminal-1256535781-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;guest&#160;ps&#160;zbox-35&#160;--filter&#160;systemd</text><text class="terminal-1256535781-r3" x="1415.2" y="20" textLength="12.2" clip-path="url(#terminal-1256535781-line-0)">
+</text><text class="terminal-1256535781-r3" x="1415.2" y="44.4" textLength="12.2" clip-path="url(#terminal-1256535781-line-1)">
+</text><text class="terminal-1256535781-r4" x="24.4" y="68.8" textLength="61" clip-path="url(#terminal-1256535781-line-2)">&#160;&#160;PID</text><text class="terminal-1256535781-r4" x="109.8" y="68.8" textLength="122" clip-path="url(#terminal-1256535781-line-2)">USER&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="256.2" y="68.8" textLength="134.2" clip-path="url(#terminal-1256535781-line-2)">STARTED&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="414.8" y="68.8" textLength="195.2" clip-path="url(#terminal-1256535781-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="634.4" y="68.8" textLength="780.8" clip-path="url(#terminal-1256535781-line-2)">COMMAND&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r3" x="1415.2" y="68.8" textLength="12.2" clip-path="url(#terminal-1256535781-line-2)">
+</text><text class="terminal-1256535781-r5" x="24.4" y="93.2" textLength="61" clip-path="url(#terminal-1256535781-line-3)">&#160;&#160;&#160;&#160;1</text><text class="terminal-1256535781-r4" x="109.8" y="93.2" textLength="122" clip-path="url(#terminal-1256535781-line-3)">root&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="256.2" y="93.2" textLength="134.2" clip-path="url(#terminal-1256535781-line-3)">09-11&#160;10:25</text><text class="terminal-1256535781-r3" x="414.8" y="93.2" textLength="195.2" clip-path="url(#terminal-1256535781-line-3)">systemd&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="634.4" y="93.2" textLength="780.8" clip-path="url(#terminal-1256535781-line-3)">/usr/lib/systemd/systemd&#160;--system&#160;--deserialize=10&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r3" x="1415.2" y="93.2" textLength="12.2" clip-path="url(#terminal-1256535781-line-3)">
+</text><text class="terminal-1256535781-r5" x="24.4" y="117.6" textLength="61" clip-path="url(#terminal-1256535781-line-4)">&#160;&#160;378</text><text class="terminal-1256535781-r4" x="109.8" y="117.6" textLength="122" clip-path="url(#terminal-1256535781-line-4)">root&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="256.2" y="117.6" textLength="134.2" clip-path="url(#terminal-1256535781-line-4)">09-11&#160;10:25</text><text class="terminal-1256535781-r3" x="414.8" y="117.6" textLength="195.2" clip-path="url(#terminal-1256535781-line-4)">systemd-udevd&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="634.4" y="117.6" textLength="780.8" clip-path="url(#terminal-1256535781-line-4)">/usr/lib/systemd/systemd-udevd&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r3" x="1415.2" y="117.6" textLength="12.2" clip-path="url(#terminal-1256535781-line-4)">
+</text><text class="terminal-1256535781-r5" x="24.4" y="142" textLength="61" clip-path="url(#terminal-1256535781-line-5)">&#160;&#160;731</text><text class="terminal-1256535781-r4" x="109.8" y="142" textLength="122" clip-path="url(#terminal-1256535781-line-5)">messagebus</text><text class="terminal-1256535781-r4" x="256.2" y="142" textLength="134.2" clip-path="url(#terminal-1256535781-line-5)">09-11&#160;10:25</text><text class="terminal-1256535781-r3" x="414.8" y="142" textLength="195.2" clip-path="url(#terminal-1256535781-line-5)">dbus-daemon&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="634.4" y="142" textLength="780.8" clip-path="url(#terminal-1256535781-line-5)">/usr/bin/dbus-daemon&#160;--system&#160;--address=systemd:&#160;--nofork&#160;--nop…</text><text class="terminal-1256535781-r3" x="1415.2" y="142" textLength="12.2" clip-path="url(#terminal-1256535781-line-5)">
+</text><text class="terminal-1256535781-r5" x="24.4" y="166.4" textLength="61" clip-path="url(#terminal-1256535781-line-6)">&#160;&#160;746</text><text class="terminal-1256535781-r4" x="109.8" y="166.4" textLength="122" clip-path="url(#terminal-1256535781-line-6)">root&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="256.2" y="166.4" textLength="134.2" clip-path="url(#terminal-1256535781-line-6)">09-11&#160;10:25</text><text class="terminal-1256535781-r3" x="414.8" y="166.4" textLength="195.2" clip-path="url(#terminal-1256535781-line-6)">systemd-logind&#160;&#160;</text><text class="terminal-1256535781-r4" x="634.4" y="166.4" textLength="780.8" clip-path="url(#terminal-1256535781-line-6)">/usr/lib/systemd/systemd-logind&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r3" x="1415.2" y="166.4" textLength="12.2" clip-path="url(#terminal-1256535781-line-6)">
+</text><text class="terminal-1256535781-r5" x="24.4" y="190.8" textLength="61" clip-path="url(#terminal-1256535781-line-7)">15718</text><text class="terminal-1256535781-r4" x="109.8" y="190.8" textLength="122" clip-path="url(#terminal-1256535781-line-7)">root&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r4" x="256.2" y="190.8" textLength="134.2" clip-path="url(#terminal-1256535781-line-7)">09-13&#160;06:56</text><text class="terminal-1256535781-r3" x="414.8" y="190.8" textLength="195.2" clip-path="url(#terminal-1256535781-line-7)">systemd-journald</text><text class="terminal-1256535781-r4" x="634.4" y="190.8" textLength="780.8" clip-path="url(#terminal-1256535781-line-7)">/usr/lib/systemd/systemd-journald&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1256535781-r3" x="1415.2" y="190.8" textLength="12.2" clip-path="url(#terminal-1256535781-line-7)">
+</text><text class="terminal-1256535781-r3" x="1415.2" y="215.2" textLength="12.2" clip-path="url(#terminal-1256535781-line-8)">
+</text><text class="terminal-1256535781-r4" x="24.4" y="239.6" textLength="219.6" clip-path="url(#terminal-1256535781-line-9)">5&#160;of&#160;128&#160;processes</text><text class="terminal-1256535781-r3" x="1415.2" y="239.6" textLength="12.2" clip-path="url(#terminal-1256535781-line-9)">
+</text><text class="terminal-1256535781-r3" x="1415.2" y="264" textLength="12.2" clip-path="url(#terminal-1256535781-line-10)">
 </text>
     </g>
     </g>
