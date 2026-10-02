@@ -16,6 +16,7 @@ SKIP = {
     # every usage error ourselves, which is a worse trade than skipping one command here.
     "env add": "prompts for every value; with no stdin Click aborts before the command runs",
     "config passphrase set": "prompts for the new passphrase; with no stdin Click aborts first",
+    "vm guest login": "prompts for the guest user; with no stdin Click aborts before the command runs",
 }
 
 

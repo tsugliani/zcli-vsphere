@@ -47,7 +47,7 @@ def forbid_mutation(monkeypatch) -> None:
     `datasets._ask` is the REST write. A command that gets past all of them has not changed
     anything.
     """
-    from zcli_vsphere import datasets, mounts, ops, settings, vapps
+    from zcli_vsphere import datasets, guest, mounts, ops, settings, vapps
 
     def refuse(name):
         def stop(*_a, **_kw):
@@ -70,20 +70,28 @@ def forbid_mutation(monkeypatch) -> None:
     # `settings.write` is the newest path from a command to a change, and the only one
     # that does not go through a task: `UpdateOptions` returns nothing and takes effect
     # immediately, so nothing above would have caught it.
+    # The guest-operations writes go over Tools rather than through a task, so each is its
+    # own funnel: `guest.start` carries both `run` and `--detach`, the rest are the file
+    # writes and the kill.
     for module, name in ((ops, "progress"), (ops, "_reconfigure"), (settings, "write"),
                          (ops, "clone"), (ops, "destroy"),
                          (mounts, "mount"), (mounts, "remove"),
                          (vapps, "add_members"), (vapps, "remove_members"),
-                         (datasets, "_ask")):
+                         (datasets, "_ask"),
+                         (guest, "start"), (guest, "kill"), (guest, "upload"),
+                         (guest, "mkdir"), (guest, "remove"), (guest, "move")):
         monkeypatch.setattr(module, name, refuse(f"{module.__name__}.{name}"))
 
 
-def invoke(monkeypatch, argv: list[str], *, session=None, answers=None):
+def invoke(monkeypatch, argv: list[str], *, session=None, answers=None, guest_login=True):
     """`(result, output)` for one command line. `session=None` uses the recorded estate.
 
     `answers` feeds `typer.confirm`, so a test can decline a destructive prompt — the only
-    way to test a confirmation at all — or accept one deliberately.
+    way to test a confirmation at all — or accept one deliberately. `guest_login=False`
+    withholds the fixture's guest login, for the tests about what happens without one.
     """
+    import os
+
     import typer
     from typer.testing import CliRunner
 
@@ -91,6 +99,17 @@ def invoke(monkeypatch, argv: list[str], *, session=None, answers=None):
 
     if session is not None:
         monkeypatch.setattr(Ctx, "session", lambda self, name=None: session)
+        # The fixture's guests answer one login, and it is the lab's own. Exported here so a
+        # documented `vm guest …` line runs against the fixture the way it runs against the
+        # lab, rather than stopping at a password prompt there is nobody to answer. A test
+        # that set its own wins — that is how a wrong password is tested.
+        from zcli_vsphere.demo import GUEST_PASSWORD, GUEST_USER, DemoSession
+
+        if guest_login and isinstance(session, DemoSession):
+            for name, value in (("ZCLI_VSPHERE_GUEST_USER", GUEST_USER),
+                                ("ZCLI_VSPHERE_GUEST_PASSWORD", GUEST_PASSWORD)):
+                if name not in os.environ:
+                    monkeypatch.setenv(name, value)
     if answers is not None:
         replies = list(answers)
         monkeypatch.setattr(typer, "confirm",

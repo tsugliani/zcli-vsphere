@@ -77,6 +77,17 @@ PLANS: dict[str, list[str]] = {
     "vm snapshot create": ["vm", "snapshot", "create", "zbox-35", "before-the-upgrade"],
     "vm guest set":     ["vm", "guest", "set", "zbox-35", "k", "v"],
     "vm guest set-all": ["vm", "guest", "set-all", "zbox-35", "--set", "k=v"],
+    # Inside the guest, over Tools. Each resolves the VM, refuses without Tools, refuses a
+    # protected VM and prints its plan above the confirmation and above the library call —
+    # and a dry run never asks for the guest password. The fixture's guests answer the
+    # lab's own login, which `invoke` exports, so `kill` can name the process and `rm` the
+    # file it would take.
+    "vm guest kill":         ["vm", "guest", "kill", "zbox-35", "612"],
+    "vm guest run":          ["vm", "guest", "run", "zbox-35", "uname -a"],
+    "vm guest files mkdir":  ["vm", "guest", "files", "mkdir", "zbox-35", "/tmp/zcli"],
+    "vm guest files upload": ["vm", "guest", "files", "upload", "zbox-35", "{iso}", "/tmp"],
+    "vm guest files rm":     ["vm", "guest", "files", "rm", "zbox-35", "/var/log/dpkg.log"],
+    "vm guest files mv":     ["vm", "guest", "files", "mv", "zbox-35", "/etc/hosts", "/tmp/hosts"],
     # The fixture's cluster carries its recorded HA config, so both resolve a real cluster
     # with HA on and print the plan without touching it. `enable` is additive and offers no
     # dry run; these two drop protection and do.

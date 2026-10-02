@@ -44,6 +44,12 @@ files_datastore = "NFS-05"
 # pointed at the source's own datastore. Optional — an environment without one runs the
 # same test without that half rather than skipping it.
 iso = "[NFS-05] ISOS/debian-13-trixie-mini.iso"
+# A standing guest with Tools running, for the `vm guest` commands: the live tier lists its
+# processes, runs a read-only command in it, and puts files under /tmp that it removes
+# again. The login is the one `tools/lab_setup.py` sets on every zbox through the OVF.
+guest_vm       = "zbox-35"
+guest_user     = "root"
+guest_password = "VMware1!"
 
 [env.zcli-qa.network]
 dvportgroup = "mgmt-domain-cl01-vds01-pg-vm-mgmt"

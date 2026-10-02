@@ -38,6 +38,9 @@ READS = frozenset({
     "doctor", "event", "find", "get", "get-all", "info", "inspect", "list", "ls", "path",
     "related", "settings", "show", "status", "targets", "task", "test", "tree", "version",
     "vmknics", "vms",
+    # Inside the guest: `ps` lists, `download` writes only to the agent's own disk. `run`,
+    # `kill`, `upload`, `mkdir`, `rm`, `mv`, `login` and `logout` are absent on purpose.
+    "ps", "download",
 })
 
 # Commands that take the terminal over. An agent must not start any of them: they wait for

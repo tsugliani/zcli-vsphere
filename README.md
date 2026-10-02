@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-2063%20unit%20%C2%B7%20109%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-2190%20unit%20%C2%B7%20109%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -599,7 +599,8 @@ both spellings invites you to wonder how they differ.
 | `vm disk` | `list` · `grow` · `add` | virtual disks — growing one is refused if it would shrink |
 | `vm hw` | `upgrade` · `set` · `iso` | CPU, memory and the CD drive |
 | `vm props` | `list` · `set` | vApp properties *on a VM* — vCenter's overloading, not ours |
-| `vm guest` | `info` · `list` · `get` · `get-all` · `set` · `set-all` · `delete` | what VMware Tools reports from inside |
+| `vm guest` | `info` · `ps` · `kill` · `run` · `login` · `logout` · `list` · `get` · `get-all` · `set` · `set-all` · `delete` | what VMware Tools reports from inside, and what it can do there — processes, a command, a saved login |
+| `vm guest files` | `list` · `download` · `upload` · `mkdir` · `rm` · `mv` | the guest's filesystem over Tools, no network to the VM needed |
 | `vm tag` | `list` · `add` · `rm` | categories and tags, over the REST API |
 | `host` | `list` · `info` · `vmknics` · `esxcli` · `ssh` | ESXi hosts — nine sections of detail, and a shell on one |
 | `host service` | `list` · `start` · `stop` · `restart` · `enable` · `disable` | SSH, NTP, the lot — start, stop and boot policy |

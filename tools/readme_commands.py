@@ -41,7 +41,9 @@ NOTES = {
     "vm disk": "virtual disks — growing one is refused if it would shrink",
     "vm hw": "CPU, memory and the CD drive",
     "vm props": "vApp properties *on a VM* — vCenter's overloading, not ours",
-    "vm guest": "what VMware Tools reports from inside",
+    "vm guest": "what VMware Tools reports from inside, and what it can do there — "
+                "processes, a command, a saved login",
+    "vm guest files": "the guest's filesystem over Tools, no network to the VM needed",
     "vm tag": "categories and tags, over the REST API",
     "vm snapshot": "read the tree; create, rm and revert, each guarded by its cost",
     "host": "ESXi hosts — nine sections of detail, and a shell on one",

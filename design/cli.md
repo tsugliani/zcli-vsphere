@@ -330,6 +330,13 @@ not found, `5` the vSphere task failed, `6` aborted, `7` partial.
   payload being piped to `jq`. This is fixed and must stay fixed.
 - The **exit code is the contract**, not the message text. `3` is the family worth
   retrying; nothing else is.
+- **One deliberate exception: `vm guest run` exits with the guest's own code.** The command
+  exists to run somebody else's program and report what it said, and a script wrapping it
+  wants `grep`'s `1` and `systemctl`'s `3` back untouched — the twin of `host esxcli` being
+  the one command whose *output* is another tool's. Its own failures keep the families above
+  (`2` no Tools or a protected VM, `3` the guest refused the login, `5` it did not finish in
+  time), and `--json` carries `exit_code` as the channel that cannot be mistaken for one of
+  them.
 - A bulk operation that partly succeeded exits `7` and says what landed — not `0`, and not
   `1` for the whole batch.
 - Never `--verbose`-only. A failure explains itself at the default level.

@@ -3438,6 +3438,12 @@ def test_impacting_actions_refuse_a_protected_appliance_outright():
     from zcli_vsphere.cli import snapshot_cmds
     for cmd in (snapshot_cmds.snapshot_rm, snapshot_cmds.snapshot_revert):
         assert "refuse_if_protected" in inspect.getsource(cmd), cmd.__name__
+    # The guest-operations writes: a command run inside an appliance, a kill, a file put,
+    # removed or renamed in it — each is an outage by another route, and the guard sits in
+    # the library so the pane and the command refuse alike.
+    from zcli_vsphere import guest
+    for verb in ("start", "run", "kill", "upload", "remove", "move"):
+        assert "refuse_if_protected" in inspect.getsource(getattr(guest, verb)), verb
 
     # `create` is deliberately not guarded — a snapshot before you touch an appliance is
     # the safety net, not the hazard.
@@ -5354,7 +5360,13 @@ def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     # and prints its plan above `vapps.export`, so no lease is opened and no disk moves. It
     # is refused undried not because it changes an estate but because a picture is not
     # worth a gigabyte off one.
-    assert {"mount", "add", "rm", "mkdir", "upload", "export"} == DRY_RUN_SAFE, DRY_RUN_SAFE
+    # `run`, `kill` and `mv` are the guest-operations three, read the same way: `guest_run`,
+    # `guest_kill` and `files_mv` resolve the VM, refuse without Tools, refuse a protected VM,
+    # and print their plan under `if state.dry_run` above the confirmation and above the
+    # library call — and a dry run never asks for the guest password, so the plan can be
+    # captured with no login on the capture machine.
+    assert {"mount", "add", "rm", "mkdir", "upload", "export",
+            "run", "kill", "mv"} == DRY_RUN_SAFE, DRY_RUN_SAFE
     assert is_read_only(["vm", "export", "zbox-01", "-o", "x.ova"])[0] is False
     assert is_read_only(["--dry-run", "vm", "export", "zbox-01", "-o", "x.ova"])[0] is True
     assert is_read_only(["ds", "add", "NFS-06"])[0] is False

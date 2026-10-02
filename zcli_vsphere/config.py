@@ -359,6 +359,21 @@ class PassphraseMeta(BaseModel):
     check: str = ""
 
 
+class GuestCredential(BaseModel):
+    """A guest OS login remembered for one VM — the account guest operations run as.
+
+    `password` follows the same contract as `Environment.password`: in the clear inside the
+    outer Fernet blob unless a passphrase is set, sealed under it when one is, and re-sealed
+    when the passphrase changes. `name` is the VM's name at the time, for an audit that
+    does not want to connect; the key it is filed under is the moref.
+    """
+
+    user: str
+    password: str = ""
+    name: str = ""
+    saved: str = ""
+
+
 class Config(BaseModel):
     version: int = 1
     settings: Settings = Field(default_factory=Settings)
@@ -373,6 +388,10 @@ class Config(BaseModel):
     # audit can name where an entry lives without connecting. See `AGENTS.md` §8b.
     protected: dict[str, list[ProtectedEntry]] = Field(default_factory=dict)
     vcenter_labels: dict[str, str] = Field(default_factory=dict)
+    # Guest OS logins for `vm guest …`, filed the way `protected` is: vCenter `instanceUuid`,
+    # then the VM's moref. Empty by default, so a store written before the field existed
+    # loads unchanged.
+    guest_credentials: dict[str, dict[str, GuestCredential]] = Field(default_factory=dict)
     # Opt-in password protection. None (the default) == passwords in the clear inside the
     # outer Fernet blob, as it has always been. Set, and each password is sealed under a
     # passphrase-derived key — see `seal_password`/`open_password` and `config passphrase`.
@@ -488,13 +507,20 @@ def _passphrase(cfg: Config) -> str:
     raise UsageError("wrong passphrase")
 
 
+def _seal(plaintext: str, key: bytes) -> str:
+    """The sealing itself, under a key already derived. A no-op on an empty or
+    already-sealed value."""
+    if not plaintext or plaintext.startswith(_ENC_PREFIX):
+        return plaintext
+    return _ENC_PREFIX + Fernet(key).encrypt(plaintext.encode()).decode()
+
+
 def seal_password(plaintext: str, cfg: Config) -> str:
     """A password as it should be stored: sealed under the passphrase when one is set,
     otherwise unchanged. A no-op on an empty or already-sealed value."""
     if cfg.passphrase is None or not plaintext or plaintext.startswith(_ENC_PREFIX):
         return plaintext
-    key = _derive_key(_passphrase(cfg), cfg.passphrase)
-    return _ENC_PREFIX + Fernet(key).encrypt(plaintext.encode()).decode()
+    return _seal(plaintext, _derive_key(_passphrase(cfg), cfg.passphrase))
 
 
 def open_password(stored: str, cfg: Config) -> str:
@@ -517,29 +543,78 @@ def open_password(stored: str, cfg: Config) -> str:
     return plaintext
 
 
+def _password_holders(cfg: Config) -> list[BaseModel]:
+    """Every model in the store carrying a sealable `password`: the environments, and the
+    guest logins. One list, so turning the passphrase on, changing it and removing it all
+    walk the same fields — a holder missing from here is a password left under the old key
+    the day the passphrase changes, which is the exact failure the layer exists to prevent."""
+    holders: list[BaseModel] = list(cfg.environments.values())
+    for per_vcenter in cfg.guest_credentials.values():
+        holders.extend(per_vcenter.values())
+    return holders
+
+
 def set_passphrase(cfg: Config, passphrase: str) -> None:
-    """Turn the layer on, or change it: mint a fresh salt and re-seal every environment's
-    password under the new key. Existing passwords are read first under whatever applies
-    now, so an old passphrase in force is honoured and nothing is lost."""
+    """Turn the layer on, or change it: mint a fresh salt and re-seal every stored password
+    under the new key. Existing passwords are read first under whatever applies now, so an
+    old passphrase in force is honoured and nothing is lost."""
     global _passphrase_cache
-    plains = {name: open_password(env.password, cfg) for name, env in cfg.environments.items()}
+    holders = _password_holders(cfg)
+    plains = [open_password(holder.password, cfg) for holder in holders]
     meta = PassphraseMeta(salt=base64.urlsafe_b64encode(os.urandom(16)).decode())
-    meta.check = Fernet(_derive_key(passphrase, meta)).encrypt(b"ok").decode()
+    key = _derive_key(passphrase, meta)
+    meta.check = Fernet(key).encrypt(b"ok").decode()
     cfg.passphrase = meta
     _passphrase_cache = passphrase
-    for name, env in cfg.environments.items():
-        env.password = seal_password(plains[name], cfg)
+    # Sealed under the key just derived, not through `seal_password`: that one asks
+    # `_passphrase`, which reads `ZCLI_VSPHERE_PASSPHRASE` first — and during a *change* the
+    # variable still holds the old passphrase, which no longer matches. `config passphrase
+    # change` failed with "does not match this config" for exactly that reason.
+    for holder, plain in zip(holders, plains, strict=True):
+        holder.password = _seal(plain, key)
 
 
 def remove_passphrase(cfg: Config) -> None:
     """Turn the layer off: decrypt every password back to plaintext and drop the metadata,
     returning the store to exactly its pre-passphrase shape."""
     global _passphrase_cache
-    plains = {name: open_password(env.password, cfg) for name, env in cfg.environments.items()}
+    holders = _password_holders(cfg)
+    plains = [open_password(holder.password, cfg) for holder in holders]
     cfg.passphrase = None
     _passphrase_cache = None
-    for name, env in cfg.environments.items():
-        env.password = plains[name]
+    for holder, plain in zip(holders, plains, strict=True):
+        holder.password = plain
+
+
+def guest_credential(cfg: Config, vc_uuid: str, moref: str) -> GuestCredential | None:
+    """The guest login remembered for one VM, as stored — sealed if the store is."""
+    return cfg.guest_credentials.get(vc_uuid, {}).get(moref)
+
+
+def put_guest_credential(cfg: Config, vc_uuid: str, moref: str, *, user: str, password: str,
+                         name: str = "", label: str = "") -> GuestCredential:
+    """Remember a guest login for one VM, sealed when a passphrase is set. `label` is the
+    environment name the vCenter was reached through, kept so an audit can say where the
+    entry lives without connecting — the same bookkeeping `protected add` does."""
+    from datetime import date
+
+    entry = GuestCredential(user=user, password=seal_password(password, cfg), name=name,
+                            saved=date.today().isoformat())
+    cfg.guest_credentials.setdefault(vc_uuid, {})[moref] = entry
+    if label:
+        cfg.vcenter_labels[vc_uuid] = label
+    return entry
+
+
+def forget_guest_credential(cfg: Config, vc_uuid: str, moref: str) -> bool:
+    """Drop one remembered guest login. `False` when there was none."""
+    per_vcenter = cfg.guest_credentials.get(vc_uuid, {})
+    if moref not in per_vcenter:
+        return False
+    del per_vcenter[moref]
+    if not per_vcenter:
+        cfg.guest_credentials.pop(vc_uuid, None)
+    return True
 
 
 def unlock(cfg: Config) -> None:
@@ -763,6 +838,10 @@ def export_json(cfg: Config, *, redacted: bool = True) -> str:
         for env in data.get("environments", {}).values():
             if env.get("password"):
                 env["password"] = "***"
+        for per_vcenter in data.get("guest_credentials", {}).values():
+            for entry in per_vcenter.values():
+                if entry.get("password"):
+                    entry["password"] = "***"
         for tpl in data.get("templates", {}).values():
             for prop in tpl.get("properties", []):
                 if "password" in prop["key"].lower() and prop.get("value"):

@@ -25,6 +25,7 @@ last release and says what changed.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from contextlib import redirect_stdout
 from io import StringIO
@@ -65,6 +66,11 @@ SHOTS: tuple[tuple[str, list[str]], ...] = (
     ("datastore-cluster-info", ["datastore", "cluster", "info", "sddc-ds-cluster"]),
     ("datastore-files-list", ["datastore", "files", "list", "NFS-05"]),
     ("datastore-files-tree", ["datastore", "files", "list", "NFS-05", "--tree"]),
+    # Inside the guest, over Tools. The fixture's guests answer the lab's own login, which
+    # `payload` exports below; both are reads, and the writes (`run`, `kill`, the file
+    # changes) are covered by tests/test_guest_cli.py against the same fixture.
+    ("vm-guest-ps", ["vm", "guest", "ps", "zbox-35"]),
+    ("vm-guest-files-list", ["vm", "guest", "files", "list", "zbox-35", "/var/log"]),
     ("network-list", ["network", "list"]),
     ("network-info", ["network", "info", "mgmt-domain-cl01-vds01-pg-vm-mgmt"]),
     ("pool-list", ["pool", "list"]),
@@ -92,7 +98,7 @@ def payload(argv: list[str]) -> object:
 
     from zcli_vsphere import inventory
     from zcli_vsphere.cli import Ctx, main
-    from zcli_vsphere.demo import _NOW, DemoSession
+    from zcli_vsphere.demo import _NOW, GUEST_PASSWORD, GUEST_USER, DemoSession
 
     session = DemoSession()
     saved = Ctx.session
@@ -115,7 +121,11 @@ def payload(argv: list[str]) -> object:
         # `storage._now` is the one seam that reads it.
         from datetime import UTC as _UTC
         frozen = _NOW.replace(tzinfo=_UTC)
-        with mock.patch("zcli_vsphere.storage._now", lambda: frozen), redirect_stdout(buffer):
+        # The guest login the fixture answers — the lab's own — so the `vm guest` reads run
+        # here the way they run against the lab rather than stopping at a prompt.
+        login = {"ZCLI_VSPHERE_GUEST_USER": GUEST_USER, "ZCLI_VSPHERE_GUEST_PASSWORD": GUEST_PASSWORD}
+        with mock.patch("zcli_vsphere.storage._now", lambda: frozen), \
+                mock.patch.dict(os.environ, login), redirect_stdout(buffer):
             result = CliRunner().invoke(wrapper, [])
         text = buffer.getvalue() or result.stdout
     finally:

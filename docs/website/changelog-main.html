@@ -20,13 +20,37 @@
     <p class="prose">Nothing this release changed shows up in a capture — the pictures are the same as the release before it.</p>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Changed</h3>
+      <div class="relbody"><h3>Added</h3>
+<ul>
+<li><strong>Guest operations through VMware Tools: <code>vm guest ps</code>, <code>kill</code>, <code>run</code>, and a
+<code>vm guest files</code> group.</strong> A VM with no network you can reach still has Tools, and Tools can
+list what runs inside it, stop one of them, run a command and bring its output back, and
+list, fetch, send, make, remove and rename files — <code>vm guest run zbox-35 &quot;journalctl -b -p err&quot;</code> prints what the guest printed and exits with the guest's own exit code (<code>--detach</code>
+returns the PID instead, <code>--timeout</code> bounds the wait). The writes ask first, <code>--dry-run</code>
+shows the plan without asking for a password, and they are refused outright on a protected
+VM — the management appliances can be looked at, not run against. <code>files rm</code> takes a file
+or an empty directory and never a root; there is no recursive delete.</li>
+<li><strong>Guest logins are remembered per VM.</strong> <code>vm guest login zbox-35 -U root</code> tests the account
+and stores it in the encrypted config — sealed under the passphrase when <code>config passphrase set</code> is in force, re-sealed when the passphrase changes, redacted by <code>config show</code>. Every
+guest command also takes <code>-U</code> with <code>ZCLI_VSPHERE_GUEST_PASSWORD</code> or a hidden prompt, so
+nothing needs saving for a one-off; <code>vm guest login --list</code> says which VMs have one and
+<code>vm guest logout</code> forgets it.</li>
+</ul>
+<h3>Changed</h3>
 <ul>
 <li><strong>The TUI host field strips a pasted URL as you paste it, not only on save.</strong> Pasting
 <code>https://vcsa.lab/websso</code> into the add-environment form now rewrites the field to the bare
 <code>vcsa.lab</code> the moment it lands — and moves a port into Port — rather than leaving the URL
 on screen until the environment is saved. 0.3.20 already stored the stripped value; this
 shows it in the field (and the field is tidied again when it loses focus).</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong><code>config passphrase change</code> no longer fails when <code>ZCLI_VSPHERE_PASSPHRASE</code> is set.</strong> With
+the variable holding the current passphrase — the unattended way to use the feature — the
+change read the passwords back correctly and then refused to re-seal them, because the
+sealing step consulted the variable again and found it no longer matched the passphrase
+it had just switched to. The new key is used directly now.</li>
 </ul>
 </div>
     </details></div></main>

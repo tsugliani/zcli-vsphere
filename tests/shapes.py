@@ -55,6 +55,15 @@ def shaped(**shapes) -> DemoSession:
         stopped["guest.toolsRunningStatus"] = "guestToolsNotRunning"
         stopped["runtime.powerState"] = "poweredOn"
 
+    if shapes.get("windows_guest"):
+        # A Windows guest with Tools running, so the guest file browser has a drive root to
+        # start from and a backslash to draw. Every guest in the lab is a Debian zbox.
+        windows = min(rows["vm"], key=lambda g: g["name"])
+        windows["_guest_family"] = "windowsGuest"
+        windows["config.guestFullName"] = "Microsoft Windows Server 2022 (64-bit)"
+        windows["guest.toolsRunningStatus"] = "guestToolsRunning"
+        windows["runtime.powerState"] = "poweredOn"
+
     if shapes.get("host_behind"):
         # One host on an older line, and the only build here any release feed knows: the
         # lab runs 9.1.0 on every host, which is newer than the feeds and identical across

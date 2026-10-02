@@ -29,6 +29,7 @@ the half here is the one the suite can hold to a number on every run.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from contextlib import redirect_stdout
 from io import StringIO
@@ -90,7 +91,14 @@ def counted(argv: list[str]) -> dict:
     try:
         argv_saved = sys.argv
         sys.argv = ["zcli-vsphere", *argv]
-        with redirect_stdout(StringIO()):
+        # The guest login the fixture answers, as `json_shots.payload` exports it: the
+        # `vm guest` reads are in the budget too, and they stop at a prompt without one.
+        from unittest import mock
+
+        from zcli_vsphere.demo import GUEST_PASSWORD, GUEST_USER
+
+        login = {"ZCLI_VSPHERE_GUEST_USER": GUEST_USER, "ZCLI_VSPHERE_GUEST_PASSWORD": GUEST_PASSWORD}
+        with mock.patch.dict(os.environ, login), redirect_stdout(StringIO()):
             result = CliRunner().invoke(wrapper, [])
     finally:
         Ctx.session = saved                                # type: ignore[assignment]

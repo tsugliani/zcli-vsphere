@@ -49,6 +49,7 @@ NOT_RUN: dict[str, str] = {
     "config passphrase set": "prompts for the new passphrase; with no stdin Click aborts first",
     "config passphrase change": "prompts for the current and the new passphrase",
     "config passphrase remove": "prompts for the current passphrase to unlock first",
+    "vm guest login": "prompts for the guest password and writes the local config",
     "host ssh": "execs ssh",
     "vm ssh": "execs ssh",
     "host esxcli": "runs a live esxcli round trip — the fixture has no esxcli handler; "

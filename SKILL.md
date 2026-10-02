@@ -78,7 +78,7 @@ follows:
 zcli-vsphere --dry-run datastore add NFS-06 --server filer.lab --folder /export/NFS-06 --vmknic vmk1
 ```
 
-The verbs that only read: `doctor`, `event`, `find`, `get`, `get-all`, `info`, `inspect`, `list`, `ls`, `path`, `related`, `settings`, `show`, `status`, `targets`, `task`, `test`, `tree`, `version`, `vmknics`, `vms`.
+The verbs that only read: `doctor`, `download`, `event`, `find`, `get`, `get-all`, `info`, `inspect`, `list`, `ls`, `path`, `ps`, `related`, `settings`, `show`, `status`, `targets`, `task`, `test`, `tree`, `version`, `vmknics`, `vms`.
 
 Never start these — they hold the terminal and wait for a person: `console`, `edit`, `keys`, `screenshot`, `ssh`, `tui`.
 
@@ -97,7 +97,8 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `vm disk` | `list` | `grow` `add` |
 | `vm hw` | — | `upgrade` `set` `iso` |
 | `vm props` | `list` | `set` |
-| `vm guest` | `info` `list` `get` `get-all` | `set` `set-all` `delete` |
+| `vm guest` | `info` `ps` `list` `get` `get-all` | `kill` `run` `login` `logout` `set` `set-all` `delete` |
+| `vm guest files` | `list` `download` | `upload` `mkdir` `rm` `mv` |
 | `vm tag` | `list` | `add` `rm` |
 | `host` | `list` `info` `vmknics` | `esxcli` ⛔ `ssh` |
 | `host service` | `list` | `start` `stop` `restart` `enable` `disable` |

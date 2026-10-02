@@ -13,6 +13,8 @@ from __future__ import annotations
 import contextlib
 import itertools
 import json
+import re
+import shlex
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -1192,6 +1194,9 @@ class _About:
     build: str = "24022515"
     apiVersion: str = "8.0.3.0"  # noqa: N815
     osType: str = "linux-x64"  # noqa: N815
+    # Fixed, so what is filed under a vCenter's identity — protected objects, guest logins —
+    # lands in the same place on every run of the fixture.
+    instanceUuid: str = "7f3c2a9e-5d41-4b8a-9c6e-zcli-qa-demo"  # noqa: N815
 
 
 # The root of the inventory. pyVmomi calls it `group-d1` and names it "Datacenters"; the
@@ -1335,6 +1340,404 @@ class _ProvisioningChecker:
         return _FinishedTask([], getattr(host, "_moId", "host"))
 
 
+# ── guest operations ─────────────────────────────────────────────────────────
+#
+# What VMware Tools answers from *inside* a guest: its processes, a command, its files. None
+# of it is a property a collector returns, so none of it is in the recording — and a fixture
+# that could not answer `vm guest ps` would leave the three guest panes with nothing to draw
+# and the JSON contract with nothing to record. The guest is the lab's own: every zbox runs
+# open-vm-tools as root with the password `lab_setup.py` sets through the OVF, so that is the
+# one login this accepts. Everything is seeded from the VM's name, as `_guest_info` seeds its
+# filesystems, so two sessions agree and no two VMs read as the same machine.
+
+GUEST_USER = "root"
+GUEST_PASSWORD = "VMware1!"  # tools/lab_setup.py ROOT_PASSWORD — the lab's own guest login
+
+# A zbox's daemons. The first eight are on every guest; the rest join by seed so the counts
+# differ across the estate.
+_DAEMONS = (
+    (1, "systemd", "root", "/sbin/init"),
+    (312, "systemd-journal", "root", "/lib/systemd/systemd-journald"),
+    (498, "systemd-udevd", "root", "/lib/systemd/systemd-udevd"),
+    (612, "sshd", "root", "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups"),
+    (640, "cron", "root", "/usr/sbin/cron -f"),
+    (655, "rsyslogd", "root", "/usr/sbin/rsyslogd -n -iNONE"),
+    (702, "dhclient", "root", "/sbin/dhclient -4 -v -i -pf /run/dhclient.ens192.pid ens192"),
+    (987, "vmtoolsd", "root", "/usr/bin/vmtoolsd"),
+    (1204, "zbox-tui", "zbox", "/usr/local/bin/zbox-tui --serve"),
+    (1337, "agetty", "root", "/sbin/agetty -o -p -- \\u --noclear tty1 linux"),
+    (2048, "nginx", "root", "nginx: master process /usr/sbin/nginx -g daemon on;"),
+    (2051, "nginx", "www-data", "nginx: worker process"),
+)
+
+# The tree every guest starts with: `(kind, size, mode, symlink target)`. Small on purpose —
+# a picture of a directory, not a filesystem.
+_TREE: dict[str, tuple[str, int, int, str | None]] = {
+    "/": ("directory", 4096, 0o755, None),
+    "/etc": ("directory", 4096, 0o755, None),
+    "/etc/hostname": ("file", 0, 0o644, None),       # sized from the hostname below
+    "/etc/hosts": ("file", 221, 0o644, None),
+    "/etc/os-release": ("file", 386, 0o644, None),
+    "/etc/localtime": ("symlink", 33, 0o777, "/usr/share/zoneinfo/Etc/UTC"),
+    "/home": ("directory", 4096, 0o755, None),
+    "/home/zbox": ("directory", 4096, 0o750, None),
+    "/home/zbox/.bashrc": ("file", 3526, 0o644, None),
+    "/root": ("directory", 4096, 0o700, None),
+    "/tmp": ("directory", 4096, 0o1777, None),
+    "/var": ("directory", 4096, 0o755, None),
+    "/var/log": ("directory", 4096, 0o775, None),
+    "/var/log/apt": ("directory", 4096, 0o755, None),
+    "/var/log/journal": ("directory", 4096, 0o2755, None),
+    "/var/log/auth.log": ("file", 0, 0o640, None),   # sized by seed below
+    "/var/log/dpkg.log": ("file", 48213, 0o644, None),
+    "/var/log/syslog": ("file", 0, 0o640, None),     # sized by seed below
+}
+
+_OS_RELEASE = (
+    'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nNAME="Debian GNU/Linux"\n'
+    'VERSION_ID="12"\nVERSION="12 (bookworm)"\nVERSION_CODENAME=bookworm\nID=debian\n'
+    'HOME_URL="https://www.debian.org/"\nSUPPORT_URL="https://www.debian.org/support"\n'
+    'BUG_REPORT_URL="https://bugs.debian.org/"\n'
+)
+
+# What the shell says to the commands a reader is likely to try. `sleep` never finishes,
+# so a timeout has something to time out on. Anything else is echoed back with exit 0.
+_REDIRECT = re.compile(r"^(?P<command>.*?)\s*>(?P<file>\S+)\s+2>&1$")
+
+
+def _guest_root(path: str) -> str:
+    return path if path == "/" else path.rstrip("/")
+
+
+class _GuestState:
+    """One guest's processes and files, mutated by what the fixture is asked to do."""
+
+    def __init__(self, vm):
+        name = getattr(vm, "name", "") or ""
+        guest = getattr(vm, "guest", None)
+        self.hostname = getattr(guest, "hostName", None) or name
+        seed = sum(ord(c) for c in name) % 5
+        uptime = timedelta(seconds=(sum(ord(c) for c in name) % 900) * 3600)
+        boot = _NOW - uptime
+        self.processes: dict[int, vim.vm.guest.ProcessManager.ProcessInfo] = {}
+        for index, (pid, proc, owner, line) in enumerate(_DAEMONS[: 8 + seed]):
+            self.processes[pid] = vim.vm.guest.ProcessManager.ProcessInfo(
+                name=proc, pid=pid, owner=owner, cmdLine=line,
+                startTime=boot + timedelta(seconds=index * 2))
+        # Programs this fixture was asked to start: pid → (output, exit code, polls left).
+        # `None` polls means it never ends.
+        self.started: dict[int, tuple[bytes, int, int | None]] = {}
+        self.next_pid = 4200 + seed * 7
+        self.tree: dict[str, tuple[str, int, int, str | None]] = dict(_TREE)
+        kind, _, mode, target = self.tree["/etc/hostname"]
+        self.tree["/etc/hostname"] = (kind, len(self.hostname) + 1, mode, target)
+        for path, base in (("/var/log/auth.log", 41 * 1024), ("/var/log/syslog", 1945 * 1024)):
+            kind, _, mode, target = self.tree[path]
+            self.tree[path] = (kind, base + seed * 7331, mode, target)
+        self.content: dict[str, bytes] = {
+            "/etc/hostname": f"{self.hostname}\n".encode(),
+            "/etc/os-release": _OS_RELEASE.encode(),
+        }
+        # A file with real text is as big as its text: a transfer that says 386 bytes and
+        # delivers 267 is a progress bar that stops at 69%.
+        for path, data in self.content.items():
+            kind, _, mode, target = self.tree[path]
+            self.tree[path] = (kind, len(data), mode, target)
+        self.modified = _NOW - timedelta(hours=3 + seed, minutes=17)
+
+    def read(self, path: str) -> bytes:
+        """A file's bytes: the real text where there is one, filler of the right size else."""
+        if path in self.content:
+            return self.content[path]
+        _kind, size, _mode, _target = self.tree[path]
+        line = f"zcli demo {path}\n".encode()
+        return (line * (size // len(line) + 1))[:size]
+
+    def info(self, path: str) -> vim.vm.guest.FileManager.FileInfo:
+        kind, size, mode, target = self.tree[path]
+        return vim.vm.guest.FileManager.FileInfo(
+            path=path.rsplit("/", 1)[-1] or "/", type=kind, size=size,
+            attributes=vim.vm.guest.FileManager.PosixFileAttributes(
+                ownerId=1000 if path.startswith("/home/zbox") else 0,
+                groupId=1000 if path.startswith("/home/zbox") else 0,
+                permissions=mode, modificationTime=self.modified,
+                accessTime=self.modified, symlinkTarget=target))
+
+    def children(self, path: str) -> list[str]:
+        prefix = "/" if path == "/" else path + "/"
+        return sorted(p for p in self.tree
+                      if p.startswith(prefix) and p != path and "/" not in p[len(prefix):])
+
+    def answer(self, command: str) -> tuple[bytes, int, int | None]:
+        """`(output, exit code, polls before it ends)` for a shell line."""
+        words = command.split()
+        head = words[0] if words else ""
+        if head == "uname":
+            return (f"Linux {self.hostname} 6.1.0-18-amd64 #1 SMP PREEMPT_DYNAMIC "
+                    f"Debian 6.1.76-1 (2024-02-01) x86_64 GNU/Linux\n".encode(), 0, 1)
+        if head == "hostname":
+            return f"{self.hostname}\n".encode(), 0, 1
+        if head == "id":
+            return b"uid=0(root) gid=0(root) groups=0(root)\n", 0, 1
+        if head == "false":
+            return b"", 1, 1
+        if head == "exit" and len(words) > 1 and words[1].isdigit():
+            return b"", int(words[1]), 1
+        if head == "sleep":
+            return b"", 0, None
+        if head == "cat" and len(words) > 1 and words[1] in self.tree:
+            return self.read(words[1]), 0, 1
+        if head == "ls" and len(words) > 1 and words[1] in self.tree:
+            return "".join(f"{p.rsplit('/', 1)[-1]}\n" for p in self.children(words[1])).encode(), 0, 1
+        return f"{command}\n".encode(), 0, 1
+
+
+class _GuestOps:
+    """``content.guestOperationsManager`` and its three managers, answering for every guest
+    in the estate that has Tools running, with the lab's own login and no other."""
+
+    def __init__(self):
+        self._states: dict[str, _GuestState] = {}
+        self._transfers: dict[str, tuple[_GuestState, str]] = {}
+        self._tokens = itertools.count(1)
+        self.processManager = _GuestProcessManager(self)  # noqa: N815 - pyVmomi's spelling
+        self.fileManager = _GuestFileManager(self)  # noqa: N815
+        self.authManager = _GuestAuthManager(self)  # noqa: N815
+
+    def state(self, vm, auth) -> _GuestState:
+        guest = getattr(vm, "guest", None)
+        if getattr(guest, "toolsRunningStatus", None) != "guestToolsRunning":
+            raise vim.fault.GuestOperationsUnavailable()
+        if (getattr(auth, "username", None), getattr(auth, "password", None)) != (GUEST_USER, GUEST_PASSWORD):
+            raise vim.fault.InvalidGuestLogin()
+        key = getattr(vm, "_moId", None) or getattr(vm, "name", "")
+        if key not in self._states:
+            self._states[key] = _GuestState(vm)
+        return self._states[key]
+
+    def transfer(self, state: _GuestState, path: str) -> str:
+        token = f"demo-{next(self._tokens)}"
+        self._transfers[token] = (state, path)
+        return f"https://*/guestFile?id={token}&token={token}"
+
+    def _at(self, url: str) -> tuple[_GuestState, str]:
+        token = url.rsplit("token=", 1)[-1]
+        return self._transfers[token]
+
+    def read(self, url: str) -> bytes:
+        state, path = self._at(url)
+        return state.read(path)
+
+    def write(self, url: str, data: bytes) -> None:
+        state, path = self._at(url)
+        kind, _size, mode, target = state.tree.get(path, ("file", 0, 0o644, None))
+        state.tree[path] = (kind, len(data), mode, target)
+        state.content[path] = data
+
+
+class _GuestAuthManager:
+    def __init__(self, ops: _GuestOps):
+        self._ops = ops
+
+    def ValidateCredentialsInGuest(self, vm, auth):  # noqa: N802
+        self._ops.state(vm, auth)
+
+
+class _GuestProcessManager:
+    def __init__(self, ops: _GuestOps):
+        self._ops = ops
+
+    def ListProcessesInGuest(self, vm, auth, pids=None):  # noqa: N802
+        state = self._ops.state(vm, auth)
+        wanted = set(pids) if pids else None
+        rows = []
+        for pid, info in list(state.processes.items()):
+            if wanted is not None and pid not in wanted:
+                continue
+            pending = state.started.get(pid)
+            if pending is not None and info.endTime is None:
+                output, code, polls = pending
+                if polls is not None:
+                    if polls <= 0:
+                        info.endTime = _NOW + timedelta(seconds=1)
+                        info.exitCode = code
+                    else:
+                        state.started[pid] = (output, code, polls - 1)
+            rows.append(info)
+        return rows
+
+    def StartProgramInGuest(self, vm, auth, spec):  # noqa: N802
+        state = self._ops.state(vm, auth)
+        words = shlex.split(spec.arguments or "")
+        line = words[-1] if words else ""
+        capture = None
+        redirected = _REDIRECT.match(line)
+        if redirected:
+            line, capture = redirected["command"], redirected["file"]
+        output, code, polls = state.answer(line)
+        if capture is not None:
+            if capture not in state.tree:
+                raise vim.fault.FileNotFound(file=capture)
+            kind, _size, mode, target = state.tree[capture]
+            state.tree[capture] = (kind, len(output), mode, target)
+            state.content[capture] = output
+        pid = state.next_pid
+        state.next_pid += 1
+        state.processes[pid] = vim.vm.guest.ProcessManager.ProcessInfo(
+            name=spec.programPath.rsplit("/", 1)[-1], pid=pid, owner=auth.username,
+            cmdLine=f"{spec.programPath} {spec.arguments}", startTime=_NOW)
+        state.started[pid] = (output, code, polls)
+        return pid
+
+    def TerminateProcessInGuest(self, vm, auth, pid):  # noqa: N802
+        state = self._ops.state(vm, auth)
+        if pid not in state.processes:
+            raise vim.fault.GuestProcessNotFound(pid=pid)
+        if pid == 1:
+            raise vim.fault.GuestPermissionDenied()
+        del state.processes[pid]
+        state.started.pop(pid, None)
+
+
+class _GuestFileManager:
+    def __init__(self, ops: _GuestOps):
+        self._ops = ops
+
+    def ListFilesInGuest(self, vm, auth, filePath, index=None, maxResults=None,  # noqa: N802, N803
+                         matchPattern=None):  # noqa: N803
+        state = self._ops.state(vm, auth)
+        path = _guest_root(filePath)
+        if path not in state.tree:
+            raise vim.fault.FileNotFound(file=filePath)
+        if state.tree[path][0] != "directory":
+            return vim.vm.guest.FileManager.ListFileInfo(files=[state.info(path)], remaining=0)
+        rows = [state.info(child) for child in state.children(path)]
+        for name in (".", ".."):
+            rows.insert(0, vim.vm.guest.FileManager.FileInfo(
+                path=name, type="directory", size=4096,
+                attributes=vim.vm.guest.FileManager.PosixFileAttributes(
+                    ownerId=0, groupId=0, permissions=0o755, modificationTime=state.modified)))
+        if matchPattern:
+            rows = [row for row in rows if re.search(matchPattern, row.path)]
+        start = int(index or 0)
+        stop = start + int(maxResults) if maxResults else len(rows)
+        page = rows[start:stop]
+        return vim.vm.guest.FileManager.ListFileInfo(
+            files=page, remaining=max(0, len(rows) - start - len(page)))
+
+    def MakeDirectoryInGuest(self, vm, auth, directoryPath, createParentDirectories=False):  # noqa: N802, N803
+        state = self._ops.state(vm, auth)
+        path = _guest_root(directoryPath)
+        if path in state.tree:
+            raise vim.fault.FileAlreadyExists(file=directoryPath)
+        parent = path.rsplit("/", 1)[0] or "/"
+        if parent not in state.tree:
+            if not createParentDirectories:
+                raise vim.fault.FileNotFound(file=parent)
+            self.MakeDirectoryInGuest(vm, auth, parent, True)
+        state.tree[path] = ("directory", 4096, 0o755, None)
+
+    def DeleteFileInGuest(self, vm, auth, filePath):  # noqa: N802, N803
+        state = self._ops.state(vm, auth)
+        path = _guest_root(filePath)
+        if path not in state.tree:
+            raise vim.fault.FileNotFound(file=filePath)
+        if state.tree[path][0] == "directory":
+            raise vim.fault.NotAFile(file=filePath)
+        del state.tree[path]
+        state.content.pop(path, None)
+
+    def DeleteDirectoryInGuest(self, vm, auth, directoryPath, recursive=False):  # noqa: N802, N803
+        state = self._ops.state(vm, auth)
+        path = _guest_root(directoryPath)
+        if path not in state.tree:
+            raise vim.fault.FileNotFound(file=directoryPath)
+        if state.tree[path][0] != "directory":
+            raise vim.fault.NotADirectory(file=directoryPath)
+        inside = [p for p in state.tree if p.startswith(path + "/")]
+        if inside and not recursive:
+            raise vim.fault.DirectoryNotEmpty(file=directoryPath)
+        for gone in (*inside, path):
+            del state.tree[gone]
+            state.content.pop(gone, None)
+
+    def MoveFileInGuest(self, vm, auth, srcFilePath, dstFilePath, overwrite=False):  # noqa: N802, N803
+        state = self._ops.state(vm, auth)
+        src, dst = _guest_root(srcFilePath), _guest_root(dstFilePath)
+        if src not in state.tree:
+            raise vim.fault.FileNotFound(file=srcFilePath)
+        if dst in state.tree and not overwrite:
+            raise vim.fault.FileAlreadyExists(file=dstFilePath)
+        state.tree[dst] = state.tree.pop(src)
+        if src in state.content:
+            state.content[dst] = state.content.pop(src)
+
+    def MoveDirectoryInGuest(self, vm, auth, srcDirectoryPath, dstDirectoryPath):  # noqa: N802, N803
+        state = self._ops.state(vm, auth)
+        src, dst = _guest_root(srcDirectoryPath), _guest_root(dstDirectoryPath)
+        if src not in state.tree:
+            raise vim.fault.FileNotFound(file=srcDirectoryPath)
+        if dst in state.tree:
+            raise vim.fault.FileAlreadyExists(file=dstDirectoryPath)
+        for path in [p for p in state.tree if p == src or p.startswith(src + "/")]:
+            moved = dst + path[len(src):]
+            state.tree[moved] = state.tree.pop(path)
+            if path in state.content:
+                state.content[moved] = state.content.pop(path)
+
+    def CreateTemporaryFileInGuest(self, vm, auth, prefix="", suffix="", directoryPath=None):  # noqa: N802, N803
+        state = self._ops.state(vm, auth)
+        where = _guest_root(directoryPath or "/tmp")
+        path = f"{where}/{prefix}{state.next_pid:04d}{suffix}"
+        state.tree[path] = ("file", 0, 0o600, None)
+        state.content[path] = b""
+        return path
+
+    def InitiateFileTransferFromGuest(self, vm, auth, guestFilePath):  # noqa: N802, N803
+        state = self._ops.state(vm, auth)
+        path = _guest_root(guestFilePath)
+        if path not in state.tree:
+            raise vim.fault.FileNotFound(file=guestFilePath)
+        if state.tree[path][0] == "directory":
+            raise vim.fault.NotAFile(file=guestFilePath)
+        return vim.vm.guest.FileManager.FileTransferInformation(
+            url=self._ops.transfer(state, path), size=state.tree[path][1],
+            attributes=state.info(path).attributes)
+
+    def InitiateFileTransferToGuest(self, vm, auth, guestFilePath, fileAttributes,  # noqa: N802, N803
+                                    fileSize, overwrite=False):  # noqa: N803
+        state = self._ops.state(vm, auth)
+        path = _guest_root(guestFilePath)
+        parent = path.rsplit("/", 1)[0] or "/"
+        if parent not in state.tree:
+            raise vim.fault.FileNotFound(file=parent)
+        if path in state.tree and not overwrite:
+            raise vim.fault.FileAlreadyExists(file=guestFilePath)
+        return self._ops.transfer(state, path)
+
+
+class _DemoGuestHttp:
+    """The transfer leg, in memory: what `guest._transport` reads off the session so a test
+    never opens a socket. Reads come from the tree, writes go into it."""
+
+    def __init__(self, ops: _GuestOps):
+        self._ops = ops
+
+    def fetch(self, url: str, *, limit: int) -> tuple[bytes, bool]:
+        data = self._ops.read(url)
+        return data[:limit], len(data) > limit
+
+    def fetch_to(self, url: str, path: Path, on_chunk) -> int:
+        data = self._ops.read(url)
+        path.write_bytes(data)
+        on_chunk(len(data))
+        return len(data)
+
+    def put(self, url: str, local: Path, size: int, on_chunk) -> None:
+        self._ops.write(url, local.read_bytes())
+        on_chunk(size)
+
+
 @dataclass(frozen=True)
 class _Content:
     """``session.content`` — what a fixture is actually asked for."""
@@ -1345,6 +1748,7 @@ class _Content:
     perfManager: _PerfManager = field(default_factory=_PerfManager)  # noqa: N815
     vmProvisioningChecker: _ProvisioningChecker = field(  # noqa: N815
         default_factory=_ProvisioningChecker)
+    guestOperationsManager: _GuestOps = field(default_factory=_GuestOps)  # noqa: N815
 
 
 def _renumber(value, offset: int):
@@ -1558,6 +1962,11 @@ class DemoSession:
     # network, which made two screenshots flaky: a picture that sometimes had a section in
     # it and sometimes did not. A fixture that reaches the network is not a fixture.
     _rest = property(lambda self: _RefusedRest())
+
+    # The guest file-transfer leg, answered from the fixture's own tree — the seam
+    # `guest._transport` reads, for the same reason `_rest` is refused: a fixture that
+    # reaches the network is not a fixture.
+    _guest_http = property(lambda self: _DemoGuestHttp(self.content.guestOperationsManager))
 
     def keep_alive(self, every: float = 600.0) -> None:
         """Nothing to keep alive: there is no session behind this one.

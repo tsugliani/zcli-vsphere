@@ -1,0 +1,74 @@
+{
+  "directory": "/var/log",
+  "entries": [
+    {
+      "accessed": "2026-07-28T07:49:25",
+      "folder": true,
+      "group": "root",
+      "kind": "directory",
+      "mode": "0755",
+      "modified": "2026-07-28T07:49:25",
+      "name": "apt",
+      "owner": "root",
+      "path": "/var/log/apt",
+      "size_bytes": 4096,
+      "symlink_target": null
+    },
+    {
+      "accessed": "2026-07-28T07:49:25",
+      "folder": true,
+      "group": "root",
+      "kind": "directory",
+      "mode": "2755",
+      "modified": "2026-07-28T07:49:25",
+      "name": "journal",
+      "owner": "root",
+      "path": "/var/log/journal",
+      "size_bytes": 4096,
+      "symlink_target": null
+    },
+    {
+      "accessed": "2026-07-28T07:49:25",
+      "folder": false,
+      "group": "root",
+      "kind": "file",
+      "mode": "0640",
+      "modified": "2026-07-28T07:49:25",
+      "name": "auth.log",
+      "owner": "root",
+      "path": "/var/log/auth.log",
+      "size_bytes": 41984,
+      "symlink_target": null
+    },
+    {
+      "accessed": "2026-07-28T07:49:25",
+      "folder": false,
+      "group": "root",
+      "kind": "file",
+      "mode": "0644",
+      "modified": "2026-07-28T07:49:25",
+      "name": "dpkg.log",
+      "owner": "root",
+      "path": "/var/log/dpkg.log",
+      "size_bytes": 48213,
+      "symlink_target": null
+    },
+    {
+      "accessed": "2026-07-28T07:49:25",
+      "folder": false,
+      "group": "root",
+      "kind": "file",
+      "mode": "0640",
+      "modified": "2026-07-28T07:49:25",
+      "name": "syslog",
+      "owner": "root",
+      "path": "/var/log/syslog",
+      "size_bytes": 1991680,
+      "symlink_target": null
+    }
+  ],
+  "moref": "vm-44",
+  "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
+  "truncated": false,
+  "vm": "zbox-35"
+}

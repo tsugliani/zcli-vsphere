@@ -800,12 +800,14 @@ def register(vm_app: typer.Typer) -> None:
             ]
         )
 
-    # Data sets hang under `guest` rather than in a group of their own because this is where
-    # an operator looks for "what the guest can see" — and they are the only thing here that
-    # reaches a guest with no network at all. Registered after `info` so the command that
-    # was already there keeps its place at the top of the help.
-    from . import dataset_cmds
+    # Guest operations — processes, a command, the login, the files — come next: they are
+    # what Tools can *do* in a guest, and the help reads top-down from the Tools state to the
+    # things it enables. Data sets hang under `guest` rather than in a group of their own
+    # because this is where an operator looks for "what the guest can see" — and, like the
+    # operations above them, they reach a guest with no network at all. `info` keeps the top.
+    from . import dataset_cmds, guest_cmds
 
+    guest_cmds.register(guest_app)
     dataset_cmds.register(guest_app)
 
     @vm_app.command("console")

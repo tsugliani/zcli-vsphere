@@ -275,7 +275,8 @@ def _photon_guest(guest_full_name) -> str | None:
 # The verbs `refuse_if_protected` stops, named for the listing so a reader learns what
 # "protected" costs them without running one and reading the refusal.
 PROTECTED_VERBS = ("power off", "shutdown", "restart", "reset", "hardware upgrade",
-                   "destroy", "snapshot revert", "snapshot rm", "disk grow", "NIC change")
+                   "destroy", "snapshot revert", "snapshot rm", "disk grow", "NIC change",
+                   "guest run", "guest kill", "guest file rm/mv/upload")
 
 # The impacting verbs per object type — what a declared "block-all" entry blocks and what the
 # audit prints. Reads and the additive verbs (`on`, `mount`, `snapshot create`, `exit`
@@ -283,7 +284,12 @@ PROTECTED_VERBS = ("power off", "shutdown", "restart", "reset", "hardware upgrad
 # the CLI subcommands a reader would type. See AGENTS.md §8b.
 IMPACTING: dict[str, tuple[str, ...]] = {
     "vm": ("off", "shutdown", "restart", "reset", "hw upgrade", "rm", "snapshot revert",
-           "snapshot rm", "disk grow", "net", "move", "xvmotion"),
+           "snapshot rm", "disk grow", "net", "move", "xvmotion",
+           # Inside the guest, over Tools. A command or a kill can take the appliance down
+           # from within; an upload with `--force` replaces a file a service runs from; a
+           # delete or a rename is the same thing by another route. The reads stay open, and
+           # so does `mkdir` — an empty directory takes nothing down.
+           "guest run", "guest kill", "guest files rm", "guest files mv", "guest files upload"),
     "host": ("maintenance", "restart", "stop", "service stop", "settings"),
     "ds": ("unmount", "rm"),
     "pg": ("rm", "edit"),

@@ -42,12 +42,36 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+- **Guest operations through VMware Tools: `vm guest ps`, `kill`, `run`, and a
+  `vm guest files` group.** A VM with no network you can reach still has Tools, and Tools can
+  list what runs inside it, stop one of them, run a command and bring its output back, and
+  list, fetch, send, make, remove and rename files — `vm guest run zbox-35 "journalctl -b -p
+  err"` prints what the guest printed and exits with the guest's own exit code (`--detach`
+  returns the PID instead, `--timeout` bounds the wait). The writes ask first, `--dry-run`
+  shows the plan without asking for a password, and they are refused outright on a protected
+  VM — the management appliances can be looked at, not run against. `files rm` takes a file
+  or an empty directory and never a root; there is no recursive delete.
+- **Guest logins are remembered per VM.** `vm guest login zbox-35 -U root` tests the account
+  and stores it in the encrypted config — sealed under the passphrase when `config passphrase
+  set` is in force, re-sealed when the passphrase changes, redacted by `config show`. Every
+  guest command also takes `-U` with `ZCLI_VSPHERE_GUEST_PASSWORD` or a hidden prompt, so
+  nothing needs saving for a one-off; `vm guest login --list` says which VMs have one and
+  `vm guest logout` forgets it.
+
 ### Changed
 - **The TUI host field strips a pasted URL as you paste it, not only on save.** Pasting
   `https://vcsa.lab/websso` into the add-environment form now rewrites the field to the bare
   `vcsa.lab` the moment it lands — and moves a port into Port — rather than leaving the URL
   on screen until the environment is saved. 0.3.20 already stored the stripped value; this
   shows it in the field (and the field is tidied again when it loses focus).
+
+### Fixed
+- **`config passphrase change` no longer fails when `ZCLI_VSPHERE_PASSPHRASE` is set.** With
+  the variable holding the current passphrase — the unattended way to use the feature — the
+  change read the passwords back correctly and then refused to re-seal them, because the
+  sealing step consulted the variable again and found it no longer matched the passphrase
+  it had just switched to. The new key is used directly now.
 
 ## [0.3.20] — 2026-10-02
 

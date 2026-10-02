@@ -482,3 +482,93 @@ def test_config_path_says_which_of_the_paths_are_there(monkeypatch):
     for path in (config.config_path(), config.key_path(), log_mod.log_path()):
         assert re.sub(r"\s+", "", str(path)) in flat, f"{path} is not in:\n{out}"
     assert "✓" in out, "and the store just saved is marked as being there"
+
+
+# ── guest logins ride the same passphrase ──────────────────────────────────────
+
+
+def _cfg_with_guest_login() -> config.Config:
+    cfg = _cfg_with_env()
+    config.put_guest_credential(cfg, "uuid-A", "vm-44", user="root", password="guest-secret",
+                                name="zbox-35", label="zcli-qa")
+    return cfg
+
+
+def test_a_guest_login_is_stored_under_the_vcenter_and_the_moref():
+    cfg = _cfg_with_guest_login()
+    entry = config.guest_credential(cfg, "uuid-A", "vm-44")
+    assert entry is not None and (entry.user, entry.name) == ("root", "zbox-35")
+    assert entry.password == "guest-secret", "no passphrase: in the clear, as the environments are"
+    assert cfg.vcenter_labels["uuid-A"] == "zcli-qa"
+    assert config.guest_credential(cfg, "uuid-B", "vm-44") is None, "another vCenter's vm-44"
+    assert config.forget_guest_credential(cfg, "uuid-A", "vm-44")
+    assert not config.forget_guest_credential(cfg, "uuid-A", "vm-44")
+    assert cfg.guest_credentials == {}, "an emptied vCenter is dropped, not kept as {}"
+
+
+def test_set_passphrase_seals_the_guest_logins_too(monkeypatch):
+    """The one non-additive edit the feature made: `set_passphrase` used to walk the
+    environments only, and a guest password left under the old key the day the passphrase
+    changes is the exact failure the layer exists to prevent."""
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_guest_login()
+    config.set_passphrase(cfg, "hunter2")
+    stored = config.guest_credential(cfg, "uuid-A", "vm-44").password
+    assert stored.startswith("zcli-enc:") and "guest-secret" not in stored
+    assert config.open_password(stored, cfg) == "guest-secret"
+    config.save(cfg)
+    decrypted = config._fernet().decrypt(config.config_path().read_bytes())
+    assert b"guest-secret" not in decrypted and b"secret-value" not in decrypted
+
+
+def test_changing_the_passphrase_reseals_the_guest_logins_under_the_new_key(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_guest_login()
+    config.set_passphrase(cfg, "hunter2")
+    first = config.guest_credential(cfg, "uuid-A", "vm-44").password
+    # The old passphrase is what unlocks the passwords for re-sealing; the new one is cached
+    # by the change, so reading back afterwards needs the variable to say the new one.
+    config.set_passphrase(cfg, "hunter3")
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter3")
+    second = config.guest_credential(cfg, "uuid-A", "vm-44").password
+    assert second != first and second.startswith("zcli-enc:")
+    assert config.open_password(second, cfg) == "guest-secret"
+
+
+def test_remove_passphrase_puts_the_guest_logins_back_in_the_clear(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_guest_login()
+    config.set_passphrase(cfg, "hunter2")
+    config.remove_passphrase(cfg)
+    assert config.guest_credential(cfg, "uuid-A", "vm-44").password == "guest-secret"
+    assert cfg.environments["zcli-qa"].password == "secret-value"
+
+
+def test_a_login_saved_under_a_passphrase_is_sealed_on_the_way_in(monkeypatch):
+    monkeypatch.setenv("ZCLI_VSPHERE_PASSPHRASE", "hunter2")
+    cfg = _cfg_with_env()
+    config.set_passphrase(cfg, "hunter2")
+    config.put_guest_credential(cfg, "uuid-A", "vm-44", user="root", password="guest-secret")
+    assert config.guest_credential(cfg, "uuid-A", "vm-44").password.startswith("zcli-enc:")
+
+
+def test_export_json_redacts_the_guest_passwords():
+    import json
+
+    cfg = _cfg_with_guest_login()
+    shown = json.loads(config.export_json(cfg))
+    assert shown["guest_credentials"]["uuid-A"]["vm-44"]["password"] == "***"
+    assert shown["guest_credentials"]["uuid-A"]["vm-44"]["user"] == "root"
+    assert "guest-secret" not in config.export_json(cfg)
+    assert "guest-secret" in config.export_json(cfg, redacted=False)
+
+
+def test_a_config_written_before_guest_logins_existed_loads_unchanged():
+    """A new persisted field defaults empty, so an older store needs no migration."""
+    import json
+
+    data = json.loads(_cfg_with_env().model_dump_json())
+    del data["guest_credentials"]
+    cfg = config.Config.model_validate(data)
+    assert cfg.guest_credentials == {}
+    assert cfg.environments["zcli-qa"].password == "secret-value"

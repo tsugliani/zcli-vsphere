@@ -1,0 +1,87 @@
+{
+  "moref": "vm-44",
+  "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
+  "processes": [
+    {
+      "cmd": "/sbin/init",
+      "ended": null,
+      "exit_code": null,
+      "name": "systemd",
+      "owner": "root",
+      "pid": 1,
+      "running": true,
+      "started": "2026-07-03T11:06:25"
+    },
+    {
+      "cmd": "/lib/systemd/systemd-journald",
+      "ended": null,
+      "exit_code": null,
+      "name": "systemd-journal",
+      "owner": "root",
+      "pid": 312,
+      "running": true,
+      "started": "2026-07-03T11:06:27"
+    },
+    {
+      "cmd": "/lib/systemd/systemd-udevd",
+      "ended": null,
+      "exit_code": null,
+      "name": "systemd-udevd",
+      "owner": "root",
+      "pid": 498,
+      "running": true,
+      "started": "2026-07-03T11:06:29"
+    },
+    {
+      "cmd": "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups",
+      "ended": null,
+      "exit_code": null,
+      "name": "sshd",
+      "owner": "root",
+      "pid": 612,
+      "running": true,
+      "started": "2026-07-03T11:06:31"
+    },
+    {
+      "cmd": "/usr/sbin/cron -f",
+      "ended": null,
+      "exit_code": null,
+      "name": "cron",
+      "owner": "root",
+      "pid": 640,
+      "running": true,
+      "started": "2026-07-03T11:06:33"
+    },
+    {
+      "cmd": "/usr/sbin/rsyslogd -n -iNONE",
+      "ended": null,
+      "exit_code": null,
+      "name": "rsyslogd",
+      "owner": "root",
+      "pid": 655,
+      "running": true,
+      "started": "2026-07-03T11:06:35"
+    },
+    {
+      "cmd": "/sbin/dhclient -4 -v -i -pf /run/dhclient.ens192.pid ens192",
+      "ended": null,
+      "exit_code": null,
+      "name": "dhclient",
+      "owner": "root",
+      "pid": 702,
+      "running": true,
+      "started": "2026-07-03T11:06:37"
+    },
+    {
+      "cmd": "/usr/bin/vmtoolsd",
+      "ended": null,
+      "exit_code": null,
+      "name": "vmtoolsd",
+      "owner": "root",
+      "pid": 987,
+      "running": true,
+      "started": "2026-07-03T11:06:39"
+    }
+  ],
+  "vm": "zbox-35"
+}

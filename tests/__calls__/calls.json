@@ -295,6 +295,24 @@
   "collect_for_objs": 0,
   "prefetch": 0
  },
+ "vm-guest-files-list": {
+  "cached": {
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
+ "vm-guest-ps": {
+  "cached": {
+   "vm": 1
+  },
+  "collect": 0,
+  "collect_for": 0,
+  "collect_for_objs": 0,
+  "prefetch": 0
+ },
  "vm-info": {
   "cached": {
    "h": 1,

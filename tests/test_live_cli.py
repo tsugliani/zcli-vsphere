@@ -18,6 +18,7 @@ way and are listed at the bottom of this file with the reason.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import time
 
@@ -2519,3 +2520,158 @@ def test_a_snapshot_with_memory_needs_a_running_vm(monkeypatch, live_session, ta
 
     cli(monkeypatch, live_session, ["vm", "snapshot", "rm", vm.name, "mid-flight", "-y"])
     cli(monkeypatch, live_session, ["vm", "off", vm.name, "-y"])
+
+
+# ── inside the guest, over Tools ─────────────────────────────────────────────
+
+
+def _guest(live_config, monkeypatch) -> str:
+    """The lab's standing guest for these, with its login exported the way an operator
+    would export it — or a skip where the lab names none."""
+    target = live_config["target"]
+    if not target.get("guest_vm"):
+        pytest.skip("this lab names no guest_vm with Tools running")
+    monkeypatch.setenv("ZCLI_VSPHERE_GUEST_USER", target["guest_user"])
+    monkeypatch.setenv("ZCLI_VSPHERE_GUEST_PASSWORD", target["guest_password"])
+    return target["guest_vm"]
+
+
+def test_the_guests_processes_are_listed_through_tools(monkeypatch, live_session, live_config):
+    """`vm guest ps` against a real vmtoolsd: pid 1 is there, every row has the machine
+    values, and the login the lab sets through the OVF is the one the guest accepts."""
+    vm = _guest(live_config, monkeypatch)
+    data = payload(monkeypatch, live_session, ["vm", "guest", "ps", vm])
+    assert data["vm"] == vm and data["moref"].startswith("vm-")
+    pids = {proc["pid"] for proc in data["processes"]}
+    assert 1 in pids, "a Linux guest has an init"
+    assert any("vmtoolsd" in proc["name"] for proc in data["processes"]), "Tools answered this"
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "ps", vm, "--filter", "vmtoolsd"])
+    assert result.exit_code == OK and "vmtoolsd" in out, out[-400:]
+
+
+@e2e
+def test_a_command_runs_in_the_guest_and_its_exit_code_comes_back(monkeypatch, live_session,
+                                                                 live_config):
+    """The capture protocol against a real guest: `uname -a` names the guest's kernel, the
+    output arrives raw, the temporary file is gone afterwards, and a non-zero exit is the
+    command's — the one passthrough of its kind (design/cli.md §zcli_error)."""
+    vm = _guest(live_config, monkeypatch)
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "run", vm, "uname -a", "-y"])
+    assert result.exit_code == OK, out[-400:]
+    assert out.startswith("Linux"), out[:200]
+
+    data = payload(monkeypatch, live_session, ["vm", "guest", "run", vm, "hostname", "-y"])
+    assert data["exit_code"] == 0 and data["output"].strip()
+    assert data["shell"] == "/bin/sh" and not data["timed_out"]
+
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "run", vm, "exit 3", "-y"])
+    assert result.exit_code == 3, out[-400:]
+
+    # Nothing left behind: the capture file is deleted whether or not the command failed.
+    listed = payload(monkeypatch, live_session, ["vm", "guest", "files", "list", vm, "/tmp",
+                                                 "--match", "^zcli-"])
+    assert listed["entries"] == [], "a run left its capture file in the guest"
+
+
+@e2e
+def test_files_go_into_the_guest_and_come_back_out(monkeypatch, live_session, live_config,
+                                                   tmp_path):
+    """The file verbs on a directory this run makes under /tmp and removes again: mkdir
+    twice (idempotent), upload, the refusal over itself, download, mv, rm — and the root and
+    a full directory refused before anything is asked."""
+    vm = _guest(live_config, monkeypatch)
+    base = f"/tmp/{run_prefix()}"
+    source = tmp_path / "note.txt"
+    source.write_text("zcli-vsphere live test\n")
+
+    try:
+        for _ in range(2):
+            result, out = cli(monkeypatch, live_session, ["vm", "guest", "files", "mkdir", vm, base])
+            assert result.exit_code == OK, out[-400:]
+        assert "already there" in out.lower()
+
+        result, out = cli(monkeypatch, live_session,
+                          ["vm", "guest", "files", "upload", vm, str(source), base])
+        assert result.exit_code == OK, out[-400:]
+        result, out = cli(monkeypatch, live_session,
+                          ["vm", "guest", "files", "upload", vm, str(source), base])
+        assert result.exit_code == USAGE, "an upload overwrote without --force"
+
+        listed = payload(monkeypatch, live_session, ["vm", "guest", "files", "list", vm, base])
+        assert [entry["name"] for entry in listed["entries"]] == ["note.txt"]
+        assert listed["entries"][0]["size_bytes"] == source.stat().st_size
+        assert listed["entries"][0]["owner"] == live_config["target"]["guest_user"]
+
+        back = tmp_path / "back"
+        back.mkdir()
+        result, out = cli(monkeypatch, live_session,
+                          ["vm", "guest", "files", "download", vm, f"{base}/note.txt", str(back)])
+        assert result.exit_code == OK, out[-400:]
+        assert (back / "note.txt").read_bytes() == source.read_bytes()
+
+        result, out = cli(monkeypatch, live_session,
+                          ["vm", "guest", "files", "mv", vm, f"{base}/note.txt",
+                           f"{base}/renamed.txt", "-y"])
+        assert result.exit_code == OK, out[-400:]
+
+        # The guards, against the real thing: the root, and the directory while it is full.
+        result, out = cli(monkeypatch, live_session, ["vm", "guest", "files", "rm", vm, "/", "-y"])
+        assert result.exit_code == USAGE
+        result, out = cli(monkeypatch, live_session, ["vm", "guest", "files", "rm", vm, base, "-y"])
+        assert result.exit_code == USAGE, "a directory with a file in it was deleted"
+
+        result, out = cli(monkeypatch, live_session,
+                          ["vm", "guest", "files", "rm", vm, f"{base}/renamed.txt", "-y"])
+        assert result.exit_code == OK, out[-400:]
+        result, out = cli(monkeypatch, live_session, ["vm", "guest", "files", "rm", vm, base, "-y"])
+        assert result.exit_code == OK, out[-400:]
+        result, out = cli(monkeypatch, live_session, ["vm", "guest", "files", "list", vm, base])
+        assert result.exit_code == 4, "the directory is still there"
+    finally:
+        # Best effort: whatever the assertions above left, the guest does not keep.
+        from zcli_vsphere import guest, inventory
+
+        row = inventory.resolve_one(live_session, vm, "vm")
+        creds = guest.Credentials(live_config["target"]["guest_user"],
+                                  live_config["target"]["guest_password"])
+        for path in (f"{base}/note.txt", f"{base}/renamed.txt", base):
+            # Teardown must not mask the real result.
+            with contextlib.suppress(Exception):
+                guest.remove(live_session, row["obj"], creds, guest.GuestPath.parse(path))
+
+
+def test_a_wrong_guest_login_exits_3_and_a_kill_of_pid_one_is_refused_by_the_guest(
+        monkeypatch, live_session, live_config):
+    """Two refusals that are the guest's own, read through the fault table: a wrong
+    password is `3` with the login command as the hint, and killing init is `5` — permission
+    denied inside the guest — rather than a dead VM."""
+    vm = _guest(live_config, monkeypatch)
+    monkeypatch.setenv("ZCLI_VSPHERE_GUEST_PASSWORD", "not-the-password")
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "ps", vm])
+    assert result.exit_code == 3, out[-400:]
+
+    _guest(live_config, monkeypatch)
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "kill", vm, "1", "-y"])
+    assert result.exit_code == 5, out[-400:]
+
+
+def test_a_guest_login_is_saved_sealed_and_forgotten(monkeypatch, live_session, live_config):
+    """`vm guest login` tests the account against the real guest and saves it in the
+    redirected config; the commands then run with no variable set; `logout` forgets it."""
+    vm = _guest(live_config, monkeypatch)
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "guest", "login", vm, "-U", live_config["target"]["guest_user"]])
+    assert result.exit_code == OK, out[-400:]
+
+    monkeypatch.delenv("ZCLI_VSPHERE_GUEST_USER")
+    monkeypatch.delenv("ZCLI_VSPHERE_GUEST_PASSWORD")
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "ps", vm])
+    assert result.exit_code == OK, "the saved login did not carry the command"
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "login", "--list"])
+    assert result.exit_code == OK and vm in out
+    assert live_config["target"]["guest_password"] not in out
+
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "logout", vm])
+    assert result.exit_code == OK, out[-400:]
+    result, out = cli(monkeypatch, live_session, ["vm", "guest", "logout", vm])
+    assert result.exit_code == 4

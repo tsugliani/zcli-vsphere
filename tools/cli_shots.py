@@ -436,6 +436,11 @@ REFUSED_VERBS = frozenset({
     # minutes for a picture of a plan. The `--dry-run` form is what the page shows, and it
     # is the whole of what a reader needs — the plan is the part that differs.
     "export",
+    # Inside a guest, over Tools. `run` executes an arbitrary command in somebody's guest and
+    # `kill` ends a process in one; `mv` renames a file there; `login`/`logout` write the
+    # local config. `download` is not here — it writes only to this machine — and `ps` and
+    # `files list` are reads.
+    "run", "kill", "mv", "login", "logout",
 })
 
 # Group names, not actions. `net list` and `vm net targets` read; `net` is refused only
@@ -445,7 +450,10 @@ REFUSED_VERBS = frozenset({
 # `create`, `revert` or `rm`, and all three are refused by name above.
 GROUPS = frozenset({"vm", "host", "cluster", "datastore", "network", "ds", "net",
                     "pool", "vapp", "template",
-                    "env", "alarm", "config", "index", "snapshot"})
+                    "env", "alarm", "config", "index", "snapshot",
+                    # `vm guest` and `vm guest files`: the words are groups, and every leaf
+                    # under them that changes a guest is refused by name above.
+                    "guest", "files"})
 
 
 # The verbs whose `--dry-run` is a print and a return, checked by reading the command
@@ -471,7 +479,12 @@ GROUPS = frozenset({"vm", "host", "cluster", "datastore", "network", "ds", "net"
 # `if state.dry_run`, prints the plan and returns, above `vapps.export` and therefore above
 # `ExportVm()`. No lease is opened and no byte is transferred; what the shot captures is the
 # plan, which is the half that differs between packing a drive's contents and leaving them.
-DRY_RUN_SAFE = frozenset({"mount", "add", "rm", "mkdir", "upload", "export"})
+# `run`, `kill` and `mv` under `vm guest` join them, each read before it did: `guest_run`,
+# `guest_kill` and `files_mv` resolve the VM, refuse without Tools, refuse a protected VM and
+# then — `if state.dry_run` — print the plan and return, above the confirmation and above
+# `guest.start`, `guest.kill` and `guest.move`. A dry run never asks for the guest password
+# either: `_credentials(prompt=False)` hands back `None` and the plan says *would prompt*.
+DRY_RUN_SAFE = frozenset({"mount", "add", "rm", "mkdir", "upload", "export", "run", "kill", "mv"})
 
 
 def is_read_only(argv: list[str]) -> tuple[bool, str]:
