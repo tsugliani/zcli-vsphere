@@ -721,14 +721,24 @@ margin, `$zc-raised` background, `$zc-selected` when focused.
 
 **Displayed** — In forms and wizards.
 
-**Constraints** — Styled on the **bare `Input` type**, not per form. It was declared five
-times and the sixth form came up in Textual's theme: bordered, three lines tall, in a
-palette this app does not use.
+**Constraints** —
+
+- Styled on the **bare `Input` type**, not per form. It was declared five times and the
+  sixth form came up in Textual's theme: bordered, three lines tall, in a palette this app
+  does not use.
+- **A value that is a paragraph wraps; it does not scroll sideways.** The keystroke
+  sequence behind `k` is a line you paste — `root @enter "pw" @enter` and whatever follows
+  — and in a one-line box it scrolled so that neither its start nor its end was on screen.
+  That prompt is several lines tall, a `TextArea` dressed exactly as `Input` is on its bare
+  type, and Enter still confirms: the sequence is one line to the guest however it wraps
+  here. The height is the prompt's to ask for (`Action.prompt_lines`); the field is the same
+  element either way.
 
 **Impact** — The most visible default-theme leak available, and the one that has actually
 shipped.
 
-**Today** — `Input`, base rule in `style.tcss`.
+**Today** — `Input` and `TextArea`, base rules in `style.tcss`; `detail.PromptScreen`
+chooses by `lines`, `detail.SequenceBox` is the tall one.
 
 ### `zcli_filter`
 

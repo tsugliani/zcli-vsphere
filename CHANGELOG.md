@@ -64,6 +64,11 @@ if it is stale.
   `vm guest logout` forgets it.
 
 ### Changed
+- **The `k send keys` prompt is a wrapping text box, not a one-line field.** A keystroke
+  sequence is a paragraph you paste, and the one-line box scrolled it sideways so that
+  neither its start nor its end was on screen. The prompt is four lines tall now, wraps,
+  takes a multi-line paste whole, and still confirms on Enter — the sequence is one line to
+  the guest however it wraps on screen. Prompts for a number or a name stay one line.
 - **`vm guest info` draws the Tools block the VM page draws.** It used to hand-draw its own:
   the raw API words (`guestToolsRunning`, `guestToolsUnmanaged`) and every address in the
   grey that means *context*, which on a guest with four networks left the one thing the

@@ -22,7 +22,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.screen import ModalScreen, Screen
-from textual.widgets import Input, Static
+from textual.widgets import Input, Static, TextArea
 
 from .. import (
     config,
@@ -156,34 +156,75 @@ def _spaced(name: str) -> str:
 
 
 
+class SequenceBox(TextArea):
+    """A field for a value that is a paragraph: the keystroke sequence behind `k`.
+
+    A `TextArea` that wraps rather than scrolls sideways, pastes whole, and still confirms
+    on Enter — a sequence is one line to the guest however it wraps here, and a newline in
+    a paste is whitespace to `shlex`, which is what reads it. Nothing else of the text
+    area's own behaviour is kept: no gutter, no indenting, no language.
+    """
+
+    class Submitted(Message):
+        def __init__(self, value: str) -> None:
+            super().__init__()
+            self.value = value
+
+    # `priority`, because the text area takes Enter as a newline in its own key handler and
+    # a plain binding would never see it. A priority binding is checked before the key
+    # reaches the widget, which is exactly the order wanted: Enter confirms, as in every
+    # other prompt, and a newline is not something a keystroke sequence has.
+    BINDINGS = [Binding("enter", "submit", "confirm", show=False, priority=True)]
+
+    def __init__(self, text: str = "", **kw) -> None:
+        super().__init__(text, soft_wrap=True, show_line_numbers=False, tab_behavior="focus",
+                         **kw)
+
+    def action_submit(self) -> None:
+        self.post_message(self.Submitted(self.text))
+
+
 class PromptScreen(ModalScreen[str | None]):
-    """A one-line prompt for actions that need a value.
+    """A prompt for actions that need a value — one line, or a paragraph.
 
     Cancelling returns ``None`` and an empty box returns ``""``. They used to be the same
     empty string, so a caller could not tell "I changed my mind" from "I pressed enter and
     nothing happened" — and the one action whose box starts empty answered both by doing
     nothing at all, silently.
+
+    `lines` above one swaps the `Input` for a `SequenceBox`: the keystroke sequence is a
+    paragraph you paste, and a one-line box scrolled it sideways so that neither its start
+    nor its end was on screen. Enter confirms in both.
     """
 
     BINDINGS = [Binding("escape", "cancel", "cancel", show=False)]
 
-    def __init__(self, question: str, initial: str = ""):
+    def __init__(self, question: str, initial: str = "", *, lines: int = 1):
         super().__init__()
         self.question = question
         self.initial = initial
+        self.lines = max(1, lines)
 
     def compose(self) -> ComposeResult:
         with Vertical(id="form", classes="pane-modal"):
             yield PaneBar(pane_title(self.question), id="form-title", classes="pane-title")
             with Vertical(id="form-body", classes="pane-body"):
-                yield Input(value=self.initial, id="prompt-input", classes="finput")
+                if self.lines > 1:
+                    box = SequenceBox(self.initial, id="prompt-text")
+                    box.styles.height = self.lines
+                    yield box
+                else:
+                    yield Input(value=self.initial, id="prompt-input", classes="finput")
             yield PaneBar(pane_hints(("enter", "confirm"), ("esc", "cancel")),
                          id="form-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
-        self.query_one(Input).focus()
+        self.query_one("#prompt-text" if self.lines > 1 else "#prompt-input").focus()
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
+        self.dismiss(event.value)
+
+    def on_sequence_box_submitted(self, event: SequenceBox.Submitted) -> None:
         self.dismiss(event.value)
 
     def action_cancel(self) -> None:
@@ -1792,7 +1833,7 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
     def _begin(self, action) -> None:
         if action.prompt:
             self.app.push_screen(
-                PromptScreen(action.prompt),
+                PromptScreen(action.prompt, lines=getattr(action, "prompt_lines", 1)),
                 lambda value: self._maybe_confirm(action, value),
             )
         else:

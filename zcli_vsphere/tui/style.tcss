@@ -329,6 +329,36 @@ Input > .input--cursor {
     color: $zc-panel;
 }
 
+/* A field for a paragraph — the keystroke sequence behind `k`. Dressed exactly as `Input`
+   is, since it is the same thing several lines tall: no border, the raised ground, the
+   amber cursor. What it has that an Input has not is wrapping, which is the whole reason
+   it exists; what it has not is the framework's gutter, cursor-line highlight and tall
+   border, all of which are its own theme and not this app's. */
+TextArea {
+    border: none;
+    background: $zc-raised;
+    color: $zc-ink;
+    padding: 0 1;
+}
+
+TextArea:focus {
+    border: none;
+    background: $zc-selected;
+}
+
+TextArea > .text-area--cursor {
+    background: $zc-amber;
+    color: $zc-panel;
+}
+
+TextArea > .text-area--cursor-line {
+    background: transparent;
+}
+
+TextArea > .text-area--selection {
+    background: $zc-active;
+}
+
 /* ── scrollbars: one cell, in the border colour, so they read as chrome ─────
    The size lives here rather than on each pane. It was declared nine times, once per
    widget that happened to scroll, so every pane written afterwards got Textual's

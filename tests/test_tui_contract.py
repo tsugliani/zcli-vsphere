@@ -12684,3 +12684,65 @@ def test_testing_a_sealed_environment_in_the_manager_unseals_it_first():
     handed, stored = asyncio.run(run())
     assert handed == ["secret-value"], handed
     assert stored.startswith("zcli-enc:"), "the store keeps the sealed one"
+
+
+def test_the_keys_prompt_is_a_paragraph_that_wraps_and_still_confirms_on_enter():
+    """Asked for: the `k send keys` prompt was a one-line field, and a long sequence scrolled
+    sideways so that neither its start nor its end was on screen. It is a wrapping text box
+    now — several lines, a paste lands whole — and Enter still confirms, with the text handed
+    on exactly as typed. Prompts for a number stay one line.
+
+    Holds: design/tui.md §zcli_field
+    """
+    import asyncio
+
+    import pytest
+
+    from tests.pilot import open_screen, running, settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui import actions as action_table
+    from zcli_vsphere.tui.detail import DetailScreen, PromptScreen, SequenceBox
+
+    sent: list[str] = []
+
+    async def drive():
+        monkeypatch = pytest.MonkeyPatch()
+        monkeypatch.setattr(action_table, "_send_keys",
+                            lambda vm, sequence: sent.append(sequence) or "3 key events sent")
+        try:
+            session = DemoSession()
+            row = next(r for r in session.cached("vm") if r["name"] == "zbox-35")
+            async with running(session, size=(120, 36)) as (app, pilot):
+                await open_screen(app, pilot, DetailScreen(row))
+                await pilot.press("x")
+                await settle(pilot)
+                await pilot.press("k")
+                await settle(pilot)
+                prompt = app.screen
+                assert isinstance(prompt, PromptScreen), type(prompt).__name__
+                box = prompt.query_one("#prompt-text", SequenceBox)
+                tall = box.soft_wrap and prompt.lines > 1 and not prompt.query("#prompt-input")
+                for key in [*"root", "space", *"enter", "space", *"pw"]:
+                    await pilot.press(key)
+                typed = box.text
+                await pilot.press("enter")
+                await settle(pilot)
+                closed = type(app.screen).__name__
+                # And a one-line prompt is still one line: grow disk asks for a size.
+                await pilot.press("x")
+                await settle(pilot)
+                await pilot.press("g")
+                await settle(pilot)
+                one_line = (isinstance(app.screen, PromptScreen)
+                            and bool(app.screen.query("#prompt-input"))
+                            and not app.screen.query("#prompt-text"))
+                return tall, typed, closed, one_line
+        finally:
+            monkeypatch.undo()
+
+    tall, typed, closed, one_line = asyncio.run(drive())
+    assert tall, "the keys prompt is not the wrapping box"
+    assert typed == "root enter pw"
+    assert closed == "DetailScreen", "Enter did not confirm the sequence"
+    assert sent == ["root enter pw"], "the sequence did not reach the sender as typed"
+    assert one_line, "a prompt for a number grew into a paragraph"

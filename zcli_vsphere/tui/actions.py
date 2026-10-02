@@ -27,6 +27,10 @@ class Action:
     needs: str | tuple[str, ...] | None = None
     confirm: str | None = None  # a warning to show before running
     prompt: str | None = None  # ask for one value first
+    # How tall the prompt's field is. One line for a number or a name; several for a value
+    # that is a paragraph — the keystroke sequence — which a one-line box scrolled sideways
+    # so that neither its start nor its end was on screen.
+    prompt_lines: int = 1
     note: str = ""
     # Some entries are not operations at all: they open a screen and let the operator work
     # there. Services, the console links and cross-vCenter vMotion were each a special case
@@ -133,6 +137,7 @@ VM_ACTIONS = (
         lambda session, row, value: _send_keys(row["obj"], value),
         needs="poweredOn",
         prompt='Sequence, e.g. root @enter "pw" @enter',
+        prompt_lines=4,
     ),
     Action(
         "c", "screenshot", lambda session, row, value=None: _screenshot(session, row),

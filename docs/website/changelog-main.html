@@ -1073,6 +1073,11 @@ nothing needs saving for a one-off; <code>vm guest login --list</code> says whic
 </ul>
 <h3>Changed</h3>
 <ul>
+<li><strong>The <code>k send keys</code> prompt is a wrapping text box, not a one-line field.</strong> A keystroke
+sequence is a paragraph you paste, and the one-line box scrolled it sideways so that
+neither its start nor its end was on screen. The prompt is four lines tall now, wraps,
+takes a multi-line paste whole, and still confirms on Enter — the sequence is one line to
+the guest however it wraps on screen. Prompts for a number or a name stay one line.</li>
 <li><strong><code>vm guest info</code> draws the Tools block the VM page draws.</strong> It used to hand-draw its own:
 the raw API words (<code>guestToolsRunning</code>, <code>guestToolsUnmanaged</code>) and every address in the
 grey that means <em>context</em>, which on a guest with four networks left the one thing the
