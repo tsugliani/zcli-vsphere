@@ -46,7 +46,13 @@ jobs:
                 || fromJSON('["ubuntu-latest"]') }}
         python: ["3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
+      # The majors, not a SHA, and current ones: these sat on the versions the first commit
+      # pinned (checkout v4, upload-artifact v4, setup-uv v5) until 2026-10, three majors
+      # behind, for no reason beyond nobody looking. Each bump was read before it landed —
+      # Node 24 runtimes, which the hosted runners have; checkout v7 refusing a fork's PR
+      # under `pull_request_target`, which nothing here uses; setup-uv v10 disabling the
+      # cache on the default `auto`, which `enable-cache: true` is not.
+      - uses: actions/checkout@v7
         with:
           # The tags, not the history. `tools/release_notes.py` builds each release note's
           # "full changelog" link from the tag before it, and a test checks every released
@@ -55,7 +61,7 @@ jobs:
           # run that had tags was the one triggered by pushing the tag itself.
           fetch-tags: true
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
       - name: lint
@@ -71,7 +77,7 @@ jobs:
       # the report is how you see what moved.
       - name: upload snapshot report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: snapshots-${{ matrix.os }}-${{ matrix.python }}
           path: snapshot_report.html
@@ -81,8 +87,8 @@ jobs:
     name: the wheel actually runs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
       # Building and importing are not the same as installing and running. This is the
       # one check that exercises what a user actually gets from PyPI: a wheel, into a
       # clean environment, with nothing from this checkout on the path.
