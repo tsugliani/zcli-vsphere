@@ -1230,7 +1230,7 @@ def test_copy_menu_offers_the_values_worth_pasting():
 
     items = dict(pageview.copyables(None, row))
     assert items["ip address"] == "10.60.60.60"
-    assert items["hostname"] == "zbox-01.zcli-qa.zpod.io"
+    assert items["dns name"] == "zbox-01.zcli-qa.zpod.io"
     assert items["moref"] == "vm-42"
     # An address is what you reach for; a moref is what a script already has.
     labels = [label for label, _v in pageview.copyables(None, row)]

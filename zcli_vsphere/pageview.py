@@ -424,6 +424,10 @@ def tools_rows(row: dict, vm, *, continued: str = " ") -> list:
             "available" if tools == "guestToolsRunning" else "unavailable",
             theme.GREEN if tools == "guestToolsRunning" else theme.MUTED,
         ),
+        # What the vSphere Client's Tools card calls it: Tools reports the guest's own
+        # name, and it sat in the identity block as `hostname` where a reader looking at
+        # the Tools section — the place vCenter shows it — reported it missing.
+        ("dns name", row.get("guest.hostName") or theme.DASH, None),
     ]
     if vm is not None:
         guest = vm.guest
@@ -1939,7 +1943,6 @@ def vm_blocks(session, row: dict, *, vm, read, layout: VmLayout) -> list:
     identity = vm_flag_rows(row, vm, read) + [
         ("state", state, theme.hexed(style)),
         ("guest os", row.get("config.guestFullName") or theme.DASH, None),
-        ("hostname", row.get("guest.hostName") or theme.DASH, None),
         ("ip", row.get("guest.ipAddress") or theme.DASH,
          theme.IP if row.get("guest.ipAddress") else theme.MUTED),
         ("hardware", f"{row.get('config.version', '?')} · {row.get('config.firmware', '?')}",
@@ -2990,7 +2993,7 @@ def _update_copyables(row: dict):
 def _vm_copyables(row: dict):
     items = [
         ("ip address", row.get("guest.ipAddress", "")),
-        ("hostname", row.get("guest.hostName", "")),
+        ("dns name", row.get("guest.hostName", "")),
     ]
     vm = row.get("obj")
     if vm is None:

@@ -54,6 +54,10 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **The VMware Tools section carries the DNS name.** Tools reports the guest's own name,
+  and the vSphere Client shows it on the Tools card as *DNS Name*; here it sat in the
+  identity block as `hostname`, where a reader looking at the Tools section reported it
+  missing. It is `dns name` in the Tools block on both surfaces now, once.
 - **The guest process pane reads like `top`.** Its columns are `vm guest ps`'s — PID,
   USER, STARTED, NAME, COMMAND — where NAME came second and was measured to the longest
   name, so one `kworker/u8:3-events_unbound` pushed every other column right and the

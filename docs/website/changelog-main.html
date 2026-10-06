@@ -1353,6 +1353,10 @@ verbs that asked. Without a terminal and without <code>-y</code>, these now exit
 </ul>
 <h3>Changed</h3>
 <ul>
+<li><strong>The VMware Tools section carries the DNS name.</strong> Tools reports the guest's own name,
+and the vSphere Client shows it on the Tools card as <em>DNS Name</em>; here it sat in the
+identity block as <code>hostname</code>, where a reader looking at the Tools section reported it
+missing. It is <code>dns name</code> in the Tools block on both surfaces now, once.</li>
 <li><strong>The guest process pane reads like <code>top</code>.</strong> Its columns are <code>vm guest ps</code>'s — PID,
 USER, STARTED, NAME, COMMAND — where NAME came second and was measured to the longest
 name, so one <code>kworker/u8:3-events_unbound</code> pushed every other column right and the

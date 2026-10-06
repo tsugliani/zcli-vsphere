@@ -7394,3 +7394,20 @@ def test_a_declined_unsync_is_an_abort_not_a_success(monkeypatch):
     assert result.exit_code == 6, result.output
     # Folded at the pipe width, so compared with the whitespace collapsed.
     assert importer.DESTROY_TEMPLATE_CONSEQUENCE in " ".join(result.output.split())
+
+
+def test_the_tools_block_carries_the_dns_name_as_vcenter_does():
+    """Reported: *in the VMware Tools section we don't display the DNS Name — vCenter shows
+    it there, same as the IP addresses.* Tools reports `guest.hostName`; it was in the
+    identity block as `hostname`, which is not where anyone comparing with the Client looks."""
+    from zcli_vsphere import pageview
+
+    row = {"guest.toolsRunningStatus": "guestToolsRunning", "guest.toolsVersion": 12389,
+           "guest.toolsVersionStatus2": "guestToolsCurrent", "guest.hostName": "zbox-35.lab"}
+    labels = {label: value for label, value, _style in pageview.tools_rows(row, None)}
+    assert labels["dns name"] == "zbox-35.lab"
+    # Once on the page: the identity block no longer says it under another name.
+    import inspect
+
+    source = inspect.getsource(pageview.vm_blocks)
+    assert '"hostname"' not in source

@@ -809,9 +809,9 @@ def register(vm_app: typer.Typer) -> None:
                 (
                     "GUEST",
                     [
-                        # No `family` here: the shared block carries it.
+                        # No `family` or `dns name` here: the shared Tools block carries
+                        # both, in the words the vSphere Client uses.
                         render.kv("os", guest.guestFullName or theme.DASH, style="ink"),
-                        render.kv("hostname", guest.hostName or theme.DASH, style="ink"),
                     ],
                 ),
                 *tools,
