@@ -230,20 +230,24 @@ it plays. A picture shows what a screen looks like; a screencast shows the *rhyt
 the tool: the key, the pane that answers, the next key. That rhythm is the whole content,
 and every rule below exists to keep it.
 
-**A capture never shows a wrapped row — up to a point, and the point is 250 columns.**
+**A capture never shows a folded row — up to a bound, and the bound is 250 columns.**
 Both halves of a CLI capture, the picture and the text, come from one run at one width:
 the standard 120 when the command fits there, which almost every one does, so the pictures
-compare at one zoom; otherwise the narrowest width up to 250 that holds its rows. Measured
-on an unconstrained run and then *checked* at every candidate width — the floor included —
-by counting lines, because a grid asked for exactly its content folds rather than fits, and
-the fold test is the line count, never the measured width: a panel paints to the edge of
-any terminal and folds nothing. A command whose rows need more than 250 — a log, an event
-stream in its verbose mode — is captured at 120 and allowed to fold, with the fold said in
-the capture report: that width is the life of a log, and a 400-column picture of one is a
-picture of nothing. A spinner's redraws are not lines: a captured stream keeps every frame,
-one per tick, and two runs of the same command never agree on a count that includes them.
-`tools/cli_shots.py` is the one place this is decided; a command that cannot be captured
-keeps its previous picture rather than publishing a picture of a connection error.
+compare at one zoom; otherwise the narrowest width under 250 that holds its rows. No
+command is ever given a wider terminal than 250, to measure it or to picture it. The width
+is *checked*, never assumed, by counting lines at the floor and at each candidate, because
+a grid asked for exactly its content folds rather than fits; the test is the line count,
+never the measured width, since a panel paints to the edge of any terminal and folds
+nothing; and a candidate whose rows reach the last column is a squeezed table, not a fit. A
+table whose rows need more than the bound is captured at 120, folded, with the fold said in
+the capture report. **Prose is not a row.** An event stream or a log is sentences, and a
+sentence wraps at 120 the way it would in a terminal: those commands are named in the tool
+and captured at the standard width unmeasured — that width is the life of a log, and a
+250-column picture of one is a picture of nothing. A spinner's redraws are not lines: a
+captured stream keeps every frame, one per tick, and two runs of the same command never
+agree on a count that includes them. `tools/cli_shots.py` is the one place this is decided;
+a command that cannot be captured keeps its previous picture rather than publishing a
+picture of a connection error.
 
 `zcli_cast` on the website: the same frame as a use case — panel, one surface tab drawn
 selected, the widen button — with the recording where the pictures would be, and a

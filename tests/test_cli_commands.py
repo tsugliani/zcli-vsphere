@@ -5362,15 +5362,51 @@ def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
     monkeypatch.setattr(cli_shots, "_run", paints_to_the_edge)
     assert cli_shots.fitting("zcli-qa", ["vm", "info"], 120) == cli_shots.Fit(120, 6, False)
 
-    # And nothing is taken wider than `MAX_WIDTH`. A log line is as long as the log made
-    # it; past 250 columns the command is captured at the floor, folded, and the fold is
-    # reported rather than a 400-column picture nobody can read being published.
-    def a_log(env, argv, width, html=None):
-        return ("x" * 300 + "\n") * 4 if width >= 300 else ("x" * 150 + "\n") * 8
-    monkeypatch.setattr(cli_shots, "_run", a_log)
-    fit = cli_shots.fitting("zcli-qa", ["log"], 120)
-    assert fit == cli_shots.Fit(120, 8, True), fit
-    assert cli_shots.MAX_WIDTH == 250 and cli_shots.PROBE_WIDTH > cli_shots.MAX_WIDTH
+    # And nothing is run wider than `MAX_WIDTH` — the probe included, which is why the probe
+    # is never a fit by itself. A table whose rows need 300 is squeezed by Rich to fill any
+    # narrower terminal exactly; it folds the same way at 249 as at 250, so the line count
+    # alone would call 249 a fit. Reaching the last column is what gives it away. Past the
+    # bound the command is captured at the floor, folded, and the fold is reported.
+    def a_wide_table(env, argv, width, html=None):
+        if width >= 300:
+            return ("x" * 300 + "\n") * 4
+        if width >= 200:
+            return ("x" * width + "\n" + "y" * 60 + "\n") * 4      # squeezed: fills, 8 lines
+        return ("x" * width + "\n" + "y" * 60 + "\n" + "z\n") * 4  # folds more: 12 lines
+    monkeypatch.setattr(cli_shots, "_run", a_wide_table)
+    fit = cli_shots.fitting("zcli-qa", ["policy", "list"], 120)
+    assert fit == cli_shots.Fit(120, 12, True), fit
+    assert cli_shots.MAX_WIDTH == 250 and cli_shots.PROBE_WIDTH == cli_shots.MAX_WIDTH
+
+
+def test_prose_is_captured_at_the_standard_width_unmeasured(monkeypatch):
+    """design/README.md: *prose is not a row.* `event` wraps its messages like a terminal
+    would, so the line count rises as the terminal narrows exactly as a folded table's
+    does — and the tool would have taken it at 217 columns. Asked for: events and logs stay
+    at 120, "that is inherently the life of a log in its verbose mode". By name, so the
+    measurement is never even run for them."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    import cli_shots
+
+    assert "events" in cli_shots.PROSE
+    shots, measured = [], []
+    monkeypatch.setattr(cli_shots, "fitting",
+                        lambda env, argv, floor: measured.append(argv) or cli_shots.Fit(217, 12))
+    monkeypatch.setattr(cli_shots, "_shoot",
+                        lambda env, name, argv, width, suffixes, expect, lines:
+                        shots.append((width, suffixes, lines)) or (True, "", {"svg": 1, "html": 1}))
+    ok, said = cli_shots.capture("zcli-qa", "events", ["event", "esxi11", "-n", "8"])
+    assert ok and "wraps at 120 — prose" in said, said
+    assert shots == [(cli_shots.CLI_WIDTH, ("svg", "html"), None)], shots
+    assert measured == [], "a prose command was measured"
+
+    # A table is still measured, and both halves come from the one run at the fitted width.
+    ok, said = cli_shots.capture("zcli-qa", "vmknics", ["host", "vmknics"])
+    assert ok and "at 217" in said and measured == [["host", "vmknics"]]
+    assert shots[-1] == (217, ("svg", "html"), 12)
 
 
 def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):

@@ -639,16 +639,21 @@ def refuse_foreign_environments(config_dir: Path) -> list[str]:
     return sorted(env.name for env in environments)
 
 
-# Wide enough that nothing this tool prints reaches it, so a probe run measures the
-# output's own width rather than the width it was given. A measurement, never a picture:
-# nothing is published at this width.
-PROBE_WIDTH = 400
-
-# The widest a capture is *taken* at. A command whose rows need more than this — a log, an
-# event stream in its verbose mode — is captured at `CLI_WIDTH` and allowed to fold, because
-# that width is the life of a log and a 400-column picture of one is a picture of nothing.
-# Asked for: "use 250, not 400; 400 is not even realistic".
+# The widest terminal this tool ever gives a command — to measure it or to take its picture.
+# One bound, not two: the probe ran at 400 for a while, on the argument that a measurement
+# is not a picture, and was asked down to this. "400 is not even realistic; 250 should be
+# the upper bound." A table whose rows need more than this is captured at `CLI_WIDTH`,
+# folded, and the fold is reported — `fitting` says how it tells that apart from a fit.
 MAX_WIDTH = 250
+PROBE_WIDTH = MAX_WIDTH
+
+# Commands whose long lines are prose, not rows: an event stream, a log. Prose wraps as a
+# terminal would, and a wrapped sentence is not a folded row — so these are taken at
+# `CLI_WIDTH`, unmeasured. Asked for: "events/logs should be limited at our default value of
+# 120; that is inherently the life of a log in its verbose mode, and I don't want to alter
+# the visualisation to 250 just for an SVG showing logs unreadable." By shot name, like the
+# other exemptions in this file.
+PROSE = frozenset({"events"})
 
 
 def content_width(text: str, terminal: int | None = None) -> int:
@@ -761,9 +766,16 @@ def fitting(env: str, argv: list[str], floor: int) -> Fit:
     The fold test is the *line count at the floor*, never the measured width. A `vm info`
     panel and a `host settings` rule paint to the edge of whatever terminal they are given,
     so they measure as wide as the probe while folding nothing; keyed on width they were
-    being taken at 400 columns for a line that would have been drawn at 120. And nothing is
-    taken wider than `MAX_WIDTH`: past it the command is captured at the floor and the fold
-    is accepted and reported, rather than published as a picture nobody can read.
+    being taken at 400 columns for a line that would have been drawn at 120.
+
+    Nothing is run wider than `MAX_WIDTH`, which is also the probe — so the probe is never a
+    fit by itself (it would match its own line count), and a table whose rows need more
+    than the bound is told apart by a second sign: Rich squeezes such a table to *fill* the
+    terminal it is given, so its content reaches the last column at every width tried,
+    where a table that fits stops short of it. A candidate that matches the probe's line
+    count but fills the terminal is a fold that happens to fold the same way, not a fit.
+    Past the bound the command is captured at the floor, folded, and the fold is reported
+    rather than published as a picture nobody can read.
     """
     import tempfile
 
@@ -784,15 +796,27 @@ def fitting(env: str, argv: list[str], floor: int) -> Fit:
         return Fit(floor, wanted)
     start = max(needed, floor + 1)
     candidates = [w for w in (start, start + 2, start + 4, start + 8, start + 16)
-                  if w <= MAX_WIDTH]
-    if candidates and candidates[-1] < MAX_WIDTH:
-        candidates.append(MAX_WIDTH)
+                  if w < MAX_WIDTH]
+    if candidates and candidates[-1] < MAX_WIDTH - 1:
+        candidates.append(MAX_WIDTH - 1)
     for width in candidates:
-        if content_lines(_run(env, argv, width)) == wanted:
+        out = _run(env, argv, width)
+        if content_lines(out) == wanted and not fills(out, width):
             return Fit(width, wanted)
     # The rows need more than the widest picture this tool takes. The floor, folded, and
     # said so: `capture` reports it beside the tick rather than failing the shot.
     return Fit(floor, at_floor, folded=True)
+
+
+def fills(text: str, terminal: int) -> bool:
+    """Whether the output reaches the last column of the terminal it was drawn in.
+
+    A table that fits stops short of the edge; one that Rich had to squeeze is sized to
+    the terminal exactly, so its rows reach it — at every width narrower than the rows.
+    That is what tells a fold from a fit when the probe is as wide as the bound.
+    """
+    return any(cell_len(Text.from_ansi(line).plain.rstrip()) >= terminal
+               for line in text.splitlines() if not line.startswith(LIVE_FRAME))
 
 
 def _shoot(env: str, name: str, argv: list[str], width: int, suffixes: tuple[str, ...],
@@ -865,9 +889,10 @@ def capture(env: str, name: str, argv: list[str], expect: int = 0,
     width unchecked — `host vmknics` sat in the repository folded for a release.
 
     Almost every capture is at `CLI_WIDTH`, so the pictures compare at one zoom. One that
-    needs more is taken at the narrowest width up to `MAX_WIDTH` that holds its rows, and
+    needs more is taken at the narrowest width under `MAX_WIDTH` that holds its rows, and
     one whose rows need more than that is taken at `CLI_WIDTH`, folded, with the fold
-    reported beside its tick.
+    reported beside its tick. A command in `PROSE` is not measured at all: its long lines
+    are sentences, and a sentence wraps at `CLI_WIDTH` the way it would in a terminal.
 
     Returns whether it worked and the line to print for it, rather than printing: several of
     these run at once, and a caller that owns the printing can keep the report in the order
@@ -889,6 +914,11 @@ def capture(env: str, name: str, argv: list[str], expect: int = 0,
         # table.
         ok, said, sizes = _shoot(env, name, argv, CLI_WIDTH, ("svg", "html"), expect, None)
         return ok, said or f"  ✓ {name}  ({sizes['svg']} KB + {sizes['html']} KB)"
+
+    if name in PROSE:
+        ok, said, sizes = _shoot(env, name, argv, CLI_WIDTH, ("svg", "html"), expect, None)
+        return ok, said or (f"  ✓ {name}  ({sizes['svg']} KB + {sizes['html']} KB, "
+                            f"wraps at {CLI_WIDTH} — prose)")
 
     fit = fitting(env, argv, CLI_WIDTH)
     ok, said, sizes = _shoot(env, name, argv, fit.width, ("svg", "html"), expect, fit.lines)
