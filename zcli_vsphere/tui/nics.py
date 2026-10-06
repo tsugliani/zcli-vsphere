@@ -21,7 +21,7 @@ from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Static
 
-from .. import ops, pageview, theme
+from .. import objects, ops, pageview, theme
 from ..errors import fault_text
 from ..hostview import chip
 from . import resilient
@@ -375,7 +375,7 @@ class NicScreen(ModalScreen[None]):
             out.append(f"{net.get('_kind', 'std'):<6}", style=theme.MUTED)
             vlan = net.get("_vlan")
             out.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}",
-                       style=theme.VLAN if vlan else theme.MUTED)
+                       style=objects.pg_vlan_style(net) if vlan else theme.MUTED)
             out.append(f"{net.get('_switch', '')}", style=theme.MUTED)
             if here:
                 # Where the adapter is now, the mark every chooser in this app uses: the

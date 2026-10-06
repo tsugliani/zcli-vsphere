@@ -55,7 +55,7 @@ def render(entries: list[log.Entry], *, width: int = 0) -> Text:
 
     for entry in entries:
         colour = level_colour(entry.level)
-        out.append(f" {entry.time} ", style=theme.MUTED)
+        out.append(f" {entry.time} ", style=theme.AGE)
         # Bold as well as coloured: the levels that matter must not depend on colour
         # alone, which is the same rule the type markers follow.
         weight = "bold " if entry.level in ("WARNING", "ERROR", "CRITICAL") else ""

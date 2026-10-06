@@ -198,7 +198,7 @@ class ReleaseScreen(ModalScreen[None]):
             # terminal without colour and in a snapshot.
             mark = "●" if running else ("↑" if newer else " ")
             out.append(f"{mark} ", style=theme.GREEN if running else
-                       (theme.CYAN if newer else theme.LINE))
+                       (theme.UPDATE if newer else theme.LINE))
             out.append(f"{release.name:<{width}}  ",
                        style=theme.INK if running or selected else theme.MUTED)
             # The build number in the blue every build number in this tool is written in

@@ -176,11 +176,14 @@ def env_list(ctx: typer.Context) -> None:
 
     for env in cfg.environments.values():
         is_default = cfg.default_env == env.name
-        marker = Text(f"{theme.ON} " if is_default else "  ", style="accent")
-        # The name in the same amber as the dot beside it and as the ENV column of every
-        # listing: one colour for one kind of thing. Bold is what says *this is the
-        # default*, which is a different fact from *this is an environment*.
-        marker.append(env.name, style="bold accent" if is_default else "accent")
+        # `▸` for the default, as the TUI's environment pane draws it: `●` there means
+        # *connected*, and one glyph meaning two things across the two surfaces was the
+        # first inconsistency a new user could meet.
+        marker = Text(f"{theme.CURSOR} " if is_default else "  ", style=theme.ENV)
+        # The name in the environment colour, the same as the ENV column of every listing:
+        # one colour for one kind of thing. Bold is what says *this is the default*, which
+        # is a different fact from *this is an environment*.
+        marker.append(env.name, style=f"bold {theme.ENV}" if is_default else theme.ENV)
         # Port and sync method are shown by `env info`; they are almost never non-default
         # and cost the columns that make the rest readable at 100 cells.
         host = env.host if env.port == 443 else f"{env.host}:{env.port}"
@@ -190,13 +193,15 @@ def env_list(ctx: typer.Context) -> None:
             env.user,
             Text("skip" if env.insecure else "verify", style="warn" if env.insecure else "ok"),
             env.api_version or theme.DASH,
-            Text(_ago(env.last_ok), style="ok" if env.last_ok else "muted"),
+            # An age is context for the row, not a verdict — the TLS column carries the
+            # colour here, as it does in the TUI pane.
+            Text(_ago(env.last_ok), style=theme.AGE),
         )
 
     out.print()
     out.print(Padding(grid, (0, 0, 0, 2)))
     tail = Text("  ")
-    tail.append(theme.ON, style="accent")
+    tail.append(theme.CURSOR, style=theme.ENV)
     tail.append(" = default · override per command with ", style="muted")
     tail.append("-e NAME", style="head")
     out.print(Padding(tail, (1, 0, 1, 0)))
@@ -447,7 +452,7 @@ def config_path_cmd() -> None:
         size = _size_of(path) if exists else ""
         if size:
             line.pad_right(max(1, path_width - len(str(path))))
-            line.append(size, style=theme.AGE)
+            line.append(size, style=theme.MUTED)
         out.print(Padding(line, (0, 0, 0, 2)))
         out.print(Padding(Text(f"{'':<{width}}  {what}", style="muted"), (0, 0, 0, 2)))
     out.print()
@@ -593,7 +598,9 @@ def _shown(value: object) -> str:
     rather than folding through the middle of one.
     """
     if isinstance(value, bool):
-        return f"{theme.ON} on" if value else f"{theme.OFF} off"
+        # A box, from `theme.CHECK`, the way the settings pane draws the same value: the
+        # dot is a power or connection state everywhere else in the app.
+        return f"[{theme.CHECK}] on" if value else "[ ] off"
     if isinstance(value, list):
         return ", ".join(str(item) for item in value) or theme.DASH
     return str(value)

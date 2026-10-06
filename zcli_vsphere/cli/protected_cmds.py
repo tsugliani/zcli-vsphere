@@ -150,8 +150,8 @@ def protected_rm(
     _reload(session, cfg)
     out.print()
     for entry in removed:
-        out.print(Text(f"  ✓ unprotected  {entry.name}", style="head")
-                  .append(f"   ·   {session.env.name}", style="muted"))
+        out.print(Text(f"  {theme.OK} unprotected  {entry.name}", style="ok")
+                  .append(f"   ·   {session.env.name}", style=theme.ENV))
     out.print()
 
 
@@ -203,7 +203,7 @@ def protected_list(
         declared = r.get("source") == "declared"
         line = Text("  ")
         if multi:
-            line.append(f"{r.get('_env', ''):<14}", style="accent")
+            line.append(f"{r.get('_env', ''):<14}", style=theme.ENV)
         line.append(f"{'you ' if declared else 'auto'}  ",
                     style=theme.SHIELD if declared else "muted")
         line.append_text(objects.marker(_tag_of(r)))

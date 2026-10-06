@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from rich.text import Text
 
-from .. import render
+from .. import render, theme
 from ..log import mod
 
 log = mod("cli")
@@ -143,11 +143,11 @@ def report_unreachable(problems) -> None:
         # answer above it.
         if kind == ABSENT:
             line = Text("  · ", style="muted")
-            line.append(f"{name} ", style="accent")
+            line.append(f"{name} ", style=theme.ENV)
             line.append(f"answered, nothing matched · {why}", style="muted")
         else:
             line = Text("  ! ", style="warn")
-            line.append(f"{name} ", style="accent")
+            line.append(f"{name} ", style=theme.ENV)
             line.append(f"{kind} · {why}", style="muted")
         out.print(line)
     out.print()

@@ -97,7 +97,7 @@ class PageBlocks:
             line.append(f"{alarm.severity:<9}",
                         style=f"bold {colour_of(alarm.severity)}")
             when = f"{alarm.time:%Y-%m-%d %H:%M}" if alarm.time else theme.DASH
-            line.append(f"{when:<18}", style=theme.MUTED)
+            line.append(f"{when:<18}", style=theme.AGE)
             if alarm.acknowledged:
                 line.append(f"{theme.OK} ack{' ' + alarm.acknowledged_by if alarm.acknowledged_by else ''}  ",
                             style=theme.MUTED)

@@ -248,7 +248,7 @@ def _register_processes(guest_app: typer.Typer) -> None:
         if not (yes or state.yes):
             out.print()
             line = Text("    ")
-            line.append(f"{proc.pid:>6}  ", style="muted")
+            line.append(f"{proc.pid:>6}  ", style=theme.MOREF)
             line.append(f"{proc.name}  ", style="bold")
             line.append(proc.cmd, style="muted")
             out.print(line)

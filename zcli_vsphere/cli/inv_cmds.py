@@ -630,11 +630,13 @@ def vm_protected(
     for item in rows:
         line = Text("  ")
         if width:
-            line.append(f"{item.get('_env', ''):<{width + 2}}", style="accent")
+            line.append(f"{item.get('_env', ''):<{width + 2}}", style=theme.ENV)
         line.append_text(objects.marker("vm"))
         line.append(f"{item['name'] or '?':<{name_col}}", style="ink")
         if item["product"]:
-            line.append(item["product"], style=theme.MOREF)
+            # What the appliance is, read off its OVF stamp: violet, the hue this app
+            # gives a version and a protocol — *what something is* — not an identifier.
+            line.append(item["product"], style=theme.VIOLET)
         else:
             line.append("the vCenter this session is connected through", style=theme.AMBER)
         out.print(line)

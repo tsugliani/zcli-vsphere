@@ -501,7 +501,7 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
         # default one in it, `-e` is the flag that sets it, and the palette's own word for
         # amber is *values you set*. It was `info` here and amber there, which is two
         # answers to what colour a vCenter is.
-        grid.add_column("ENV", width=_env_width(data), no_wrap=True, style="accent")
+        grid.add_column("ENV", width=_env_width(data), no_wrap=True, style=theme.ENV)
     if moref:
         grid.add_column("MOREF", width=_moref_width(data), no_wrap=True)
     for column in spec.columns:
@@ -523,7 +523,7 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
             continue
         cells: list[Any] = []
         if envs:
-            cells.append(Text(row.get("_env", ""), style="accent"))
+            cells.append(Text(row.get("_env", ""), style=theme.ENV))
         if moref:
             cells.append(Text(row.get("moref", ""), style=theme.MOREF))
         for column in spec.columns:
@@ -624,10 +624,10 @@ def shield_panel(name: str, *, moref: str = "", env: str = "", body: list | None
 
     ident = Text()
     ident.append(name, style=f"bold {theme.SHIELD}")
-    for extra in (moref, env):
+    for extra, role in ((moref, theme.MOREF), (env, theme.ENV)):
         if extra:
             ident.append("   ·   ", style="muted")
-            ident.append(extra, style="muted")
+            ident.append(extra, style=role)
 
     lines: list[Any] = [ident, Text()]
     lines.extend(body or [])

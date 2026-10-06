@@ -83,8 +83,8 @@ def _clock(when, *, date: bool = True) -> Text:
     from ..pageview import stamp
 
     if not when:
-        return Text("", style=theme.MUTED)
-    return Text(stamp(when) if date else f"{when:%H:%M:%S}", style=theme.MUTED)
+        return Text("", style=theme.AGE)
+    return Text(stamp(when) if date else f"{when:%H:%M:%S}", style=theme.AGE)
 
 
 def progress_bar(percent: float, width: int = 12, *, settings: object | None = None) -> Text:
@@ -110,7 +110,8 @@ def progress_bar(percent: float, width: int = 12, *, settings: object | None = N
     percent = max(0.0, min(100.0, float(percent)))
     filled = round(percent / 100 * width)
     bar = Text()
-    bar.append(theme.BAR_FULL * filled, style=theme.GREEN if percent == 100 else theme.CYAN)
+    bar.append(theme.BAR_FULL * filled,
+               style=theme.GREEN if percent == 100 else theme.TASK_RUNNING)
     bar.append(theme.BAR_EMPTY * (width - filled), style=theme.LINE)
     # Formatted, not just padded: a transfer reports 27.808992192, not 27.
     bar.append(f" {percent:>3.0f}%", style=theme.MUTED)
@@ -254,7 +255,7 @@ class AlarmScreen(Screen):
                 # icon does, and said it differently from every other view.
                 self._type_cell(alarm.entity_type),
                 Text(f"{alarm.time:%m-%d %H:%M}" if alarm.time else theme.DASH,
-                     style=theme.MUTED),
+                     style=theme.AGE),
             ]
             for alarm in shown
         ]
@@ -370,7 +371,7 @@ class TaskScreen(Screen):
         # that has finished, and the past tense only ever described half of that.
         ("duration", "DURATION",
          lambda t, s: Text(theme.human_duration(t.seconds),
-                           style=theme.CYAN if t.state in ("running", "queued")
+                           style=theme.TASK_RUNNING if t.state in ("running", "queued")
                            else theme.MUTED)),
     )
 
@@ -517,11 +518,8 @@ class TaskScreen(Screen):
                 cell = Text(" ")
                 cell.append_text(spinner_frame())
             else:
-                glyph, colour = {
-                    "success": (theme.OK, theme.GREEN),
-                    "error": (theme.FAIL, theme.RED),
-                }.get(task.state, ("·", theme.MUTED))
-                cell = Text(f" {glyph}", style=colour)
+                glyph = {"success": theme.OK, "error": theme.FAIL}.get(task.state, "·")
+                cell = Text(f" {glyph}", style=theme.TASK_STATE.get(task.state, theme.MUTED))
 
             rows.append([cell, *(build(task, self.app.settings)
                                  for _key, _header, build in columns)])
@@ -568,7 +566,7 @@ class TaskScreen(Screen):
         else:
             summary.append(f"{len(tasks)} recent", style=theme.MUTED)
             if running:
-                summary.append(f" · {running} running", style=theme.CYAN)
+                summary.append(f" · {running} running", style=theme.TASK_RUNNING)
             if failed:
                 summary.append(f" · {failed} failed", style=theme.RED)
         if self.pushed:

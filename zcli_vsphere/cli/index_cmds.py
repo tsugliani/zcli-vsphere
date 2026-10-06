@@ -121,11 +121,11 @@ def _index_heading(name: str, rows: list[dict], age: str = "", *,
     line = Text("  ")
     if mark:
         line.append(f"{mark} ", style="ok")
-    line.append(f"{name}", style=f"bold {theme.INK}")
+    line.append(f"{name}", style=f"bold {theme.ENV}")
     line.append(f"   {len(rows)} object{'' if len(rows) == 1 else 's'}", style=theme.MUTED)
     if age:
         line.append(" · ", style=theme.LINE)
-        line.append(age, style=theme.ORANGE if stale else theme.MUTED)
+        line.append(age, style=theme.ORANGE if stale else theme.AGE)
     return line
 
 

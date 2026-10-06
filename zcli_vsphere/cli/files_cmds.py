@@ -174,7 +174,7 @@ def files_list(
         cells = [_name_text(entry, prefix=prefix),
                  Text(entry.kind, style="muted"),
                  Text(_size(entry)),
-                 Text(_when(entry), style="muted")]
+                 Text(_when(entry), style=theme.AGE)]
         if renamed:
             # The UUID, which is what the path is actually made of — and what an operator
             # over SSH is looking at.

@@ -63,7 +63,7 @@ def _render(out, over: report.Overview) -> None:
     """One environment's overview: header, counts, NEEDS ATTENTION, CAPACITY & USAGE."""
     out.print()
     head = Text()
-    head.append(f"{over.env}  ", style="bold")
+    head.append(f"{over.env}  ", style=f"bold {theme.ENV}")
     head.append(over.vcenter, style="ink")
     if over.version:
         head.append(f"  ·  vSphere {over.version}", style="muted")

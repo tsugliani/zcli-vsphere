@@ -550,6 +550,20 @@ _WARN_WORDS = {
 }
 
 
+def snapshot_age_colour(days: float) -> str:
+    """A snapshot is a debt: a week is a note, three months is a problem.
+
+    One ramp. The CLI listing had 7/90, the report 15/30/90 and the VM page its own copy
+    of 7/90 inline — three answers to how old is too old, on one surface pair that is
+    meant to agree.
+    """
+    if days > 90:
+        return BAD
+    if days > 7:
+        return WARNING
+    return MUTED
+
+
 def state_colour(value: object) -> str:
     """Colour a state word by meaning rather than by where it happens to appear.
 

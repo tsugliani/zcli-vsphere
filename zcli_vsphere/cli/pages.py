@@ -41,7 +41,9 @@ def _identity(row: dict) -> list[tuple[str, Text]]:
     support ticket, so it is never hidden behind a flag."""
     return [
         render.kv("path", row.get("path", "")),
-        render.kv("moref", row.get("moref", "")),
+        # The role the TUI's identity line already wears: a moref is what somebody came
+        # looking for when they came looking for one.
+        render.kv("moref", row.get("moref", ""), theme.MOREF),
     ]
 
 
@@ -143,7 +145,7 @@ def _vm_blocks(row: dict, session) -> list:
     )
     return [
         *_as_kv(pageview.vm_blocks(session, row, vm=vm, read=read, layout=layout)),
-        ("IDS", _identity(row) + [render.kv("uuid", row.get("config.uuid", theme.DASH))]),
+        ("IDS", _identity(row) + [render.kv("uuid", row.get("config.uuid", theme.DASH), theme.MOREF)]),
     ]
 
 
@@ -155,44 +157,6 @@ def _vm_utilisation_block(session, row: dict) -> list:
     return _as_kv(pageview.vm_utilisation(
         session, row, vm=row.get("obj"),
         layout=lambda long, _short: (long, _cli_bar_cells(30))))
-
-
-def _vm_nic_rows(session, vm) -> list:
-    """The VM's network cards, the way the page lists them: where, how, and connected."""
-    from .. import ops
-
-    if vm is None:
-        return []
-    try:
-        cards = list(ops.nics(vm))
-    except Exception as exc:  # noqa: BLE001
-        return [render.kv("error", str(exc), "crit")]
-    width = min(max((len(ops.network_name(session, d)) for d in cards), default=18) + 2, 34)
-    out = []
-    for device in cards:
-        connected = bool(device.connectable and device.connectable.connected)
-        line = Text(f"{ops.network_name(session, device):<{width}}", style=theme.INK)
-        line.append(f"{ops.backing_kind(device):<6}", style="muted")
-        line.append(f"{device.macAddress or theme.DASH:<19}", style=theme.MAC)
-        line.append("connected" if connected else "disconnected",
-                    style="ok" if connected else "warn")
-        out.append((ops.nic_label(device), line))
-    return out
-
-
-def _vm_property_rows(vm) -> list:
-    """The OVF properties a VM was deployed with. A password is never printed."""
-    from .. import ops
-
-    if vm is None:
-        return []
-    try:
-        properties = ops.vapp_properties(vm)
-    except Exception as exc:  # noqa: BLE001
-        log_absent("vm property rows", exc)
-        return []
-    return [render.kv(key, "(withheld)" if "password" in key.lower() else (value or theme.DASH))
-            for key, value, _label in properties]
 
 
 def _section_names(blocks) -> list[str]:

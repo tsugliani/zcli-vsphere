@@ -111,12 +111,16 @@ class ServiceScreen(Screen):
 
         rows = [
             [
-                Text(f" {theme.OK if svc.running else '·'}",
+                # `●` is the running mark, as it is for power: `✓` says something happened
+                # and went well, and a service that is up is a state, not a result.
+                Text(f" {theme.ON if svc.running else '·'}",
                      style=theme.GREEN if svc.running else theme.MUTED),
                 Text(svc.key, style=theme.INK if svc.key in INTERESTING else theme.MUTED),
                 Text(svc.label, style=theme.MUTED),
+                # Stopped is quiet, not red: a service that is off is the normal state of
+                # most of this list, and `host service list` draws it muted too.
                 Text("running" if svc.running else "stopped",
-                     style=theme.state_colour("connected" if svc.running else "disconnected")),
+                     style=theme.GREEN if svc.running else theme.MUTED),
                 Text(svc.policy, style=theme.GREEN if svc.enabled else theme.MUTED),
                 Text("starts" if svc.enabled else "stays off",
                      style=theme.GREEN if svc.enabled else theme.MUTED),

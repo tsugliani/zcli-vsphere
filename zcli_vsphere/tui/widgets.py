@@ -34,7 +34,7 @@ class HeaderBar(Static):
             line.append("  no environment connected", style=theme.ORANGE)
         else:
             line.append(" env ", style=theme.MUTED)
-            line.append(env.name, style=theme.AMBER)
+            line.append(env.name, style=theme.ENV)
             line.append(" · ", style=theme.MUTED)
             line.append(env.host, style=theme.INK)
             line.append(" · ", style=theme.MUTED)

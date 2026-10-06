@@ -54,6 +54,24 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **Every kind of value wears its role's colour, on both surfaces.** `theme.py` had a role
+  for each thing this tool repeats — an environment, a moref, a VLAN, an age, an available
+  update — and the places that drew them had kept picking hues. The update arrow `↑` is
+  orange everywhere now (it was still green in `host list`, the environment pane, the host
+  page and `lifecycle`, and cyan in the releases pane); a disconnected NIC is red on every
+  surface instead of orange, grey or red depending on the command; `env list` marks the
+  default with `▸` as the TUI's pane does — `●` there means *connected* — and its "last ok"
+  is an age, not a verdict in green; the moref and uuid on every `info` page, the pid in a
+  kill prompt and the identifiers in the copy pane are in the identifier colour the TUI's
+  identity line already used; a VLAN goes through the one function that knows a trunk from
+  `mixed` wherever it is drawn; a running task is one blue in the task pane and the CLI;
+  snapshot age has one ramp instead of three; the Search option picker marks a single choice
+  `(o)` rather than with a tick, a boolean in `config show` is a `[x]` box as the settings
+  pane draws it, and the services pane marks a running service `●` and leaves a stopped one
+  quiet, as `host service list` does. Some forty environment names and ages were spelled as
+  amber or muted and now name the role, so a change to either in `theme.py` reaches them. A
+  test file holds each of these to the role and sweeps the source for the patterns that
+  drifted.
 - **One sentence per operation, on both surfaces.** `power off` said *pulls the cord — the
   guest is not asked to shut down* in the TUI and *pulls the cord, the guest is not asked to
   shut down* on the command line; a template destroy had three wordings; `datastore rm` and

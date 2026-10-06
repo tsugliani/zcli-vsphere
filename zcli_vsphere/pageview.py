@@ -21,7 +21,7 @@ from rich.text import Text
 
 from . import inventory, ops, theme
 from .log import absent as log_absent
-from .objects import human_bytes, icons_on, is_agent, plural, short_host
+from .objects import human_bytes, icons_on, is_agent, pg_vlan_style, plural, short_host
 
 # What a row's label means when it is not a label. The two surfaces spell these the same
 # way in the builders and differently in their printers, which is what the converters are
@@ -511,7 +511,7 @@ def event_lines(items: list[dict], width: int, query: str = "") -> Text:
     for item in items:
         when = item.get("time")
         out.append(f" {when:%m-%d %H:%M:%S}  " if when else " " * EVENT_INDENT_TIME,
-                   style=theme.MUTED)
+                   style=theme.AGE)
 
         message = " ".join((item.get("message") or "").split())
         # An error event is the one you opened this pane for.
@@ -624,7 +624,7 @@ def net_blocks(session, row: dict) -> list:
         ("NETWORK", [
             ("type", row.get("_kind", "std"), None),
             ("vlan", row.get("_vlan", theme.DASH),
-             theme.VLAN if row.get("_vlan") else None),
+             pg_vlan_style(row) if row.get("_vlan") else None),
             ("switch", row.get("_switch", theme.DASH), None),
             ("ports", row.get("_ports", theme.DASH), None),
             ("hosts", str(len(row.get("host") or [])), None),
@@ -660,19 +660,18 @@ def vds_blocks(session, row: dict) -> list:
         # The same `↑` a host behind on builds carries, and the same meaning. Naming the
         # version is the difference between "there is an upgrade" and knowing whether it is
         # the one you were waiting for.
-        version.append(f"  {theme.UP} {detail.newest} available", style=theme.ORANGE)
+        version.append(f"  {theme.UP} {detail.newest} available", style=theme.UPDATE)
     elif detail.newest:
         version.append("  newest this vCenter offers", style=theme.MUTED)
 
     switch = [
         ("version", version, None),
         ("product", product or theme.DASH, None),
-        ("status", detail.status or theme.DASH,
-         theme.GREEN if detail.status == "green" else theme.ORANGE),
-        ("uuid", detail.uuid or theme.DASH, None),
+        ("status", detail.status or theme.DASH, theme.state_colour(detail.status)),
+        ("uuid", detail.uuid or theme.DASH, theme.MOREF),
     ]
     if detail.created is not None:
-        switch.append(("created", str(detail.created).split(".")[0], None))
+        switch.append(("created", str(detail.created).split(".")[0], theme.AGE))
     if detail.description:
         switch.append(("description", detail.description, None))
     if detail.contact:
@@ -685,7 +684,8 @@ def vds_blocks(session, row: dict) -> list:
         # Amber, as an MTU is everywhere else in this tool — see `hostview.mtu_text`.
         ("mtu", str(detail.mtu or theme.DASH), theme.AMBER if detail.mtu else None),
         ("ports", str(detail.ports), None),
-        ("uplinks", ", ".join(detail.uplinks) or theme.DASH, None),
+        ("uplinks", ", ".join(detail.uplinks) or theme.DASH,
+         theme.DEVICE if detail.uplinks else None),
         ("discovery", (f"{detail.discovery} · {detail.discovery_operation}"
                        if detail.discovery else theme.DASH), None),
         ("network i/o control", nioc, nioc_colour),
@@ -698,9 +698,9 @@ def vds_blocks(session, row: dict) -> list:
 
     hosts = []
     for name, status, pnics in detail.hosts:
-        line = Text(status or "?", style=theme.GREEN if status == "up" else theme.ORANGE)
+        line = Text(status or "?", style=theme.state_colour(status))
         if pnics:
-            line.append(f"   {', '.join(pnics)}", style=theme.MUTED)
+            line.append(f"   {', '.join(pnics)}", style=theme.DEVICE)
         hosts.append((short_host(name), line, None))
 
     return [
@@ -736,7 +736,7 @@ def vss_blocks(session, row: dict) -> list:
 
     uplinks = []
     for uplink in detail.uplinks:
-        line = Text(uplink.device, style=theme.INK)
+        line = Text(uplink.device, style=theme.DEVICE)
         if uplink.speed_mb:
             line.append(f"   {uplink.speed_mb // 1000} Gb" if uplink.speed_mb >= 1000
                         else f"   {uplink.speed_mb} Mb", style=theme.MUTED)
@@ -1258,7 +1258,7 @@ def update_rows(update, feed, *, hint=None) -> list:
     """
     from . import lifecycle
 
-    colour = theme.GREEN if update else theme.MUTED
+    colour = theme.UPDATE if update else theme.MUTED
     out: list = []
     for label, value in lifecycle.lines(update, feed):
         if label == "update" and update:
@@ -2052,10 +2052,8 @@ def vm_snapshot_rows(info) -> list:
                     style=theme.INK if snapshot.current else theme.MUTED)
         line.append(f"{snapshot.snapshot_id:<{id_w + 2}}", style=theme.MOREF)
         when = snapshot.created
-        line.append(f"{when:%Y-%m-%d %H:%M}  " if when else " " * 18, style=theme.MUTED)
-        line.append(f"{snapshot.age_days:>4}d  ",
-                    style=theme.RED if snapshot.age_days > 90 else
-                    theme.ORANGE if snapshot.age_days > 7 else theme.MUTED)
+        line.append(f"{when:%Y-%m-%d %H:%M}  " if when else " " * 18, style=theme.AGE)
+        line.append(f"{snapshot.age_days:>4}d  ", style=theme.snapshot_age_colour(snapshot.age_days))
         if snapshot.size is not None:
             line.append(f"{human_bytes(snapshot.size):>9}  ", style=theme.SNAPSHOT)
         # With memory is the difference between a revert that resumes and one that boots,
@@ -2298,8 +2296,8 @@ def vm_utilisation(session, row: dict, *, vm, layout) -> list:
 
     throughput = Text()
     throughput.append(f"net {_rate(live.net_kbps):<11}", style=theme.RATE)
-    throughput.append(f"disk r {_rate(live.disk_read_kbps):<11}", style=theme.CYAN)
-    throughput.append(f"w {_rate(live.disk_write_kbps):<11}", style=theme.CYAN)
+    throughput.append(f"disk r {_rate(live.disk_read_kbps):<11}", style=theme.RATE)
+    throughput.append(f"w {_rate(live.disk_write_kbps):<11}", style=theme.RATE)
     if live.latency_ms:
         # Latency is the number that says whether the storage is coping. Thresholds are
         # the usual ones: 20 ms is where guests start noticing.

@@ -535,7 +535,7 @@ class TemplateScreen(DeployRunner, Screen):
 
         if job is not None and job.state == "transferring":
             cell = progress_bar(job.percent, 10, settings=self.app.settings)
-            cell.append(f" {human_bytes(job.rate)}/s", style=theme.MUTED)
+            cell.append(f" {human_bytes(job.rate)}/s", style=theme.RATE)
             return cell
         if job is not None and job.state == "planning":
             # The one state with nothing to measure — no bytes yet, no percentage — which

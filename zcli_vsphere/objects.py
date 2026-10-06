@@ -747,7 +747,8 @@ def host_version_style(row: dict) -> str:
     from . import lifecycle
 
     if lifecycle.for_host(lifecycle.cached("esxi"), row) is not None:
-        return theme.GREEN
+        # The role, not a hue: `theme.UPDATE` was chosen against the green this drew.
+        return theme.UPDATE
     return theme.INK
 
 
@@ -1197,7 +1198,7 @@ def pg_vlan_style(row: dict) -> str:
         # would otherwise only find when a VM lands on the wrong host.
         return theme.ORANGE
     if text.startswith("pvlan"):
-        return theme.VIOLET
+        return theme.VLAN
     # A range or a list is a trunk, which is a different kind of thing from a VLAN id and
     # keeps its own colour: `0-4094` on an uplink is not a network you put a VM on.
     if "-" in text or "," in text:
@@ -1205,8 +1206,8 @@ def pg_vlan_style(row: dict) -> str:
     # And a plain id is violet, the palette's fourth categorical hue — the same change the
     # `host vmknics` VLAN column got, for the same reason. It was `INK`, which is the
     # colour of ordinary text, so the one column that view is read for looked like every
-    # other column on the row.
-    return theme.VIOLET
+    # other column on the row. The role, so the hue is decided once, in theme.py.
+    return theme.VLAN
 
 
 def pg_name_style(row: dict) -> str:

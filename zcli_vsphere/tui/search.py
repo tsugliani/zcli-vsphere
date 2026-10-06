@@ -96,10 +96,12 @@ class OptionPicker(ModalScreen[list[str] | None]):
                 out.append(theme.CHECK if marked else " ",
                            style=theme.AMBER if marked else theme.MUTED)
                 out.append("] ", style=theme.MUTED)
-            elif marked:
-                out.append(f"{theme.OK} ", style=theme.AMBER)
             else:
-                out.append("  ")
+                # One of several: round brackets, as `zcli_radio` draws them. It was a `✓`,
+                # which is the mark for *this happened and it went well*, on a choice.
+                out.append("(", style=theme.MUTED)
+                out.append("o" if marked else " ", style=theme.AMBER if marked else theme.MUTED)
+                out.append(") ", style=theme.MUTED)
             out.append(f"{label}\n", style=theme.INK if here or marked else theme.MUTED)
         self.query_one("#optpick-list", Static).update(out)
         self._scroll_to_cursor()

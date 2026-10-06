@@ -89,13 +89,13 @@ def alarm_list(
     for alarm in alarms:
         line = Text("  ")
         if width:
-            line.append(f"{getattr(alarm, 'env', '') or '':<{width + 2}}", style="accent")
+            line.append(f"{getattr(alarm, 'env', '') or '':<{width + 2}}", style=theme.ENV)
         line.append(f"{alarm.severity:<9}",
-                    style={"critical": "crit", "warning": "warn"}.get(alarm.severity, "muted"))
+                    style=theme.SEVERITY.get(alarm.severity, theme.MUTED))
         line.append(f"{alarm.name:<{name_column}}",
                     style="muted" if alarm.acknowledged else "ink")
         line.append(f"{alarm.entity:<{entity_column}}", style="muted")
-        line.append(alarm.key, style="info")
+        line.append(alarm.key, style=theme.MOREF)
         if alarm.acknowledged:
             line.append(f"   acknowledged by {alarm.acknowledged_by or '?'}", style="muted")
         out.print(line)

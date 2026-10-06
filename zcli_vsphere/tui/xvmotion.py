@@ -70,7 +70,7 @@ def source_lines(source: xvmotion.Source) -> Text:
         ("guest", source.guest or theme.DASH, None),
         ("hardware", source.hardware_version or theme.DASH, None),
         ("host", source.host or theme.DASH, None),
-        ("moref", source.moref, theme.MUTED),
+        ("moref", source.moref, theme.MOREF),
     ):
         out.append(f"   {label:<12}", style=theme.MUTED)
         out.append(f"{value}\n", style=colour or theme.INK)
@@ -137,7 +137,8 @@ def disclosure(src_env: str, dst_env, connected: bool) -> Text:
     out.append(f"   {'from':<12}", style=theme.MUTED)
     out.append(f"{src_env}\n", style=theme.ENV)
     out.append(f"   {'to':<12}", style=theme.MUTED)
-    out.append(f"{dst_env.name}   {dst_env.host}:{dst_env.port}\n", style=theme.INK)
+    out.append(f"{dst_env.name}", style=theme.ENV)
+    out.append(f"   {dst_env.host}:{dst_env.port}\n", style=theme.INK)
     out.append(f"   {'session':<12}", style=theme.MUTED)
     out.append("connected\n" if connected else "not connected yet\n",
                style=theme.GREEN if connected else theme.ORANGE)
@@ -227,7 +228,7 @@ def recap_lines(plan, width: int = 92) -> Text:
     out = Text()
     source_env = plan.source_env or "this vCenter"
     out.append(f"   {'':<{stall}}{source_env:<{left - stall - 2}}  {plan.env_name or '?'}\n",
-               style=f"bold {theme.CYAN}")
+               style=f"bold {theme.ENV}")
     out.append("\n")
 
     row("host", source.host, _name_of(plan.host) or "chosen by DRS")

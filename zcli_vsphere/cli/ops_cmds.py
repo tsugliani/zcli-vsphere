@@ -270,8 +270,9 @@ def register(vm_app: typer.Typer) -> None:
             line.append(f"{net.get('name', '?')[:width - 1]:<{width}}", style="ink")
             line.append(f"{net.get('_kind', 'std'):<6}", style="muted")
             vlan = net.get("_vlan")
+            # Through the one function that knows a trunk from an id from `mixed`.
             line.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}",
-                        style=theme.VLAN if vlan else "muted")
+                        style=objects.pg_vlan_style(net) if vlan else "muted")
             line.append(f"{net.get('_switch', ''):<{switch_w}}", style="muted")
             if net.get("name") in current:
                 line.append("a NIC is on this one", style="ok")
@@ -330,7 +331,8 @@ def register(vm_app: typer.Typer) -> None:
                 Text(item["type"], style="muted"),
                 Text(item["mac"] or theme.DASH, style=theme.MAC),
                 Text("connected" if item["connected"] else "disconnected",
-                     style="ok" if item["connected"] else "muted"),
+                     style=theme.state_colour("connected" if item["connected"]
+                                              else "disconnected")),
                 Text(item["network"], style="ink"),
                 Text(item["backing"], style="head"),
             )
@@ -1209,13 +1211,8 @@ def _activity_mark(state: str) -> tuple[str, str]:
     arrived yet. It is a play mark, in the blue this tool uses for what is informational
     and live rather than good or bad.
     """
-    if state == "success":
-        return theme.OK, "ok"
-    if state == "error":
-        return theme.FAIL, "crit"
-    if state == "running":
-        return theme.RUNNING, "info"
-    return "·", "muted"
+    glyph = {"success": theme.OK, "error": theme.FAIL, "running": theme.RUNNING}.get(state, "·")
+    return glyph, theme.TASK_STATE.get(state, theme.MUTED)
 
 
 def _print_activity(state, items: list[dict], *, kind: str, read: int | None = None,

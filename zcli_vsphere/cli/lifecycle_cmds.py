@@ -193,7 +193,7 @@ def _print_tree(out, rows: list[dict], *, notes: bool = False) -> None:
 
         if env:
             head = Text("  ")
-            head.append(env, style=f"bold {theme.AMBER}")
+            head.append(env, style=f"bold {theme.ENV}")
             head.append(f"   {storage_plural(len(group), 'object')}", style="muted")
             behind = [row for row in group if row["available"]]
             if behind:
@@ -238,8 +238,8 @@ def _branch(row: dict, stem: str, name_width: int, widths: dict) -> Text:
     if not row["available"]:
         line.append(f"{theme.OK} Up to date", style="ok")
         return line
-    line.append(f"{theme.UP} ", style="ok")
-    offered = _release_cell(row["available"], row["available_build"], theme.GREEN)
+    line.append(f"{theme.UP} ", style=theme.UPDATE)
+    offered = _release_cell(row["available"], row["available_build"], theme.UPDATE)
     line.append_text(offered)
     if row["behind"]:
         line.append(" " * max(2, widths["available"] - len(offered.plain) + 2))

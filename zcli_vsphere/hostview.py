@@ -149,7 +149,7 @@ def vmknic_line(vmk, widths: list[int], *, full: bool = False) -> Text:
     # things you are not looking at. A dash is not a fact, so it keeps the muted style
     # every other absent value has.
     out.append(f"{vmk.vlan or theme.DASH:<{vlan_w}}",
-               style=theme.VIOLET if vmk.vlan else theme.MUTED)
+               style=theme.VLAN if vmk.vlan else theme.MUTED)
     out.append(f"{vmk.portgroup:<{portgroup_w}}", style=theme.INK)
     out.append_text(mtu_text(vmk.mtu, width=mtu_w))
     for index, service in enumerate(vmk.services):

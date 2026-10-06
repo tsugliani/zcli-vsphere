@@ -110,7 +110,7 @@ def register(app: typer.Typer, vm_app: typer.Typer) -> None:
                 Text(row["description"] or "", style="muted"),
             ]
             if several:
-                cells.insert(0, Text(where, style="accent"))
+                cells.insert(0, Text(where, style=theme.ENV))
             grid.add_row(*cells)
         out.print(Padding(grid, (0, 0, 0, 2)))
         categories_seen = len({(row.get("_env", ""), row["_category_id"]) for row in rows})

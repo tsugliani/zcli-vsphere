@@ -1576,13 +1576,13 @@ class PaletteScreen(ModalScreen[dict]):
             remote = tag.startswith("@")
             spec = None if remote else TYPES[tag]
             if remote:
-                body.append(f" {tag}", style=theme.AMBER)
+                body.append(f" {tag}", style=theme.ENV)
                 if not rows:
                     body.append("   not indexed — run `index` there\n", style=theme.ORANGE)
                     line += 1
                     continue
                 body.append(f"   {len(rows)}", style=theme.MUTED)
-                body.append(f"   {rows[0].get('_age', '')}", style=theme.MUTED)
+                body.append(f"   {rows[0].get('_age', '')}", style=theme.AGE)
             else:
                 if self.app.settings.icons and spec.icon:
                     body.append(f" {spec.icon} ", style=objects.tint(spec.colour))
@@ -1623,7 +1623,7 @@ class PaletteScreen(ModalScreen[dict]):
                     # Which vCenter it is in, when more than one is open: two labs with the
                     # same naming scheme have four `esxi11`s between them, and a list that
                     # does not say which is a list you cannot act on.
-                    body.append(f"{row['_env']:<11.10}", style=theme.AMBER)
+                    body.append(f"{row['_env']:<11.10}", style=theme.ENV)
                 if remote:
                     # An index holds a path and nothing else worth a column; the path is
                     # what answers the question that sent you here.

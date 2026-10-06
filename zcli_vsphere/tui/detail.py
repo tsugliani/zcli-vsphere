@@ -966,11 +966,18 @@ class CopyScreen(ModalScreen[None]):
 
 
 def _copy_style(label: str, value: str) -> Text:
-    """Values keep the colour they have everywhere else, so they stay recognisable here."""
-    if "mac" in label:
+    """Values keep the colour they have everywhere else, so they stay recognisable here.
+
+    Matched on the label's words, not its letters: `"ip" in "description"` is true, and a
+    future label with those two letters in it would have come out in the address colour.
+    """
+    words = set(label.lower().replace("-", " ").replace("/", " ").split())
+    if "mac" in words:
         return Text(value, style=theme.MAC)
-    if "ip" in label or "address" in label:
+    if words & {"ip", "ipv4", "ipv6", "address", "addresses"}:
         return Text(value, style=theme.IP)
+    if words & {"moref", "uuid", "pid", "id", "key"}:
+        return Text(value, style=theme.MOREF)
     return Text(value, style=theme.INK)
 
 

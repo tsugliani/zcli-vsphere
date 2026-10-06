@@ -135,7 +135,7 @@ class Ctx:
         from .. import render, theme
 
         line = Text("  ")
-        line.append(env.name, style=theme.AMBER)
+        line.append(env.name, style=theme.ENV)
         # Host without the account: an SSO username already contains an `@`, and
         # `administrator@cloud.zpod.io@vcsa.cloud.zpod.io` reads as a typo. `env list` is
         # where the accounts are.

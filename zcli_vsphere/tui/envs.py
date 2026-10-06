@@ -409,7 +409,7 @@ class EnvScreen(Screen):
             ("default", "yes" if self.cfg.default_env == env.name else "no"),
         ):
             out.append(f" {label:<12}", style=theme.MUTED)
-            out.append(f"{value}\n", style=theme.INK)
+            out.append(f"{value}\n", style=theme.AGE if label == "last ok" else theme.INK)
 
         # Only for the environment we are actually connected to: `about` is read off a live
         # session, and the other rows in this table are saved facts about environments that
@@ -418,7 +418,7 @@ class EnvScreen(Screen):
         if update is not None:
             out.append(f" {'update':<12}", style=theme.MUTED)
             out.append(f"{theme.UP} {update.latest.name}  build {update.latest.build}\n",
-                       style=theme.GREEN)
+                       style=theme.UPDATE)
         body.update(out)
 
     def _update_for(self, env: config.Environment):

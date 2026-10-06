@@ -584,7 +584,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 _NestBar(24),
                 TextColumn("[bold]{task.fields[pct]:>4}[/bold]"),
                 TextColumn("[dim]{task.fields[size]:>9}[/dim]"),
-                TextColumn("[dim]{task.fields[speed]:>11}[/dim]"),
+                TextColumn(f"[{theme.RATE}]{{task.fields[speed]:>11}}[/]"),
                 TextColumn("{task.fields[clock]}"),
             ]
             blue = theme.hexed(theme.BLUE)

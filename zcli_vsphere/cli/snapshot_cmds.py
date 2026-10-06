@@ -59,8 +59,8 @@ def _snapshot_summary(row: dict, snapshots: list) -> dict:
 
 
 def _age_style(days: int) -> str:
-    """A snapshot is a debt: a week is a note, three months is a problem."""
-    return "crit" if days > 90 else "warn" if days > 7 else "muted"
+    """One ramp for every surface — see `theme.snapshot_age_colour`."""
+    return theme.snapshot_age_colour(days)
 
 
 @snap_app.command("list")
@@ -118,7 +118,7 @@ def snapshot_list(
     for item in rows:
         line = Text("  ")
         if width:
-            line.append(f"{item.get('_env', ''):<{width + 2}}", style="accent")
+            line.append(f"{item.get('_env', ''):<{width + 2}}", style=theme.ENV)
         line.append_text(objects.marker("vm"))
         line.append(f"{item['vm'] or '?':<{vm_column}}", style="ink")
         line.append(f"{item['snapshots']:>3} ", style=theme.SNAPSHOT)
@@ -247,7 +247,7 @@ def snapshot_tree(
         head.append_text(objects.marker("vm"))
         head.append(row.get("name", "?"), style=f"bold {theme.INK}")
         if item.get("_env"):
-            head.append(f"   {item['_env']}", style=theme.AMBER)
+            head.append(f"   {item['_env']}", style=theme.ENV)
         out.print(head)
         out.print(_snapshot_tree_text(info.snapshots))
         total_bytes += info.snapshot_bytes or 0
@@ -289,7 +289,7 @@ def _snapshot_tree_text(snapshots: list) -> Text:
                    style=f"bold {theme.INK}" if snap.current else theme.MUTED)
         out.append(f"{snap.snapshot_id:<{id_w + 2}}", style=theme.MOREF)
         out.append(f"{snap.created:%Y-%m-%d %H:%M}  " if snap.created else " " * 18,
-                   style=theme.MUTED)
+                   style=theme.AGE)
         out.append(f"{snap.age_days:>4}d  ", style=_age_style(snap.age_days))
         out.append(f"{human_bytes(snap.size) if snap.size else theme.DASH:>9}  ",
                    style=theme.SNAPSHOT if snap.size else theme.MUTED)
@@ -388,7 +388,8 @@ def snapshot_info(
     rows = [
         render.kv("vm", row.get("name", "?")),
         ("id", Text(str(snap.snapshot_id), style=theme.MOREF)),
-        render.kv("taken", f"{snap.created:%Y-%m-%d %H:%M}" if snap.created else theme.DASH),
+        render.kv("taken", f"{snap.created:%Y-%m-%d %H:%M}" if snap.created else theme.DASH,
+                  theme.AGE),
         ("age", Text(f"{snap.age_days} days", style=_age_style(snap.age_days))),
         render.kv("size", human_bytes(snap.size) if snap.size
                   else "not attributable on a branched tree"),

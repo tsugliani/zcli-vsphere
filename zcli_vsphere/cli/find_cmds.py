@@ -400,7 +400,7 @@ def _find_grouped(state, grouped: dict, *, envs: bool = False) -> None:
         for row in rows:
             line = Text("  ")
             if envs:
-                line.append(f"{row.get('_env', ''):<{width + 2}}", style="accent")
+                line.append(f"{row.get('_env', ''):<{width + 2}}", style=theme.ENV)
             line.append_text(objects.marker(tag))
             line.append(f"{row.get('name', ''):<{name_column}}")
             if row.get("runtime.powerState"):
