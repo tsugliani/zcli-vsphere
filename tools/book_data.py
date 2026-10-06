@@ -4729,7 +4729,7 @@ ISSUES = [
        "pane now.",
    tag="reported"),
 
- dict(n=226, area="Safety", title="It shut down the vCenter it was talking to",
+ dict(n=254, area="Safety", title="It shut down the vCenter it was talking to",
    symptom="`vm shutdown vcsa -y` against the environment `vcsa` serves. The command "
            "dispatched a guest shutdown, the appliance went down, and the run ended with "
            "<code>unhandled RemoteDisconnected</code>. The vCenter stayed off for three "
@@ -4757,7 +4757,7 @@ ISSUES = [
        "screenshot is never a reason to touch an estate.",
    tag="reported"),
 
- dict(n=227, area="Output", title="`--json` was a picture of a number",
+ dict(n=255, area="Output", title="`--json` was a picture of a number",
    symptom="Reported across seven commands in a row: <code>\"evc\": \"—\"</code>, "
            "<code>\"hosts\": \"3\"</code>, <code>\"cpu\": \"56 GHz\"</code>, and "
            "sections carrying block characters — <code>\"used\": \"█░░░░░░░░░  18%\"</code> "
@@ -4781,7 +4781,7 @@ ISSUES = [
        "than a number.",
    tag="reported"),
 
- dict(n=228, area="Inventory", title="A VM in a vApp had a path that was not a path",
+ dict(n=256, area="Inventory", title="A VM in a vApp had a path that was not a path",
    symptom="`ls` and `--json` gave every VM inside a vApp a path of "
            "<code>/its-own-name</code> — one segment, no datacenter, no folder.",
    cause="vCenter reports **no** `parent` for a vApp member: the vApp arrives in a separate "
@@ -4796,7 +4796,7 @@ ISSUES = [
        "<code>vm info /dc/host/Cluster/Resources/zpod-cloud/zcore</code> now resolves.",
    tag="reported"),
 
- dict(n=229, area="UX", title="Which vCenter answered was never on screen",
+ dict(n=257, area="UX", title="Which vCenter answered was never on screen",
    symptom="A path copied from one environment, run without `-e`, answered `no object at "
            "/provider-dc/vm/Discovered virtual machine/duplicate-name`. Reported as \"this "
            "doesn't work\". The path was right; the default environment was a different "
@@ -4816,7 +4816,7 @@ ISSUES = [
        "sends the reader to the wrong half of the problem.",
    tag="reported"),
 
- dict(n=230, area="TUI", title="A hidden spinner hung the entire test suite",
+ dict(n=258, area="TUI", title="A hidden spinner hung the entire test suite",
    symptom="After adding an inline loading spinner to the detail page, the TUI test file "
            "stopped finishing. Not a failure — no output at all, for twenty minutes.",
    cause="The spinner was mounted once and hidden with `display = False`, keeping its "
@@ -4834,7 +4834,7 @@ ISSUES = [
        "bounded now.",
    tag="caught-by-test"),
 
- dict(n=231, area="TUI", title="The explorer took itself off the screen to refresh",
+ dict(n=259, area="TUI", title="The explorer took itself off the screen to refresh",
    symptom="A clone finishing or a vMotion landing dropped the whole explorer pane into "
            "`[spinner] loading …` and brought it back — on an operation whose point is "
            "watching it happen.",
@@ -4893,7 +4893,7 @@ ISSUES = [
        "afterwards found it.",
    tag="reported"),
 
- dict(n=219, area="Design", title="The fourth kind of pane was a modal with a path in its title",
+ dict(n=260, area="Design", title="The fourth kind of pane was a modal with a path in its title",
    symptom="Two use-case pages sat CLI-only for a year with the same excuse written beside "
            "them: a file browser is a fourth kind of pane and <code>design/tui.md</code> "
            "describes three. Then the guest-operations work needed one — <kbd>f</kbd> on a "
@@ -4980,7 +4980,7 @@ ISSUES = [
        "excludes its own root, and a root with an alarm on it. Reverting the fix fails it.",
    tag="reported"),
 
- dict(n=240, area="Guardrails", title="A dry run that destroyed, and a guard that reached a third of its registry",
+ dict(n=261, area="Guardrails", title="A dry run that destroyed, and a guard that reached a third of its registry",
    symptom="An audit of the code against <code>design/</code>, asked for after the "
            "<code>find --fields</code> bars: <em>any other inconsistencies around our design "
            "guidelines?</em> Among the answers, <code>--dry-run vm rm</code> listed what would "
@@ -5010,7 +5010,7 @@ ISSUES = [
        "two together leave nowhere for a silent command to stand.",
    tag="audit"),
 
- dict(n=241, area="Guardrails", title="Two surfaces, two sentences, and one of them asked nothing",
+ dict(n=262, area="Guardrails", title="Two surfaces, two sentences, and one of them asked nothing",
    symptom="The TUI confirmed <em>power on</em>, <em>shutdown</em>, <em>restart</em>, every "
            "vApp power verb, <em>enter maintenance</em> and a cross-vCenter migration; the "
            "command line ran each of them unasked. Where both asked, they asked in different "
@@ -5033,7 +5033,7 @@ ISSUES = [
        "lists everything that goes before asking, which is the rule those flags exist for.",
    tag="audit"),
 
- dict(n=242, area="Theme", title="The roles were declared, and the call sites kept picking hues",
+ dict(n=263, area="Theme", title="The roles were declared, and the call sites kept picking hues",
    symptom="The update arrow was still green in <code>host list</code>, the environment pane, "
            "the host page and <code>lifecycle</code> — <code>theme.py</code> had recorded the "
            "decision for orange, naming the first two of those sites, six weeks earlier. A "
@@ -5055,7 +5055,7 @@ ISSUES = [
        "nobody enforced; the sweep is what makes it one.",
    tag="audit"),
 
- dict(n=243, area="Layout", title="Capped where the design said uncapped, cut where it said measured",
+ dict(n=264, area="Layout", title="Capped where the design said uncapped, cut where it said measured",
    symptom="Every TUI list column was capped — a name at forty, the rest at the declared "
            "width — so <code>dvportgroup-11738</code>, a distributed switch's full name and a "
            "guest with its version lost their tails in the list views while the command line "
@@ -5078,7 +5078,7 @@ ISSUES = [
        "measured, budgeted, elided with a marker — rather than being capped or left to grow.",
    tag="audit"),
 
- dict(n=244, area="Keys", title="A footer offering keys through a migration, and five spellings of leaving",
+ dict(n=265, area="Keys", title="A footer offering keys through a migration, and five spellings of leaving",
    symptom="The xvMotion wizard kept offering <em>→← phase · enter migrate · r check again · "
            "esc close</em> while the copy ran, and after it finished Enter only ever said "
            "<em>already running</em>. The mount panes closed mid-task with a static footer. "
@@ -5098,6 +5098,36 @@ ISSUES = [
    why="A footer still offering keys during a task is a footer offering keys that do "
        "nothing — the design's own sentence. Seventy-six pictures changed and every change "
        "was a footer word, which is what a consistent spelling looks like when it lands.",
+   tag="audit"),
+
+ dict(n=266, area="Panes", title="A spinner for one pane, drawn over the whole terminal",
+   symptom="The process pane got its spinner in the morning — <em>x-t takes time to load and "
+           "there is no feedback</em> — and by the afternoon: <em>your loading fix is not scoped "
+           "to the x-t window but the whole screen, that is very wrong.</em> Opening the pane "
+           "greyed out the explorer behind it and put Textual's indicator in the middle of the "
+           "terminal, beside the pane's own spinner line.",
+   cause="The pane's flag was called <code>loading</code>. Every Textual widget has a reactive "
+         "of that name, and setting it on a <em>screen</em> mounts the framework's "
+         "<code>LoadingIndicator</code> over the screen — the whole terminal, for a modal. The "
+         "inspector had carried the same name for a set of paths since it was written, harmless "
+         "only because an empty set is falsy. And the rule had never been written: other panes "
+         "said <em>reading…</em> in a sentence that did not move, and the NIC pane said "
+         "<em>this VM has no network adapters</em> while vCenter was still being asked.",
+   fix="The flag is <code>reading</code>, the inspector's set is <code>reading_paths</code>, and "
+       "a test fails any screen that assigns <code>self.loading</code> again. Then the rule, as "
+       "<code>zcli_wait</code> in the design: a wait is drawn inside the pane that waits, names "
+       "what it is reading, keeps what is already in hand, and never shows an empty state before "
+       "the answer. The guest lists, the NIC pane, the inspector, the events pane, the release "
+       "feed and both migration pre-flights draw <code>widgets.waiting</code> on the spinner's "
+       "cadence, and a second test fails any pane that reads in a worker and shows neither that "
+       "nor its table's own indicator.",
+   why="A spinner inside a pane says <em>this is being read</em>; a spinner over the whole "
+       "screen says <em>somewhere, something</em>, which for the operator is the same as "
+       "nothing — they cannot tell which key did it or whether the next will be taken. Scoping "
+       "the wait to its pane is what turns it into information. Found on the way: twelve "
+       "entries in this book shared a number with an earlier one, five of them from the audit "
+       "the day before — the same mistake in a different place, and <code>id=\"issue-n\"</code> "
+       "twice on one page. They are renumbered, and a test holds the numbers unique.",
    tag="audit"),
 
 ]

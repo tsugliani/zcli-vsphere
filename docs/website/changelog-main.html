@@ -1305,10 +1305,17 @@ verbs that asked. Without a terminal and without <code>-y</code>, these now exit
 </ul>
 <h3>Changed</h3>
 <ul>
-<li><strong>The guest lists say they are reading.</strong> The process pane and the file browser showed
-nothing while Tools answered — two round trips to a guest that may take seconds each —
-and nothing reads as broken. The body carries the app's spinner with what is being read
-and the footer says <code>reading…</code>, on open and on every refresh.</li>
+<li><strong>A pane that is waiting says so, inside itself.</strong> The process pane and the file browser
+showed nothing while Tools answered — two round trips to a guest that may take seconds
+each — and nothing reads as broken. Every pane that asks vCenter, a guest or a feed now
+draws the app's spinner with what it is reading in its own body, and its footer says
+<code>reading…</code> (or <code>checking…</code>, <code>fetching…</code>), on open, on refresh and on the next page: the
+guest lists, the NIC pane, the inspector, the events pane, the release feed, and the
+vMotion and Storage vMotion pre-flights. The NIC pane no longer says <em>this VM has no
+network adapters</em> for the second vCenter takes to answer. The spinner is scoped to the
+pane that waits — never the screen: an early build of the guest lists set Textual's own
+<code>loading</code> flag and covered the whole terminal with the framework's indicator. The design
+guide carries this as <code>zcli_wait</code>, and a test fails any screen that sets that flag again.</li>
 <li><strong>The guest lists page, open on one Enter, and follow their cursor.</strong> In the process
 pane and the file browser, <code>PgUp</code>/<code>PgDn</code> move by a screenful and <code>Home</code>/<code>End</code> to the
 ends — a guest has a hundred processes. <code>⏎</code> on a process opens its detail in one press,

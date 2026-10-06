@@ -25,7 +25,16 @@ from ..errors import fault_text
 from ..objects import human_bytes
 from . import resilient
 from .panes import progress_bar
-from .widgets import PaneBar, keep_cursor_in_view, pane_hints, pane_title, type_marker
+from .widgets import (
+    PaneBar,
+    keep_cursor_in_view,
+    pane_hints,
+    pane_title,
+    type_marker,
+    wait_begin,
+    wait_end,
+    waiting,
+)
 
 # The same width the vMotion pane gives a host's load: enough to see a shape, not enough
 # to be read as a measurement. The percentage beside it is the measurement.
@@ -82,6 +91,7 @@ class SvMotionScreen(ModalScreen[None]):
                             if target.available), 0)
         self._paint()
         if self.plan.targets and not self.error:
+            wait_begin(self, self._paint)
             self._check()
 
     # ── asking vCenter ───────────────────────────────────────────────────────
@@ -100,6 +110,7 @@ class SvMotionScreen(ModalScreen[None]):
 
     def _checked(self, error: str | None) -> None:
         self.checking = False
+        wait_end(self)
         self.error = error
         self._paint()
 
@@ -186,6 +197,8 @@ class SvMotionScreen(ModalScreen[None]):
     def _hints(self) -> Text:
         if self._moving:
             return pane_hints(("", "moving…"))
+        if self.checking:
+            return pane_hints(("", "checking…"))
         if self._done:
             return pane_hints(("q/esc", "close"))
         return pane_hints(("↑↓", "datastore"), ("⏎", "move"), ("^Y", "copy"),
@@ -224,7 +237,8 @@ class SvMotionScreen(ModalScreen[None]):
         elif not target.fits(moving):
             out.append(f"   {theme.FAIL} not enough room", style=theme.RED)
         elif self.checking:
-            out.append("   checking …", style=theme.MUTED)
+            out.append("   ")
+            out.append_text(waiting("checking"))
         return out
 
     def _paint(self) -> None:

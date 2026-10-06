@@ -27,7 +27,7 @@ from .. import theme, vmotion
 from ..errors import fault_text
 from . import resilient
 from .panes import progress_bar
-from .widgets import PaneBar, pane_hints, pane_title
+from .widgets import PaneBar, pane_hints, pane_title, spinner_frame, wait_begin, wait_end
 
 # Short on purpose: three of them sit on every row beside a hostname and a verdict, and
 # the question they answer is "roughly how loaded", not "to the nearest percent".
@@ -93,6 +93,7 @@ class VMotionScreen(ModalScreen[None]):
         self.groups = vmotion.targets(self.session, self.row)
         self.hosts = [h for g in self.groups for h in g.hosts]
         self.cursor = next((i for i, h in enumerate(self.hosts) if h.available), 0)
+        wait_begin(self, self._paint)
         self._paint()
         self._check()
 
@@ -116,6 +117,7 @@ class VMotionScreen(ModalScreen[None]):
 
     def _checked(self, error: str | None) -> None:
         self.checking = False
+        wait_end(self)
         self.error = error
         self._paint()
         self._explain()
@@ -180,6 +182,7 @@ class VMotionScreen(ModalScreen[None]):
             candidate.errors = []
             candidate.warnings = []
         self.checking = True
+        wait_begin(self, self._paint)
         self._paint()
         self._progress(host, 100, done=True)
         self.app.notify(self.result)
@@ -195,6 +198,8 @@ class VMotionScreen(ModalScreen[None]):
     def _hints(self) -> Text:
         if self.moving:
             return pane_hints(("", "migrating…"))
+        if self.checking:
+            return pane_hints(("", "checking…"))
         return pane_hints(("⏎", "migrate here"), ("↑↓", "move"), ("^Y", "copy"),
                           ("q/esc", "close"))
 
@@ -288,7 +293,7 @@ class VMotionScreen(ModalScreen[None]):
 
     def _note(self, host: vmotion.Host) -> str:
         if self.checking and host.available:
-            return "checking…"
+            return f"{spinner_frame().plain} checking…"
         return host.note()
 
     def _note_style(self, host: vmotion.Host) -> str:

@@ -25,7 +25,15 @@ from .. import objects, ops, pageview, theme
 from ..errors import fault_text
 from ..hostview import chip
 from . import resilient
-from .widgets import PaneBar, keep_cursor_in_view, pane_hints, pane_title
+from .widgets import (
+    PaneBar,
+    keep_cursor_in_view,
+    pane_hints,
+    pane_title,
+    wait_begin,
+    wait_end,
+    waiting,
+)
 
 
 class NicScreen(ModalScreen[None]):
@@ -81,6 +89,9 @@ class NicScreen(ModalScreen[None]):
         self.row = row
         self.nics: list[pageview.Nic] = []
         self.networks: list[dict] = []
+        # `zcli_wait`: the body said "this VM has no network adapters" while vCenter was
+        # still being asked for them.
+        self.reading = False
         self.cursor = 0
         # Which NIC the portgroup list is for. `None` means the pane is showing the NICs.
         self.picking: pageview.Nic | None = None
@@ -108,9 +119,15 @@ class NicScreen(ModalScreen[None]):
             yield PaneBar(self._hints(), id="nics-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
-        self._read()
+        self._start_reading()
 
     # ── reading ──────────────────────────────────────────────────────────────
+
+    def _start_reading(self) -> None:
+        self.reading = True
+        wait_begin(self, self._paint)
+        self._paint()
+        self._read()
 
     @work(thread=True, exclusive=True)
     @resilient.guarded
@@ -126,6 +143,8 @@ class NicScreen(ModalScreen[None]):
         self.app.call_from_thread(self._loaded, nics, networks, None)
 
     def _loaded(self, nics, networks, error) -> None:
+        self.reading = False
+        wait_end(self)
         self.nics = nics
         self.networks = networks
         self.error = error
@@ -133,8 +152,10 @@ class NicScreen(ModalScreen[None]):
         self._paint()
 
     def action_reload(self) -> None:
+        if self.reading or self.busy:
+            return
         self.session.invalidate("vm")
-        self._read()
+        self._start_reading()
 
     # ── moving ───────────────────────────────────────────────────────────────
 
@@ -318,6 +339,8 @@ class NicScreen(ModalScreen[None]):
     def _hints(self) -> Text:
         if self.busy:
             return pane_hints(("", "reconfiguring…"))
+        if self.reading:
+            return pane_hints(("", "reading…"))
         if self.picking is not None:
             return pane_hints(("type", "filter"), ("⏎", "connect here"), ("↑↓", "move"),
                               ("esc", "back"))
@@ -363,7 +386,12 @@ class NicScreen(ModalScreen[None]):
     def _nic_rows(self) -> Text:
         out = Text()
         if not self.nics:
-            out.append(" this VM has no network adapters\n", style=theme.MUTED)
+            if self.reading:
+                out.append(" ")
+                out.append_text(waiting(f"reading the adapters of {self.row.get('name', '?')}"))
+                out.append("\n")
+            else:
+                out.append(" this VM has no network adapters\n", style=theme.MUTED)
             return out
         label_w = max(len(nic.label) for nic in self.nics) + 2
         # Cursor gutter, label, MAC, the kind chip, the state word and the arrow.

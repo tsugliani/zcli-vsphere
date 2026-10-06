@@ -36,13 +36,14 @@ from . import resilient
 from .detail import ConfirmActionScreen, CopyScreen, PromptScreen
 from .panes import progress_bar
 from .widgets import (
-    SPIN_INTERVAL,
     PaneBar,
     Toggle,
     keep_cursor_in_view,
     pane_hints,
     pane_title,
-    spinner_frame,
+    wait_begin,
+    wait_end,
+    waiting,
 )
 
 # What the run pane keeps on screen. The clipboard still gets the whole text.
@@ -304,7 +305,6 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         # Textual's own reactive on every widget, and setting it on a screen summons the
         # framework's LoadingIndicator over the whole terminal — which it did, for a day.
         self.reading = False
-        self._spinner = None
         self.error: str | None = None
         self.protected = ops.protection_of(row)
 
@@ -326,8 +326,7 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
     def _start_reading(self) -> None:
         """The spinner on, the footer saying what is happening, then the worker."""
         self.reading = True
-        if self._spinner is None:
-            self._spinner = self.set_interval(SPIN_INTERVAL, self._paint)
+        wait_begin(self, self._paint)
         self._paint()
         self._read()
 
@@ -348,9 +347,7 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
 
     def _loaded(self, rows, error) -> None:
         self.reading = False
-        if self._spinner is not None:
-            self._spinner.stop()
-            self._spinner = None
+        wait_end(self)
         self.processes = [proc for proc in rows if proc.running]
         self.error = error
         self.cursor = min(self.cursor, max(0, len(self._rows()) - 1))
@@ -544,9 +541,8 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         if not rows:
             if self.reading:
                 out.append("\n  ")
-                out.append_text(spinner_frame())
-                out.append(f" reading processes in {self.row.get('name', '?')} …\n",
-                           style=theme.MUTED)
+                out.append_text(waiting(f"reading processes in {self.row.get('name', '?')}"))
+                out.append("\n")
             elif not self.error:
                 out.append("\n  no processes" + (" match" if self.needle else "") + "\n",
                            style=theme.MUTED)
@@ -732,7 +728,6 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self.needle = ""
         self.busy = False
         self.reading = False
-        self._spinner = None
         self.error: str | None = None
         self.done: str | None = None
         self.doing = ""
@@ -763,8 +758,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
     def _start_reading(self) -> None:
         """The spinner on, the footer saying what is happening, then the worker."""
         self.reading = True
-        if self._spinner is None:
-            self._spinner = self.set_interval(SPIN_INTERVAL, self._paint)
+        wait_begin(self, self._paint)
         self._paint()
         self._read()
 
@@ -785,9 +779,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
 
     def _loaded(self, entries, error) -> None:
         self.reading = False
-        if self._spinner is not None:
-            self._spinner.stop()
-            self._spinner = None
+        wait_end(self)
         self.entries = entries
         self.error = error
         self.cursor = min(self.cursor, max(0, len(self._rows()) - 1))
@@ -1146,8 +1138,8 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         if not rows:
             if self.reading:
                 out.append("\n  ")
-                out.append_text(spinner_frame())
-                out.append(f" reading {self.folder.display} …\n", style=theme.MUTED)
+                out.append_text(waiting(f"reading {self.folder.display}"))
+                out.append("\n")
             elif not self.error:
                 out.append("\n  empty\n", style=theme.MUTED)
             return out

@@ -540,6 +540,56 @@ looks like three panes from three programs.
 **Today** — `Static`, `#result` on a screen; `#vmotion-result, #svmotion-result,
 #xvm-result` in a modal, under one selector.
 
+### `zcli_wait`
+
+```
+    ┌─ zbox-35 · guest processes ────────────────────────────────────────┐
+    │ filter — name, owner or command                                    │
+    │                                                                    │
+    │   ⠋ reading processes in zbox-35 …                                 │  zcli_wait
+    │                                                                    │
+    ├────────────────────────────────────────────────────────────────────┤
+    │   reading…                                                         │  zcli_panel_hints, busy
+    └────────────────────────────────────────────────────────────────────┘
+```
+
+**Structure** — The app's spinner frame and a sentence naming what is being read, in the
+muted ink, drawn inside the body of the pane that is waiting; the pane's own footer says
+the one busy word. The frame turns because the pane repaints on the spinner's cadence
+while it waits, and stops when the answer lands.
+
+**Displayed** — Whenever a pane asks vCenter, a guest or a feed for what it shows and the
+answer is not instant: on open, on refresh, on the next page. The process and file
+browsers, the NIC pane, the inspector, the events pane, the release feed, and the two
+migration panes' pre-flight (`⠋ checking…` on each candidate).
+
+**Constraints** —
+
+- **A spinner is scoped to the pane that is waiting.** Never the screen, never another
+  pane, never the app. Textual's `loading` reactive exists on every widget, and setting it
+  on a *screen* draws the framework's indicator over the whole terminal — which one pane
+  did, for a day. No screen of ours sets `self.loading`; a pane names its own state
+  (`reading`, `checking`, `busy`) and draws `widgets.waiting`. A `DataTable` may be told
+  it is loading: that indicator is the table's own, inside the table.
+- **It says what is being read**, not only that something is: `reading processes in
+  zbox-35`, `reading /var/log`, `fetching from virten.net`, `checking`. A bare glyph is a
+  spinner with no subject.
+- **What is already in hand stays.** A refresh keeps the rows on screen and says
+  `reading…` in the footer; a next page draws the wait under the history it adds to. Only
+  a first read has the body to itself.
+- **Nothing is read as absent while it is being read.** The NIC pane said *this VM has
+  no network adapters* for the second it took vCenter to answer; an empty state is drawn
+  only after the answer.
+- **The same Spinner as the command line's `render.working`**, so both surfaces show the
+  same animation for the same idea.
+
+**Impact** — A pane that shows nothing for three seconds is read as broken, and the
+operator presses the key again — which on a destructive pane is the worst thing a silence
+can cause.
+
+**Today** — `widgets.waiting`, `widgets.wait_begin`, `widgets.wait_end`,
+`widgets.spinner_frame`, `SPIN_INTERVAL`.
+
 ### `zcli_shield`
 
 **Structure** — The TUI half of the protected-object identity — the same shield, colour and
@@ -1024,7 +1074,7 @@ body to wrap in. `K` kills from either, behind the red confirm, in the sentence
 - **The filter has focus on open** — a guest has a hundred of these — and `⏎` opens the
   row under the cursor in one press, handing focus to the list on the way so the letters
   work afterwards.
-- **While the list is read, the body carries the spinner and the footer says `reading…`.**
+- **While the list is read, the body carries `zcli_wait` and the footer says `reading…`.**
   Two round trips to a guest that may take seconds each; the pane showed nothing in the
   meantime, and nothing reads as broken. The file browser does the same with the folder it
   is reading.

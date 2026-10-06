@@ -37,7 +37,7 @@ from textual.widgets import Static
 from .. import inspection, inventory, theme
 from ..errors import fault_text
 from . import resilient
-from .widgets import PaneBar, pane_hints, pane_title
+from .widgets import PaneBar, pane_hints, pane_title, spinner_frame, wait_begin, wait_end, waiting
 
 # How much of a line the name and its type may take before the values start. A property
 # name plus a fully-qualified VMODL type runs to 50 characters and the values are the part
@@ -106,7 +106,9 @@ class InspectorScreen(ModalScreen[None]):
         self.expanded: set[str] = set()
         self.fetched: dict[str, list[inspection.Node]] = {}
         self.failed: dict[str, str] = {}
-        self.loading: set[str] = set()
+        # Not `loading`, which it was: that is Textual's reactive on every widget, and a
+        # screen that sets it summons the framework's indicator over the whole terminal.
+        self.reading_paths: set[str] = set()
         # What the tree is currently rooted on, innermost last: a base path, the rows at
         # it, and the cursor to restore when we come back out. The first entry is the
         # object the pane was opened on and is never popped.
@@ -130,6 +132,7 @@ class InspectorScreen(ModalScreen[None]):
             yield PaneBar(self._hints(), id="inspect-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
+        wait_begin(self, self._paint)
         self._paint()
         self._load()
 
@@ -196,6 +199,8 @@ class InspectorScreen(ModalScreen[None]):
         return "no managed object on this row"
 
     def _loaded(self, info, values, refused, error) -> None:
+        if not self.reading_paths:
+            wait_end(self)
         self.info, self.values, self.refused, self.error = info, values, refused, error
         self.methods_of = info
         self.cursor = 0
@@ -237,7 +242,9 @@ class InspectorScreen(ModalScreen[None]):
         self.app.call_from_thread(self._fetched, path, nodes, None)
 
     def _fetched(self, path: str, nodes, error) -> None:
-        self.loading.discard(path)
+        self.reading_paths.discard(path)
+        if not self.reading_paths:
+            wait_end(self)
         if error:
             self.failed[path] = error
             self.zoom_when_read = None
@@ -284,7 +291,7 @@ class InspectorScreen(ModalScreen[None]):
             expanded = path in self.expanded
             out.append(Row(node=node, depth=depth, path=path,
                            openable=self._openable(node), expanded=expanded,
-                           loading=path in self.loading, error=self.failed.get(path)))
+                           loading=path in self.reading_paths, error=self.failed.get(path)))
             if expanded:
                 self._flatten(self._children(node, path), depth + 1, path, out)
 
@@ -312,6 +319,8 @@ class InspectorScreen(ModalScreen[None]):
         return f"{head} · {here}" if here else head
 
     def _hints(self) -> Text:
+        if self.info is None:
+            return pane_hints(("", "reading…"))
         if self.showing_methods:
             return pane_hints(("M", "properties"), ("^Y", "copy"), ("q/esc", "close"))
         return pane_hints(("→", "expand"), ("⏎", "focus here"), ("←", "collapse / out"),
@@ -347,7 +356,10 @@ class InspectorScreen(ModalScreen[None]):
         if self.error:
             return Text(f"\n  {self.error}\n", style=theme.ORANGE)
         if self.info is None:
-            return Text("\n  reading…\n", style=theme.MUTED)
+            out = Text("\n  ")
+            out.append_text(waiting("reading the object"))
+            out.append("\n")
+            return out
         if self.showing_methods:
             return self._methods_body()
         if not self.rows:
@@ -383,7 +395,7 @@ class InspectorScreen(ModalScreen[None]):
             out.append(f"({node.type_name})", style=theme.LINE)
             out.append(" " * max(2, width - row.depth * 2 - len(head(row)) + 2))
             if row.loading:
-                out.append("reading…\n", style=theme.MUTED)
+                out.append(f"{spinner_frame().plain} reading…\n", style=theme.MUTED)
                 continue
             if row.error:
                 out.append(f"⨯ {row.error}\n", style=theme.ORANGE)
@@ -424,8 +436,9 @@ class InspectorScreen(ModalScreen[None]):
             return False
         if row.path in self.fetched:
             return False
-        if row.path not in self.loading:
-            self.loading.add(row.path)
+        if row.path not in self.reading_paths:
+            self.reading_paths.add(row.path)
+            wait_begin(self, self._paint)
             self.failed.pop(row.path, None)
             self.zoom_when_read = row.path if then_zoom else None
             self._rebuild()

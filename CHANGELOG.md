@@ -54,10 +54,17 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
-- **The guest lists say they are reading.** The process pane and the file browser showed
-  nothing while Tools answered — two round trips to a guest that may take seconds each —
-  and nothing reads as broken. The body carries the app's spinner with what is being read
-  and the footer says `reading…`, on open and on every refresh.
+- **A pane that is waiting says so, inside itself.** The process pane and the file browser
+  showed nothing while Tools answered — two round trips to a guest that may take seconds
+  each — and nothing reads as broken. Every pane that asks vCenter, a guest or a feed now
+  draws the app's spinner with what it is reading in its own body, and its footer says
+  `reading…` (or `checking…`, `fetching…`), on open, on refresh and on the next page: the
+  guest lists, the NIC pane, the inspector, the events pane, the release feed, and the
+  vMotion and Storage vMotion pre-flights. The NIC pane no longer says *this VM has no
+  network adapters* for the second vCenter takes to answer. The spinner is scoped to the
+  pane that waits — never the screen: an early build of the guest lists set Textual's own
+  `loading` flag and covered the whole terminal with the framework's indicator. The design
+  guide carries this as `zcli_wait`, and a test fails any screen that sets that flag again.
 - **The guest lists page, open on one Enter, and follow their cursor.** In the process
   pane and the file browser, `PgUp`/`PgDn` move by a screenful and `Home`/`End` to the
   ends — a guest has a hundred processes. `⏎` on a process opens its detail in one press,

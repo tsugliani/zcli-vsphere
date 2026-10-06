@@ -28,7 +28,7 @@ from textual.widgets import Static
 
 from .. import lifecycle, theme
 from ..errors import fault_text
-from .widgets import PaneBar, pane_hints, pane_title
+from .widgets import PaneBar, pane_hints, pane_title, wait_begin, wait_end, waiting
 
 # A field worth reading in full rather than as a name. The URL is the point of the pane.
 LONG = ("releaseNotes",)
@@ -135,6 +135,8 @@ class ReleaseScreen(ModalScreen[None]):
         return f"{name} · {product} releases"
 
     def _hints(self) -> Text:
+        if self.busy:
+            return pane_hints(("", "fetching…"))
         return pane_hints(("⏎", "open release notes"), ("↑↓", "move"), ("^Y", "copy"),
                           ("r", "refresh"), ("q/esc", "close"))
 
@@ -166,7 +168,10 @@ class ReleaseScreen(ModalScreen[None]):
 
     def _body(self) -> Text:
         if self.busy:
-            return Text("\n  fetching from virten.net …\n", style=theme.MUTED)
+            out = Text("\n  ")
+            out.append_text(waiting("fetching from virten.net"))
+            out.append("\n")
+            return out
         if not self.releases:
             # Named, not merely absent. This used to fetch as the pane opened, on the
             # argument that opening it is as clear a request as pressing a key — which is
@@ -294,6 +299,7 @@ class ReleaseScreen(ModalScreen[None]):
         if self.busy:
             return
         self.busy = True
+        wait_begin(self, self._paint)
         self._paint()
         self._fetch()
 
@@ -308,6 +314,7 @@ class ReleaseScreen(ModalScreen[None]):
 
     def _fetched(self, note: str) -> None:
         self.busy = False
+        wait_end(self)
         self.note = note
         self._gather()
         self._paint()

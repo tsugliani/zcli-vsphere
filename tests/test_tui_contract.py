@@ -12971,6 +12971,37 @@ def test_no_screen_of_ours_sets_textuals_loading_reactive():
     offenders = []
     for path in sorted(tui.glob("*.py")):
         for number, line in enumerate(path.read_text().splitlines(), 1):
-            if re.search(r"\bself\.loading\s*=", line):
+            # Annotated assignments too: `self.loading: set[str] = set()` set the same
+            # reactive, and was only harmless because an empty set is falsy.
+            if re.search(r"\bself\.loading\s*(:|=)", line):
                 offenders.append(f"{path.name}:{number}: {line.strip()}")
     assert not offenders, "\n".join(offenders)
+
+
+def test_every_pane_that_reads_in_a_worker_says_so_in_its_own_body():
+    """design/tui.md §zcli_wait: a pane that asks vCenter, a guest or a feed in a thread
+    worker shows `widgets.waiting` inside itself while it waits, or hands a `DataTable` its
+    own indicator. A module that runs such a worker and draws neither is a pane that sits
+    silent for the seconds the answer takes."""
+    import re
+    from pathlib import Path
+
+    tui = Path(__file__).resolve().parents[1] / "zcli_vsphere" / "tui"
+    # Workers that are not reads: they act, and `zcli_result` carries their progress.
+    # The list views, the alarm, task, service and search tables are not here: they hand
+    # their `DataTable` its own indicator, which the check below accepts.
+    EXEMPT = {
+        "deploy.py",     # the deploy forms: a clone is a task with a bar
+        "envs.py",       # connect/probe: the probe's own step lines are its feedback
+        "mount.py",      # mount/remove/add: tasks with a `Results` block per host
+        "templates.py",  # sync: a transfer bar per row
+        "xvmotion.py",   # pre-flight reports in its result line; the copy has a bar
+    }
+    silent = []
+    for path in sorted(tui.glob("*.py")):
+        source = path.read_text()
+        if "@work(thread=True" not in source or path.name in EXEMPT:
+            continue
+        if not re.search(r"\b(waiting|spinner_frame)\(", source) and ".loading = True" not in source:
+            silent.append(path.name)
+    assert not silent, f"panes that read in a worker and never say so: {silent}"

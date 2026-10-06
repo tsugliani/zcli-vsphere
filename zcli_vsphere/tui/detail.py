@@ -61,6 +61,9 @@ from .widgets import (
     pane_hints,
     pane_title,
     type_marker,
+    wait_begin,
+    wait_end,
+    waiting,
 )
 
 log = mod("detail")
@@ -781,9 +784,10 @@ class EventScreen(ModalScreen[None]):
         if settings is not None:
             # `settings.event_page`, not a second default beside the declared one.
             self.limit = max(self.limit, settings.event_page)
-        self.query_one("#events-list", Static).update(
-            Text(" reading…", style=theme.MUTED))
+        self._reading = True
+        wait_begin(self, self._repaint)
         self.query_one("#events-body", EventBody).focus()
+        self._repaint()
         self._fetch()
 
     def action_more(self) -> None:
@@ -792,6 +796,9 @@ class EventScreen(ModalScreen[None]):
             return
         larger = next((step for step in self.STEPS if step > self.limit), None)
         self.limit = larger if larger is not None else self.limit * 2
+        self._reading = True
+        wait_begin(self, self._repaint)
+        self._repaint()
         self._fetch()
 
     def action_less(self) -> None:
@@ -831,6 +838,7 @@ class EventScreen(ModalScreen[None]):
         self._items = items
         self._all = complete
         self._reading = False
+        wait_end(self)
         self._repaint()
 
     def _repaint(self) -> None:
@@ -841,7 +849,13 @@ class EventScreen(ModalScreen[None]):
         # painted into it; the app size is the fallback for the first paint.
         body = self.query_one("#events-list", Static)
         width = body.size.width or int(self.app.size.width * 0.9)
-        body.update(pageview.event_lines(shown, width, query))
+        drawn = pageview.event_lines(shown, width, query)
+        if self._reading:
+            # `zcli_wait`, under what is already in hand: a first read has nothing above
+            # it, a `+` keeps the history on screen while the next page comes.
+            drawn.append("\n " if shown else " ")
+            drawn.append_text(waiting("reading more" if shown else "reading events"))
+        body.update(drawn)
 
         title = pane_title(f"{self.row.get('name', '?')} · events")
         if query:

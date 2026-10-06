@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 264 problems the build actually hit — including one where my own safety guard
+      records the 265 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 2349 unit &middot; 76 live read-only &middot; 67 live end-to-end</span>
+      <span><b>tests</b> 2352 unit &middot; 76 live read-only &middot; 67 live end-to-end</span>
       <span><b>screens</b> 46, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (264)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (265)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -4255,9 +4255,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-226">
+      <article class="issue" id="issue-254">
         <header>
-          <span class="num">226</span>
+          <span class="num">254</span>
           <div>
             <h3>It shut down the vCenter it was talking to</h3>
             <p class="area">Safety &middot; <span class="tag t-reported">reported</span></p>
@@ -4271,9 +4271,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-227">
+      <article class="issue" id="issue-255">
         <header>
-          <span class="num">227</span>
+          <span class="num">255</span>
           <div>
             <h3>`--json` was a picture of a number</h3>
             <p class="area">Output &middot; <span class="tag t-reported">reported</span></p>
@@ -4287,9 +4287,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-228">
+      <article class="issue" id="issue-256">
         <header>
-          <span class="num">228</span>
+          <span class="num">256</span>
           <div>
             <h3>A VM in a vApp had a path that was not a path</h3>
             <p class="area">Inventory &middot; <span class="tag t-reported">reported</span></p>
@@ -4303,9 +4303,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-229">
+      <article class="issue" id="issue-257">
         <header>
-          <span class="num">229</span>
+          <span class="num">257</span>
           <div>
             <h3>Which vCenter answered was never on screen</h3>
             <p class="area">UX &middot; <span class="tag t-reported">reported</span></p>
@@ -4319,9 +4319,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-230">
+      <article class="issue" id="issue-258">
         <header>
-          <span class="num">230</span>
+          <span class="num">258</span>
           <div>
             <h3>A hidden spinner hung the entire test suite</h3>
             <p class="area">TUI &middot; <span class="tag t-caught-by-test">caught by test</span></p>
@@ -4335,9 +4335,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-231">
+      <article class="issue" id="issue-259">
         <header>
-          <span class="num">231</span>
+          <span class="num">259</span>
           <div>
             <h3>The explorer took itself off the screen to refresh</h3>
             <p class="area">TUI &middot; <span class="tag t-reported">reported</span></p>
@@ -4367,9 +4367,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-219">
+      <article class="issue" id="issue-260">
         <header>
-          <span class="num">219</span>
+          <span class="num">260</span>
           <div>
             <h3>The fourth kind of pane was a modal with a path in its title</h3>
             <p class="area">Design &middot; <span class="tag t-design">design</span></p>
@@ -4415,9 +4415,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-240">
+      <article class="issue" id="issue-261">
         <header>
-          <span class="num">240</span>
+          <span class="num">261</span>
           <div>
             <h3>A dry run that destroyed, and a guard that reached a third of its registry</h3>
             <p class="area">Guardrails &middot; <span class="tag t-audit">audit</span></p>
@@ -4431,9 +4431,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-241">
+      <article class="issue" id="issue-262">
         <header>
-          <span class="num">241</span>
+          <span class="num">262</span>
           <div>
             <h3>Two surfaces, two sentences, and one of them asked nothing</h3>
             <p class="area">Guardrails &middot; <span class="tag t-audit">audit</span></p>
@@ -4447,9 +4447,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-242">
+      <article class="issue" id="issue-263">
         <header>
-          <span class="num">242</span>
+          <span class="num">263</span>
           <div>
             <h3>The roles were declared, and the call sites kept picking hues</h3>
             <p class="area">Theme &middot; <span class="tag t-audit">audit</span></p>
@@ -4463,9 +4463,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-243">
+      <article class="issue" id="issue-264">
         <header>
-          <span class="num">243</span>
+          <span class="num">264</span>
           <div>
             <h3>Capped where the design said uncapped, cut where it said measured</h3>
             <p class="area">Layout &middot; <span class="tag t-audit">audit</span></p>
@@ -4479,9 +4479,9 @@
         </dl>
       </article>
 
-      <article class="issue" id="issue-244">
+      <article class="issue" id="issue-265">
         <header>
-          <span class="num">244</span>
+          <span class="num">265</span>
           <div>
             <h3>A footer offering keys through a migration, and five spellings of leaving</h3>
             <p class="area">Keys &middot; <span class="tag t-audit">audit</span></p>
@@ -4492,6 +4492,22 @@
           <dt>Cause</dt><dd>A busy flag that was set and never cleared; footers written once in <code>compose</code> and never told what changed; each pane spelling its own keys. The design has one busy sentence, one spelling, and a footer that says what a key does <em>now</em>.</dd>
           <dt>Fix</dt><dd>The wizard and the mount panes say the busy sentence, refuse <code>esc</code> until done, and come back to idle. The alarms footer says what <code>A</code> does next; the NIC pane offers the toggle that applies; <code>r refresh</code> is listed where it was bound. <code>q/esc</code> where both close, <code>⏎</code> in a pane's footer and <code>enter</code> in a screen's, as the design draws them. A test drives the busy states and holds the spellings.</dd>
           <dt>Why this way</dt><dd class="why">A footer still offering keys during a task is a footer offering keys that do nothing — the design's own sentence. Seventy-six pictures changed and every change was a footer word, which is what a consistent spelling looks like when it lands.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-266">
+        <header>
+          <span class="num">266</span>
+          <div>
+            <h3>A spinner for one pane, drawn over the whole terminal</h3>
+            <p class="area">Panes &middot; <span class="tag t-audit">audit</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>The process pane got its spinner in the morning — <em>x-t takes time to load and there is no feedback</em> — and by the afternoon: <em>your loading fix is not scoped to the x-t window but the whole screen, that is very wrong.</em> Opening the pane greyed out the explorer behind it and put Textual's indicator in the middle of the terminal, beside the pane's own spinner line.</dd>
+          <dt>Cause</dt><dd>The pane's flag was called <code>loading</code>. Every Textual widget has a reactive of that name, and setting it on a <em>screen</em> mounts the framework's <code>LoadingIndicator</code> over the screen — the whole terminal, for a modal. The inspector had carried the same name for a set of paths since it was written, harmless only because an empty set is falsy. And the rule had never been written: other panes said <em>reading…</em> in a sentence that did not move, and the NIC pane said <em>this VM has no network adapters</em> while vCenter was still being asked.</dd>
+          <dt>Fix</dt><dd>The flag is <code>reading</code>, the inspector's set is <code>reading_paths</code>, and a test fails any screen that assigns <code>self.loading</code> again. Then the rule, as <code>zcli_wait</code> in the design: a wait is drawn inside the pane that waits, names what it is reading, keeps what is already in hand, and never shows an empty state before the answer. The guest lists, the NIC pane, the inspector, the events pane, the release feed and both migration pre-flights draw <code>widgets.waiting</code> on the spinner's cadence, and a second test fails any pane that reads in a worker and shows neither that nor its table's own indicator.</dd>
+          <dt>Why this way</dt><dd class="why">A spinner inside a pane says <em>this is being read</em>; a spinner over the whole screen says <em>somewhere, something</em>, which for the operator is the same as nothing — they cannot tell which key did it or whether the next will be taken. Scoping the wait to its pane is what turns it into information. Found on the way: twelve entries in this book shared a number with an earlier one, five of them from the audit the day before — the same mistake in a different place, and <code>id="issue-n"</code> twice on one page. They are renumbered, and a test holds the numbers unique.</dd>
         </dl>
       </article>
     </section>
@@ -4505,7 +4521,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">2349</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">2352</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">76</td><td>a lab named in <code>tests/lab.toml</code></td><td>1.2 s</td></tr>
             <tr><td>live end-to-end</td><td class="n">67</td><td>+ <code>--live-e2e</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

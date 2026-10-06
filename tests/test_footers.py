@@ -336,6 +336,12 @@ def test_the_guest_lists_show_the_spinner_while_they_read():
                 await settle(pilot)
                 out[f"{kind}_body"] = screen._body().plain
                 out[f"{kind}_hints"] = screen._hints().plain
+                # design/tui.md §zcli_wait: the spinner is the pane's own line. Reported
+                # the day it landed: "not scoped to the x-t window but the whole screen" —
+                # the flag was called `loading`, Textual's reactive, and the framework's
+                # indicator covered the terminal.
+                out[f"{kind}_overlay"] = len(screen.query("LoadingIndicator"))
+                out[f"{kind}_textual_loading"] = bool(screen.loading)
                 gate.set()
                 await settle(pilot)
                 for _ in range(20):
@@ -355,3 +361,54 @@ def test_the_guest_lists_show_the_spinner_while_they_read():
     assert "reading /" in state["files_body"], state["files_body"]
     assert state["files_hints"].strip() == "reading…", state["files_hints"]
     assert "reading" not in state["files_hints_after"]
+    for kind in ("ps", "files"):
+        assert state[f"{kind}_overlay"] == 0, f"{kind}: a LoadingIndicator over the screen"
+        assert state[f"{kind}_textual_loading"] is False
+
+
+def test_the_nic_pane_says_it_is_reading_rather_than_that_there_are_no_adapters(monkeypatch):
+    """design/tui.md §zcli_wait: *nothing is read as absent while it is being read.* The
+    NIC pane said "this VM has no network adapters" for the second vCenter took to answer,
+    and the footer offered its keys as if the empty list were the truth."""
+    import threading
+
+    from tests.pilot import settle
+    from zcli_vsphere import pageview
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.nics import NicScreen
+
+    gate = threading.Event()
+    real = pageview.vm_nics
+
+    def slow_nics(session, vm):
+        gate.wait(5)
+        return real(session, vm)
+
+    monkeypatch.setattr(pageview, "vm_nics", slow_nics)
+
+    async def drive() -> dict:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 30)) as pilot:
+            row = next(r for r in app.session.cached("vm") if r["name"] == "zbox-35")
+            screen = NicScreen(app.session, row)
+            app.push_screen(screen)
+            await settle(pilot)
+            out = {"body": screen._body().plain, "hints": screen._hints().plain,
+                   "overlay": len(screen.query("LoadingIndicator")),
+                   "textual_loading": bool(screen.loading)}
+            gate.set()
+            for _ in range(30):
+                await pilot.pause(0.1)
+                if not screen.reading:
+                    break
+            out["after"] = screen._body().plain
+            out["hints_after"] = screen._hints().plain
+            return out
+
+    state = asyncio.run(drive())
+    assert "reading the adapters of zbox-35" in state["body"], state["body"]
+    assert "no network adapters" not in state["body"]
+    assert state["hints"].strip() == "reading…", state["hints"]
+    assert state["overlay"] == 0 and state["textual_loading"] is False
+    assert "no network adapters" not in state["after"] and "reading" not in state["hints_after"]

@@ -2367,3 +2367,19 @@ def test_no_command_offers_a_second_way_past_its_confirmation():
 
     walk(typer.main.get_command(cli_app))
     assert not offending, offending
+
+
+def test_every_build_book_entry_has_its_own_number():
+    """The gallery writes `id="issue-<n>"` and the prose says *see issue 243*: a number used
+    twice is an anchor that lands on the wrong entry. Twelve did, five of them from the
+    design audit, which numbered its entries from where the file's last block stopped
+    rather than from the highest number in the book."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    from book_data import ISSUES
+
+    numbers = [issue["n"] for issue in ISSUES]
+    repeated = sorted({n for n in numbers if numbers.count(n) > 1})
+    assert not repeated, f"build book numbers used twice: {repeated}"

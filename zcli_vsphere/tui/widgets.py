@@ -673,3 +673,31 @@ def keep_cursor_in_view(scroller, drawn: Text, *, slack: int = 1) -> None:
         scroller.scroll_to(y=max(0, line - slack), animate=False)
     elif line >= top + height - slack:
         scroller.scroll_to(y=line - height + 1 + slack, animate=False)
+
+
+def waiting(what: str) -> Text:
+    """`zcli_wait`: the spinner's current frame and what is being read, for the body of the
+    pane doing the reading — `⠋ reading processes in zbox-35 …`.
+
+    The caller repaints on `SPIN_INTERVAL` (`wait_begin`) so the frame turns, and stops
+    when the answer lands (`wait_end`). Drawn inside the pane that waits and nowhere else:
+    a spinner that covers the screen, another pane or the app says something is happening
+    *somewhere*, which is the one thing a waiting pane must not say.
+    """
+    out = spinner_frame()
+    out.append(f" {what} …", style=theme.MUTED)
+    return out
+
+
+def wait_begin(screen, repaint) -> None:
+    """Repaint on the spinner's cadence until `wait_end`. Idempotent: a second read while
+    one is in flight does not start a second timer."""
+    if getattr(screen, "_wait_timer", None) is None:
+        screen._wait_timer = screen.set_interval(SPIN_INTERVAL, repaint)
+
+
+def wait_end(screen) -> None:
+    timer = getattr(screen, "_wait_timer", None)
+    if timer is not None:
+        timer.stop()
+        screen._wait_timer = None
