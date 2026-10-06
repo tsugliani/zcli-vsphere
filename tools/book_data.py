@@ -5130,6 +5130,36 @@ ISSUES = [
        "twice on one page. They are renumbered, and a test holds the numbers unique.",
    tag="audit"),
 
+ dict(n=267, area="Design", title="Three bars, and a sentence on the third",
+   symptom="<em>Why for mem consumed we add the text &ldquo;on the host&rdquo; at the end? Make it "
+           "consistent with the previous lines and clean it.</em> Under <code>cpu</code> and "
+           "<code>mem active</code>, which end at their figures, the third line read "
+           "<code>2.1 / 4.0 GB on the host</code>.",
+   cause="Issue&nbsp;51 took consumed memory off the gradient because 100% is a VM's ordinary "
+         "steady state, and added the gloss to say which memory this was. The flat bar already "
+         "says that; the words made one row of three a different kind of row.",
+   fix="The gloss is gone on both surfaces and the layout helper has one form of the figures "
+       "instead of a long one that dropped the words when the line would not fit.",
+   why="A block of parallel rows is read in one pass only while the rows are parallel. The "
+       "explanation belongs in the design, where it is, not on every page.",
+   tag="reported"),
+
+ dict(n=268, area="Design", title="The same fact as an arrow in the pane and a sentence on the command line",
+   symptom="<em>Why do we have the text &ldquo;a NIC is on this one&rdquo; instead of our yellow "
+           "arrow? I thought this was part of the design doc.</em> <code>vm net targets</code> "
+           "ended the NIC's current portgroup row with a green sentence; the NIC pane ended "
+           "the same row with an amber <code>←</code>.",
+   cause="It was not in the design doc. Three panes — the NIC picker, vMotion and Storage "
+         "vMotion — had settled on the arrow, and said so to each other in code comments, "
+         "which is where a rule goes to be missed by the next surface. Green was wrong "
+         "twice over: it is the colour of a result, and nothing had happened.",
+   fix="The command prints the arrow in the last column, in amber, and the rule is written "
+       "where the other glyph rules are: <code>←</code> marks where the object is now, on "
+       "both surfaces, never a sentence. The CLI test now stubs a NIC and holds the mark.",
+   why="A rule that lives in a comment is a rule for the file it is in. The design is the "
+       "one place the next command reads before it draws.",
+   tag="reported"),
+
 ]
 
 # Features, grouped, with what proves each one works.

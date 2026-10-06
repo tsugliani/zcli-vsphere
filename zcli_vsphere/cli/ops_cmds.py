@@ -276,7 +276,10 @@ def register(vm_app: typer.Typer) -> None:
                 Text(f"vlan {vlan}" if vlan else "",
                      style=objects.pg_vlan_style(net) if vlan else "muted"),
                 Text(str(net.get("_switch", "")), style="muted"),
-                Text("a NIC is on this one" if net.get("name") in current else "", style="ok"),
+                # Where a NIC is now: the mark every chooser uses, on both surfaces — the
+                # arrow back at the row, in amber (design/README.md). This printed a green
+                # sentence while the pane drew the arrow, and the one fact had two shapes.
+                Text("←" if net.get("name") in current else "", style="accent"),
             )
         out.print(Padding(grid, (0, 0, 0, 2)))
         out.print(Padding(Text(f"{len(targets)} reachable from this VM's host",

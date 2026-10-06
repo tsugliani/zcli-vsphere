@@ -2278,9 +2278,11 @@ def vm_utilisation(session, row: dict, *, vm, layout) -> list:
         f"{live.cpu_mhz / 1000:.2f} / {live.cpu_max_mhz / 1000:.2f} GHz",
         f"{live.active_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB",
     ]
-    # "on the host" is the gloss on a number that routinely exceeds 100%; useful, but the
-    # first thing to go when the line will not fit.
-    figures, cells = layout([*head, f"{consumed} on the host"], [*head, consumed])
+    # The three figures are one shape — `used / total GB` — and nothing trails the third.
+    # It carried "on the host" for a while, a gloss on a number that can exceed 100%; the
+    # flat bar already says this one is not on the gradient, and a sentence on one line
+    # of three made the block read as two kinds of row. Asked for: make it consistent.
+    figures, cells = layout([*head, consumed], [*head, consumed])
 
     def bar(label, pct, detail, flat=False):
         # `flat` opts out of the usage gradient. A VM consuming all of its configured

@@ -1305,6 +1305,13 @@ verbs that asked. Without a terminal and without <code>-y</code>, these now exit
 </ul>
 <h3>Changed</h3>
 <ul>
+<li><strong><code>vm net targets</code> marks the NIC's current portgroup the way the pane does.</strong> The row ended
+in a green sentence, <em>a NIC is on this one</em>, while the NIC pane drew the amber <code>←</code> every
+chooser in the app uses. The command prints the arrow now, and the design names the mark.</li>
+<li><strong>A VM's consumed-memory line reads like the two above it.</strong> <code>vm info</code> and the detail page
+printed <code>2.1 / 4.0 GB on the host</code> under <code>cpu</code> and <code>mem active</code>, which have no trailing
+words. The gloss is gone; the flat cyan bar is what says this figure is not on the usage
+gradient, as the design has it.</li>
 <li><strong>A pane that is waiting says so, inside itself.</strong> The process pane and the file browser
 showed nothing while Tools answered — two round trips to a guest that may take seconds
 each — and nothing reads as broken. Every pane that asks vCenter, a guest or a feed now

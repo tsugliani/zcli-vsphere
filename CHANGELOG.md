@@ -54,6 +54,13 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **`vm net targets` marks the NIC's current portgroup the way the pane does.** The row ended
+  in a green sentence, *a NIC is on this one*, while the NIC pane drew the amber `←` every
+  chooser in the app uses. The command prints the arrow now, and the design names the mark.
+- **A VM's consumed-memory line reads like the two above it.** `vm info` and the detail page
+  printed `2.1 / 4.0 GB on the host` under `cpu` and `mem active`, which have no trailing
+  words. The gloss is gone; the flat cyan bar is what says this figure is not on the usage
+  gradient, as the design has it.
 - **A pane that is waiting says so, inside itself.** The process pane and the file browser
   showed nothing while Tools answered — two round trips to a guest that may take seconds
   each — and nothing reads as broken. Every pane that asks vCenter, a guest or a feed now

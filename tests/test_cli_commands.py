@@ -2742,7 +2742,9 @@ def test_the_cli_lists_the_same_portgroups_the_nic_pane_offers(monkeypatch):
     hosts = [{"name": "esxi01", "moref": "host-1", "tag": "h",
               "network": [N(_moId="pg-1"), N(_moId="pg-2")]}]
 
-    monkeypatch.setattr(pageview, "vm_nics", lambda session, vm: [])
+    # One NIC, on the one portgroup the host can see: the row it is on carries the mark.
+    monkeypatch.setattr(pageview, "vm_nics", lambda session, vm: [
+        pageview.Nic("nic0", "00:50:56:00:00:01", "VM Network", "std", True)])
     # Through the harness's own `tag_rows`, which is what stubs `rows_for` for the run —
     # setting it here directly is overwritten the moment the command starts.
     by_tag = {"h": hosts, "pg": networks}
@@ -2751,6 +2753,10 @@ def test_the_cli_lists_the_same_portgroups_the_nic_pane_offers(monkeypatch):
                  tag_rows=by_tag)
     assert out.exit_code == 0, out.output
     assert "VM Network" in out.output
+    # design/README.md: where the adapter is now is the amber `←` every chooser draws, on
+    # both surfaces — not a sentence. Asked for: "why the text instead of our arrow?"
+    assert "←" in out.output, out.output
+    assert "a NIC is on this one" not in out.output
     assert "DSwitch-DVUplinks" not in out.output, "an uplink portgroup was offered"
     assert "somewhere-else" not in out.output, "a portgroup this host cannot see was offered"
 

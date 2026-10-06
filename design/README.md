@@ -127,6 +127,13 @@ environment in `env list` while the TUI's pane used it for *connected*, and the 
 a new user met disagreed with the TUI about what the dot meant. The default of a list is
 `▸`, the cursor glyph, on both surfaces; a running service is `●`, as a running VM is.
 
+**`←` in amber marks where the object is now.** In any list of places something could be
+moved to — the portgroups a NIC could join, the hosts or datastores a VM could migrate to —
+the row it is on today ends in `←`, amber, and nothing after it. The same mark on both
+surfaces: the panes draw it past the last column; `vm net targets` and the host list of
+`vm vmotion` print it in theirs. Never a sentence — the command line said *a NIC is on this one*, in green, while the
+pane drew the arrow, and one fact had two shapes and two colours. Green is a result.
+
 ## Density and layout
 
 The app has one left margin and one way of stepping in from it. It is small, and it is the
