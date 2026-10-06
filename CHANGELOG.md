@@ -54,6 +54,10 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **The guest lists say they are reading.** The process pane and the file browser showed
+  nothing while Tools answered — two round trips to a guest that may take seconds each —
+  and nothing reads as broken. The body carries the app's spinner with what is being read
+  and the footer says `reading…`, on open and on every refresh.
 - **The guest lists page, open on one Enter, and follow their cursor.** In the process
   pane and the file browser, `PgUp`/`PgDn` move by a screenful and `Home`/`End` to the
   ends — a guest has a hundred processes. `⏎` on a process opens its detail in one press,

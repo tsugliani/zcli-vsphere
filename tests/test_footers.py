@@ -296,3 +296,62 @@ def test_every_hand_drawn_chooser_keeps_its_cursor_in_view():
         source = (tui / name).read_text()
         for call in re.findall(r"keep_cursor_in_view\(self\.query_one\(\"#[\w-]+\"\), (\w+)\)", source):
             assert call in ("drawn", "out"), call
+
+
+def test_the_guest_lists_show_the_spinner_while_they_read():
+    """Reported: *x-t takes time to load and there is no feedback, which brings confusion.*
+    Two round trips to a guest; while they run the body carries the app's spinner and the
+    footer says `reading…`, on the process pane and the file browser alike."""
+    import threading
+
+    from tests.pilot import settle
+    from zcli_vsphere import guest
+    from zcli_vsphere.demo import GUEST_PASSWORD, GUEST_USER, DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.guest import GuestFilesScreen, GuestProcessScreen
+
+    session = DemoSession()
+    gate = threading.Event()
+
+    def slow_processes(s, vm, auth):
+        gate.wait(5)
+        return guest.processes_with_usage(s, vm, auth)
+
+    def slow_listing(s, vm, auth, folder):
+        gate.wait(5)
+        return guest.list_files(s, vm, auth, folder)
+
+    async def drive() -> dict:
+        app = ZcliApp(session)
+        async with app.run_test(size=(120, 30)) as pilot:
+            row = next(r for r in app.session.cached("vm") if r["name"] == "zbox-35")
+            creds = guest.Credentials(GUEST_USER, GUEST_PASSWORD)
+            out = {}
+            for kind, screen in (("ps", GuestProcessScreen(app.session, row, auth=creds,
+                                                             source=slow_processes)),
+                                 ("files", GuestFilesScreen(app.session, row, auth=creds,
+                                                            source=slow_listing))):
+                gate.clear()
+                app.push_screen(screen)
+                await settle(pilot)
+                out[f"{kind}_body"] = screen._body().plain
+                out[f"{kind}_hints"] = screen._hints().plain
+                gate.set()
+                await settle(pilot)
+                for _ in range(20):
+                    if not screen.loading:
+                        break
+                    await pilot.pause(0.1)
+                out[f"{kind}_after"] = screen._body().plain
+                out[f"{kind}_hints_after"] = screen._hints().plain
+                app.pop_screen()
+                await settle(pilot)
+            return out
+
+    state = asyncio.run(drive())
+    assert "reading processes in zbox-35" in state["ps_body"], state["ps_body"]
+    assert state["ps_hints"].strip() == "reading…", state["ps_hints"]
+    assert "systemd" in state["ps_after"] and "reading" not in state["ps_hints_after"]
+    assert "reading /" in state["files_body"], state["files_body"]
+    assert state["files_hints"].strip() == "reading…", state["files_hints"]
+    assert "reading" not in state["files_hints_after"]

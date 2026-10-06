@@ -1021,8 +1021,13 @@ body to wrap in. `K` kills from either, behind the red confirm, in the sentence
   fails lists without them, as `—`, and never fails the listing for want of a decoration.
 - **`P` orders by processor and `M` by memory**, `top`'s own keys; the title says which,
   and the heaviest row is first. `M` is a context key (§Context keys).
-- **The filter has focus on open** — a guest has a hundred of these — and `⏎` hands it to
-  the list, where the letters work. The second `⏎` opens the detail.
+- **The filter has focus on open** — a guest has a hundred of these — and `⏎` opens the
+  row under the cursor in one press, handing focus to the list on the way so the letters
+  work afterwards.
+- **While the list is read, the body carries the spinner and the footer says `reading…`.**
+  Two round trips to a guest that may take seconds each; the pane showed nothing in the
+  meantime, and nothing reads as broken. The file browser does the same with the folder it
+  is reading.
 
 **Impact** — A process list nobody can sort by load is a directory of names; a row that
 carried the command line was unreadable at any width.

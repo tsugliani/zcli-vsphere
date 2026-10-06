@@ -35,7 +35,15 @@ from ..vsphere import env_of
 from . import resilient
 from .detail import ConfirmActionScreen, CopyScreen, PromptScreen
 from .panes import progress_bar
-from .widgets import PaneBar, Toggle, keep_cursor_in_view, pane_hints, pane_title
+from .widgets import (
+    SPIN_INTERVAL,
+    PaneBar,
+    Toggle,
+    keep_cursor_in_view,
+    pane_hints,
+    pane_title,
+    spinner_frame,
+)
 
 # What the run pane keeps on screen. The clipboard still gets the whole text.
 SHOWN_LINES = 2000
@@ -290,6 +298,11 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         # Heaviest first, as `top` opens: the order somebody opening a process list wants.
         self.sort = "cpu"
         self.busy = False
+        # Two round trips — the Tools listing, then `ps` — on a guest that may take a few
+        # seconds to answer each. The pane says so with the app's spinner while it waits:
+        # it showed nothing at all, and nothing is read as broken.
+        self.loading = False
+        self._spinner = None
         self.error: str | None = None
         self.protected = ops.protection_of(row)
 
@@ -304,9 +317,17 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
 
     def on_mount(self) -> None:
         self.query_one("#gps-filter", Input).focus()
-        self._with_auth(self._read)
+        self._with_auth(self._start_reading)
 
     # ── reading ──────────────────────────────────────────────────────────────
+
+    def _start_reading(self) -> None:
+        """The spinner on, the footer saying what is happening, then the worker."""
+        self.loading = True
+        if self._spinner is None:
+            self._spinner = self.set_interval(SPIN_INTERVAL, self._paint)
+        self._paint()
+        self._read()
 
     @work(thread=True, exclusive=True)
     @resilient.guarded
@@ -314,7 +335,7 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         try:
             rows = self.source(self.session, self._vm(), self.auth)
         except guest.LoginRefused:
-            self.app.call_from_thread(self._refused, self._read)
+            self.app.call_from_thread(self._refused, self._start_reading)
             return
         except Exception as exc:  # noqa: BLE001 - a pane must not take the app with it
             if resilient.transient(exc):
@@ -324,6 +345,10 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self.app.call_from_thread(self._loaded, rows, None)
 
     def _loaded(self, rows, error) -> None:
+        self.loading = False
+        if self._spinner is not None:
+            self._spinner.stop()
+            self._spinner = None
         self.processes = [proc for proc in rows if proc.running]
         self.error = error
         self.cursor = min(self.cursor, max(0, len(self._rows()) - 1))
@@ -332,8 +357,8 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self._paint()
 
     def action_reload(self) -> None:
-        if not self.busy:
-            self._read()
+        if not self.busy and not self.loading:
+            self._start_reading()
 
     # ── killing ──────────────────────────────────────────────────────────────
 
@@ -380,7 +405,7 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self.error = error
         if error is None:
             self.app.notify(f"killed {proc.name} ({proc.pid})")
-            self._read()
+            self._start_reading()
             return
         self._paint()
 
@@ -491,6 +516,8 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
     def _hints(self) -> Text:
         if self.busy:
             return pane_hints(("", "killing…"))
+        if self.loading:
+            return pane_hints(("", "reading…"))
         try:
             filtering = self._filtering()
         except Exception:  # noqa: BLE001 - before compose has mounted the filter
@@ -513,7 +540,12 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
             out.append(f"\n  {theme.FAIL} {self.error}\n", style=theme.RED)
         rows = self._rows()
         if not rows:
-            if not self.error:
+            if self.loading:
+                out.append("\n  ")
+                out.append_text(spinner_frame())
+                out.append(f" reading processes in {self.row.get('name', '?')} …\n",
+                           style=theme.MUTED)
+            elif not self.error:
                 out.append("\n  no processes" + (" match" if self.needle else "") + "\n",
                            style=theme.MUTED)
             return out
@@ -697,6 +729,8 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self.cursor = 0
         self.needle = ""
         self.busy = False
+        self.loading = False
+        self._spinner = None
         self.error: str | None = None
         self.done: str | None = None
         self.doing = ""
@@ -720,9 +754,17 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
             yield PaneBar(self._hints(), id="gfiles-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
-        self._with_auth(self._read)
+        self._with_auth(self._start_reading)
 
     # ── reading ──────────────────────────────────────────────────────────────
+
+    def _start_reading(self) -> None:
+        """The spinner on, the footer saying what is happening, then the worker."""
+        self.loading = True
+        if self._spinner is None:
+            self._spinner = self.set_interval(SPIN_INTERVAL, self._paint)
+        self._paint()
+        self._read()
 
     @work(thread=True, exclusive=True)
     @resilient.guarded
@@ -730,7 +772,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         try:
             listing = self.source(self.session, self._vm(), self.auth, self.folder)
         except guest.LoginRefused:
-            self.app.call_from_thread(self._refused, self._read)
+            self.app.call_from_thread(self._refused, self._start_reading)
             return
         except Exception as exc:  # noqa: BLE001 - a pane must not take the app with it
             if resilient.transient(exc):
@@ -740,6 +782,10 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self.app.call_from_thread(self._loaded, list(listing.entries), None)
 
     def _loaded(self, entries, error) -> None:
+        self.loading = False
+        if self._spinner is not None:
+            self._spinner.stop()
+            self._spinner = None
         self.entries = entries
         self.error = error
         self.cursor = min(self.cursor, max(0, len(self._rows()) - 1))
@@ -748,8 +794,8 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self._paint()
 
     def action_reload(self) -> None:
-        if not self.busy:
-            self._read()
+        if not self.busy and not self.loading:
+            self._start_reading()
 
     # ── walking ──────────────────────────────────────────────────────────────
 
@@ -769,7 +815,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self.done = None
         self._hide_filter()
         self._paint()
-        self._read()
+        self._start_reading()
 
     def action_open(self) -> None:
         if self.busy or not self._rows():
@@ -1050,7 +1096,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self.done = done
         if error is None:
             self.app.notify(done or "done")
-            self._read()
+            self._start_reading()
             return
         self._paint()
 
@@ -1067,6 +1113,8 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
             if self.bar and not self._cancel.is_set():
                 return pane_hints(("esc", "abort"), ("", f"{self.doing}…"))
             return pane_hints(("", f"{self.doing}…"))
+        if self.loading:
+            return pane_hints(("", "reading…"))
         try:
             filtering = self.query_one("#gfiles-filter", Input).display
         except Exception:  # noqa: BLE001 - before compose has mounted the filter
@@ -1094,7 +1142,11 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
             out.append(f"\n  protected · read-only — {self.protected}\n", style=theme.MUTED)
         rows = self._rows()
         if not rows:
-            if not self.error:
+            if self.loading:
+                out.append("\n  ")
+                out.append_text(spinner_frame())
+                out.append(f" reading {self.folder.display} …\n", style=theme.MUTED)
+            elif not self.error:
                 out.append("\n  empty\n", style=theme.MUTED)
             return out
         entries = [entry for entry in rows if entry is not None]
