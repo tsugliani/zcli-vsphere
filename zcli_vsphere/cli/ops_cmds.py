@@ -467,7 +467,7 @@ def register(vm_app: typer.Typer) -> None:
         for item in payload:
             grid.add_row(
                 Text(item["disk"], style="ink"),
-                Text(f"{item['size_gb']:>.0f} GB"),
+                Text(human_bytes(item["size_bytes"])),
                 Text("thin" if item["thin"] else "thick", style="muted"),
                 Text(item["mode"], style="muted"),
                 Text(item["file"], style="muted"),
@@ -1051,6 +1051,13 @@ def register(vm_app: typer.Typer) -> None:
         # Refuse before the ceremony: the confirmation lists what will be lost, and a
         # protected appliance is not allowed to be on that list at all.
         ops.refuse_protected_rows(rows, "destroy")
+        # The flag was never read here: `--dry-run vm rm` listed what would be lost, asked
+        # y/N and destroyed on a yes. The sweep in tests/test_dry_run.py derives its list
+        # from this read, which is why nothing could catch it until the read existed — and
+        # why the sweep now also walks every command that reaches a mutating funnel.
+        if state.dry_run:
+            _dry_run(state, "destroy", rows)
+            return
 
         detail_lines = []
         for row in rows:

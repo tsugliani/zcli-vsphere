@@ -48,6 +48,9 @@ PLANS: dict[str, list[str]] = {
     # from the read that was missing, which is why nothing here could have caught it
     # until the read existed.
     "vm move":          ["vm", "move", "zbox-35", "--datastore", "NFS-01"],
+    # The second command found the same way, a year on: it listed the disk and the
+    # snapshots that would go, asked y/N, and a yes destroyed the VM under `--dry-run`.
+    "vm rm":            ["vm", "rm", "zbox-35"],
     "vapp on":          ["vapp", "on", "zbox-lab"],
     "vapp off":         ["vapp", "off", "zbox-lab"],
     "vapp shutdown":    ["vapp", "shutdown", "zbox-lab"],

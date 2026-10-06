@@ -4190,6 +4190,31 @@ def test_a_column_always_leaves_a_gap_before_the_next_one(monkeypatch):
             f"column at {start} has no gap before it: {row[start - 4:start + 4]!r}")
 
 
+def test_vm_disk_list_draws_its_table(monkeypatch):
+    """The human half of `vm disk list` runs, and says the size the way the page does.
+
+    The payload's key became `size_bytes` when the `--json` convention settled on bytes,
+    and the table kept reading `size_gb` — a `KeyError` on every run without `--json`,
+    for a release, because the only test of the command read the payload. A command with
+    two outputs is tested on both, or the one nobody scripts is the one that breaks.
+    """
+    from zcli_vsphere import ops
+
+    disk = N(capacityInKB=40 * 1024 * 1024,
+             backing=N(thinProvisioned=True, fileName="[NFS-01] zbox-01/zbox-01.vmdk",
+                       diskMode="persistent"))
+    monkeypatch.setattr(ops, "disks", lambda obj: [disk])
+    monkeypatch.setattr(ops, "disk_label", lambda device: "disk1")
+
+    result, _done = run(monkeypatch, ["vm", "disk", "list", "zbox-01"])
+
+    assert result.exit_code == 0, result.output
+    header, row = [line for line in result.output.splitlines() if line.strip()][:2]
+    assert header.split() == ["DEV", "SIZE", "PROV", "MODE", "FILE"], header
+    assert "40.0 GB" in row or "40 GB" in row, row
+    assert "zbox-01.vmdk" in row and "thin" in row and "persistent" in row, row
+
+
 # Values whose length is fixed by what they *are*, and the reason each one is. A column
 # padded to a constant is safe only when nothing can be longer than the constant.
 BOUNDED_COLUMNS = {

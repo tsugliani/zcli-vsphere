@@ -43,6 +43,15 @@ if it is stale.
 ## [Unreleased]
 
 ### Fixed
+- **`vm rm --dry-run` destroyed.** The command never read the flag: it listed the disk and
+  the snapshots that would go, asked y/N, and a yes destroyed the VM under the one option
+  that promises nothing happens. It prints the plan and stops now, like every other verb
+  that changes something, and the sweep that proves each dry run covers it.
+- **`vm disk list` crashed without `--json`.** The payload moved to `size_bytes` when the
+  JSON convention settled on bytes, and the table kept asking for the old key — a
+  `KeyError` on every run that was not scripted, for a release, because the only test of
+  the command read the payload. The table draws the size in human units again, and is
+  tested on both outputs.
 - **`find --fields` and the Search view draw bars the way the list views do.** A CPU or MEM
   column chosen with `--fields` came out as a ten-cell bar in plain text however wide the
   terminal was, beside a `host list` drawing the same hosts with thirty-four cells in the

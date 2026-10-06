@@ -22,6 +22,15 @@
       <summary>Everything in Current main branch</summary>
       <div class="relbody"><h3>Fixed</h3>
 <ul>
+<li><strong><code>vm rm --dry-run</code> destroyed.</strong> The command never read the flag: it listed the disk and
+the snapshots that would go, asked y/N, and a yes destroyed the VM under the one option
+that promises nothing happens. It prints the plan and stops now, like every other verb
+that changes something, and the sweep that proves each dry run covers it.</li>
+<li><strong><code>vm disk list</code> crashed without <code>--json</code>.</strong> The payload moved to <code>size_bytes</code> when the
+JSON convention settled on bytes, and the table kept asking for the old key — a
+<code>KeyError</code> on every run that was not scripted, for a release, because the only test of
+the command read the payload. The table draws the size in human units again, and is
+tested on both outputs.</li>
 <li><strong><code>find --fields</code> and the Search view draw bars the way the list views do.</strong> A CPU or MEM
 column chosen with <code>--fields</code> came out as a ten-cell bar in plain text however wide the
 terminal was, beside a <code>host list</code> drawing the same hosts with thirty-four cells in the
