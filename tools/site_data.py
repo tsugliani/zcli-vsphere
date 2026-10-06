@@ -4453,18 +4453,39 @@ $ zcli-vsphere env test cloud
             Case(
                 slug="processes",
                 title="What is it running?",
-                prose="""<kbd>t</kbd> on the VM, or <code>vm guest ps</code>: pid, owner,
-                when it started, the command line, straight from vmtoolsd. The pane opens on
-                its filter because a guest has hundreds of these, and <kbd>K</kbd> ends the
-                one under the cursor behind the red confirm &mdash; the same sentence the CLI
-                prints before <code>vm guest kill</code>.""",
+                prose="""<kbd>t</kbd> on the VM, or <code>vm guest ps</code>: <code>top</code>
+                over Tools. Pid, user, the CPU and memory shares in the usage gradient, when
+                it started, the name &mdash; heaviest first, <kbd>P</kbd> and <kbd>M</kbd> to
+                order by processor or memory, <code>--sort</code> on the command line. Tools
+                lists the processes and carries no figures; those come from the guest&#x27;s
+                own <code>ps</code> through the same channel, one extra round trip, and a
+                Windows guest lists without them. The pane opens on its filter because a
+                guest has hundreds of these, and <kbd>K</kbd> ends the one under the cursor
+                behind the red confirm &mdash; the same sentence the CLI prints before
+                <code>vm guest kill</code>.""",
                 tui="every_pane_has_a_picture[guest.GuestProcessScreen]",
                 cli="guest-ps",
                 command="zcli-vsphere vm guest ps zbox-35 --filter systemd",
                 note="The same rows on both surfaces, from one library call — filtered here, "
-                     "because a real guest lists a hundred kernel threads first. `--json` carries "
-                     "the machine values — an integer pid, an ISO start time, a boolean "
-                     "`running` — for the script that wants them.",
+                     "because a real guest lists a hundred kernel threads first. While the "
+                     "guest answers, the pane shows the spinner and says `reading…`.",
+            ),
+            Case(
+                slug="process",
+                title="One process, whole",
+                prose="""The command line is as long as somebody made it, and on the row it
+                pushed every column about and was cut anyway. So the row carries the name, and
+                <kbd>⏎</kbd> opens the process whole: every field Tools reports, the two
+                shares, the state, and the command line with a body to wrap in. <kbd>K</kbd>
+                kills from here too, through the same red confirm. On the command line the
+                same record is the payload: an integer pid, an ISO start time, a boolean
+                <code>running</code>, <code>cpu_percent</code> and <code>mem_percent</code>
+                &mdash; for the script that wants them.""",
+                tui="every_pane_has_a_picture[guest.GuestProcessDetail]",
+                cli="guest-ps-one",
+                command="zcli-vsphere vm guest ps zbox-35 --filter vmtoolsd",
+                note="The same process on both surfaces — vmtoolsd, the daemon that answers "
+                     "every one of these calls. Add `--json` for the record as a payload.",
             ),
             Case(
                 slug="run",

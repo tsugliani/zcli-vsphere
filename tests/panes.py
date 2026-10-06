@@ -250,11 +250,11 @@ def _guest_process_detail(app):
     from zcli_vsphere import guest
     from zcli_vsphere.tui.guest import GuestProcessDetail
 
-    proc = guest.Process(pid=1204, name="zbox-tui", owner="zbox",
-                         cmd="/usr/local/bin/zbox-tui --serve --listen 0.0.0.0:8080 "
-                             "--config /etc/zbox/tui.yaml --log-level info --workers 4",
-                         started=datetime(2026, 7, 3, 11, 6, 43),
-                         cpu_percent=93.7, mem_percent=41.2)
+    # vmtoolsd, the daemon that answers every guest call: the same process the website's
+    # command-line half shows as a payload, so the two pictures are one object.
+    proc = guest.Process(pid=987, name="vmtoolsd", owner="root", cmd="/usr/bin/vmtoolsd",
+                         started=datetime(2026, 7, 3, 11, 6, 39),
+                         cpu_percent=1.4, mem_percent=0.9)
     return GuestProcessDetail(proc, "zbox-35")
 
 
