@@ -160,7 +160,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 259 problems the build actually hit — including one where my own safety guard
+      records the 264 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 2331 unit &middot; 76 live read-only &middot; 67 live end-to-end</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (259)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (264)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -4412,6 +4412,86 @@
           <dt>Cause</dt><dd>Every detail page asks its managed object for its triggered alarms, and the vCenter row has no managed object to ask — its row is built rather than collected. So <code>_alarm_block</code> returned nothing, for the one object whose alarms are about the vCenter itself.</dd>
           <dt>Fix</dt><dd><code>vcenter_alarms</code> finds them by entity instead, matching the root folder two ways because it goes by two names: pyVmomi calls it <code>Folder-group-d1</code> and the client shows it as the vCenter's hostname. Only its own — a page listing every VM's alarm would bury the handful that are actually about the vCenter.<br><br><strong>That was only half of it, and the operator said so:</strong> the alarm was still missing from the Alarms view. <code>CreateContainerView(rootFolder, …)</code> returns what is <em>inside</em> the container — a container is never a member of its own view — so every entity in the inventory was read except the one these alarms hang from, and they appeared in this tool nowhere at all while sitting in red in the vSphere client. The root folder is now read explicitly, and labelled with the vCenter's hostname rather than with the "Datacenters" the API answers, because that is where the operator remembers seeing it.</dd>
           <dt>Why this way</dt><dd class="why">These are the alarms least likely to be noticed and most likely to matter: certificate expiry, database health, a full log partition. The fixture had no vCenter-level alarm, which is why nothing caught it. Worse, the first fix's test passed for the wrong reason — the fixture supplies its alarms directly rather than through the collector, so it could not exercise the collection bug at all, and the alarm it gained was labelled with the hostname rather than the "Datacenters" a real vCenter answers, which made a name match succeed that never fires in production. Both are fixed: the fixture now says what the API says, and the regression test stands up a session that behaves like a real one — a view that excludes its own root, and a root with an alarm on it. Reverting the fix fails it.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-240">
+        <header>
+          <span class="num">240</span>
+          <div>
+            <h3>A dry run that destroyed, and a guard that reached a third of its registry</h3>
+            <p class="area">Guardrails &middot; <span class="tag t-audit">audit</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>An audit of the code against <code>design/</code>, asked for after the <code>find --fields</code> bars: <em>any other inconsistencies around our design guidelines?</em> Among the answers, <code>--dry-run vm rm</code> listed what would be lost, asked y/N, and destroyed the VM; <code>vm disk list</code> crashed on every run without <code>--json</code>; and a host, vApp, folder or template on the <code>protected</code> list could be put into maintenance, shut down, removed or deleted without a word.</dd>
+          <dt>Cause</dt><dd>The dry-run sweep derives its list from the commands that <em>read</em> the flag, which is exactly why a command that ignored it was invisible to it — the same gap <code>vm move</code> fell through before. <code>vm disk list</code> had one test, and it read the payload. And the guard's registry, <code>ops.IMPACTING</code>, named verbs that no command called the guard for: enforcement is only as good as the commands that call it, and the coverage test AGENTS.md §8b described had never been written.</dd>
+          <dt>Fix</dt><dd>Fifteen commands gained a dry run. A second derived test walks the other side — every command whose body reaches a mutating funnel must read the flag, or be excused by name with a reason — so the class of bug is closed rather than the instance. Every verb in the registry reaches <code>refuse_protected_rows</code> before its plan and its prompt, on both surfaces: the CLI commands call it, the TUI greys the entries, and the services pane refuses in place. The registry names the verbs the tool has — the host's <code>restart</code> and <code>stop</code>, which named commands that never existed, are gone. The coverage test exists: it walks the registry to the commands and panes that carry each verb and fails for one that asks before it refuses.</dd>
+          <dt>Why this way</dt><dd class="why">Both bugs are the kind a passing suite hides, and both were found by reading the design rather than the tests. A sweep derived from the code it sweeps cannot see what the code omits; the second derivation reads the other side of the same fact, and the two together leave nowhere for a silent command to stand.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-241">
+        <header>
+          <span class="num">241</span>
+          <div>
+            <h3>Two surfaces, two sentences, and one of them asked nothing</h3>
+            <p class="area">Guardrails &middot; <span class="tag t-audit">audit</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>The TUI confirmed <em>power on</em>, <em>shutdown</em>, <em>restart</em>, every vApp power verb, <em>enter maintenance</em> and a cross-vCenter migration; the command line ran each of them unasked. Where both asked, they asked in different words — a dash in one, a comma in the other; three wordings for one template destroy.</dd>
+          <dt>Cause</dt><dd>Each surface wrote its own sentence at the point of use, and the CLI's power verbs carried a <code>destructive</code> flag that decided whether to ask at all. The design had said the same thing on both pages all along: every operation that changes something asks, the gentle ones included, in the same words.</dd>
+          <dt>Fix</dt><dd>The sentence lives in the library once — <code>ops.CONSEQUENCE</code> and its siblings — and both surfaces read it; a parity test maps every confirming action and prompt to its sentence. The CLI asks before the gentle verbs and takes <code>-y</code>. <code>--confirm NAME</code>, a second way past the typed-name confirmation on five commands, is removed: <code>-y</code> is the only one. Named in the changelog's Breaking section, because a script without <code>-y</code> now stops where it ran.</dd>
+          <dt>Why this way</dt><dd class="why">A guest shutdown is polite to the operating system and abrupt to whoever is using what it serves. That sentence was already in the pane; the command line had simply never been held to it. <code>--children</code> on <code>snapshot rm</code> and <code>--force</code> on a sync stay: each chooses what the command does and still lists everything that goes before asking, which is the rule those flags exist for.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-242">
+        <header>
+          <span class="num">242</span>
+          <div>
+            <h3>The roles were declared, and the call sites kept picking hues</h3>
+            <p class="area">Theme &middot; <span class="tag t-audit">audit</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>The update arrow was still green in <code>host list</code>, the environment pane, the host page and <code>lifecycle</code> — <code>theme.py</code> had recorded the decision for orange, naming the first two of those sites, six weeks earlier. A disconnected NIC was orange, grey or red depending on the command. <code>●</code> meant <em>default</em> in <code>env list</code> and <em>connected</em> in the TUI's pane. The moref on every CLI page was plain ink.</dd>
+          <dt>Cause</dt><dd>A role is only a role where it is read. Seventy-odd sites named a hue — <code>"accent"</code>, <code>theme.AMBER</code>, <code>"muted"</code>, <code>theme.GREEN</code> — where <code>ENV</code>, <code>AGE</code>, <code>UPDATE</code> or <code>MOREF</code> existed, and most looked right because the hue happened to match that day.</dd>
+          <dt>Fix</dt><dd>Each site reads the role. The visible ones changed colour; the invisible ones — about forty environment names and ages — now follow a palette change. One snapshot-age ramp instead of three; one task-state table; a VLAN goes through the one function that knows a trunk from <code>mixed</code> wherever it is drawn. A test file asserts each role at its site and sweeps the source for the patterns that drifted.</dd>
+          <dt>Why this way</dt><dd class="why">The theme's own comment was the audit's best witness: it said what had been decided and where it had not landed. A decision recorded beside a hue is still a decision nobody enforced; the sweep is what makes it one.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-243">
+        <header>
+          <span class="num">243</span>
+          <div>
+            <h3>Capped where the design said uncapped, cut where it said measured</h3>
+            <p class="area">Layout &middot; <span class="tag t-audit">audit</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Every TUI list column was capped — a name at forty, the rest at the declared width — so <code>dvportgroup-11738</code>, a distributed switch's full name and a guest with its version lost their tails in the list views while the command line showed them whole. Portgroup names were cut at 34 or 40 in the NIC pane, in <code>vm net targets</code> and in the child picker, silently; the Ctrl+K palette cut at six different constants; three bars were drawn at a width somebody picked.</dd>
+          <dt>Cause</dt><dd>A cap defended as protecting a narrow terminal, on a <code>DataTable</code> that scrolls sideways — <code>design/tui.md</code> names the cap as the bug. The hand-drawn panes measured their columns and then capped the measurement, which is a guess with a measurement in front of it.</dd>
+          <dt>Fix</dt><dd><code>objects.column_width</code> measures and stops. The NIC pane, the picker and the palette measure against the pane they are in and end a longer value in <code>…</code>; the palette budgets its columns so a row never wraps. <code>vm net targets</code> becomes the grid <code>vm net list</code> already was. The task, template and Search bars take the room the screen has, as the list views' do.</dd>
+          <dt>Why this way</dt><dd class="why">The palette taught the one real constraint: a <code>Static</code> drawing several columns wraps when a row is wider than its pane, and a wrapped row breaks the line-to-row map the cursor and the mouse read. So the block manages its widths — measured, budgeted, elided with a marker — rather than being capped or left to grow.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-244">
+        <header>
+          <span class="num">244</span>
+          <div>
+            <h3>A footer offering keys through a migration, and five spellings of leaving</h3>
+            <p class="area">Keys &middot; <span class="tag t-audit">audit</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>The xvMotion wizard kept offering <em>→← phase · enter migrate · r check again · esc close</em> while the copy ran, and after it finished Enter only ever said <em>already running</em>. The mount panes closed mid-task with a static footer. The alarms footer said <em>hide acknowledged</em> after it had hidden them. The way out was spelled <code>esc/q</code>, <code>q/esc</code>, <code>esc/q/←</code>, <code>n / esc</code> and <code>esc</code>.</dd>
+          <dt>Cause</dt><dd>A busy flag that was set and never cleared; footers written once in <code>compose</code> and never told what changed; each pane spelling its own keys. The design has one busy sentence, one spelling, and a footer that says what a key does <em>now</em>.</dd>
+          <dt>Fix</dt><dd>The wizard and the mount panes say the busy sentence, refuse <code>esc</code> until done, and come back to idle. The alarms footer says what <code>A</code> does next; the NIC pane offers the toggle that applies; <code>r refresh</code> is listed where it was bound. <code>q/esc</code> where both close, <code>⏎</code> in a pane's footer and <code>enter</code> in a screen's, as the design draws them. A test drives the busy states and holds the spellings.</dd>
+          <dt>Why this way</dt><dd class="why">A footer still offering keys during a task is a footer offering keys that do nothing — the design's own sentence. Seventy-six pictures changed and every change was a footer word, which is what a consistent spelling looks like when it lands.</dd>
         </dl>
       </article>
     </section>

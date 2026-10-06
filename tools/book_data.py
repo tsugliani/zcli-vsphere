@@ -4979,6 +4979,127 @@ ISSUES = [
        "regression test stands up a session that behaves like a real one — a view that "
        "excludes its own root, and a root with an alarm on it. Reverting the fix fails it.",
    tag="reported"),
+
+ dict(n=240, area="Guardrails", title="A dry run that destroyed, and a guard that reached a third of its registry",
+   symptom="An audit of the code against <code>design/</code>, asked for after the "
+           "<code>find --fields</code> bars: <em>any other inconsistencies around our design "
+           "guidelines?</em> Among the answers, <code>--dry-run vm rm</code> listed what would "
+           "be lost, asked y/N, and destroyed the VM; <code>vm disk list</code> crashed on every "
+           "run without <code>--json</code>; and a host, vApp, folder or template on the "
+           "<code>protected</code> list could be put into maintenance, shut down, removed or "
+           "deleted without a word.",
+   cause="The dry-run sweep derives its list from the commands that <em>read</em> the flag, "
+         "which is exactly why a command that ignored it was invisible to it — the same gap "
+         "<code>vm move</code> fell through before. <code>vm disk list</code> had one test, "
+         "and it read the payload. And the guard's registry, <code>ops.IMPACTING</code>, named "
+         "verbs that no command called the guard for: enforcement is only as good as the "
+         "commands that call it, and the coverage test AGENTS.md §8b described had never been "
+         "written.",
+   fix="Fifteen commands gained a dry run. A second derived test walks the other side — every "
+       "command whose body reaches a mutating funnel must read the flag, or be excused by name "
+       "with a reason — so the class of bug is closed rather than the instance. Every verb in "
+       "the registry reaches <code>refuse_protected_rows</code> before its plan and its "
+       "prompt, on both surfaces: the CLI commands call it, the TUI greys the entries, and the "
+       "services pane refuses in place. The registry names the verbs the tool has — the host's "
+       "<code>restart</code> and <code>stop</code>, which named commands that never existed, "
+       "are gone. The coverage test exists: it walks the registry to the commands and panes "
+       "that carry each verb and fails for one that asks before it refuses.",
+   why="Both bugs are the kind a passing suite hides, and both were found by reading the "
+       "design rather than the tests. A sweep derived from the code it sweeps cannot see what "
+       "the code omits; the second derivation reads the other side of the same fact, and the "
+       "two together leave nowhere for a silent command to stand.",
+   tag="audit"),
+
+ dict(n=241, area="Guardrails", title="Two surfaces, two sentences, and one of them asked nothing",
+   symptom="The TUI confirmed <em>power on</em>, <em>shutdown</em>, <em>restart</em>, every "
+           "vApp power verb, <em>enter maintenance</em> and a cross-vCenter migration; the "
+           "command line ran each of them unasked. Where both asked, they asked in different "
+           "words — a dash in one, a comma in the other; three wordings for one template "
+           "destroy.",
+   cause="Each surface wrote its own sentence at the point of use, and the CLI's power verbs "
+         "carried a <code>destructive</code> flag that decided whether to ask at all. The "
+         "design had said the same thing on both pages all along: every operation that "
+         "changes something asks, the gentle ones included, in the same words.",
+   fix="The sentence lives in the library once — <code>ops.CONSEQUENCE</code> and its siblings "
+       "— and both surfaces read it; a parity test maps every confirming action and prompt to "
+       "its sentence. The CLI asks before the gentle verbs and takes <code>-y</code>. "
+       "<code>--confirm NAME</code>, a second way past the typed-name confirmation on five "
+       "commands, is removed: <code>-y</code> is the only one. Named in the changelog's "
+       "Breaking section, because a script without <code>-y</code> now stops where it ran.",
+   why="A guest shutdown is polite to the operating system and abrupt to whoever is using "
+       "what it serves. That sentence was already in the pane; the command line had simply "
+       "never been held to it. <code>--children</code> on <code>snapshot rm</code> and "
+       "<code>--force</code> on a sync stay: each chooses what the command does and still "
+       "lists everything that goes before asking, which is the rule those flags exist for.",
+   tag="audit"),
+
+ dict(n=242, area="Theme", title="The roles were declared, and the call sites kept picking hues",
+   symptom="The update arrow was still green in <code>host list</code>, the environment pane, "
+           "the host page and <code>lifecycle</code> — <code>theme.py</code> had recorded the "
+           "decision for orange, naming the first two of those sites, six weeks earlier. A "
+           "disconnected NIC was orange, grey or red depending on the command. <code>●</code> "
+           "meant <em>default</em> in <code>env list</code> and <em>connected</em> in the TUI's "
+           "pane. The moref on every CLI page was plain ink.",
+   cause="A role is only a role where it is read. Seventy-odd sites named a hue — "
+         "<code>\"accent\"</code>, <code>theme.AMBER</code>, <code>\"muted\"</code>, "
+         "<code>theme.GREEN</code> — where <code>ENV</code>, <code>AGE</code>, "
+         "<code>UPDATE</code> or <code>MOREF</code> existed, and most looked right because the "
+         "hue happened to match that day.",
+   fix="Each site reads the role. The visible ones changed colour; the invisible ones — about "
+       "forty environment names and ages — now follow a palette change. One snapshot-age ramp "
+       "instead of three; one task-state table; a VLAN goes through the one function that "
+       "knows a trunk from <code>mixed</code> wherever it is drawn. A test file asserts each "
+       "role at its site and sweeps the source for the patterns that drifted.",
+   why="The theme's own comment was the audit's best witness: it said what had been decided "
+       "and where it had not landed. A decision recorded beside a hue is still a decision "
+       "nobody enforced; the sweep is what makes it one.",
+   tag="audit"),
+
+ dict(n=243, area="Layout", title="Capped where the design said uncapped, cut where it said measured",
+   symptom="Every TUI list column was capped — a name at forty, the rest at the declared "
+           "width — so <code>dvportgroup-11738</code>, a distributed switch's full name and a "
+           "guest with its version lost their tails in the list views while the command line "
+           "showed them whole. Portgroup names were cut at 34 or 40 in the NIC pane, in "
+           "<code>vm net targets</code> and in the child picker, silently; the Ctrl+K palette "
+           "cut at six different constants; three bars were drawn at a width somebody picked.",
+   cause="A cap defended as protecting a narrow terminal, on a <code>DataTable</code> that "
+         "scrolls sideways — <code>design/tui.md</code> names the cap as the bug. The "
+         "hand-drawn panes measured their columns and then capped the measurement, which is "
+         "a guess with a measurement in front of it.",
+   fix="<code>objects.column_width</code> measures and stops. The NIC pane, the picker and "
+       "the palette measure against the pane they are in and end a longer value in "
+       "<code>…</code>; the palette budgets its columns so a row never wraps. "
+       "<code>vm net targets</code> becomes the grid <code>vm net list</code> already was. "
+       "The task, template and Search bars take the room the screen has, as the list views' "
+       "do.",
+   why="The palette taught the one real constraint: a <code>Static</code> drawing several "
+       "columns wraps when a row is wider than its pane, and a wrapped row breaks the "
+       "line-to-row map the cursor and the mouse read. So the block manages its widths — "
+       "measured, budgeted, elided with a marker — rather than being capped or left to grow.",
+   tag="audit"),
+
+ dict(n=244, area="Keys", title="A footer offering keys through a migration, and five spellings of leaving",
+   symptom="The xvMotion wizard kept offering <em>→← phase · enter migrate · r check again · "
+           "esc close</em> while the copy ran, and after it finished Enter only ever said "
+           "<em>already running</em>. The mount panes closed mid-task with a static footer. "
+           "The alarms footer said <em>hide acknowledged</em> after it had hidden them. The way "
+           "out was spelled <code>esc/q</code>, <code>q/esc</code>, <code>esc/q/←</code>, "
+           "<code>n / esc</code> and <code>esc</code>.",
+   cause="A busy flag that was set and never cleared; footers written once in "
+         "<code>compose</code> and never told what changed; each pane spelling its own keys. "
+         "The design has one busy sentence, one spelling, and a footer that says what a key "
+         "does <em>now</em>.",
+   fix="The wizard and the mount panes say the busy sentence, refuse <code>esc</code> until "
+       "done, and come back to idle. The alarms footer says what <code>A</code> does next; "
+       "the NIC pane offers the toggle that applies; <code>r refresh</code> is listed where "
+       "it was bound. <code>q/esc</code> where both close, <code>⏎</code> in a pane's footer "
+       "and <code>enter</code> in a screen's, as the design draws them. A test drives the "
+       "busy states and holds the spellings.",
+   why="A footer still offering keys during a task is a footer offering keys that do "
+       "nothing — the design's own sentence. Seventy-six pictures changed and every change "
+       "was a footer word, which is what a consistent spelling looks like when it lands.",
+   tag="audit"),
+
 ]
 
 # Features, grouped, with what proves each one works.
