@@ -616,9 +616,30 @@ def _pretty_tui(name: str) -> str:
     return words[:1].upper() + words[1:]
 
 
+def _drawn_text(path: Path) -> str:
+    """What a snapshot shows, as words: the characters inside its text runs, with the style
+    block's class names and fills left out, so two exports of the same screen compare
+    equal whatever Textual numbered their spans."""
+    svg = path.read_text()
+    body = svg[svg.find("</style>"):]
+    return " ".join(re.sub(r"<[^>]+>", " ", body).replace("&#160;", " ").split())
+
+
 def _tui_gallery() -> str:
-    """Every rendered TUI snapshot, grouped by the kind of screen, each full width."""
+    """Every rendered TUI snapshot, grouped by the kind of screen, each full width.
+
+    The per-pane sweep — ``every_pane_has_a_picture[help.HelpScreen]`` — exists so no pane
+    can ship without a picture, not so the gallery shows a pane twice: where a named
+    snapshot draws exactly the same screen (the help overlay, the log viewer, the release
+    pane, the settings pane), the sweep's copy is left out. Reported as "Help Screen and
+    Help overlay look the same — is it normal to have both?" — it was not.
+    """
     names = sorted(path.stem[len("test_"):] for path in SNAPS.glob("test_*.svg"))
+    named_text = {_drawn_text(SNAPS / f"test_{nm}.svg")
+                  for nm in names if not nm.startswith("every_pane_has_a_picture")}
+    names = [nm for nm in names
+             if not (nm.startswith("every_pane_has_a_picture")
+                     and _drawn_text(SNAPS / f"test_{nm}.svg") in named_text)]
     seen: set[str] = set()
     out: list[str] = []
     n = 0

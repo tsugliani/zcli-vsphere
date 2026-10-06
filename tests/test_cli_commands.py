@@ -5282,6 +5282,16 @@ def test_a_capture_is_measured_in_columns_and_not_in_bytes():
     assert content_width("—" * 5) == 5, "an em dash counted as three would widen every shot"
     assert content_width("abc      \nabcdef  ") == 6, "padding is not content"
     assert content_width("") == 0
+
+    # A spinner's redraws are not lines. The status spinner erases its line before each
+    # frame, and a captured stream keeps every frame — one per tick, as many as the command
+    # took seconds — so `vm guest run` and `env report` could never agree with themselves
+    # on a line count, and their text halves were refused on every run.
+    from cli_shots import LIVE_FRAME
+
+    spun = "head\n" + f"{LIVE_FRAME}⠋ running pid 4 · 0s\n" * 7 + "x" * 150 + "\ntail\n"
+    assert content_lines(spun) == 3
+    assert content_width(spun) == 150, "a frame wider than the content must not count"
     assert content_lines("one\ntwo\nthree") == 3
 
 
@@ -5325,6 +5335,18 @@ def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
     monkeypatch.setattr(cli_shots, "_run",
                         lambda env, argv, width, html=None: "short\nrows\n")
     assert cli_shots.fitting_width("zcli-qa", ["vm", "list"], 120) == (120, 2)
+
+    # The floor is checked, not assumed. `host vmknics` measured exactly 120 wide at a
+    # 120 floor and was handed the floor without the line check every other width gets —
+    # and a grid needs a cell more than its content, so every service tag folded onto a
+    # line of its own on the website. Reported, after the tool had been built for it.
+    def at_the_floor(env, argv, width, html=None):
+        if width >= 121:
+            return ("x" * 120 + "\n") * 18
+        return ("x" * 110 + "\n" + "tag\n") * 18     # folded: twice the lines
+    monkeypatch.setattr(cli_shots, "_run", at_the_floor)
+    width, lines = cli_shots.fitting_width("zcli-qa", ["host", "vmknics"], 120)
+    assert lines == 18 and width == 121, (width, lines)
 
 
 def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):

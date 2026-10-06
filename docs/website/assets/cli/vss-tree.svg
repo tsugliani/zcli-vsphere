@@ -1,4 +1,4 @@
-<svg class="rich-terminal" viewBox="0 0 1104 538.0" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 0 1275 611.1999999999999" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -19,121 +19,133 @@
         font-weight: 700;
     }
 
-    .terminal-1744754663-matrix {
+    .terminal-1412956400-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-1744754663-title {
+    .terminal-1412956400-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-1744754663-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-1744754663-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-1744754663-r3 { fill: #ced6e0 }
-.terminal-1744754663-r4 { fill: #737e8c }
-.terminal-1744754663-r5 { fill: #f0c24b }
-.terminal-1744754663-r6 { fill: #a98cd8 }
-.terminal-1744754663-r7 { fill: #8fa3c4 }
+    .terminal-1412956400-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-1412956400-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-1412956400-r3 { fill: #ced6e0 }
+.terminal-1412956400-r4 { fill: #737e8c }
+.terminal-1412956400-r5 { fill: #f0c24b }
+.terminal-1412956400-r6 { fill: #a98cd8 }
+.terminal-1412956400-r7 { fill: #8fa3c4 }
     </style>
 
     <defs>
-    <clipPath id="terminal-1744754663-clip-terminal">
-      <rect x="0" y="0" width="1084.8" height="487.0" />
+    <clipPath id="terminal-1412956400-clip-terminal">
+      <rect x="0" y="0" width="1255.6" height="560.1999999999999" />
     </clipPath>
-    <clipPath id="terminal-1744754663-line-0">
-    <rect x="0" y="1.5" width="1085.8" height="24.65"/>
+    <clipPath id="terminal-1412956400-line-0">
+    <rect x="0" y="1.5" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-1">
-    <rect x="0" y="25.9" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-1">
+    <rect x="0" y="25.9" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-2">
-    <rect x="0" y="50.3" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-2">
+    <rect x="0" y="50.3" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-3">
-    <rect x="0" y="74.7" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-3">
+    <rect x="0" y="74.7" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-4">
-    <rect x="0" y="99.1" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-4">
+    <rect x="0" y="99.1" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-5">
-    <rect x="0" y="123.5" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-5">
+    <rect x="0" y="123.5" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-6">
-    <rect x="0" y="147.9" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-6">
+    <rect x="0" y="147.9" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-7">
-    <rect x="0" y="172.3" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-7">
+    <rect x="0" y="172.3" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-8">
-    <rect x="0" y="196.7" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-8">
+    <rect x="0" y="196.7" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-9">
-    <rect x="0" y="221.1" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-9">
+    <rect x="0" y="221.1" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-10">
-    <rect x="0" y="245.5" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-10">
+    <rect x="0" y="245.5" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-11">
-    <rect x="0" y="269.9" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-11">
+    <rect x="0" y="269.9" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-12">
-    <rect x="0" y="294.3" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-12">
+    <rect x="0" y="294.3" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-13">
-    <rect x="0" y="318.7" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-13">
+    <rect x="0" y="318.7" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-14">
-    <rect x="0" y="343.1" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-14">
+    <rect x="0" y="343.1" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-15">
-    <rect x="0" y="367.5" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-15">
+    <rect x="0" y="367.5" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-16">
-    <rect x="0" y="391.9" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-16">
+    <rect x="0" y="391.9" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-17">
-    <rect x="0" y="416.3" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-17">
+    <rect x="0" y="416.3" width="1256.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1744754663-line-18">
-    <rect x="0" y="440.7" width="1085.8" height="24.65"/>
+<clipPath id="terminal-1412956400-line-18">
+    <rect x="0" y="440.7" width="1256.6" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-1412956400-line-19">
+    <rect x="0" y="465.1" width="1256.6" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-1412956400-line-20">
+    <rect x="0" y="489.5" width="1256.6" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-1412956400-line-21">
+    <rect x="0" y="513.9" width="1256.6" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1102" height="536" rx="8"/>
+    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1273" height="609.2" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-1744754663-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-1412956400-clip-terminal)">
     
-    <g class="terminal-1744754663-matrix">
-    <text class="terminal-1744754663-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1744754663-line-0)">$&#160;</text><text class="terminal-1744754663-r2" x="24.4" y="20" textLength="573.4" clip-path="url(#terminal-1744754663-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;network&#160;vss&#160;list&#160;--tree</text><text class="terminal-1744754663-r3" x="1085.8" y="20" textLength="12.2" clip-path="url(#terminal-1744754663-line-0)">
-</text><text class="terminal-1744754663-r3" x="1085.8" y="44.4" textLength="12.2" clip-path="url(#terminal-1744754663-line-1)">
-</text><text class="terminal-1744754663-r4" x="24.4" y="68.8" textLength="256.2" clip-path="url(#terminal-1744754663-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r4" x="305" y="68.8" textLength="268.4" clip-path="url(#terminal-1744754663-line-2)">HOST&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r4" x="597.8" y="68.8" textLength="61" clip-path="url(#terminal-1744754663-line-2)">&#160;&#160;MTU</text><text class="terminal-1744754663-r4" x="683.2" y="68.8" textLength="109.8" clip-path="url(#terminal-1744754663-line-2)">VLAN&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r4" x="817.4" y="68.8" textLength="73.2" clip-path="url(#terminal-1744754663-line-2)">&#160;PORTS</text><text class="terminal-1744754663-r4" x="915" y="68.8" textLength="97.6" clip-path="url(#terminal-1744754663-line-2)">UPLINKS&#160;</text><text class="terminal-1744754663-r4" x="1037" y="68.8" textLength="48.8" clip-path="url(#terminal-1744754663-line-2)">&#160;PGS</text><text class="terminal-1744754663-r3" x="1085.8" y="68.8" textLength="12.2" clip-path="url(#terminal-1744754663-line-2)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="93.2" textLength="256.2" clip-path="url(#terminal-1744754663-line-3)">vSwitch-lab&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r3" x="305" y="93.2" textLength="268.4" clip-path="url(#terminal-1744754663-line-3)">esxi11.zcli-qa.zpod.io</text><text class="terminal-1744754663-r5" x="597.8" y="93.2" textLength="61" clip-path="url(#terminal-1744754663-line-3)">&#160;1500</text><text class="terminal-1744754663-r3" x="817.4" y="93.2" textLength="73.2" clip-path="url(#terminal-1744754663-line-3)">&#160;&#160;6400</text><text class="terminal-1744754663-r3" x="915" y="93.2" textLength="97.6" clip-path="url(#terminal-1744754663-line-3)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r3" x="1037" y="93.2" textLength="48.8" clip-path="url(#terminal-1744754663-line-3)">&#160;&#160;&#160;3</text><text class="terminal-1744754663-r3" x="1085.8" y="93.2" textLength="12.2" clip-path="url(#terminal-1744754663-line-3)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="117.6" textLength="256.2" clip-path="url(#terminal-1744754663-line-4)">&#160;&#160;&#160;├─&#160;lab-dmz&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r6" x="683.2" y="117.6" textLength="109.8" clip-path="url(#terminal-1744754663-line-4)">20&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r3" x="817.4" y="117.6" textLength="73.2" clip-path="url(#terminal-1744754663-line-4)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1744754663-r3" x="1085.8" y="117.6" textLength="12.2" clip-path="url(#terminal-1744754663-line-4)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="142" textLength="256.2" clip-path="url(#terminal-1744754663-line-5)">&#160;&#160;&#160;├─&#160;lab-isolated&#160;&#160;&#160;</text><text class="terminal-1744754663-r4" x="683.2" y="142" textLength="109.8" clip-path="url(#terminal-1744754663-line-5)">untagged&#160;</text><text class="terminal-1744754663-r3" x="817.4" y="142" textLength="73.2" clip-path="url(#terminal-1744754663-line-5)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1744754663-r3" x="1085.8" y="142" textLength="12.2" clip-path="url(#terminal-1744754663-line-5)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="166.4" textLength="256.2" clip-path="url(#terminal-1744754663-line-6)">&#160;&#160;&#160;└─&#160;lab-priv-d097a7</text><text class="terminal-1744754663-r4" x="683.2" y="166.4" textLength="109.8" clip-path="url(#terminal-1744754663-line-6)">untagged&#160;</text><text class="terminal-1744754663-r3" x="817.4" y="166.4" textLength="73.2" clip-path="url(#terminal-1744754663-line-6)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1744754663-r3" x="1085.8" y="166.4" textLength="12.2" clip-path="url(#terminal-1744754663-line-6)">
-</text><text class="terminal-1744754663-r3" x="1085.8" y="190.8" textLength="12.2" clip-path="url(#terminal-1744754663-line-7)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="215.2" textLength="256.2" clip-path="url(#terminal-1744754663-line-8)">vSwitch-lab&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r3" x="305" y="215.2" textLength="268.4" clip-path="url(#terminal-1744754663-line-8)">esxi12.zcli-qa.zpod.io</text><text class="terminal-1744754663-r5" x="597.8" y="215.2" textLength="61" clip-path="url(#terminal-1744754663-line-8)">&#160;1500</text><text class="terminal-1744754663-r3" x="817.4" y="215.2" textLength="73.2" clip-path="url(#terminal-1744754663-line-8)">&#160;&#160;6400</text><text class="terminal-1744754663-r3" x="915" y="215.2" textLength="97.6" clip-path="url(#terminal-1744754663-line-8)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r3" x="1037" y="215.2" textLength="48.8" clip-path="url(#terminal-1744754663-line-8)">&#160;&#160;&#160;3</text><text class="terminal-1744754663-r3" x="1085.8" y="215.2" textLength="12.2" clip-path="url(#terminal-1744754663-line-8)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="239.6" textLength="256.2" clip-path="url(#terminal-1744754663-line-9)">&#160;&#160;&#160;├─&#160;lab-dmz&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r6" x="683.2" y="239.6" textLength="109.8" clip-path="url(#terminal-1744754663-line-9)">20&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r3" x="817.4" y="239.6" textLength="73.2" clip-path="url(#terminal-1744754663-line-9)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1744754663-r3" x="1085.8" y="239.6" textLength="12.2" clip-path="url(#terminal-1744754663-line-9)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="264" textLength="256.2" clip-path="url(#terminal-1744754663-line-10)">&#160;&#160;&#160;├─&#160;lab-isolated&#160;&#160;&#160;</text><text class="terminal-1744754663-r4" x="683.2" y="264" textLength="109.8" clip-path="url(#terminal-1744754663-line-10)">untagged&#160;</text><text class="terminal-1744754663-r3" x="817.4" y="264" textLength="73.2" clip-path="url(#terminal-1744754663-line-10)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1744754663-r3" x="1085.8" y="264" textLength="12.2" clip-path="url(#terminal-1744754663-line-10)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="288.4" textLength="256.2" clip-path="url(#terminal-1744754663-line-11)">&#160;&#160;&#160;└─&#160;lab-priv-d2c968</text><text class="terminal-1744754663-r4" x="683.2" y="288.4" textLength="109.8" clip-path="url(#terminal-1744754663-line-11)">untagged&#160;</text><text class="terminal-1744754663-r3" x="817.4" y="288.4" textLength="73.2" clip-path="url(#terminal-1744754663-line-11)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1744754663-r3" x="1085.8" y="288.4" textLength="12.2" clip-path="url(#terminal-1744754663-line-11)">
-</text><text class="terminal-1744754663-r3" x="1085.8" y="312.8" textLength="12.2" clip-path="url(#terminal-1744754663-line-12)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="337.2" textLength="256.2" clip-path="url(#terminal-1744754663-line-13)">vSwitch-lab&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r3" x="305" y="337.2" textLength="268.4" clip-path="url(#terminal-1744754663-line-13)">esxi13.zcli-qa.zpod.io</text><text class="terminal-1744754663-r5" x="597.8" y="337.2" textLength="61" clip-path="url(#terminal-1744754663-line-13)">&#160;1500</text><text class="terminal-1744754663-r3" x="817.4" y="337.2" textLength="73.2" clip-path="url(#terminal-1744754663-line-13)">&#160;&#160;6400</text><text class="terminal-1744754663-r3" x="915" y="337.2" textLength="97.6" clip-path="url(#terminal-1744754663-line-13)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r3" x="1037" y="337.2" textLength="48.8" clip-path="url(#terminal-1744754663-line-13)">&#160;&#160;&#160;3</text><text class="terminal-1744754663-r3" x="1085.8" y="337.2" textLength="12.2" clip-path="url(#terminal-1744754663-line-13)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="361.6" textLength="256.2" clip-path="url(#terminal-1744754663-line-14)">&#160;&#160;&#160;├─&#160;lab-dmz&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r6" x="683.2" y="361.6" textLength="109.8" clip-path="url(#terminal-1744754663-line-14)">20&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1744754663-r3" x="817.4" y="361.6" textLength="73.2" clip-path="url(#terminal-1744754663-line-14)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1744754663-r3" x="1085.8" y="361.6" textLength="12.2" clip-path="url(#terminal-1744754663-line-14)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="386" textLength="256.2" clip-path="url(#terminal-1744754663-line-15)">&#160;&#160;&#160;├─&#160;lab-isolated&#160;&#160;&#160;</text><text class="terminal-1744754663-r4" x="683.2" y="386" textLength="109.8" clip-path="url(#terminal-1744754663-line-15)">untagged&#160;</text><text class="terminal-1744754663-r3" x="817.4" y="386" textLength="73.2" clip-path="url(#terminal-1744754663-line-15)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1744754663-r3" x="1085.8" y="386" textLength="12.2" clip-path="url(#terminal-1744754663-line-15)">
-</text><text class="terminal-1744754663-r3" x="24.4" y="410.4" textLength="256.2" clip-path="url(#terminal-1744754663-line-16)">&#160;&#160;&#160;└─&#160;lab-priv-278419</text><text class="terminal-1744754663-r4" x="683.2" y="410.4" textLength="109.8" clip-path="url(#terminal-1744754663-line-16)">untagged&#160;</text><text class="terminal-1744754663-r3" x="817.4" y="410.4" textLength="73.2" clip-path="url(#terminal-1744754663-line-16)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1744754663-r3" x="1085.8" y="410.4" textLength="12.2" clip-path="url(#terminal-1744754663-line-16)">
-</text><text class="terminal-1744754663-r3" x="1085.8" y="434.8" textLength="12.2" clip-path="url(#terminal-1744754663-line-17)">
-</text><text class="terminal-1744754663-r7" x="24.4" y="459.2" textLength="48.8" clip-path="url(#terminal-1744754663-line-18)">&#160;&#160;&#160;</text><text class="terminal-1744754663-r4" x="73.2" y="459.2" textLength="231.8" clip-path="url(#terminal-1744754663-line-18)">3&#160;standard&#160;switches</text><text class="terminal-1744754663-r3" x="1085.8" y="459.2" textLength="12.2" clip-path="url(#terminal-1744754663-line-18)">
-</text><text class="terminal-1744754663-r3" x="1085.8" y="483.6" textLength="12.2" clip-path="url(#terminal-1744754663-line-19)">
+    <g class="terminal-1412956400-matrix">
+    <text class="terminal-1412956400-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1412956400-line-0)">$&#160;</text><text class="terminal-1412956400-r2" x="24.4" y="20" textLength="573.4" clip-path="url(#terminal-1412956400-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;network&#160;vss&#160;list&#160;--tree</text><text class="terminal-1412956400-r3" x="1256.6" y="20" textLength="12.2" clip-path="url(#terminal-1412956400-line-0)">
+</text><text class="terminal-1412956400-r3" x="1256.6" y="44.4" textLength="12.2" clip-path="url(#terminal-1412956400-line-1)">
+</text><text class="terminal-1412956400-r4" x="24.4" y="68.8" textLength="427" clip-path="url(#terminal-1412956400-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="475.8" y="68.8" textLength="268.4" clip-path="url(#terminal-1412956400-line-2)">HOST&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="768.6" y="68.8" textLength="61" clip-path="url(#terminal-1412956400-line-2)">&#160;&#160;MTU</text><text class="terminal-1412956400-r4" x="854" y="68.8" textLength="109.8" clip-path="url(#terminal-1412956400-line-2)">VLAN&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="988.2" y="68.8" textLength="73.2" clip-path="url(#terminal-1412956400-line-2)">&#160;PORTS</text><text class="terminal-1412956400-r4" x="1085.8" y="68.8" textLength="97.6" clip-path="url(#terminal-1412956400-line-2)">UPLINKS&#160;</text><text class="terminal-1412956400-r4" x="1207.8" y="68.8" textLength="48.8" clip-path="url(#terminal-1412956400-line-2)">&#160;PGS</text><text class="terminal-1412956400-r3" x="1256.6" y="68.8" textLength="12.2" clip-path="url(#terminal-1412956400-line-2)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="93.2" textLength="427" clip-path="url(#terminal-1412956400-line-3)">vSwitch-lab&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="475.8" y="93.2" textLength="268.4" clip-path="url(#terminal-1412956400-line-3)">esxi11.zcli-qa.zpod.io</text><text class="terminal-1412956400-r5" x="768.6" y="93.2" textLength="61" clip-path="url(#terminal-1412956400-line-3)">&#160;1500</text><text class="terminal-1412956400-r3" x="988.2" y="93.2" textLength="73.2" clip-path="url(#terminal-1412956400-line-3)">&#160;&#160;6400</text><text class="terminal-1412956400-r3" x="1085.8" y="93.2" textLength="97.6" clip-path="url(#terminal-1412956400-line-3)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="1207.8" y="93.2" textLength="48.8" clip-path="url(#terminal-1412956400-line-3)">&#160;&#160;&#160;3</text><text class="terminal-1412956400-r3" x="1256.6" y="93.2" textLength="12.2" clip-path="url(#terminal-1412956400-line-3)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="117.6" textLength="427" clip-path="url(#terminal-1412956400-line-4)">&#160;&#160;&#160;├─&#160;lab-dmz&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r6" x="854" y="117.6" textLength="109.8" clip-path="url(#terminal-1412956400-line-4)">20&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="117.6" textLength="73.2" clip-path="url(#terminal-1412956400-line-4)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="117.6" textLength="12.2" clip-path="url(#terminal-1412956400-line-4)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="142" textLength="427" clip-path="url(#terminal-1412956400-line-5)">&#160;&#160;&#160;├─&#160;lab-isolated&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="854" y="142" textLength="109.8" clip-path="url(#terminal-1412956400-line-5)">untagged&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="142" textLength="73.2" clip-path="url(#terminal-1412956400-line-5)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="142" textLength="12.2" clip-path="url(#terminal-1412956400-line-5)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="166.4" textLength="427" clip-path="url(#terminal-1412956400-line-6)">&#160;&#160;&#160;└─&#160;lab-priv-d097a7&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="854" y="166.4" textLength="109.8" clip-path="url(#terminal-1412956400-line-6)">untagged&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="166.4" textLength="73.2" clip-path="url(#terminal-1412956400-line-6)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="166.4" textLength="12.2" clip-path="url(#terminal-1412956400-line-6)">
+</text><text class="terminal-1412956400-r3" x="1256.6" y="190.8" textLength="12.2" clip-path="url(#terminal-1412956400-line-7)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="215.2" textLength="427" clip-path="url(#terminal-1412956400-line-8)">zcli-vsphere-test-284e9e15-sw&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="475.8" y="215.2" textLength="268.4" clip-path="url(#terminal-1412956400-line-8)">esxi11.zcli-qa.zpod.io</text><text class="terminal-1412956400-r5" x="768.6" y="215.2" textLength="61" clip-path="url(#terminal-1412956400-line-8)">&#160;1500</text><text class="terminal-1412956400-r3" x="988.2" y="215.2" textLength="73.2" clip-path="url(#terminal-1412956400-line-8)">&#160;&#160;6400</text><text class="terminal-1412956400-r3" x="1085.8" y="215.2" textLength="97.6" clip-path="url(#terminal-1412956400-line-8)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="1207.8" y="215.2" textLength="48.8" clip-path="url(#terminal-1412956400-line-8)">&#160;&#160;&#160;1</text><text class="terminal-1412956400-r3" x="1256.6" y="215.2" textLength="12.2" clip-path="url(#terminal-1412956400-line-8)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="239.6" textLength="427" clip-path="url(#terminal-1412956400-line-9)">&#160;&#160;&#160;└─&#160;zcli-vsphere-test-284e9e15-pg</text><text class="terminal-1412956400-r4" x="854" y="239.6" textLength="109.8" clip-path="url(#terminal-1412956400-line-9)">untagged&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="239.6" textLength="73.2" clip-path="url(#terminal-1412956400-line-9)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="239.6" textLength="12.2" clip-path="url(#terminal-1412956400-line-9)">
+</text><text class="terminal-1412956400-r3" x="1256.6" y="264" textLength="12.2" clip-path="url(#terminal-1412956400-line-10)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="288.4" textLength="427" clip-path="url(#terminal-1412956400-line-11)">vSwitch-lab&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="475.8" y="288.4" textLength="268.4" clip-path="url(#terminal-1412956400-line-11)">esxi12.zcli-qa.zpod.io</text><text class="terminal-1412956400-r5" x="768.6" y="288.4" textLength="61" clip-path="url(#terminal-1412956400-line-11)">&#160;1500</text><text class="terminal-1412956400-r3" x="988.2" y="288.4" textLength="73.2" clip-path="url(#terminal-1412956400-line-11)">&#160;&#160;6400</text><text class="terminal-1412956400-r3" x="1085.8" y="288.4" textLength="97.6" clip-path="url(#terminal-1412956400-line-11)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="1207.8" y="288.4" textLength="48.8" clip-path="url(#terminal-1412956400-line-11)">&#160;&#160;&#160;3</text><text class="terminal-1412956400-r3" x="1256.6" y="288.4" textLength="12.2" clip-path="url(#terminal-1412956400-line-11)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="312.8" textLength="427" clip-path="url(#terminal-1412956400-line-12)">&#160;&#160;&#160;├─&#160;lab-dmz&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r6" x="854" y="312.8" textLength="109.8" clip-path="url(#terminal-1412956400-line-12)">20&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="312.8" textLength="73.2" clip-path="url(#terminal-1412956400-line-12)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="312.8" textLength="12.2" clip-path="url(#terminal-1412956400-line-12)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="337.2" textLength="427" clip-path="url(#terminal-1412956400-line-13)">&#160;&#160;&#160;├─&#160;lab-isolated&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="854" y="337.2" textLength="109.8" clip-path="url(#terminal-1412956400-line-13)">untagged&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="337.2" textLength="73.2" clip-path="url(#terminal-1412956400-line-13)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="337.2" textLength="12.2" clip-path="url(#terminal-1412956400-line-13)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="361.6" textLength="427" clip-path="url(#terminal-1412956400-line-14)">&#160;&#160;&#160;└─&#160;lab-priv-d2c968&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="854" y="361.6" textLength="109.8" clip-path="url(#terminal-1412956400-line-14)">untagged&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="361.6" textLength="73.2" clip-path="url(#terminal-1412956400-line-14)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="361.6" textLength="12.2" clip-path="url(#terminal-1412956400-line-14)">
+</text><text class="terminal-1412956400-r3" x="1256.6" y="386" textLength="12.2" clip-path="url(#terminal-1412956400-line-15)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="410.4" textLength="427" clip-path="url(#terminal-1412956400-line-16)">vSwitch-lab&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="475.8" y="410.4" textLength="268.4" clip-path="url(#terminal-1412956400-line-16)">esxi13.zcli-qa.zpod.io</text><text class="terminal-1412956400-r5" x="768.6" y="410.4" textLength="61" clip-path="url(#terminal-1412956400-line-16)">&#160;1500</text><text class="terminal-1412956400-r3" x="988.2" y="410.4" textLength="73.2" clip-path="url(#terminal-1412956400-line-16)">&#160;&#160;6400</text><text class="terminal-1412956400-r3" x="1085.8" y="410.4" textLength="97.6" clip-path="url(#terminal-1412956400-line-16)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="1207.8" y="410.4" textLength="48.8" clip-path="url(#terminal-1412956400-line-16)">&#160;&#160;&#160;3</text><text class="terminal-1412956400-r3" x="1256.6" y="410.4" textLength="12.2" clip-path="url(#terminal-1412956400-line-16)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="434.8" textLength="427" clip-path="url(#terminal-1412956400-line-17)">&#160;&#160;&#160;├─&#160;lab-dmz&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r6" x="854" y="434.8" textLength="109.8" clip-path="url(#terminal-1412956400-line-17)">20&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="434.8" textLength="73.2" clip-path="url(#terminal-1412956400-line-17)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="434.8" textLength="12.2" clip-path="url(#terminal-1412956400-line-17)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="459.2" textLength="427" clip-path="url(#terminal-1412956400-line-18)">&#160;&#160;&#160;├─&#160;lab-isolated&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="854" y="459.2" textLength="109.8" clip-path="url(#terminal-1412956400-line-18)">untagged&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="459.2" textLength="73.2" clip-path="url(#terminal-1412956400-line-18)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="459.2" textLength="12.2" clip-path="url(#terminal-1412956400-line-18)">
+</text><text class="terminal-1412956400-r3" x="24.4" y="483.6" textLength="427" clip-path="url(#terminal-1412956400-line-19)">&#160;&#160;&#160;└─&#160;lab-priv-278419&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="854" y="483.6" textLength="109.8" clip-path="url(#terminal-1412956400-line-19)">untagged&#160;</text><text class="terminal-1412956400-r3" x="988.2" y="483.6" textLength="73.2" clip-path="url(#terminal-1412956400-line-19)">&#160;&#160;&#160;&#160;&#160;0</text><text class="terminal-1412956400-r3" x="1256.6" y="483.6" textLength="12.2" clip-path="url(#terminal-1412956400-line-19)">
+</text><text class="terminal-1412956400-r3" x="1256.6" y="508" textLength="12.2" clip-path="url(#terminal-1412956400-line-20)">
+</text><text class="terminal-1412956400-r7" x="24.4" y="532.4" textLength="48.8" clip-path="url(#terminal-1412956400-line-21)">&#160;&#160;&#160;</text><text class="terminal-1412956400-r4" x="73.2" y="532.4" textLength="231.8" clip-path="url(#terminal-1412956400-line-21)">4&#160;standard&#160;switches</text><text class="terminal-1412956400-r3" x="1256.6" y="532.4" textLength="12.2" clip-path="url(#terminal-1412956400-line-21)">
+</text><text class="terminal-1412956400-r3" x="1256.6" y="556.8" textLength="12.2" clip-path="url(#terminal-1412956400-line-22)">
 </text>
     </g>
     </g>

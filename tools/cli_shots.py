@@ -654,14 +654,22 @@ def content_width(text: str, terminal: int | None = None) -> int:
     measuring for is the text inside it, which wraps like prose and is not the thing this
     is protecting.
     """
-    return max((width for line in text.splitlines()
+    return max((width for line in text.splitlines() if not line.startswith(LIVE_FRAME)
                 for width in [cell_len(Text.from_ansi(line).plain.rstrip())]
                 if terminal is None or width < terminal), default=0)
 
 
+# A live frame: the status spinner redraws its line by erasing it first, and a captured
+# stream has no cursor to erase, so every redraw lands as a line of its own — one per tick,
+# as many as the command took seconds. `vm guest run` and `env report` wait on something,
+# and their two halves disagreed by one or two "lines" on every run for that reason alone.
+LIVE_FRAME = "\x1b[2K"
+
+
 def content_lines(text: str) -> int:
-    """How many lines the output has. A wrapped row is an extra one, which is the point."""
-    return len(text.splitlines())
+    """How many lines the output has, the spinner's redraws left out. A wrapped row is an
+    extra one, which is the point."""
+    return sum(1 for line in text.splitlines() if not line.startswith(LIVE_FRAME))
 
 
 def _run(env: str, argv: list[str], width: int, html: Path | None = None) -> str:
@@ -734,9 +742,14 @@ def fitting_width(env: str, argv: list[str], floor: int) -> tuple[int, int]:
         needed = styled_width(markup.read_text()) if markup.exists() else 0
     wanted = content_lines(whole)
     needed = max(needed, content_width(whole, PROBE_WIDTH))
-    if needed <= floor:
+    # Checked at the floor too, not assumed: content measured at exactly the floor still
+    # folds there, because a grid needs a cell more than its content to stay on one line.
+    # `host vmknics` measured 120 wide at a 120 floor, was handed the floor unchecked, and
+    # the website showed every adapter's service tag folded onto a line of its own.
+    if needed <= floor and content_lines(_run(env, argv, floor)) == wanted:
         return floor, wanted
-    for width in (needed, needed + 2, needed + 4, needed + 8, needed + 16, PROBE_WIDTH):
+    start = max(needed, floor + 1)
+    for width in (start, start + 2, start + 4, start + 8, start + 16, PROBE_WIDTH):
         if content_lines(_run(env, argv, width)) == wanted:
             return width, wanted
     # Nothing fitted, which cannot happen while `PROBE_WIDTH` is wider than anything this
