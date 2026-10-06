@@ -142,11 +142,15 @@ RELEASES: tuple[Release, ...] = (
             Case(
                 slug="rel-0321-ps",
                 title="What is it running?",
-                prose="""<kbd>t</kbd> on a VM, or <code>vm guest ps</code>: pid, owner, when it
-                started, the command line, from vmtoolsd. The pane opens on its filter because a
-                guest has a hundred of these, and <kbd>K</kbd> ends the one under the cursor
-                behind the red confirm — the same sentence the CLI prints before
-                <code>vm guest kill</code>. A protected VM is listed and not acted on.""",
+                prose="""<kbd>t</kbd> on a VM, or <code>vm guest ps</code>: <code>top</code>
+                over Tools — pid, user, the CPU and memory shares in the usage gradient, when it
+                started, the name — heaviest first, <kbd>P</kbd> and <kbd>M</kbd> to order by
+                processor or memory. The figures come from the guest's own <code>ps</code>
+                through the same channel. <kbd>⏎</kbd> opens a process whole, command line and
+                all; the pane opens on its filter because a guest has a hundred of these, and
+                <kbd>K</kbd> ends the one under the cursor behind the red confirm — the same
+                sentence the CLI prints before <code>vm guest kill</code>. A protected VM is
+                listed and not acted on.""",
                 tui="every_pane_has_a_picture[guest.GuestProcessScreen]",
                 cli="guest-ps",
                 command="zcli-vsphere vm guest ps zbox-35 --filter systemd",

@@ -79,6 +79,16 @@ from them:
   that made an NFS datastore's straddling disks unreadable.
 - **State** — `GREEN` ok · `AMBER` attention · `ORANGE` warning · `RED` bad · `DEEP_RED` worse
 - **Types** — `CYAN`, `BLUE`, `TEAL`, `VIOLET`, `ROSE`, `PEACH`, `MAC`, `IP`, `BAR`
+- **Roles** — `ENV`, `MOREF`, `VLAN`, `PROTOCOL`, `DEVICE`, `RATE`, `AGE`, `UPDATE`,
+  `FREE_SPACE`, `TASK_RUNNING`, `DATASTORE_NAME`, `PORTGROUP`, `PORTGROUP_KIND`,
+  `PORTGROUP_UPLINK`, and the three tables `SEVERITY`, `LOG_LEVEL`, `TASK_STATE`. **A kind
+  of value is drawn in its role, never in the hue the role happens to be.** An environment
+  name wears `ENV` whether it sits in a column, a heading or a fan-out line; a moref, a
+  pid or a uuid wears `MOREF`; a timestamp or an age wears `AGE`; the `↑` of an available
+  update wears `UPDATE`; a throughput `RATE`, an adapter `DEVICE`, a share of CPU or memory
+  the usage gradient. `"accent"` where `ENV` is meant looks right until the role changes
+  and forty sites stay amber — which is what an audit found, after the roles had been
+  declared for six weeks. `tests/test_theme_roles.py` holds each role at its sites.
 
 Reach them as `theme.INK` in Rich, `$zc-ink` in the stylesheet. `App.get_css_variables`
 turns one into the other. **A literal hex in a `.py` or a `.tcss` file is a bug** — a test
@@ -111,6 +121,11 @@ and an unanswered question means neither. Round brackets — `(o)` — are one-o
 difference between the two shapes is how a reader knows whether picking a second row clears
 the first. The pool page spent a release printing `[x]` from the CLI and `[✓]` in the TUI
 for one field, which is what a mark spelled at the point of use buys you.
+
+**`●` is a power or connection state and nothing else.** It marked the *default*
+environment in `env list` while the TUI's pane used it for *connected*, and the first screen
+a new user met disagreed with the TUI about what the dot meant. The default of a list is
+`▸`, the cursor glyph, on both surfaces; a running service is `●`, as a running VM is.
 
 ## Density and layout
 
@@ -207,6 +222,16 @@ player. Not a video — the text the terminal received, sharp at any width, sele
 it plays. A picture shows what a screen looks like; a screencast shows the *rhythm* of using
 the tool: the key, the pane that answers, the next key. That rhythm is the whole content,
 and every rule below exists to keep it.
+
+**A capture never shows a wrapped row.** The CLI picture is taken at one width for every
+command, so the pictures on a page compare at one zoom; the text half the website shows is
+taken at the width the command's rows need, measured on an unconstrained run and then
+*checked* at every candidate width — the floor included — by counting lines, because a
+grid asked for exactly its content folds rather than fits. A spinner's redraws are not
+lines: a captured stream keeps every frame, one per tick, and two runs of the same command
+never agree on a count that includes them. `tools/cli_shots.py` is the one place this is
+decided; a command that cannot be captured whole keeps its previous picture rather than
+publishing a folded one.
 
 `zcli_cast` on the website: the same frame as a use case — panel, one surface tab drawn
 selected, the widen button — with the recording where the pictures would be, and a

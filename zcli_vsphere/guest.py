@@ -335,6 +335,10 @@ class Process:
     started: datetime | None = None
     ended: datetime | None = None
     exit_code: int | None = None
+    # What the guest's own `ps` says, when it could be asked (`usage`): Tools' process list
+    # carries no figures, and a process list nobody can sort by load is not `top`.
+    cpu_percent: float | None = None
+    mem_percent: float | None = None
 
     @classmethod
     def from_info(cls, info) -> Process:
@@ -356,6 +360,8 @@ class Process:
             "ended": self.ended.isoformat() if self.ended else None,
             "exit_code": self.exit_code,
             "running": self.running,
+            "cpu_percent": self.cpu_percent,
+            "mem_percent": self.mem_percent,
         }
 
 
@@ -524,6 +530,75 @@ def processes(session, vm, creds: Credentials, pids: list[int] | None = None) ->
     with _faults("list processes", vm, creds):
         found = procs.ListProcessesInGuest(vm, creds.auth(), list(pids) if pids else None)
     return sorted((Process.from_info(info) for info in found or []), key=lambda p: p.pid)
+
+
+# The one question `ps` is asked: every process, its pid and its share of the CPU and the
+# memory, no header. POSIX `ps`, so it is the same on Debian, RHEL and Photon; Windows has
+# no equivalent on the command line and its figures stay `—`.
+USAGE_COMMAND = "ps -eo pid=,pcpu=,pmem="
+USAGE_TIMEOUT = 20.0
+
+# How a process list can be ordered, in the order the keys cycle. `cpu` first because it
+# is what `top` opens on and what somebody opening a process list is looking for.
+SORTS = ("cpu", "mem", "pid", "name")
+
+
+def usage(session, vm, creds: Credentials, *, timeout: float = USAGE_TIMEOUT) -> dict[int, tuple[float, float]]:
+    """`{pid: (cpu %, memory %)}` from the guest's own `ps`, or nothing where it cannot be asked.
+
+    Nothing rather than an error, deliberately: the figures decorate a list that Tools
+    answered without them. A Windows guest has no `ps`; a protected VM refuses `guest run`
+    (a command inside a management appliance is an outage by another route, so the guard
+    holds even for a read); a guest whose `ps` fails or prints something else is a guest
+    with a plain list.
+    """
+    from .errors import Protected
+
+    if is_windows(vm):
+        return {}
+    try:
+        result = run(session, vm, creds, USAGE_COMMAND, timeout=timeout)
+    except Protected:
+        return {}
+    except Exception as exc:  # noqa: BLE001 - a decoration never fails the listing
+        log.info(f"usage unavailable in {getattr(vm, 'name', '?')}: {exc!r}")
+        return {}
+    if result.exit_code != 0:
+        log.info(f"usage unavailable in {vm.name}: ps exited {result.exit_code}")
+        return {}
+    found: dict[int, tuple[float, float]] = {}
+    for line in result.output.splitlines():
+        parts = line.split()
+        if len(parts) != 3:
+            continue
+        try:
+            found[int(parts[0])] = (float(parts[1]), float(parts[2]))
+        except ValueError:
+            continue
+    return found
+
+
+def processes_with_usage(session, vm, creds: Credentials) -> list[Process]:
+    """The process list, each row carrying what `ps` says it costs — one listing and one
+    command, so the two surfaces draw the same figures from the same two round trips."""
+    rows = processes(session, vm, creds)
+    figures = usage(session, vm, creds) if rows else {}
+    if not figures:
+        return rows
+    return [replace(proc, cpu_percent=figures[proc.pid][0], mem_percent=figures[proc.pid][1])
+            if proc.pid in figures else proc for proc in rows]
+
+
+def sort_processes(rows: list[Process], key: str) -> list[Process]:
+    """Ordered as `top` orders: the heaviest first for `cpu` and `mem`, a row with no
+    figure after every row with one; `pid` and `name` ascending."""
+    if key == "cpu":
+        return sorted(rows, key=lambda p: (p.cpu_percent is None, -(p.cpu_percent or 0), p.pid))
+    if key == "mem":
+        return sorted(rows, key=lambda p: (p.mem_percent is None, -(p.mem_percent or 0), p.pid))
+    if key == "name":
+        return sorted(rows, key=lambda p: (p.name.lower(), p.pid))
+    return sorted(rows, key=lambda p: p.pid)
 
 
 def kill(session, vm, creds: Credentials, pid: int) -> Process:

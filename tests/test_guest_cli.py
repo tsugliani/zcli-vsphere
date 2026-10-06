@@ -57,7 +57,8 @@ def test_ps_json_opens_with_the_identity_and_carries_machine_values(monkeypatch)
     (proc,) = data["processes"]
     assert isinstance(proc["pid"], int) and proc["name"] == "sshd"
     assert proc["running"] is True and proc["exit_code"] is None
-    assert set(proc) == {"pid", "name", "owner", "cmd", "started", "ended", "exit_code", "running"}
+    assert set(proc) == {"pid", "name", "owner", "cmd", "started", "ended", "exit_code", "running",
+                         "cpu_percent", "mem_percent"}
 
 
 def test_a_guest_without_tools_is_refused_before_a_password_is_asked_for(monkeypatch):
@@ -524,3 +525,27 @@ def test_guest_info_draws_the_tools_block_the_vm_page_draws(monkeypatch):
     # The JSON contract is untouched: the raw machine values, as recorded.
     data = payload(monkeypatch, ["vm", "guest", "info", VM])
     assert data["tools_status"] == "guestToolsRunning" and data["ip"] == "10.60.108.35"
+
+
+def test_ps_lists_heaviest_first_with_the_shares_and_sorts_on_request(monkeypatch):
+    """`top`'s order and columns on the command line too: the CPU and memory shares come
+    from the guest's own `ps` through the same channel, the heaviest row first, `--sort
+    mem` for the other reading, and the payload carries both figures."""
+    data = payload(monkeypatch, ["vm", "guest", "ps", VM])
+    assert data["sort"] == "cpu"
+    first = data["processes"][0]
+    assert first["name"] == "zbox-tui" and first["cpu_percent"] == 93.7
+    assert first["mem_percent"] == 41.2
+
+    by_mem = payload(monkeypatch, ["vm", "guest", "ps", VM, "--sort", "mem"])
+    names = [p["name"] for p in by_mem["processes"]]
+    assert names[:3] == ["zbox-tui", "systemd-journal", "vmtoolsd"], names[:3]
+
+    result, out = cli(monkeypatch, ["vm", "guest", "ps", VM])
+    assert result.exit_code == 0, out
+    header = next(line for line in out.splitlines() if "PID" in line).split()
+    assert header == ["PID", "USER", "CPU%", "MEM%", "STARTED", "NAME", "COMMAND"], header
+    assert "by cpu" in out and "93.7" in out
+
+    result, out = cli(monkeypatch, ["vm", "guest", "ps", VM, "--sort", "size"])
+    assert result.exit_code == 2, "an unknown order is a usage error"

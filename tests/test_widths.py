@@ -165,12 +165,14 @@ def test_the_process_pane_reads_like_top_and_a_long_name_cannot_starve_the_comma
     body = asyncio.run(drive())
     lines = [line for line in body.splitlines() if line.strip()]
     header = lines[0].split()
-    assert header == ["PID", "USER", "STARTED", "NAME", "COMMAND"], header
-    # The command column starts where the header says, on every row, with a gap before it.
-    start = lines[0].index("COMMAND")
+    assert header == ["PID", "USER", "CPU%", "MEM%", "STARTED", "NAME"], header
+    # The name column starts where the header says, on every row, with a gap before it.
+    start = lines[0].index("NAME")
     for line in lines[1:]:
-        assert line[start - 1] == " ", f"a column ran into COMMAND: {line!r}"
-    # Nothing is wider than the pane, and what was cut says so.
+        assert line[start - 1] == " ", f"a column ran into NAME: {line!r}"
+    # Nothing is wider than the pane; the command line is the detail pane's, not the row's;
+    # a user name past twelve cells ends in a marker rather than pushing the row about.
     assert all(len(line) <= 108 for line in lines), max(len(line) for line in lines)
-    assert "…" in body, "a long name or command was cut without a marker"
-    assert "/usr/bin/python3" in body, "the command column was starved"
+    assert "/usr/bin/python3" not in body
+    assert "serviceacco…" in body or "…" in body, "a long owner was cut without a marker"
+    assert "kworker/u8:3-events_unbound" in body, "the name column was starved"

@@ -54,6 +54,15 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **The guest process pane and `vm guest ps` read like `top`.** Heaviest first: the CPU
+  and memory shares come from the guest's own `ps` through the same Tools channel, in one
+  extra round trip, and wear the usage gradient the bars wear — green at nothing, red at
+  everything. `P` orders by processor and `M` by memory in the pane, `--sort` on the
+  command line, and the title says which. The command line is no longer on the row, where
+  it pushed every column about and was cut anyway: `⏎` on a process opens it whole — every
+  field Tools reports and `ps` adds, the full command line — with `K` to kill from there
+  through the same red confirm. A Windows guest, a protected VM or a guest whose `ps` fails
+  lists without the figures. The payload carries `cpu_percent`, `mem_percent` and `sort`.
 - **The VMware Tools section carries the DNS name.** Tools reports the guest's own name,
   and the vSphere Client shows it on the Tools card as *DNS Name*; here it sat in the
   identity block as `hostname`, where a reader looking at the Tools section reported it

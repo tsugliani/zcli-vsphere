@@ -228,8 +228,9 @@ And the same pane once a task is running — the bottom two lines are what gets 
 
 A modal's body may also be a list you *walk* — the guest file browser descends on `⏎` and
 comes back up on `←` — and it is still this shape, with a path in its title; see
-`zcli_files`. The login it asks for first is `zcli_login`, and the command pane beside it,
-a field over a body of text, is `zcli_run`: three panes, one skeleton.
+`zcli_files`. The login it asks for first is `zcli_login`, the command pane beside it, a
+field over a body of text, is `zcli_run`, and the process list is `zcli_processes`: four
+panes, one skeleton.
 
 ---
 
@@ -284,6 +285,15 @@ appear to do nothing.
 keys, and a focused widget is asked before the screen — so a focusable body silently eats
 the pane's own keys. This has been fixed twice.
 
+**A body that is one `Static` drawing several columns manages its own widths.** Nothing
+lays those columns out for it, so the block does: each column measured over the rows it is
+about to draw, against the room the pane has (`self._room()`, read off the body's size with
+a guess before the first layout), budgeted so a row never exceeds the pane — a wrapped row
+breaks the line-to-row map the cursor and the mouse read — and a value longer than its
+column ending in `…` through `theme.elide`, never cut as if it ended there. A constant is
+not a measurement: 34, 40, 25 and 51 each cut a portgroup name, an environment or a path
+silently in a pane that had the room. A `DataTable` needs none of this and scrolls instead.
+
 **Impact** — Keys that do nothing, with no error and nothing in the log.
 
 > **The log viewer** — `F12` — is a pane like any other, built from the same three parts,
@@ -305,6 +315,19 @@ because none of those keys do anything until the task returns.
 **Constraints** — Includes the way out (`q/esc close`, or `esc back` in a two-stage pane).
 The busy sentence is built by the same `pane_hints()` with an empty key, so it sits on the
 same line in the same ink rather than becoming a second kind of footer.
+
+**One spelling for one key, everywhere.** `q/esc` where both close, `esc` where only
+escape does (a form, the inner stage of a two-stage pane), `n/esc` on a confirmation; `⏎`
+in a pane's footer and `enter` in a screen's, as the wireframes draw them; `→←` for the
+arrows that step, `↑↓` for the arrows that move; `^Y`, `^F`, `^A` for the control keys;
+`r refresh`, never `^R`. The footer said `esc/q`, `q/esc`, `esc/q/←` and `n / esc` for one
+gesture across four panes, and `tests/test_footers.py` holds the spelling now.
+
+**Busy means closed to keys.** A pane that says `migrating…` refuses `esc` and every
+operation key until the task returns, and the flag it set comes back down when the task
+ends — on success *and* on failure — so the pane is usable again. The xvMotion wizard set
+its flag, never cleared it, and offered its phase keys through the copy: after one
+migration Enter only ever said *already running*.
 
 **It spans the pane**, on the same terms as `zcli_panel_title` and for the same reason. The
 two are a matched pair at the top and bottom of every pane: when they stop at different
@@ -719,6 +742,13 @@ larger than the object you are looking at.
 **Impact** — This is the last thing between a keystroke and an estate. A confirmation that
 looks like every other confirmation is one people learn to press `y` at.
 
+**The sentence lives in the library, once.** `ops.CONSEQUENCE` for the VM verbs and
+maintenance, `vapps.CONSEQUENCE`, `mounts.REMOVE_CONSEQUENCE`, `importer`'s three for a
+template, `config.FORGET_ENV_CONSEQUENCE`, `xvmotion.consequence()` — and both the action
+table and the command line's prompt read it. Written at the point of use, the two surfaces
+drifted apart on eight verbs in a release; `tests/test_parity.py` maps every confirming
+action and prompt to its sentence.
+
 **Today** — `ConfirmActionScreen` in `tui/detail.py` for object actions, `ConfirmScreen` in
 `tui/envs.py` for the environment manager; `#confirm`, `#confirm-title`,
 `#confirm-title.destructive`.
@@ -766,9 +796,9 @@ what it filters.
 ```
 
 **Displayed** — Palette, search, child picker, events pane, the NIC pane's portgroup list,
-the guest process pane (focused on open: hundreds of rows is a list you type at) and the
-guest file browser (hidden until `^F`, because that pane spends letters). Focused the moment
-the list it filters appears.
+`zcli_processes` (focused on open: hundreds of rows is a list you type at), `zcli_palette`
+(the field *is* the pane) and the guest file browser (hidden until `^F`, because that pane
+spends letters). Focused the moment the list it filters appears.
 
 **Constraints** — One line, no chrome, one shared rule for all five. The cursor lands on the
 first match after typing, so `⏎` takes the row you meant. A focused filter consumes
@@ -840,6 +870,50 @@ understood.
 
 **Today** — drawn in `mount.py` (`_paint`, `_picker`); there is no widget.
 
+### `zcli_palette`
+
+```
+    ┌─ search ───────────────────────────────────────────────────────────┐  zcli_panel_title
+    │ zbox                                                               │  zcli_filter
+    │   VIRTUAL MACHINES   74   ▸ 71 hidden   [^O expand]                │
+    │   ▸  zbox-35   zcli-qa  ● on  Debian GNU/Linux 12   10.60.108.35   │  zcli_panel_body
+    │      zbox-04   zcli-qa  ● on  Debian GNU/Linux 12   10.60.108.51   │
+    │   DATASTORES   13   ▸ 10 hidden                                    │
+    │      NFS-01    NFS    2.9 TB   ███████░░░░░░░░  48%                │
+    │ vm-44           /mgmt-domain-dc01/vm/zcli-templates/zbox-35        │  zcli_idline
+    ├────────────────────────────────────────────────────────────────────┤
+    │   3 in 2 groups   ↑↓ move   ⏎ open   esc close                     │  zcli_panel_hints
+    └────────────────────────────────────────────────────────────────────┘
+```
+
+**Structure** — `^K` anywhere: a `zcli_filter` over every type's rows at once, grouped in
+`PALETTE_ORDER` with a count and the rows hidden past the cap, each row the type marker,
+the name, the environment when more than one is open, and the type's preview columns —
+`palette_preview`, or the three after the name. The idline below the list is the cursor's
+row, the footer is `pane_hints`.
+
+**Displayed** — `^K` on any screen.
+
+**Constraints** —
+
+- **Results are in ink, and every cell in its column's colour.** The names, the power
+  words, the bars, the versions wear exactly what the list views give them through
+  `column.style(row)`. Every row but the cursor's was muted and every preview cell with
+  it, so a list of hits read as a list of disabled entries and a datastore at 94% looked
+  like one at 4%.
+- **A type with a bar previews it.** The default of "the three after the name" gave hosts
+  their bars by accident and left datastores with TYPE, CAPACITY and FREE; a type whose
+  list has a usage bar names a `palette_preview` that carries it.
+- **Widths are measured within a budget, and bars take their share.** One `Static` draws
+  several columns (§`zcli_panel_body`): the name takes its longest value up to a third of
+  the pane, the preview columns share what is left, a path keeps its end, and every bar
+  takes its share of the pane under the bar setting — never the eleven cells it was.
+
+**Impact** — It is the fastest way to anything, and it is drawn more often than any list.
+
+**Today** — `PaletteScreen` in `tui/app.py`; `#palette`, `#palette-results`,
+`#palette-preview`; `objects.ObjectType.preview_columns`.
+
 ### `zcli_files`
 
 ```
@@ -905,6 +979,53 @@ shape, and the test that walks every pane's skeleton proves it.
 
 **Today** — `GuestFilesScreen` in `tui/guest.py`: `#gfiles`, `#gfiles-filter`,
 `#gfiles-body`, `#gfiles-result`, `#gfiles-hint`. `mv` has no key yet.
+
+### `zcli_processes`
+
+```
+    ┌─ zbox-35 · guest processes   8 · by cpu ───────────────────────────┐  zcli_panel_title
+    │ filter — name, owner or command                                    │  zcli_filter
+    │                                                                    │
+    │       PID  USER    CPU%   MEM%  STARTED      NAME                  │
+    │   ▸  1204  zbox    93.7   41.2  07-03 11:06  zbox-tui              │  zcli_panel_body
+    │       987  root     1.4    0.9  07-03 11:06  vmtoolsd              │
+    │       655  root     0.2    0.6  07-03 11:06  rsyslogd              │
+    │                                                                    │
+    ├────────────────────────────────────────────────────────────────────┤
+    │   ⏎ details   K kill   P by cpu   M by memory   ^Y copy   ^F filter│  zcli_panel_hints
+    └────────────────────────────────────────────────────────────────────┘
+```
+
+**Structure** — `top`, over Tools: a `zcli_filter` on top, one row per process — PID,
+USER, CPU%, MEM%, STARTED, NAME — heaviest first, and `⏎` on a row opens the process whole
+in a pane of its own: every field Tools reports and `ps` adds, and the command line with a
+body to wrap in. `K` kills from either, behind the red confirm, in the sentence
+`vm guest kill` prints.
+
+**Displayed** — `x` then `t` on a powered-on VM with Tools running.
+
+**Constraints** —
+
+- **The columns are `top`'s and `vm guest ps`'s, in that order, and no command line is on
+  the row.** The command is as long as somebody made it: on the row it pushed every other
+  column about and was cut anyway, and NAME measured to the longest kernel thread pushed
+  the rest off the pane. The name is capped against the pane with a marker; the command
+  belongs to the detail pane.
+- **The two shares wear the usage gradient** — green at nothing, red at everything — the
+  same `theme.gradient` the bars wear, on a number. They come from one `ps` in the guest
+  through the run path, after the Tools listing, which carries no figures of its own: a
+  Windows guest, a protected VM (the run guard holds for a read) or a guest whose `ps`
+  fails lists without them, as `—`, and never fails the listing for want of a decoration.
+- **`P` orders by processor and `M` by memory**, `top`'s own keys; the title says which,
+  and the heaviest row is first. `M` is a context key (§Context keys).
+- **The filter has focus on open** — a guest has a hundred of these — and `⏎` hands it to
+  the list, where the letters work. The second `⏎` opens the detail.
+
+**Impact** — A process list nobody can sort by load is a directory of names; a row that
+carried the command line was unreadable at any width.
+
+**Today** — `GuestProcessScreen` and `GuestProcessDetail` in `tui/guest.py`; `#gps`,
+`#gpdetail`; `guest.processes_with_usage`, `guest.sort_processes`, `guest.USAGE_COMMAND`.
 
 ### `zcli_login`
 
@@ -1037,6 +1158,9 @@ does not — an exception cannot arrive without a written reason:
   one VM's legs and its footer names both. `d` is the one worth noting, since it is
   `destroy` on the actions pane: here it unplugs a virtual cable and leaves the
   portgroup recorded, so the worst outcome of a misfire is pressing `c`.
+- `M` on `guest` — orders the process list by memory, as it does in `top`, beside `P`
+  for the processor. The inspector spends the same letter on switching to a type's
+  methods; neither pane opens from the other, and both footers say what the key does.
 
 A letter no other screen binds is not a context key and is not listed here: `u`, `m` and
 `D` in `zcli_files`, `K` in the guest process pane. Their reasons are written in their own

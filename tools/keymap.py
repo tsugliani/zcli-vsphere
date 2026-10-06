@@ -72,8 +72,11 @@ SAME = {
 #   pane, which has no events and says `vmrc url` on its own footer.
 # * `c` connect and `d` disconnect in the NIC pane: the pane's whole subject is one
 #   VM's legs, and its footer names both.
+# * `M` in the guest process pane orders by memory, as it does in `top`; the inspector
+#   uses the same letter to switch to a type's methods, and neither pane opens from the
+#   other.
 EXCEPTIONS = {("left", "settings"), ("right", "settings"), ("v", "detail"),
-              ("c", "nics"), ("d", "nics")}
+              ("c", "nics"), ("d", "nics"), ("M", "guest")}
 
 
 def gesture(action: str) -> str:

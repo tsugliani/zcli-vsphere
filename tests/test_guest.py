@@ -579,3 +579,41 @@ def test_abandoning_a_run_stops_polling_and_keeps_the_capture_file():
 def test_the_slow_transfer_threshold_is_a_size_not_a_refusal():
     assert guest.SLOW_TRANSFER_BYTES == 64 * 1024 * 1024
     assert "VMware Tools" in guest.TRANSFER_NOTE and "slow" in guest.TRANSFER_NOTE
+
+
+def test_processes_are_sorted_like_top_and_a_missing_figure_sorts_last():
+    from datetime import datetime
+
+    from zcli_vsphere import guest
+
+    when = datetime(2026, 10, 6, 10, 0)
+    rows = [guest.Process(pid=3, name="b", owner="r", cmd="", started=when, cpu_percent=1.0,
+                          mem_percent=50.0),
+            guest.Process(pid=1, name="c", owner="r", cmd="", started=when, cpu_percent=90.0,
+                          mem_percent=0.5),
+            guest.Process(pid=2, name="a", owner="r", cmd="", started=when)]
+    assert [p.pid for p in guest.sort_processes(rows, "cpu")] == [1, 3, 2]
+    assert [p.pid for p in guest.sort_processes(rows, "mem")] == [3, 1, 2]
+    assert [p.pid for p in guest.sort_processes(rows, "pid")] == [1, 2, 3]
+    assert [p.pid for p in guest.sort_processes(rows, "name")] == [2, 3, 1]
+
+
+def test_the_usage_figures_come_from_ps_and_a_windows_guest_lists_without_them():
+    """One `ps` through the run path, parsed into the records; nothing where the guest
+    cannot be asked — a Windows guest has no `ps`."""
+    from zcli_vsphere import guest
+    from zcli_vsphere.demo import GUEST_PASSWORD, GUEST_USER, DemoSession
+
+    session = DemoSession()
+    creds = guest.Credentials(GUEST_USER, GUEST_PASSWORD)
+    vm = next(r for r in session.cached("vm") if r["name"] == "zbox-35")["obj"]
+    rows = guest.processes_with_usage(session, vm, creds)
+    hot = next(p for p in rows if p.name == "zbox-tui")
+    assert (hot.cpu_percent, hot.mem_percent) == (93.7, 41.2)
+    assert all(p.cpu_percent is not None for p in rows), "every pid in the list was priced"
+    assert "cpu_percent" in hot.as_json() and hot.as_json()["mem_percent"] == 41.2
+
+    from types import SimpleNamespace as N
+
+    windows = N(name="win-01", guest=N(guestFamily="windowsGuest"))
+    assert guest.usage(session, windows, creds) == {}

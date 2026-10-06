@@ -5200,7 +5200,8 @@ def test_context_keys_are_written_down_in_both_places():
 
     text = Path("design/tui.md").read_text()
     section = text.split("## Context keys")[1].split("\n## ")[0]
-    documented = set(re.findall(r"`([a-z+]+)` on `([a-z]+)`", section))
+    # A context key may be uppercase: `M` orders the process list by memory, as in `top`.
+    documented = set(re.findall(r"`([A-Za-z+]+)` on `([a-z]+)`", section))
 
     assert documented == EXCEPTIONS, (
         f"design/tui.md §Context keys and tools/keymap.py EXCEPTIONS disagree — "
@@ -12196,6 +12197,11 @@ def _guest_pane(kind, keys=(), *, vm="zbox-35", auth=True, patches=(), start=Non
                 if type(top).__name__ == "PromptScreen":
                     state["prompt"] = top.question
                     state["prompt_value"] = top.query_one("#prompt-input").value
+                if type(top).__name__ == "GuestProcessDetail":
+                    # Read while the app runs: a node queried after the app has closed is
+                    # an unmounted node, which is how the first version of this failed.
+                    state["detail_body"] = top.query_one("#gpdetail-text").render().plain
+                    state["detail_hints"] = top.query_one("#gpdetail-hint").render().plain
                 return state
         finally:
             monkeypatch.undo()
@@ -12203,16 +12209,64 @@ def _guest_pane(kind, keys=(), *, vm="zbox-35", auth=True, patches=(), start=Non
     return asyncio.run(run())
 
 
-def test_the_process_pane_lists_pid_name_owner_and_command():
-    """Asked for: `t` on a VM shows what the guest is running, through Tools."""
+def test_the_process_pane_reads_like_top_and_the_command_line_waits_behind_enter():
+    """Asked for: `t` on a VM shows what the guest is running, through Tools — and then,
+    *order by cpu, as most people expect; a shortcut for memory; the two shares coloured
+    like the bars; no long command lines on the row — Enter opens the detail.*"""
     state = _guest_pane("ps")
-    assert "systemd" in state["body"] and "vmtoolsd" in state["body"]
-    assert "/sbin/init" in state["body"], "the command line is on the row"
-    assert "root" in state["body"]
-    assert state["title"].endswith("guest processes   8")
+    body = state["body"]
+    header = [line for line in body.splitlines() if "PID" in line][0].split()
+    assert header == ["PID", "USER", "CPU%", "MEM%", "STARTED", "NAME"], header
+    assert "systemd" in body and "vmtoolsd" in body and "root" in body
+    assert "/sbin/init" not in body, "the command line is for the detail pane, not the row"
+    # Heaviest first: the fixture's own TUI is the one hot process.
+    rows = [line for line in body.splitlines()
+            if line.strip() and "PID" not in line and "protected" not in line]
+    assert "zbox-tui" in rows[0] and "93.7" in rows[0], rows[0]
+    assert state["title"].endswith("guest processes   8 · by cpu")
     # The filter has focus on open: hundreds of processes is a list you type at.
     assert state["focused"] is not None and state["focused"].id == "gps-filter"
     assert "type filter" in state["hints"]
+
+
+def test_the_two_shares_wear_the_usage_gradient():
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.guest import _share
+
+    assert str(_share(93.7, 5).style) == theme.gradient(93.7)
+    assert str(_share(0.0, 5).style) == theme.gradient(0.0)
+    assert theme.gradient(93.7) != theme.gradient(0.0)
+    assert _share(None, 5).plain.strip() == theme.DASH
+
+
+def test_p_and_m_order_the_list_and_the_title_says_which():
+    by_cpu = _guest_pane("ps", keys=["enter"])
+    by_mem = _guest_pane("ps", keys=["enter", "M"])
+    back = _guest_pane("ps", keys=["enter", "M", "P"])
+    assert by_cpu["title"].endswith("· by cpu") and by_mem["title"].endswith("· by memory")
+    assert back["title"].endswith("· by cpu")
+
+    def order(state):
+        return [line.split()[-1] for line in state["body"].splitlines()
+                if line.strip() and "PID" not in line and "protected" not in line]
+
+    cpu, mem = order(by_cpu), order(by_mem)
+    assert cpu[0] == mem[0] == "zbox-tui"
+    assert cpu != mem, "memory order is cpu order — the key did nothing"
+    assert mem[1] == "systemd-journal" and mem[2] == "vmtoolsd", mem[:3]
+    assert cpu[1] == "vmtoolsd", cpu[:3]
+    assert "P by cpu" in by_cpu["hints"] and "M by memory" in by_cpu["hints"]
+    assert "⏎ details" in by_cpu["hints"]
+
+
+def test_enter_on_a_process_opens_its_detail_with_the_whole_command_line():
+    state = _guest_pane("ps", keys=["enter", "enter"])
+    assert state["top"] == "GuestProcessDetail"
+    text = state["detail_body"]
+    assert "/usr/local/bin/zbox-tui --serve" in text, "the command line, whole"
+    assert "93.7 %" in text and "41.2 %" in text and "running" in text
+    assert "zbox" in text and "1204" in text
+    assert "K kill" in state["detail_hints"]
 
 
 def test_the_process_filter_narrows_and_enter_hands_focus_to_the_list():
@@ -12231,7 +12285,7 @@ def test_kill_asks_with_the_red_confirm_in_the_cli_s_words():
     """
     from zcli_vsphere import guest
 
-    state = _guest_pane("ps", keys=["enter", "down", "down", "down", "K"])
+    state = _guest_pane("ps", keys=["s", "s", "h", "enter", "K"])
     assert state["top"] == "ConfirmActionScreen"
     assert state["confirm_destructive"] is True
     assert guest.KILL_CONSEQUENCE in state["confirm_body"]
@@ -12239,15 +12293,23 @@ def test_kill_asks_with_the_red_confirm_in_the_cli_s_words():
 
 
 def test_y_kills_the_process_under_the_cursor_and_the_list_is_read_again():
-    state = _guest_pane("ps", keys=["enter", "down", "down", "down", "K", "y"])
+    state = _guest_pane("ps", keys=["s", "s", "h", "enter", "K", "y"])
     assert state["top"] == "GuestProcessScreen"
     assert "killed sshd (612)" in state["notes"]
     assert "sshd" not in state["body"]
-    assert state["title"].endswith("guest processes   7")
+    assert "0 of 7" in state["title"]
+
+
+def test_kill_from_the_detail_pane_goes_through_the_same_confirm():
+    state = _guest_pane("ps", keys=["s", "s", "h", "enter", "enter", "K"])
+    assert state["top"] == "ConfirmActionScreen", "K on the detail did not ask"
+    assert "sshd" in state["confirm_body"]
+    state = _guest_pane("ps", keys=["s", "s", "h", "enter", "enter", "K", "y"])
+    assert "killed sshd (612)" in state["notes"]
 
 
 def test_declining_the_kill_kills_nothing():
-    state = _guest_pane("ps", keys=["enter", "down", "down", "down", "K", "n"])
+    state = _guest_pane("ps", keys=["s", "s", "h", "enter", "K", "n"])
     assert state["notes"] == [] and "sshd" in state["body"]
 
 

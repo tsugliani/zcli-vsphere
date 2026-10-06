@@ -842,6 +842,18 @@ ValueScreen {
     height: 1fr;
 }
 
+/* One process, whole: as high as its facts and its command line, which wraps. */
+#gpdetail {
+    width: 96;
+    height: auto;
+    max-height: 80%;
+}
+
+#gpdetail-body {
+    height: auto;
+    max-height: 30;
+}
+
 /* One row per process and per file, never two. A command line is as long as somebody made
    it, and a `Static` wraps by default — so the row ran on to a second line that read as a
    second process. Cut at the edge with an ellipsis instead; the last column is the one

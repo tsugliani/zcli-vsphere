@@ -73,6 +73,7 @@ FACTORIES = {
     "envs.EnvFormScreen": lambda app: _env_form(app),
     "guest.GuestFilesScreen": lambda app: _guest_files(app),
     "guest.GuestLoginScreen": lambda app: _guest_login(app),
+    "guest.GuestProcessDetail": lambda app: _guest_process_detail(app),
     "guest.GuestProcessScreen": lambda app: _guest_processes(app),
     "guest.GuestRunScreen": lambda app: _guest_run(app),
     "help.HelpScreen": lambda app: _help(app),
@@ -241,6 +242,20 @@ def _guest_processes(app):
     from zcli_vsphere.tui.guest import GuestProcessScreen
 
     return GuestProcessScreen(app.session, _vm_named(app, "zbox-35"), auth=_guest_auth())
+
+
+def _guest_process_detail(app):
+    from datetime import datetime
+
+    from zcli_vsphere import guest
+    from zcli_vsphere.tui.guest import GuestProcessDetail
+
+    proc = guest.Process(pid=1204, name="zbox-tui", owner="zbox",
+                         cmd="/usr/local/bin/zbox-tui --serve --listen 0.0.0.0:8080 "
+                             "--config /etc/zbox/tui.yaml --log-level info --workers 4",
+                         started=datetime(2026, 7, 3, 11, 6, 43),
+                         cpu_percent=93.7, mem_percent=41.2)
+    return GuestProcessDetail(proc, "zbox-35")
 
 
 def _guest_files(app):

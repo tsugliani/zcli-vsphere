@@ -190,7 +190,12 @@ differently. `--no-color` removes the colour and keeps the bar.
 
 **Impact** — A column of bare percentages makes the reader do the noticing by arithmetic.
 
-**Today** — `theme.bar`, `theme.gradient`.
+**A bar takes the room the terminal leaves after the fixed columns**, under the bar
+setting — never a number picked where it is drawn. `host list` sizes its bars that way;
+`find --fields` drew ten plain cells beside it for the same hosts until it read the same
+arithmetic, and the rule is the same on every bar in the TUI (`tui.md` §`zcli_list`).
+
+**Today** — `theme.bar`, `theme.gradient`, `render._size_bars`, `fields.bar_cells_for`.
 
 ## `zcli_chip`
 

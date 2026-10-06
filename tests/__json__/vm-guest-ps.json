@@ -3,19 +3,47 @@
   "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
   "processes": [
     {
-      "cmd": "/sbin/init",
+      "cmd": "/usr/local/bin/zbox-tui --serve --listen 0.0.0.0:8080 --config /etc/zbox/tui.yaml --log-level info --workers 4",
+      "cpu_percent": 93.7,
       "ended": null,
       "exit_code": null,
-      "name": "systemd",
-      "owner": "root",
-      "pid": 1,
+      "mem_percent": 41.2,
+      "name": "zbox-tui",
+      "owner": "zbox",
+      "pid": 1204,
       "running": true,
-      "started": "2026-07-03T11:06:25"
+      "started": "2026-07-03T11:06:37"
+    },
+    {
+      "cmd": "/usr/bin/vmtoolsd",
+      "cpu_percent": 1.4,
+      "ended": null,
+      "exit_code": null,
+      "mem_percent": 0.9,
+      "name": "vmtoolsd",
+      "owner": "root",
+      "pid": 987,
+      "running": true,
+      "started": "2026-07-03T11:06:39"
+    },
+    {
+      "cmd": "/usr/sbin/rsyslogd -n -iNONE",
+      "cpu_percent": 0.2,
+      "ended": null,
+      "exit_code": null,
+      "mem_percent": 0.6,
+      "name": "rsyslogd",
+      "owner": "root",
+      "pid": 655,
+      "running": true,
+      "started": "2026-07-03T11:06:35"
     },
     {
       "cmd": "/lib/systemd/systemd-journald",
+      "cpu_percent": 0.1,
       "ended": null,
       "exit_code": null,
+      "mem_percent": 1.2,
       "name": "systemd-journal",
       "owner": "root",
       "pid": 312,
@@ -23,9 +51,23 @@
       "started": "2026-07-03T11:06:27"
     },
     {
-      "cmd": "/lib/systemd/systemd-udevd",
+      "cmd": "/sbin/init",
+      "cpu_percent": 0.0,
       "ended": null,
       "exit_code": null,
+      "mem_percent": 0.3,
+      "name": "systemd",
+      "owner": "root",
+      "pid": 1,
+      "running": true,
+      "started": "2026-07-03T11:06:25"
+    },
+    {
+      "cmd": "/lib/systemd/systemd-udevd",
+      "cpu_percent": 0.0,
+      "ended": null,
+      "exit_code": null,
+      "mem_percent": 0.5,
       "name": "systemd-udevd",
       "owner": "root",
       "pid": 498,
@@ -34,8 +76,10 @@
     },
     {
       "cmd": "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups",
+      "cpu_percent": 0.0,
       "ended": null,
       "exit_code": null,
+      "mem_percent": 0.4,
       "name": "sshd",
       "owner": "root",
       "pid": 612,
@@ -44,44 +88,17 @@
     },
     {
       "cmd": "/usr/sbin/cron -f",
+      "cpu_percent": 0.0,
       "ended": null,
       "exit_code": null,
+      "mem_percent": 0.1,
       "name": "cron",
       "owner": "root",
       "pid": 640,
       "running": true,
       "started": "2026-07-03T11:06:33"
-    },
-    {
-      "cmd": "/usr/sbin/rsyslogd -n -iNONE",
-      "ended": null,
-      "exit_code": null,
-      "name": "rsyslogd",
-      "owner": "root",
-      "pid": 655,
-      "running": true,
-      "started": "2026-07-03T11:06:35"
-    },
-    {
-      "cmd": "/sbin/dhclient -4 -v -i -pf /run/dhclient.ens192.pid ens192",
-      "ended": null,
-      "exit_code": null,
-      "name": "dhclient",
-      "owner": "root",
-      "pid": 702,
-      "running": true,
-      "started": "2026-07-03T11:06:37"
-    },
-    {
-      "cmd": "/usr/bin/vmtoolsd",
-      "ended": null,
-      "exit_code": null,
-      "name": "vmtoolsd",
-      "owner": "root",
-      "pid": 987,
-      "running": true,
-      "started": "2026-07-03T11:06:39"
     }
   ],
+  "sort": "cpu",
   "vm": "zbox-35"
 }

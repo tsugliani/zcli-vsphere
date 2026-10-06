@@ -1362,13 +1362,26 @@ _DAEMONS = (
     (612, "sshd", "root", "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups"),
     (640, "cron", "root", "/usr/sbin/cron -f"),
     (655, "rsyslogd", "root", "/usr/sbin/rsyslogd -n -iNONE"),
-    (702, "dhclient", "root", "/sbin/dhclient -4 -v -i -pf /run/dhclient.ens192.pid ens192"),
+    # Within the first eight, which every guest gets: the one hot process, so a picture of
+    # a process list has a red row and the default order has something to put first.
+    (1204, "zbox-tui", "zbox", "/usr/local/bin/zbox-tui --serve --listen 0.0.0.0:8080 "
+                               "--config /etc/zbox/tui.yaml --log-level info --workers 4"),
     (987, "vmtoolsd", "root", "/usr/bin/vmtoolsd"),
-    (1204, "zbox-tui", "zbox", "/usr/local/bin/zbox-tui --serve"),
+    (702, "dhclient", "root", "/sbin/dhclient -4 -v -i -pf /run/dhclient.ens192.pid ens192"),
     (1337, "agetty", "root", "/sbin/agetty -o -p -- \\u --noclear tty1 linux"),
     (2048, "nginx", "root", "nginx: master process /usr/sbin/nginx -g daemon on;"),
     (2051, "nginx", "www-data", "nginx: worker process"),
 )
+
+# What `ps` says each daemon costs, `(cpu %, memory %)`, by name — and by name and owner
+# where two share a name. Deterministic, so the picture and the sort are the same every run.
+_USAGE: dict[tuple[str, str], tuple[float, float]] = {
+    ("systemd", ""): (0.0, 0.3), ("systemd-journal", ""): (0.1, 1.2),
+    ("systemd-udevd", ""): (0.0, 0.5), ("sshd", ""): (0.0, 0.4), ("cron", ""): (0.0, 0.1),
+    ("rsyslogd", ""): (0.2, 0.6), ("dhclient", ""): (0.0, 0.3), ("vmtoolsd", ""): (1.4, 0.9),
+    ("zbox-tui", ""): (93.7, 41.2), ("agetty", ""): (0.0, 0.1),
+    ("nginx", "root"): (0.3, 0.8), ("nginx", "www-data"): (12.5, 2.1),
+}
 
 # The tree every guest starts with: `(kind, size, mode, symlink target)`. Small on purpose —
 # a picture of a directory, not a filesystem.
@@ -1474,6 +1487,16 @@ class _GuestState:
         """`(output, exit code, polls before it ends)` for a shell line."""
         words = command.split()
         head = words[0] if words else ""
+        if head == "ps":
+            # What `guest.USAGE_COMMAND` asks: pid, CPU share, memory share, no header. The
+            # fixture's own TUI is the one hot process — a picture of a process list wants
+            # a red row — and nginx's worker the one warm one; the daemons idle.
+            return "".join(
+                f"{pid:>7} {cpu:>5.1f} {mem:>5.1f}\n"
+                for pid, (cpu, mem) in ((pid, _USAGE.get((proc.name, proc.owner),
+                                                          _USAGE.get((proc.name, ""), (0.0, 0.2))))
+                                        for pid, proc in sorted(self.processes.items()))
+            ).encode(), 0, 1
         if head == "uname":
             return (f"Linux {self.hostname} 6.1.0-18-amd64 #1 SMP PREEMPT_DYNAMIC "
                     f"Debian 6.1.76-1 (2024-02-01) x86_64 GNU/Linux\n".encode(), 0, 1)

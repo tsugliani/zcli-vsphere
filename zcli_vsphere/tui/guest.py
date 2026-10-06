@@ -257,6 +257,10 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         # Uppercase: `k` moves a cursor in two panes, and a reflex `k` here must do
         # nothing. The red confirm is between the key and the process regardless.
         Binding("K", "kill", "kill", show=False),
+        # `top`'s own keys: `P` orders by processor, `M` by memory. Uppercase for the same
+        # reason `K` is, and because the lowercase pair belong to other panes.
+        Binding("P", "sort_cpu", "by cpu", show=False),
+        Binding("M", "sort_mem", "by memory", show=False),
     ]
 
     def __init__(self, session, row: dict, *, auth: guest.Credentials | None = None,
@@ -267,10 +271,12 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self.auth = auth
         self._remember = False
         # Replaceable so a picture can be drawn with no vCenter behind it.
-        self.source = source or guest.processes
+        self.source = source or guest.processes_with_usage
         self.processes: list[guest.Process] = []
         self.cursor = 0
         self.needle = ""
+        # Heaviest first, as `top` opens: the order somebody opening a process list wants.
+        self.sort = "cpu"
         self.busy = False
         self.error: str | None = None
         self.protected = ops.protection_of(row)
@@ -322,7 +328,11 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
     def action_kill(self) -> None:
         if self.busy or self.protected or not self._rows() or self._filtering():
             return
-        proc = self._rows()[self.cursor]
+        self._confirm_kill(self._rows()[self.cursor])
+
+    def _confirm_kill(self, proc: guest.Process) -> None:
+        if self.busy or self.protected:
+            return
 
         def answered(yes) -> None:
             if not yes:
@@ -365,10 +375,24 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
     # ── keys ─────────────────────────────────────────────────────────────────
 
     def _rows(self) -> list[guest.Process]:
+        rows = guest.sort_processes(self.processes, self.sort)
         if not self.needle:
-            return self.processes
-        return [proc for proc in self.processes
+            return rows
+        return [proc for proc in rows
                 if self.needle in f"{proc.name} {proc.owner} {proc.cmd}".lower()]
+
+    def action_sort_cpu(self) -> None:
+        self._sort_by("cpu")
+
+    def action_sort_mem(self) -> None:
+        self._sort_by("mem")
+
+    def _sort_by(self, key: str) -> None:
+        if self._filtering():
+            return
+        self.sort = key
+        self.cursor = 0
+        self._paint()
 
     def _filtering(self) -> bool:
         return self.focused is self.query_one("#gps-filter", Input)
@@ -382,10 +406,19 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self.action_pick()
 
     def action_pick(self) -> None:
-        # Nothing else on the pane can take focus, so the keys fall through to the screen's
-        # own bindings — which is where `K`, `r` and `^Y` live.
-        self.set_focus(None)
-        self._paint()
+        # From the filter, Enter hands focus to the list: nothing else on the pane can take
+        # it, so the keys fall through to the screen's own bindings — which is where `K`,
+        # `P`, `M`, `r` and `^Y` live. On the list, Enter opens the process under the cursor.
+        if self._filtering():
+            self.set_focus(None)
+            self._paint()
+            return
+        if not self._rows() or self.busy:
+            return
+        proc = self._rows()[self.cursor]
+        self.app.push_screen(
+            GuestProcessDetail(proc, self.row.get("name", "?"), protected=bool(self.protected)),
+            lambda answer: self._confirm_kill(proc) if answer == "kill" else None)
 
     def action_focus_filter(self) -> None:
         self.query_one("#gps-filter", Input).focus()
@@ -419,7 +452,9 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         name = self.row.get("name", "?")
         shown, total = len(self._rows()), len(self.processes)
         count = f"{shown} of {total}" if self.needle else str(total)
-        return f"{name} · guest processes   {count}" if total else f"{name} · guest processes"
+        by = {"cpu": "by cpu", "mem": "by memory", "pid": "by pid", "name": "by name"}[self.sort]
+        return (f"{name} · guest processes   {count} · {by}" if total
+                else f"{name} · guest processes")
 
     def _hints(self) -> Text:
         if self.busy:
@@ -430,8 +465,9 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
             filtering = True
         if filtering:
             return pane_hints(("type", "filter"), ("⏎", "pick"), ("↑↓", "move"), ("esc", "close"))
-        keys = [] if self.protected else [("K", "kill")]
-        keys += [("^Y", "copy"), ("^F", "filter"), ("r", "refresh"), ("q/esc", "close")]
+        keys = [("⏎", "details")] + ([] if self.protected else [("K", "kill")])
+        keys += [("P", "by cpu"), ("M", "by memory"), ("^Y", "copy"), ("^F", "filter"),
+                 ("r", "refresh"), ("q/esc", "close")]
         return pane_hints(*keys)
 
     def _body(self) -> Text:
@@ -449,36 +485,39 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
                 out.append("\n  no processes" + (" match" if self.needle else "") + "\n",
                            style=theme.MUTED)
             return out
-        # The shape of `top`, and of `vm guest ps`: PID, USER, STARTED, NAME, then the
-        # command taking what is left. NAME was measured to the longest name and came
-        # second, so one `kworker/u8:3-events_unbound` pushed every other column to the
-        # right and the command off the pane; the user and the time are short and fixed,
-        # the name is capped against the pane with a marker, and the command gets the rest.
+        # The shape of `top`, and of `vm guest ps`: PID, USER, CPU%, MEM%, STARTED, NAME —
+        # and no command line. The command is as long as somebody made it and belongs to
+        # the detail pane Enter opens, where it has a whole body to wrap in; on the row it
+        # pushed every other column about and was cut anyway. The two shares wear the
+        # usage gradient the bars wear: green at nothing, red at everything.
         room = self._room()
         pid_w = max([len("PID"), *(len(str(p.pid)) for p in rows)])
         user_w = min(max([len("USER"), *(len(p.owner) for p in rows)]), 12)
+        pct_w = len("100.0")
         stamp_w = len("MM-DD HH:MM")
-        name_w = min(max([len("NAME"), *(len(p.name) for p in rows)]), max(12, room // 5))
-        fixed = 5 + pid_w + 2 + user_w + 2 + stamp_w + 2 + name_w + 2
-        cmd_w = max(len("COMMAND"), room - fixed)
+        fixed = 5 + pid_w + 2 + user_w + 2 + 2 * (pct_w + 2) + stamp_w + 2
+        name_w = min(max([len("NAME"), *(len(p.name) for p in rows)]), max(12, room - fixed))
 
-        out.append(f"\n     {'PID':>{pid_w}}  {'USER':<{user_w}}  {'STARTED':<{stamp_w}}  "
-                   f"{'NAME':<{name_w}}  COMMAND\n", style=theme.MUTED)
+        out.append(f"\n     {'PID':>{pid_w}}  {'USER':<{user_w}}  {'CPU%':>{pct_w}}  "
+                   f"{'MEM%':>{pct_w}}  {'STARTED':<{stamp_w}}  NAME\n", style=theme.MUTED)
         for index, proc in enumerate(rows):
             current = index == self.cursor
             out.append(f"  {theme.CURSOR if current else ' '}  ", style=theme.AMBER)
             # An identity, in the hue the app gives one — the pid is what `K` acts on.
             out.append(f"{proc.pid:>{pid_w}}  ", style=theme.MOREF)
             out.append(f"{theme.elide(proc.owner, user_w):<{user_w}}  ", style=theme.MUTED)
+            out.append_text(_share(proc.cpu_percent, pct_w))
+            out.append("  ")
+            out.append_text(_share(proc.mem_percent, pct_w))
+            out.append("  ")
             out.append(f"{_stamp(proc.started):<{stamp_w}}  ", style=theme.AGE)
-            out.append(f"{theme.elide(proc.name, name_w):<{name_w}}  ",
+            out.append(f"{theme.elide(proc.name, name_w)}\n",
                        style=f"bold {theme.INK}" if current else theme.INK)
-            out.append(f"{theme.elide(proc.cmd, cmd_w)}\n", style=theme.MUTED)
         return out
 
     def _room(self) -> int:
         """The pane body's width, or a generous guess before the first layout — what the
-        name and command columns are measured against."""
+        name column is measured against."""
         try:
             width = self.query_one("#gps-body").size.width
         except Exception:  # noqa: BLE001 - before compose has run
@@ -492,6 +531,87 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
 
 
 # ── files ────────────────────────────────────────────────────────────────────
+
+
+def _share(value: float | None, width: int) -> Text:
+    """A share of the CPU or the memory in the usage gradient — the colour the bars wear,
+    on a number — or a dash where the guest could not be asked."""
+    if value is None:
+        return Text(f"{theme.DASH:>{width}}", style=theme.MUTED)
+    return Text(f"{value:>{width}.1f}", style=theme.gradient(value))
+
+
+class GuestProcessDetail(ModalScreen[str | None]):
+    """One process, whole: every field Tools reports and `ps` adds, and the command line
+    with a body to wrap in. Enter on a row of the process list opens it; `K` kills from
+    here too, through the same red confirm, by answering `"kill"` to the list."""
+
+    BINDINGS = [
+        Binding("escape,q", "close", "close", show=False),
+        Binding("ctrl+y", "copy", "identifiers", show=False),
+        Binding("K", "kill", "kill", show=False),
+    ]
+
+    def __init__(self, proc: guest.Process, vm_name: str, *, protected: bool = False):
+        super().__init__()
+        self.proc = proc
+        self.vm_name = vm_name
+        self.protected = protected
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="gpdetail", classes="pane-modal"):
+            yield PaneBar(pane_title(f"{self.proc.name} ({self.proc.pid}) · {self.vm_name}"),
+                          id="gpdetail-title", classes="pane-title")
+            body = VerticalScroll(Static(self._body(), id="gpdetail-text"), id="gpdetail-body",
+                                  classes="pane-body")
+            body.can_focus = False
+            yield body
+            keys = [] if self.protected else [("K", "kill")]
+            yield PaneBar(pane_hints(*keys, ("^Y", "copy"), ("q/esc", "close")),
+                          id="gpdetail-hint", classes="pane-hints")
+
+    def _facts(self) -> list[tuple[str, str, str | None]]:
+        proc = self.proc
+        state = "running" if proc.running else (
+            f"ended · exit {proc.exit_code}" if proc.exit_code is not None else "ended")
+        return [
+            ("pid", str(proc.pid), theme.MOREF),
+            ("name", proc.name, theme.INK),
+            ("owner", proc.owner or theme.DASH, theme.INK),
+            ("state", state, theme.GREEN if proc.running else theme.MUTED),
+            ("started", proc.started.strftime("%Y-%m-%d %H:%M:%S") if proc.started
+             else theme.DASH, theme.AGE),
+            ("ended", proc.ended.strftime("%Y-%m-%d %H:%M:%S") if proc.ended
+             else theme.DASH, theme.AGE),
+            ("cpu", f"{proc.cpu_percent:.1f} %" if proc.cpu_percent is not None else theme.DASH,
+             theme.gradient(proc.cpu_percent) if proc.cpu_percent is not None else theme.MUTED),
+            ("memory", f"{proc.mem_percent:.1f} %" if proc.mem_percent is not None else theme.DASH,
+             theme.gradient(proc.mem_percent) if proc.mem_percent is not None else theme.MUTED),
+        ]
+
+    def _body(self) -> Text:
+        out = Text("\n")
+        for label, value, colour in self._facts():
+            out.append(f"  {label:<10}", style=theme.MUTED)
+            out.append(f"{value}\n", style=colour or theme.INK)
+        # The command line last, on its own, whole: a `zcli_field` value wraps where the
+        # list's row had to cut it.
+        out.append(f"\n  {'command':<10}", style=theme.MUTED)
+        out.append(f"{self.proc.cmd or theme.DASH}\n", style=theme.INK)
+        return out
+
+    def action_copy(self) -> None:
+        self.app.push_screen(CopyScreen(
+            f"{self.proc.name} ({self.proc.pid})",
+            [(label, value) for label, value, _c in self._facts() if value != theme.DASH]
+            + [("command", self.proc.cmd)]))
+
+    def action_kill(self) -> None:
+        if not self.protected:
+            self.dismiss("kill")
+
+    def action_close(self) -> None:
+        self.dismiss(None)
 
 
 class GuestFilesScreen(GuestAuth, ModalScreen[None]):

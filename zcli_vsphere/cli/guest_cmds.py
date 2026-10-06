@@ -123,7 +123,16 @@ def _path(text: str | None, vm) -> guest.GuestPath:
 # ── processes ────────────────────────────────────────────────────────────────
 
 
-def _print_processes(row: dict, found: list[guest.Process], total: int) -> None:
+def _percent(value: float | None) -> Text:
+    """A share of the CPU or the memory, in the usage gradient the bars wear — green at
+    nothing, red at everything — or a dash where the guest could not be asked."""
+    if value is None:
+        return Text(theme.DASH, style="muted")
+    return Text(f"{value:.1f}", style=theme.gradient(value))
+
+
+def _print_processes(row: dict, found: list[guest.Process], total: int,
+                     sort: str = "cpu") -> None:
     out = render.console()
     out.print()
     if not found:
@@ -133,6 +142,7 @@ def _print_processes(row: dict, found: list[guest.Process], total: int) -> None:
     width = render.console().width
     pid_w = max(len("PID"), *(len(str(p.pid)) for p in found))
     user_w = max(len("USER"), *(len(p.owner) for p in found))
+    pct_w = len("100.0")
     stamp_w = len("MM-DD HH:MM")
     # Capped against the terminal, like the command column: a `kworker/u8:3-events_unbound`
     # measured whole took a fifth of an 80-column terminal from the command beside it.
@@ -144,11 +154,14 @@ def _print_processes(row: dict, found: list[guest.Process], total: int) -> None:
     # to nothing to make room for it.
     # Five columns at `padding=(0, 1)` is a cell either side of each, and the grid is
     # indented two: fourteen cells of chrome before a character of content.
-    room = width - (pid_w + user_w + stamp_w + name_w + 14)
+    # `top`'s columns, in `top`'s order: the two shares beside the user, the command last.
+    room = width - (pid_w + user_w + 2 * pct_w + stamp_w + name_w + 18)
     longest = max(len("COMMAND"), *(len(p.cmd) for p in found))
     grid = render.grid(padding=(0, 1))
     grid.add_column("PID", width=pid_w, justify="right")
     grid.add_column("USER", width=user_w)
+    grid.add_column("CPU%", width=pct_w, justify="right")
+    grid.add_column("MEM%", width=pct_w, justify="right")
     grid.add_column("STARTED", width=stamp_w)
     grid.add_column("NAME", width=name_w, no_wrap=True, overflow="ellipsis")
     grid.add_column("COMMAND", width=max(len("COMMAND"), min(longest, room)), no_wrap=True,
@@ -159,6 +172,8 @@ def _print_processes(row: dict, found: list[guest.Process], total: int) -> None:
             # this app gives an identity, as a moref does.
             Text(str(proc.pid), style=theme.MOREF),
             Text(proc.owner, style="muted"),
+            _percent(proc.cpu_percent),
+            _percent(proc.mem_percent),
             Text(_stamp(proc.started), style=theme.AGE),
             Text(proc.name, style="ink"),
             Text(proc.cmd, style="muted"),
@@ -166,7 +181,10 @@ def _print_processes(row: dict, found: list[guest.Process], total: int) -> None:
     out.print(Padding(grid, (0, 0, 0, 2)))
     count = (f"{len(found)} of {total} processes" if len(found) != total
              else plural(len(found), "process", "processes"))
-    out.print(Padding(Text(count, style="muted"), (1, 0, 1, 2)))
+    by = {"cpu": "by cpu", "mem": "by memory", "pid": "by pid", "name": "by name"}[sort]
+    if all(p.cpu_percent is None for p in found):
+        by += " · no usage figures from this guest"
+    out.print(Padding(Text(f"{count} · {by}", style="muted"), (1, 0, 1, 2)))
 
 
 def _register_processes(guest_app: typer.Typer) -> None:
@@ -177,32 +195,42 @@ def _register_processes(guest_app: typer.Typer) -> None:
         pattern: str = typer.Option(None, "--filter", "-f",
                                     help="Only processes whose name, owner or command "
                                          "contains this."),
+        sort: str = typer.Option("cpu", "--sort", "-s",
+                                 help="cpu (the default, as top opens), mem, pid or name."),
         user: str = GUEST_USER,
     ) -> None:
         """What is running inside the guest, through VMware Tools — no network to it needed.
 
+        Heaviest first, as `top` lists them: the CPU and memory shares come from the guest's
+        own `ps`, asked through the same Tools channel in one extra round trip. A Windows
+        guest, or one that refuses the command, lists without the figures.
+
             zcli-vsphere vm guest ps zbox-35
+            zcli-vsphere vm guest ps zbox-35 --sort mem
             zcli-vsphere vm guest ps zbox-35 --filter sshd
             zcli-vsphere --json vm guest ps zbox-35 | jq '.processes[] | select(.owner != "root") | .name'
         """
         from . import state_of
 
         state = state_of(ctx)
+        if sort not in guest.SORTS:
+            raise UsageError(f"--sort takes one of {', '.join(guest.SORTS)}, not {sort!r}")
         session = state.session()
         row = _resolve(state, ref)
         guest.require_tools(row)
         creds = _credentials(state, session, row, user)
 
-        every = guest.processes(session, row["obj"], creds)
+        every = guest.sort_processes(guest.processes_with_usage(session, row["obj"], creds), sort)
         found = every
         if pattern:
             needle = pattern.lower()
             found = [p for p in every if needle in f"{p.name} {p.owner} {p.cmd}".lower()]
 
         if state.as_json:
-            render.print_json({**_identity(row), "processes": [p.as_json() for p in found]})
+            render.print_json({**_identity(row), "sort": sort,
+                               "processes": [p.as_json() for p in found]})
             return
-        _print_processes(row, found, len(every))
+        _print_processes(row, found, len(every), sort)
 
     @guest_app.command("kill")
     def guest_kill(
