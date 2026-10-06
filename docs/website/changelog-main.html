@@ -20,7 +20,16 @@
     <p class="prose">Nothing this release changed shows up in a capture — the pictures are the same as the release before it.</p>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><p>Nothing yet.</p></div>
+      <div class="relbody"><h3>Fixed</h3>
+<ul>
+<li><strong><code>find --fields</code> and the Search view draw bars the way the list views do.</strong> A CPU or MEM
+column chosen with <code>--fields</code> came out as a ten-cell bar in plain text however wide the
+terminal was, beside a <code>host list</code> drawing the same hosts with thirty-four cells in the
+usage gradient. The fielded tables read the bar from the terminal's room and the colour
+from the column now — the gradient on a bar, the state colour on a status — on both
+surfaces, through the one module both already read their fields from.</li>
+</ul>
+</div>
     </details></div></main>
 </div>
 <script>window.__zcliBundle=false;</script><script src="assets/nav.js"></script><script src="assets/search-index.js"></script><script src="assets/asciinema-player.min.js"></script><script src="assets/site.js"></script>

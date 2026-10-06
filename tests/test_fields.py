@@ -112,3 +112,30 @@ def test_widths_are_measured_and_bounded(session):
 
     assert fields.widths(rows, ["name"], "") == [40]
     assert fields.widths([{"name": "ab"}], ["name"], "") == [len("NAME")]
+
+
+def test_a_bar_field_keeps_its_colour_and_grows_to_the_room(session):
+    """Asked for: `find --fields name,ver,cpu,mem` drew ten-cell bars in plain text beside a
+    `host list` drawing the same hosts in thirty-four coloured cells. The field carries the
+    column's own style now, and the bars are sized to the room the fixed columns leave."""
+    from zcli_vsphere import objects, theme
+
+    rows = inventory.rows_for(session, "h")
+    keys = ["name", "col:VER", "col:CPU", "col:MEM"]
+
+    assert fields.grows("col:CPU", "h") and fields.grows("col:MEM", "h")
+    assert not fields.grows("col:VER", "h") and not fields.grows("name", "h")
+
+    coloured = fields.style(rows[0], "col:CPU", "h")
+    assert coloured and coloured.startswith("#"), "the usage gradient, as the list view draws it"
+    assert fields.style(rows[0], "name", "h") is None, "a generic field is ink"
+    assert fields.style(rows[0], "col:VER", "h"), "a status column keeps its state colour"
+
+    wide = fields.bar_cells_for(rows, keys, "h", room=140)
+    assert wide > 10, f"a 140-column terminal gives a bar more than the default: {wide}"
+    assert fields.value(rows[0], "col:CPU", "h").count(theme.BAR_FULL) \
+        + fields.value(rows[0], "col:CPU", "h").count(theme.BAR_EMPTY) == wide
+    narrow = fields.bar_cells_for(rows, keys, "h", room=70)
+    assert 0 < narrow < wide, "a narrow terminal gets a shorter bar, never a negative one"
+    assert fields.bar_cells_for(rows, ["name", "col:VER"], "h", room=140) == objects.bar_cells(), \
+        "no bar column, nothing to size"

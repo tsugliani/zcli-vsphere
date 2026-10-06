@@ -12798,3 +12798,32 @@ def test_every_chooser_marks_where_the_object_is_with_an_arrow_not_a_sentence():
     assert marked and marked[0].rstrip().endswith("←"), state["body"]
     assert all("←" not in line for line in state["body"].splitlines()
                if "zpod-trunk" in line), "only the row the adapter is on is marked"
+
+
+def test_the_search_view_colours_a_bar_field_as_the_list_views_do():
+    """The CLI half is `find --fields`; this is the pane's. Both read `fields.style`, so a
+    CPU bar is in the gradient here too rather than a plain cell."""
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.search import SearchScreen
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 32)) as pilot:
+            await pilot.press(_view_key("search"))
+            await settle(pilot)
+            search = app.screen
+            assert isinstance(search, SearchScreen)
+            search.set_type("h")
+            await settle(pilot)
+            host = app.session.cached("h")[0]
+            cpu = search._cell(host, "col:CPU")
+            name = search._cell(host, "name")
+            return str(cpu.style), str(name.style)
+
+    cpu_style, name_style = asyncio.run(check())
+    assert cpu_style.startswith("#"), f"the bar lost its gradient: {cpu_style!r}"
+    assert name_style in ("", "none"), "a name stays in ink"

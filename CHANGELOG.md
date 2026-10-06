@@ -42,6 +42,14 @@ if it is stale.
 
 ## [Unreleased]
 
+### Fixed
+- **`find --fields` and the Search view draw bars the way the list views do.** A CPU or MEM
+  column chosen with `--fields` came out as a ten-cell bar in plain text however wide the
+  terminal was, beside a `host list` drawing the same hosts with thirty-four cells in the
+  usage gradient. The fielded tables read the bar from the terminal's room and the colour
+  from the column now — the gradient on a bar, the state colour on a status — on both
+  surfaces, through the one module both already read their fields from.
+
 ## [0.3.21] — 2026-10-02
 
 ### Added

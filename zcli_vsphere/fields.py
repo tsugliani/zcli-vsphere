@@ -128,6 +128,49 @@ def value(row: dict, key: str, tag: str = "") -> str:
     return str(raw)
 
 
+def style(row: dict, key: str, tag: str = "") -> str | None:
+    """The field's colour, the way the list views colour it — a column's own `style`: the
+    usage gradient on a bar, the state colour on a status — and nothing for the generic and
+    raw fields, which the list views draw in ink.
+
+    `value` carried the text and dropped the style, so a CPU bar that `host list` drew in
+    the gradient came out of `find --fields` and the Search view as plain cells: the same
+    column, two colours, which is the drift this module exists to prevent.
+    """
+    if key.startswith("col:"):
+        column = _column(tag or row.get("tag", ""), key)
+        if column is not None and column.style:
+            return column.style(row)
+    return None
+
+
+def grows(key: str, tag: str) -> bool:
+    """Whether this field is a bar — a column that takes what the fixed ones leave over."""
+    column = _column(tag, key) if key.startswith("col:") else None
+    return bool(column is not None and column.grow)
+
+
+def bar_cells_for(rows: list[dict], keys: list[str], tag: str, *, room: int,
+                  settings: object | None = None) -> int:
+    """Size the bars for a fielded table, and set them: the arithmetic `render.table` does
+    for a whole descriptor, done for the columns somebody chose.
+
+    A bar reads its cell count from a module global before the row exists, so this runs
+    before `widths` and `value`. Without it `find --fields` drew every bar at the default
+    ten cells however wide the terminal was, beside a `host list` that drew thirty-four.
+    """
+    from . import objects
+
+    growers = [key for key in keys if grows(key, tag)]
+    if not growers:
+        return objects.bar_cells()
+    fixed = sum(widths(rows, [key for key in keys if key not in growers], tag))
+    spare = room - fixed - 2 * len(keys)
+    cells = theme.bar_cells(spare // len(growers) - objects.USAGE_SUFFIX, settings)
+    objects.set_bar_cells(cells)
+    return cells
+
+
 def sort_value(row: dict, key: str, tag: str = "") -> tuple:
     """A comparable value for one field.
 

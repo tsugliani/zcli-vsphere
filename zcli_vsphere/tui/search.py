@@ -551,7 +551,10 @@ class SearchScreen(RowActions, Screen):
             out = type_marker(tag, self.app.settings.icons)
             out.append(tag, style=theme.MUTED)
             return out
-        return Text(field_table.value(row, key, self.tag_filter))
+        # The column's own colour — the gradient on a bar, the state colour on a status —
+        # as the list views draw it. A plain `Text` here was a CPU bar in no colour at all.
+        return Text(field_table.value(row, key, self.tag_filter),
+                    style=field_table.style(row, key, self.tag_filter) or "")
 
     def _paint_summary(self) -> None:
         spec = TYPES.get(self.tag_filter)

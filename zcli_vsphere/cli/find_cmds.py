@@ -324,14 +324,26 @@ def find_cmd(
     # column answered with the first forty characters of it. Floors through `render.grid`,
     # which grows them when the terminal has room and gives the widest back when it does
     # not. The pane keeps the bound as a bound — it has no terminal to grow into.
-    widths = field_table.widths(rows, keys, type_ or "")
     out = render.console()
+    # The bars first, sized to what the fixed columns leave of the terminal — the same
+    # arithmetic `host list` does — and then the widths, which read the bars' cells. And
+    # every cell carries its column's own colour: the usage gradient on a bar, the state
+    # colour on a status. This table drew ten-cell bars in plain text beside a `host list`
+    # drawing thirty-four in the gradient, for the same hosts.
+    from .. import config as config_mod
+
+    cells = field_table.bar_cells_for(rows, keys, type_ or "", room=out.width - 2,
+                                      settings=config_mod.settings())
+    widths = field_table.widths(rows, keys, type_ or "")
     out.print()
     grid = render.grid()
     for key, width in zip(keys, widths, strict=True):
-        grid.add_column(field_table.heading(type_ or "", key), width=width)
+        wide = cells + objects.USAGE_SUFFIX if field_table.grows(key, type_ or "") else width
+        grid.add_column(field_table.heading(type_ or "", key), width=wide)
     for row in rows:
-        grid.add_row(*[field_table.value(row, key, type_ or "") for key in keys])
+        grid.add_row(*[Text(field_table.value(row, key, type_ or ""),
+                            style=field_table.style(row, key, type_ or "") or "")
+                       for key in keys])
     out.print(Padding(grid, (0, 0, 0, 2)))
     noun = "object" if len(rows) == 1 else "objects"
     out.print(Padding(Text(f"{len(rows)} {noun}", style="muted"), (1, 0, 1, 2)))

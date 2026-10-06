@@ -7266,3 +7266,27 @@ def test_a_settings_listing_cuts_nothing_a_wide_terminal_can_hold(monkeypatch):
     assert "…" in drawn("90")
 
     render.forget_console()
+
+
+def test_find_with_fields_draws_bars_as_wide_and_as_coloured_as_the_list_view(monkeypatch):
+    """Asked for: `find esxi --type h --fields name,ver,cpu,mem` showed much smaller bars,
+    uncoloured, beside `host list`. Same hosts, same columns, same renderer now."""
+    import re
+
+    from tests.clirun import demo_session, invoke
+    from zcli_vsphere import theme
+
+    monkeypatch.setenv("COLUMNS", "140")
+    result, out = invoke(monkeypatch, ["find", "esxi", "--type", "h",
+                                       "--fields", "name,ver,cpu,mem", "--sort", "-cpu"],
+                         session=demo_session())
+    assert result.exit_code == 0, out
+    runs = re.findall(rf"[{theme.BAR_FULL}{theme.BAR_EMPTY}]+", out)
+    assert runs, "no bar drawn at all"
+    assert min(len(run) for run in runs) > 10, f"a 140-column terminal drew default bars: {runs[:2]}"
+    # Through the shared field module, so the Search view cannot answer differently.
+    from zcli_vsphere import fields
+    from zcli_vsphere.inventory import rows_for
+
+    host = rows_for(demo_session(), "h")[0]
+    assert fields.style(host, "col:CPU", "h"), "the bar carries the gradient"
