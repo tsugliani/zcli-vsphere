@@ -284,16 +284,21 @@ PROTECTED_VERBS = ("power off", "shutdown", "restart", "reset", "hardware upgrad
 # the CLI subcommands a reader would type. See AGENTS.md §8b.
 IMPACTING: dict[str, tuple[str, ...]] = {
     "vm": ("off", "shutdown", "restart", "reset", "hw upgrade", "rm", "snapshot revert",
-           "snapshot rm", "disk grow", "net", "move", "xvmotion",
+           "snapshot rm", "disk grow", "disk add", "net", "move", "xvmotion",
            # Inside the guest, over Tools. A command or a kill can take the appliance down
            # from within; an upload with `--force` replaces a file a service runs from; a
            # delete or a rename is the same thing by another route. The reads stay open, and
            # so does `mkdir` — an empty directory takes nothing down.
            "guest run", "guest kill", "guest files rm", "guest files mv", "guest files upload"),
-    "host": ("maintenance", "restart", "stop", "service stop", "settings"),
+    # `restart` and `stop` named a host reboot and shutdown this tool has never had; the
+    # verbs here are the ones a reader can type. Stopping or restarting a service is what
+    # takes a host's SSH or shell away, and a setting changes how it behaves — `start`,
+    # `enable` and `exit` maintenance stay open.
+    "host": ("maintenance", "service stop", "service restart", "settings"),
     "ds": ("unmount", "rm"),
     "pg": ("rm", "edit"),
-    "vapp": ("shutdown", "rm"),
+    # Every way a vApp's members go down at once, and the destroy. `on` stays open.
+    "vapp": ("off", "shutdown", "suspend", "restart", "rm"),
     "folder": ("rm",),
     "template": ("edit", "rm"),
     # Disabling HA drops the cluster's failover protection, and a reset drops it for the

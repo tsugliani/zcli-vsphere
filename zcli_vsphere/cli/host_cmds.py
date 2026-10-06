@@ -140,7 +140,12 @@ def service_list(ctx: typer.Context, ref: str) -> None:
     out.print(Padding(table, (0, 0, 1, 2)))
 
 
-def _service_op(run, doc: str):
+def _service_op(verb: str, doc: str, *, guarded: bool):
+    """One command per verb. `guarded` is whether the registry lists it: stopping or
+    restarting a service takes something away from the host, starting and the two policy
+    verbs do not. The calls are named in the body rather than handed in as a function, so
+    the sweep that reads each command for what it reaches can see them."""
+
     def command(
         ctx: typer.Context,
         ref: str = typer.Argument(..., help="Host name, path or moref."),
@@ -150,8 +155,23 @@ def _service_op(run, doc: str):
         from . import state_of
 
         state = state_of(ctx)
-        host = inventory.resolve_one(state.session(), ref, "h")["obj"]
-        message = run(ops, host, service)
+        row = inventory.resolve_one(state.session(), ref, "h")
+        if guarded:
+            ops.refuse_protected_rows([row], f"service {verb}")
+        if state.dry_run:
+            from .ops_cmds import _dry_run
+
+            _dry_run(state, f"{verb} the {service or ops.SSH_SERVICE} service", [row])
+            return
+        host = row["obj"]
+        if verb == "start":
+            message = ops.service_start(host, service)
+        elif verb == "stop":
+            message = ops.service_stop(host, service)
+        elif verb == "restart":
+            message = ops.service_restart(host, service)
+        else:
+            message = ops.service_set_policy(host, "on" if verb == "enable" else "off", service)
         if state.as_json:
             render.print_json({"host": host.name, "result": message})
             return
@@ -163,19 +183,14 @@ def _service_op(run, doc: str):
     return command
 
 
-service_app.command("start")(_service_op(
-    lambda ops, host, svc: ops.service_start(host, svc), "Start a service now."))
-service_app.command("stop")(_service_op(
-    lambda ops, host, svc: ops.service_stop(host, svc), "Stop a service now."))
+service_app.command("start")(_service_op("start", "Start a service now.", guarded=False))
+service_app.command("stop")(_service_op("stop", "Stop a service now.", guarded=True))
 service_app.command("restart")(_service_op(
-    lambda ops, host, svc: ops.service_restart(host, svc),
-    "Restart a service, starting it if it was stopped."))
+    "restart", "Restart a service, starting it if it was stopped.", guarded=True))
 service_app.command("enable")(_service_op(
-    lambda ops, host, svc: ops.service_set_policy(host, "on", svc),
-    "Make the service start with the host (policy on)."))
+    "enable", "Make the service start with the host (policy on).", guarded=False))
 service_app.command("disable")(_service_op(
-    lambda ops, host, svc: ops.service_set_policy(host, "off", svc),
-    "Stop the service starting with the host (policy off)."))
+    "disable", "Stop the service starting with the host (policy off).", guarded=False))
 
 
 # ── host maintenance ─────────────────────────────────────────────────────────
@@ -197,7 +212,17 @@ def _maint_op(enter: bool, doc: str):
         from . import state_of
 
         state = state_of(ctx)
-        host = inventory.resolve_one(state.session(), ref, "h")["obj"]
+        row = inventory.resolve_one(state.session(), ref, "h")
+        # Entering is what evacuates a host; leaving is the direction the estate wants, so
+        # only the one is in the registry. Both print a plan under `--dry-run`.
+        if enter:
+            ops.refuse_protected_rows([row], "maintenance")
+        if state.dry_run:
+            from .ops_cmds import _dry_run
+
+            _dry_run(state, f"{'enter' if enter else 'exit'} maintenance mode", [row])
+            return
+        host = row["obj"]
         message = ops.maintenance(host, enter)
         if state.as_json:
             render.print_json({"host": host.name, "result": message})
@@ -596,6 +621,12 @@ def settings_set(
     state = state_of(ctx)
     session = state.session()
     hosts = _hosts_named(session, ref)
+    # `settings` is in the registry: a declared host is refused before the plan is read
+    # off it, and a cluster that holds one is refused whole rather than applied to the
+    # rest — three hosts behaving differently is the outcome the command exists to avoid.
+    from .. import ops
+
+    ops.refuse_protected_rows(hosts, "settings")
     several = len(hosts) > 1
 
     plan, already = [], []

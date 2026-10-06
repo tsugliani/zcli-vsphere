@@ -387,6 +387,9 @@ def register(vm_app: typer.Typer) -> None:
         state = state_of(ctx)
         row = inventory.resolve_one(state.session(), ref, "vm")
         ops.refuse_protected_rows([row], "NIC change")
+        if state.dry_run:
+            _dry_run(state, f"connect {nic}", [row])
+            return
         _report(state, _bulk(state, [row], lambda r: ops.set_nic_connected(r["obj"], nic, True)),
                 "connect")
 
@@ -398,6 +401,9 @@ def register(vm_app: typer.Typer) -> None:
         state = state_of(ctx)
         row = inventory.resolve_one(state.session(), ref, "vm")
         ops.refuse_protected_rows([row], "NIC change")
+        if state.dry_run:
+            _dry_run(state, f"disconnect {nic}", [row])
+            return
         _report(
             state,
             _bulk(state, [row], lambda r: ops.set_nic_connected(r["obj"], nic, False)),
@@ -417,7 +423,13 @@ def register(vm_app: typer.Typer) -> None:
         state = state_of(ctx)
         session = state.session()
         row = inventory.resolve_one(session, ref, "vm")
+        # Guarded like the other NIC changes: a new leg on a management appliance is a
+        # reconfigure of it, and the registry lists `net` whole.
+        ops.refuse_protected_rows([row], "NIC change")
         target = inventory.resolve_one(session, network, "pg")
+        if state.dry_run:
+            _dry_run(state, f"add a {kind} NIC on {target['name']}", [row])
+            return
         _report(
             state,
             _bulk(state, [row], lambda r: ops.add_nic(r["obj"], target["obj"], kind=kind)),
@@ -522,7 +534,12 @@ def register(vm_app: typer.Typer) -> None:
         state = state_of(ctx)
         session = state.session()
         row = inventory.resolve_one(session, ref, "vm")
+        ops.refuse_protected_rows([row], "disk add")
         store = inventory.resolve_one(session, datastore, "ds")["obj"] if datastore else None
+        if state.dry_run:
+            where = f" on {datastore}" if datastore else ""
+            _dry_run(state, f"add a {size} {'thin' if thin else 'thick'} disk{where}", [row])
+            return
         _report(
             state,
             _bulk(state,
@@ -565,6 +582,10 @@ def register(vm_app: typer.Typer) -> None:
         # for an upgrade the guard will refuse.
         ops.refuse_protected_rows([row], "hardware upgrade")
         was = getattr(vm.config, "version", "") or "unknown"
+        if state.dry_run:
+            _dry_run(state, f"upgrade hardware from {was} to "
+                            f"{version or 'the newest this host supports'}", [row])
+            return
 
         _confirm(
             state,
@@ -900,6 +921,11 @@ def register(vm_app: typer.Typer) -> None:
             _vmotion_check(state, session, row)
             return
 
+        # `move` is in the registry, and a vMotion of the vCenter's own appliance is the
+        # call that ends the session carrying it out. Refused here, before the plan, on
+        # both halves of the command and on the two panes that share them.
+        ops.refuse_protected_rows([row], "move")
+
         if folder:
             target = inventory.resolve_one(session, folder, "f")
             # The one mutating command that never read the flag: `--dry-run vm move`
@@ -963,6 +989,8 @@ def register(vm_app: typer.Typer) -> None:
         state = state_of(ctx)
         session = state.session()
         row = inventory.resolve_one(session, ref, "vm")
+        # Before the destination is even reached: a refusal should not cost a second login.
+        ops.refuse_protected_rows([row], "xvmotion")
 
         cfg = config.load()
         dst_env = config.resolve_env(cfg, to)
@@ -1013,14 +1041,26 @@ def register(vm_app: typer.Typer) -> None:
 
         errors = [f for f in findings if f.severity == "error"]
         if state.as_json:
-            render.print_json({"vm": row["name"], "to": dst_env.name,
-                               "findings": [f.__dict__ for f in findings],
-                               "networks": [{"nic": nic, "note": note}
-                                            for nic, note in advice]})
+            payload = {"vm": row["name"], "to": dst_env.name,
+                       "findings": [f.__dict__ for f in findings],
+                       "networks": [{"nic": nic, "note": note} for nic, note in advice]}
+            if state.dry_run:
+                # One payload, not the pre-flight and then a plan: a pipeline reads
+                # `dry_run` off the same document it reads the findings from.
+                payload = {"dry_run": True, "action": f"migrate to {dst_env.name}",
+                           **payload}
+            render.print_json(payload)
         else:
             for line in preflight_lines(findings, advice):
                 render.console().print(line)
         if check_only:
+            return
+        if state.dry_run:
+            # The pre-flight above is the read half and runs either way; this is where the
+            # command stops short of the copy. It never read the flag before, so
+            # `--dry-run vm xvmotion` migrated.
+            if not state.as_json:
+                _dry_run(state, f"migrate to {dst_env.name}", [row])
             return
         if errors:
             raise UsageError(f"{row['name']} cannot be migrated as planned",

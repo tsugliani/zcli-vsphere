@@ -185,6 +185,14 @@ class ServiceScreen(Screen):
         svc = self._selected()
         if svc is None or self._busy:
             return
+        # The registry lists `service stop` and `service restart` for a host; the actions
+        # pane cannot grey one key of a pane it only opens, so the refusal is here, in the
+        # same words `refuse_protected_rows` would print, and nothing runs.
+        if verb in ("stop", "restart"):
+            reason = ops.protection_of(self.row)
+            if reason:
+                self._say(f"protected — {reason}: {verb} refused", warn=True)
+                return
         self._busy = True
         self._say(f"{verb} {svc.key} …")
         self._execute(verb, svc.key, run)

@@ -374,7 +374,8 @@ def test_the_wizard_walks_its_phases_and_shows_each_one_its_fields():
 # reachable any other way.
 
 
-def _run(monkeypatch, args, *, source=None, networks=("VM Network",), findings=()):
+def _run(monkeypatch, args, *, source=None, networks=("VM Network",), findings=(),
+         dry_run=False):
     """Invoke `vm xvmotion` against stubbed vCenters."""
     from typer.testing import CliRunner
 
@@ -418,9 +419,56 @@ def _run(monkeypatch, args, *, source=None, networks=("VM Network",), findings=(
     # that stops at `app()` measures a traceback nobody ever sees.
     from zcli_vsphere.cli import main
 
-    monkeypatch.setattr("sys.argv", ["zcli-vsphere", "vm", "xvmotion", *args])
+    monkeypatch.setattr("sys.argv", ["zcli-vsphere", *(["--dry-run"] if dry_run else []),
+                                     "vm", "xvmotion", *args])
     result = CliRunner().invoke(_as_command(main), [])
     return result, moved
+
+
+def test_a_dry_run_runs_the_preflight_and_stops_short_of_the_copy(monkeypatch):
+    """The command never read the flag: `--dry-run vm xvmotion` asked the destination
+    whether the move would work, printed the answer, and then moved — with no prompt in
+    between, because the command has none. The pre-flight is the read half and still
+    runs; the plan is printed where the copy would have started, and nothing moves."""
+    from tests.clirun import promises_nothing_happened
+
+    result, moved = _run(monkeypatch,
+                         ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01"],
+                         dry_run=True)
+
+    assert result.exit_code == 0, result.output
+    assert not moved, "a dry run migrated"
+    assert "would migrate to cloud" in result.output
+    assert promises_nothing_happened(result.output)
+
+
+def test_a_dry_run_in_json_is_one_payload_that_says_so(monkeypatch):
+    """A pipeline reads `dry_run` off the same document it reads the findings from —
+    not a findings payload followed by a second one it has to know to look for."""
+    import json
+
+    monkeypatch.setattr("sys.argv", ["zcli-vsphere"])
+    result, moved = _run(monkeypatch,
+                         ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01"],
+                         dry_run=True)
+    assert result.exit_code == 0, result.output
+    assert not moved
+    # Re-run with --json: the runner builds argv itself, so splice the flag in.
+    from typer.testing import CliRunner
+
+    from zcli_vsphere.cli import main
+
+    monkeypatch.setattr("sys.argv", ["zcli-vsphere", "--dry-run", "--json", "vm", "xvmotion",
+                                     "xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                                     "--folder", "/Datacenter/vm", "--datastore", "NFS-01"])
+    result = CliRunner().invoke(_as_command(main), [])
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["dry_run"] is True and payload["action"] == "migrate to cloud"
+    assert "findings" in payload and payload["vm"] == "xvtest-01"
+    assert not moved
 
 
 def _as_command(entry):

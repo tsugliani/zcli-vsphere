@@ -167,8 +167,12 @@ VM_ACTIONS = (
     # `V` beside `X`, so the pair reads as what it is: vMotion within this vCenter,
     # cross-vCenter vMotion out of it. Uppercase for the same reason `X` is — a migration
     # is not something a neighbouring keystroke should start by accident.
+    # The three migrations are guarded like the command they share: `move` and `xvmotion`
+    # are in the registry, and a vMotion of the vCenter's own appliance is the call that
+    # ends the session carrying it out. Greyed here, so the pane is never opened on a row
+    # the command would refuse.
     Action("V", "vMotion", lambda session, row, value=None: "",
-           note="another host here", opens="vmotion"),
+           note="another host here", opens="vmotion", guarded=True),
     # `X`, not `x`: `x` is the actions pane itself, and a migration to another vCenter is
     # not something a neighbouring keystroke should ever start by accident.
     # `S` for storage, beside `V` for the host move: the two halves of "move this VM",
@@ -179,9 +183,9 @@ VM_ACTIONS = (
     # always works, on the argument that the pane is "about the live case" because that is
     # the one with a progress bar worth watching. Reported from the app.
     Action("S", "svMotion", lambda session, row, value=None: "",
-           note="to another datastore", opens="svmotion"),
+           note="to another datastore", opens="svmotion", guarded=True),
     Action("X", "xvMotion", lambda session, row, value=None: "",
-           note="move to another vCenter", opens="xvmotion"),
+           note="move to another vCenter", opens="xvmotion", guarded=True),
     Action(
         "g", "grow disk", lambda session, row, value: _grow(row["obj"], value),
         prompt="disk1=80G", guarded=True,
@@ -225,7 +229,7 @@ TEMPLATE_ACTIONS = (
     Action(
         "d", "delete template", lambda session, row, value=None: _destroy_template(row),
         confirm="removes the template from this vCenter",
-        destructive=True,
+        destructive=True, guarded=True,
     ),
 )
 
@@ -237,10 +241,12 @@ RELEASES = Action("u", "Available Updates", lambda session, row, value=None: "",
 
 
 HOST_ACTIONS = (
+    # Guarded, as the command is: entering is what evacuates a host, and a declared host
+    # is one the operator said not to. Leaving is the direction the estate wants.
     Action(
         "m", "enter maintenance", lambda session, row, value=None: _maintenance(row, True),
         confirm="evacuates or refuses depending on DRS",
-        needs="notInMaintenance",
+        needs="notInMaintenance", guarded=True,
     ),
     # `M`, not `x`: `x` is what opened this pane, on every screen in the app, and a key
     # that opens a pane everywhere and performs an operation once you are in it is exactly
@@ -259,19 +265,20 @@ VAPP_ACTIONS = (
     # at once, in the order the vApp declares.
     Action("p", "power on", lambda session, row, value=None: vapps.power_on(row["obj"]),
            confirm="starts every member, in the vApp's own order"),
+    # Every way the members go down at once is guarded; `power on` is the one that is not.
     Action("s", "shutdown", lambda session, row, value=None: vapps.shutdown(row["obj"]),
            note="ordered, honours stop actions",
-           confirm="shuts every member down, in the vApp order"),
+           confirm="shuts every member down, in the vApp order", guarded=True),
     Action(
         "o", "power off", lambda session, row, value=None: vapps.power_off(row["obj"]),
-        confirm="immediate — ignores stop order and stop actions",
+        confirm="immediate — ignores stop order and stop actions", guarded=True,
     ),
     # `z`, not `u`: `u` opens the release list on a host and on the vCenter, and a key
     # that means "what updates are available" on two object types and "suspend this one"
     # on a third is the drift the keymap rules exist to stop. `z` is nobody's reflex and
     # reads as sleep, which is what a suspend is.
     Action("z", "suspend", lambda session, row, value=None: vapps.suspend(row["obj"]),
-           confirm="suspends every member — they stop serving"),
+           confirm="suspends every member — they stop serving", guarded=True),
 )
 
 DATASTORE_ACTIONS = (
@@ -291,9 +298,10 @@ DATASTORE_ACTIONS = (
     # delete a template — and a key that means "remove" in two places and something else
     # in a third is the drift the keymap rules exist to stop. NFS only, like `m`: removing
     # a VMFS datastore is an operation on a LUN and this is not it.
+    # Guarded as `ds rm` is — the TUI gets no shortcut past a check the CLI makes.
     Action("d", "remove from hosts", lambda session, row, value=None: "",
            note="NFS · refuses while anything is registered on it", needs="nas",
-           opens="remove"),
+           opens="remove", guarded=True),
 )
 
 ACTIONS: dict[str, tuple[Action, ...]] = {

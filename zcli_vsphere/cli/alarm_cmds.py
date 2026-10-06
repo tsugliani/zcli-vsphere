@@ -135,8 +135,31 @@ def alarm_ack(ctx: typer.Context, ref: str = typer.Argument(..., help="Alarm key
 
     state = state_of(ctx)
     alarm = _one_alarm(state, ref)
+    if state.dry_run:
+        _plan(state, "acknowledge", [alarm])
+        return
     message = ops.acknowledge_alarm(state.session(), alarm)
     _report(f"{theme.OK} {message}", f"on {alarm.entity}")
+
+
+def _plan(state, verb: str, alarms: list) -> None:
+    """What `ack` or `clear` would touch, for `--dry-run`: the alarm rows themselves, since
+    an alarm is not an inventory object and the shared plan printer wants a moref."""
+    if state.as_json:
+        render.print_json({"dry_run": True, "action": verb,
+                           "alarms": [{"key": a.key, "name": a.name, "entity": a.entity,
+                                       "severity": a.severity} for a in alarms]})
+        return
+    out = render.console()
+    out.print()
+    out.print(Padding(Text(f"would {verb} {len(alarms)} alarm(s)", style="bold"),
+                      (0, 0, 1, 2)))
+    name_column = render.pad_column((a.name for a in alarms), minimum=42)
+    for a in alarms:
+        out.print(Text(f"    {a.severity:<9}", style="muted")
+                  + Text(f"{a.name:<{name_column}}", style="ink")
+                  + Text(a.entity, style="muted"))
+    out.print(Padding(Text("nothing was changed", style="muted"), (1, 0, 1, 2)))
 
 
 @alarm_app.command("clear")
@@ -164,6 +187,9 @@ def alarm_clear(
     state = state_of(ctx)
     alarm = _one_alarm(state, ref)
     also = ops.clears_with(alarm, _alarms(state))
+    if state.dry_run:
+        _plan(state, "clear", also)
+        return
 
     out = render.console()
     out.print()

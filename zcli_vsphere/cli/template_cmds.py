@@ -592,6 +592,16 @@ def template_unsync(
             f"{name} is not on {session.env.name}",
             hint=f"zcli-vsphere template sync {name}",
         )
+    # The registry lists `rm` for a template, and this is the command that destroys one
+    # on a vCenter — `template rm` only forgets a catalog entry.
+    from .. import ops
+
+    ops.refuse_protected_rows([row], "rm")
+    if state.dry_run:
+        from .ops_cmds import _dry_run
+
+        _dry_run(state, f"delete the template from {session.env.name}", [row])
+        return
 
     out = render.console()
     if not (yes or state.yes):

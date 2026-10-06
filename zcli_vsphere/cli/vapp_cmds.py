@@ -61,17 +61,22 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         return inventory.resolve_one(state.session(), ref, "va")
 
     # ── power ────────────────────────────────────────────────────────────────
-    def _power(verb: str, fn, *, destructive: bool, warning: str = ""):
+    def _power(verb: str, fn, *, destructive: bool, warning: str = "", guarded: bool = True):
         def command(
             ctx: typer.Context,
             ref: str,
             yes: bool = typer.Option(False, "-y", "--yes"),
         ) -> None:
+            from .. import ops
             from . import state_of
 
             state = state_of(ctx)
             session = state.session()
             row = _vapp(state, ref)
+            # Before the plan and the prompt, like the VM verbs: every way the members go
+            # down at once is in the registry, and `on` is the one that is not.
+            if guarded:
+                ops.refuse_protected_rows([row], verb)
             entities = vapps.members(session, row["obj"])
 
             if state.dry_run:
@@ -140,7 +145,8 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         command.__doc__ = f"{verb.capitalize()} a vApp, honouring its start/stop order."
         return command
 
-    vapp_app.command("on")(_power("power on", vapps.power_on, destructive=False))
+    vapp_app.command("on")(_power("power on", vapps.power_on, destructive=False,
+                                  guarded=False))
     vapp_app.command("shutdown")(_power("shutdown", vapps.shutdown, destructive=False))
     vapp_app.command("suspend")(_power("suspend", vapps.suspend, destructive=False))
     vapp_app.command("restart")(_power("restart", vapps.restart, destructive=False))
@@ -174,6 +180,11 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         session = state.session()
         row = _vapp(state, ref)
         rows = [inventory.resolve_one(session, name, "vm") for name in vms]
+        if state.dry_run:
+            from .ops_cmds import _dry_run
+
+            _dry_run(state, f"move into {row['name']}", rows)
+            return
 
         vapps.add_members(row["obj"], [r["obj"] for r in rows])
         session.invalidate("vm")
@@ -197,8 +208,13 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
 
         state = state_of(ctx)
         session = state.session()
-        _vapp(state, ref)
+        row = _vapp(state, ref)
         rows = [inventory.resolve_one(session, name, "vm") for name in vms]
+        if state.dry_run:
+            from .ops_cmds import _dry_run
+
+            _dry_run(state, f"move out of {row['name']}", rows)
+            return
         target = (
             inventory.resolve_one(session, pool, "rp")["obj"]
             if pool
@@ -374,12 +390,34 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         yes: bool = typer.Option(False, "-y", "--yes", help="Skip the name confirmation."),
     ) -> None:
         """Destroy a vApp. Requires typing its name — this can destroy several running VMs."""
+        from .. import ops
         from . import state_of
 
         state = state_of(ctx)
         session = state.session()
         row = _vapp(state, ref)
+        ops.refuse_protected_rows([row], "destroy")
         entities = vapps.members(session, row["obj"])
+
+        if state.dry_run:
+            action = "remove the container only" if keep_vms else "destroy, members included"
+            if state.as_json:
+                render.print_json({
+                    "dry_run": True, "action": action,
+                    "vapp": {"name": row.get("name"), "moref": row.get("moref"),
+                             "path": row.get("path")},
+                    "members": [{"name": entity.name, "moref": entity.moref,
+                                 "power_state": entity.power_state} for entity in entities],
+                })
+                return
+            out = render.console()
+            out.print()
+            out.print(Padding(Text(f"would {action}", style="bold"), (0, 0, 1, 2)))
+            for entity in entities:
+                _line(out, "keep" if keep_vms else "destroy", entity.name, entity.power_state)
+            out.print(Padding(Text(f"{len(entities)} member(s) · nothing was changed",
+                                   style="muted"), (1, 0, 1, 2)))
+            return
 
         out = render.console()
         out.print()

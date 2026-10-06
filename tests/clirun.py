@@ -47,7 +47,7 @@ def forbid_mutation(monkeypatch) -> None:
     `datasets._ask` is the REST write. A command that gets past all of them has not changed
     anything.
     """
-    from zcli_vsphere import datasets, guest, mounts, ops, settings, vapps
+    from zcli_vsphere import datasets, guest, importer, mounts, ops, settings, vapps, xvmotion
 
     def refuse(name):
         def stop(*_a, **_kw):
@@ -79,7 +79,16 @@ def forbid_mutation(monkeypatch) -> None:
                          (vapps, "add_members"), (vapps, "remove_members"),
                          (datasets, "_ask"),
                          (guest, "start"), (guest, "kill"), (guest, "upload"),
-                         (guest, "mkdir"), (guest, "remove"), (guest, "move")):
+                         (guest, "mkdir"), (guest, "remove"), (guest, "move"),
+                         # The host, vApp, alarm and template writes that do not return a
+                         # task handle, trapped by name since the dry runs in front of them
+                         # landed — a sweep that cannot see the call cannot prove it was
+                         # not made.
+                         (ops, "maintenance"), (ops, "service_start"), (ops, "service_stop"),
+                         (ops, "service_restart"), (ops, "service_set_policy"),
+                         (ops, "acknowledge_alarm"), (ops, "clear_alarms"),
+                         (vapps, "destroy"), (importer, "unsync_template"),
+                         (xvmotion, "migrate")):
         monkeypatch.setattr(module, name, refuse(f"{module.__name__}.{name}"))
 
 

@@ -5824,9 +5824,12 @@ def test_a_protected_vm_wears_the_chip_and_its_pane_greys_the_guarded_verbs():
     # `run in guest` is the one guest-operations door that is guarded: a command inside a
     # management appliance is an outage by another route. The process and file panes are
     # reads that grey their own write keys instead (`ops.protection_of`).
+    # The three migrations joined on 2026-10-06: `move` and `xvmotion` were in the registry
+    # and the command refused, and the panes that share it opened on the same row.
     assert sorted(a.label for a in guarded) == sorted(
         ("shutdown guest", "restart guest", "power off", "reset", "upgrade hardware",
-         "destroy", "grow disk", "modify NIC connection", "run in guest")), \
+         "destroy", "grow disk", "modify NIC connection", "run in guest",
+         "vMotion", "svMotion", "xvMotion")), \
         "the guarded set is the guard's own verb list"
     for action in guarded:
         assert not action_table.available(action, row), action.label
@@ -12827,3 +12830,54 @@ def test_the_search_view_colours_a_bar_field_as_the_list_views_do():
     cpu_style, name_style = asyncio.run(check())
     assert cpu_style.startswith("#"), f"the bar lost its gradient: {cpu_style!r}"
     assert name_style in ("", "none"), "a name stays in ink"
+
+
+def test_the_services_pane_refuses_stop_and_restart_on_a_protected_host():
+    """The registry lists `service stop` and `service restart` for a host, and the CLI
+    refuses both before anything is asked. The pane that offers the same five verbs is
+    opened by an unguarded `s` — it also starts and enables, which the guard leaves open —
+    so it refuses the two in place, from the row, with the reason in its result line, and
+    the call is never made. `start` on the same host still runs.
+    """
+    import asyncio
+
+    from tests.pilot import running, settle
+    from zcli_vsphere import inventory, ops
+    from zcli_vsphere.config import ProtectedEntry
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.services import ServiceScreen
+
+    session = DemoSession()
+    # The fixture's host rows carry no managed object, so the list is painted by hand and
+    # the reload after an operation is stubbed, as the privilege test above does.
+    host = {**next(r for r in inventory.rows_for(session, "h")
+                   if r["name"].startswith("esxi11")), "obj": object()}
+    ops.set_declared({host["moref"]: ProtectedEntry(moref=host["moref"], type="host",
+                                                     name="esxi11")})
+    calls: list[tuple[str, str]] = []
+
+    async def drive() -> tuple[str, str]:
+        async with running(session, size=(110, 40)) as (app, pilot):
+            screen = ServiceScreen(host)
+            screen._fetch = lambda: None
+            app.push_screen(screen)
+            await settle(pilot)
+            screen._paint([ops.Service(key="TSM-SSH", label="SSH", running=True,
+                                       policy="on", required=False)])
+            await settle(pilot)
+            assert screen._selected() is not None, "no service row to act on"
+            screen._do("stop", lambda h, key: calls.append(("stop", key)) or "stopped")
+            refused = screen.query_one("#result").render().plain
+            screen._do("restart", lambda h, key: calls.append(("restart", key)) or "restarted")
+            screen._do("start", lambda h, key: calls.append(("start", key)) or "started")
+            await settle(pilot)
+            return refused, screen.query_one("#result").render().plain
+
+    try:
+        refused, after = asyncio.run(drive())
+    finally:
+        ops.set_declared({})
+
+    assert "protected" in refused and "stop refused" in refused, refused
+    assert [verb for verb, _key in calls] == ["start"], calls
+    assert "started" in after, after

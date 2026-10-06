@@ -330,7 +330,10 @@ verb in `IMPACTING` must reach the guard **before** its plan and its confirmatio
 arrives after you typed a name is the ceremony this exists to skip. The coverage test (the twin of
 the TUI-action↔CLI-command parity test) walks `IMPACTING` and fails the build for a mutating command
 that does not provably reach the guard. Without it the feature is a sieve; with it, a hole is a red
-test rather than an outage.
+test rather than an outage. It is `test_every_impacting_verb_reaches_the_guard_before_its_plan_and_its_prompt`
+in `tests/test_protected.py`, with a TUI twin beside it; its map from `(type, verb)` to the commands
+and actions that carry it is the one place a new verb has to be written down twice, and it was
+written after an audit found the guard reaching the VM verbs and `datastore rm` and nothing else.
 
 **Constraints, none yours to relax:** no `-y` skips a protection — the way through a declared one is
 the deliberate `protected rm`. One library check, both surfaces. `add` endangers nothing, so it

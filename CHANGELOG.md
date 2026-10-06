@@ -42,6 +42,28 @@ if it is stale.
 
 ## [Unreleased]
 
+### Changed
+- **Every command that changes the estate rehearses with `--dry-run`, and every verb in the
+  protected registry is refused before its plan — on both surfaces.** Fourteen commands
+  reached a mutating call and never read the flag: `vm net add`, `connect` and
+  `disconnect`, `vm disk add`, `vm hw upgrade`, `vm xvmotion`, `host maintenance enter` and
+  `exit`, the five `host service` verbs, `vapp rm`, `vapp vm add` and `rm`, `alarm ack` and
+  `clear`, `template unsync`. Each prints what it would do and stops now, as text or as a
+  `dry_run: true` payload. And the guard that `protected add` arms reached only the VM verbs
+  and `datastore rm`: a declared host could be put into maintenance, have SSH stopped or a
+  setting changed; a declared vApp shut down or destroyed; a declared folder removed, a
+  declared template deleted, a declared VM migrated — all without a word. Those are refused
+  now, before the plan and before the prompt, with the same shield. The registry names the
+  verbs the tool has — `off`, `suspend` and `restart` joined the vApp's, `disk add` the VM's,
+  `service restart` the host's, and the host's `restart` and `stop`, which named commands
+  that never existed, are gone. In the TUI the vMotion, svMotion, xvMotion, enter
+  maintenance, remove-from-hosts, vApp power and delete-template entries are greyed on a
+  protected row the way power off and destroy already were, and the services pane refuses
+  stop and restart in place. Two tests now walk the code for both promises: one derives the
+  list of commands that reach a mutating call and fails for any that never reads the flag;
+  the other walks the registry to the commands and panes that carry each verb and fails for
+  one that asks before it refuses.
+
 ### Fixed
 - **`vm rm --dry-run` destroyed.** The command never read the flag: it listed the disk and
   the snapshots that would go, asked y/N, and a yes destroyed the VM under the one option

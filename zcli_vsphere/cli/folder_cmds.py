@@ -103,6 +103,11 @@ def folder_rm(
 
     # Guarded before the confirmation, so a glob that caught something with a VM in it says
     # which folder and what is in it rather than asking about a plan it cannot carry out.
+    # The declared list first: a folder the operator protected is refused as itself, not
+    # as "not empty".
+    from .. import ops
+
+    ops.refuse_protected_rows(rows, "remove")
     for row in rows:
         folders.refuse_unless_removable(session, row)
 
