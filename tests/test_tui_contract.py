@@ -12956,3 +12956,21 @@ def test_the_services_pane_refuses_stop_and_restart_on_a_protected_host():
     assert "protected" in refused and "stop refused" in refused, refused
     assert [verb for verb, _key in calls] == ["start"], calls
     assert "started" in after, after
+
+
+def test_no_screen_of_ours_sets_textuals_loading_reactive():
+    """`self.loading = True` on a screen is not a flag of ours: it is Textual's reactive on
+    every widget, and on a screen it draws the framework's LoadingIndicator over the whole
+    terminal — reported as "the x-t loading fix is not scoped to the window but the whole
+    screen". A pane that waits names its own state (`reading`) and draws its own spinner.
+    A `DataTable` may still be told it is loading: that indicator is the table's own."""
+    import re
+    from pathlib import Path
+
+    tui = Path(__file__).resolve().parents[1] / "zcli_vsphere" / "tui"
+    offenders = []
+    for path in sorted(tui.glob("*.py")):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            if re.search(r"\bself\.loading\s*=", line):
+                offenders.append(f"{path.name}:{number}: {line.strip()}")
+    assert not offenders, "\n".join(offenders)

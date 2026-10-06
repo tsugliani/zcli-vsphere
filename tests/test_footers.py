@@ -339,7 +339,7 @@ def test_the_guest_lists_show_the_spinner_while_they_read():
                 gate.set()
                 await settle(pilot)
                 for _ in range(20):
-                    if not screen.loading:
+                    if not screen.reading:
                         break
                     await pilot.pause(0.1)
                 out[f"{kind}_after"] = screen._body().plain

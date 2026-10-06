@@ -300,8 +300,10 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self.busy = False
         # Two round trips — the Tools listing, then `ps` — on a guest that may take a few
         # seconds to answer each. The pane says so with the app's spinner while it waits:
-        # it showed nothing at all, and nothing is read as broken.
-        self.loading = False
+        # it showed nothing at all, and nothing is read as broken. Not `loading`: that is
+        # Textual's own reactive on every widget, and setting it on a screen summons the
+        # framework's LoadingIndicator over the whole terminal — which it did, for a day.
+        self.reading = False
         self._spinner = None
         self.error: str | None = None
         self.protected = ops.protection_of(row)
@@ -323,7 +325,7 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
 
     def _start_reading(self) -> None:
         """The spinner on, the footer saying what is happening, then the worker."""
-        self.loading = True
+        self.reading = True
         if self._spinner is None:
             self._spinner = self.set_interval(SPIN_INTERVAL, self._paint)
         self._paint()
@@ -345,7 +347,7 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self.app.call_from_thread(self._loaded, rows, None)
 
     def _loaded(self, rows, error) -> None:
-        self.loading = False
+        self.reading = False
         if self._spinner is not None:
             self._spinner.stop()
             self._spinner = None
@@ -357,7 +359,7 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self._paint()
 
     def action_reload(self) -> None:
-        if not self.busy and not self.loading:
+        if not self.busy and not self.reading:
             self._start_reading()
 
     # ── killing ──────────────────────────────────────────────────────────────
@@ -516,7 +518,7 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
     def _hints(self) -> Text:
         if self.busy:
             return pane_hints(("", "killing…"))
-        if self.loading:
+        if self.reading:
             return pane_hints(("", "reading…"))
         try:
             filtering = self._filtering()
@@ -540,7 +542,7 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
             out.append(f"\n  {theme.FAIL} {self.error}\n", style=theme.RED)
         rows = self._rows()
         if not rows:
-            if self.loading:
+            if self.reading:
                 out.append("\n  ")
                 out.append_text(spinner_frame())
                 out.append(f" reading processes in {self.row.get('name', '?')} …\n",
@@ -729,7 +731,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self.cursor = 0
         self.needle = ""
         self.busy = False
-        self.loading = False
+        self.reading = False
         self._spinner = None
         self.error: str | None = None
         self.done: str | None = None
@@ -760,7 +762,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
 
     def _start_reading(self) -> None:
         """The spinner on, the footer saying what is happening, then the worker."""
-        self.loading = True
+        self.reading = True
         if self._spinner is None:
             self._spinner = self.set_interval(SPIN_INTERVAL, self._paint)
         self._paint()
@@ -782,7 +784,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self.app.call_from_thread(self._loaded, list(listing.entries), None)
 
     def _loaded(self, entries, error) -> None:
-        self.loading = False
+        self.reading = False
         if self._spinner is not None:
             self._spinner.stop()
             self._spinner = None
@@ -794,7 +796,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self._paint()
 
     def action_reload(self) -> None:
-        if not self.busy and not self.loading:
+        if not self.busy and not self.reading:
             self._start_reading()
 
     # ── walking ──────────────────────────────────────────────────────────────
@@ -1113,7 +1115,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
             if self.bar and not self._cancel.is_set():
                 return pane_hints(("esc", "abort"), ("", f"{self.doing}…"))
             return pane_hints(("", f"{self.doing}…"))
-        if self.loading:
+        if self.reading:
             return pane_hints(("", "reading…"))
         try:
             filtering = self.query_one("#gfiles-filter", Input).display
@@ -1142,7 +1144,7 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
             out.append(f"\n  protected · read-only — {self.protected}\n", style=theme.MUTED)
         rows = self._rows()
         if not rows:
-            if self.loading:
+            if self.reading:
                 out.append("\n  ")
                 out.append_text(spinner_frame())
                 out.append(f" reading {self.folder.display} …\n", style=theme.MUTED)
