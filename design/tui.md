@@ -288,7 +288,7 @@ the pane's own keys. This has been fixed twice.
 
 > **The log viewer** — `F12` — is a pane like any other, built from the same three parts,
 > over the same records the CLI's `zcli_log` prints: one sink, drained into a list, with
-> `+` / `-` moving the threshold and `y` copying the file's path. It is a *list of records*,
+> `+` / `-` moving the threshold and `^Y` copying the file's path. It is a *list of records*,
 > which is why nothing may log a table as one record with newlines in it — see
 > `zcli_log` in [`design/cli.md`](cli.md).
 

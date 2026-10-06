@@ -1272,7 +1272,10 @@ def test_footers_do_not_advertise_keys_that_do_nothing():
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.widgets import KeyHints
 
-    spelled = {"esc/q": "escape", "esc": "escape", "esc/q/←": "escape", "^Y": "ctrl+y",
+    spelled = {"q/esc": "escape", "esc": "escape", "q/esc/←": "escape", "^Y": "ctrl+y",
+               # The older spellings, so a footer that slips back to one still resolves —
+               # the spelling itself is held to `q/esc` by test_footers_spell_keys_one_way.
+               "esc/q": "escape", "esc/q/←": "escape",
                "^A": "ctrl+a", "^K": "ctrl+k", "^E": "ctrl+e", "^T": "ctrl+t",
                "^S": "ctrl+s", "^F": "ctrl+f", "^O": "ctrl+o", "F9": "f9", "F10": "f10",
                "F12": "f12", "?": "question_mark", "⏎": "enter", "→←": "right",

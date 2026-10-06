@@ -31,7 +31,7 @@ from .. import config, inventory, theme, xvmotion
 from ..objects import folder_root
 from ..vsphere import env_of
 from .panes import progress_bar
-from .resilient import guarded
+from .resilient import guarded, remade
 from .widgets import Choice, PaneBar, pane_hints, pane_title
 
 PHASES = ("SOURCE", "DESTINATION", "PLACEMENT", "NETWORKS", "PRE-FLIGHT")
@@ -367,10 +367,14 @@ class XvMotionWizard(ModalScreen[None]):
                 }.get(phase, [])
 
     def _hints(self) -> list[tuple[str, str]]:
+        # The busy sentence while the copy runs: the footer kept offering the phase keys,
+        # Enter and `r` through a migration, and every one of them did nothing or worse.
+        if self._moving:
+            return [("", "migrating…")]
         if self.phase == len(PHASES) - 1:
-            return [("→←", "phase"), ("enter", "migrate"), ("r", "check again"),
+            return [("→←", "phase"), ("⏎", "migrate"), ("r", "check again"),
                     ("esc", "close")]
-        return [("→←", "phase"), ("enter", "choose"), ("esc", "close")]
+        return [("→←", "phase"), ("⏎", "choose"), ("esc", "close")]
 
     def _paint(self) -> None:
         """Draw the current phase.
@@ -426,6 +430,8 @@ class XvMotionWizard(ModalScreen[None]):
             self.query_one("#xvm-body").focus()
 
     def action_forward(self) -> None:
+        if self._moving:
+            return
         if self.phase == 0 and self.plan.source.blockers:
             self._say("this VM cannot cross — see WILL NOT MOVE above", warn=True)
             return
@@ -440,11 +446,19 @@ class XvMotionWizard(ModalScreen[None]):
             self.action_preflight()
 
     def action_back(self) -> None:
+        if self._moving:
+            return
         if self.phase > 0:
             self.phase -= 1
             self._paint()
 
     def action_close(self) -> None:
+        if self._moving:
+            # The copy runs on vCenter whether or not this pane is open, but the bar is
+            # the one thing saying how far it has got — and `esc` during a task is the key
+            # the design says a footer must not offer.
+            self.notify("the migration is running — the bar says how far it has got")
+            return
         self.dismiss(None)
 
     # ── choosing ─────────────────────────────────────────────────────────────
@@ -576,6 +590,8 @@ class XvMotionWizard(ModalScreen[None]):
     # ── the two actions ──────────────────────────────────────────────────────
 
     def action_preflight(self) -> None:
+        if self._moving:
+            return
         ok, missing = self.plan.ready
         if not ok:
             self._say("still needed: " + ", ".join(missing), warn=True)
@@ -670,16 +686,31 @@ class XvMotionWizard(ModalScreen[None]):
             line = Text(f" {theme.OK} ", style=theme.GREEN)
             line.append(f"{self.plan.source.name} is now on {self.plan.env_name}",
                         style=theme.INK)
+            # Back to idle: `_moving` was never reset, so after one migration — or one
+            # failure — Enter only ever said "already running" and the footer stayed busy.
+            self._moving = False
         self.query_one("#xvm-result", Static).update(line)
+        self._paint()
+
+    def _failed(self, message: str) -> None:
+        self._moving = False
+        self._say(f"migration failed: {message}", warn=True)
+        self._paint()
 
     @work(thread=True, exclusive=True, group="xvm-migrate")
     @guarded
     def _run_migration(self) -> None:
         from .. import ops
+        from ..errors import fault_text
 
-        handle = xvmotion.migrate(self.plan)
-        for percent in ops.progress(handle, session=self.session):
-            self.app.call_from_thread(self._progress, percent)
+        try:
+            handle = xvmotion.migrate(self.plan)
+            for percent in ops.progress(handle, session=self.session):
+                self.app.call_from_thread(self._progress, percent)
+        except Exception as exc:  # noqa: BLE001 - a change: put the session back, never repeat
+            message = remade(self, exc) or fault_text(exc)
+            self.app.call_from_thread(self._failed, message)
+            return
         self.app.call_from_thread(self._progress, 100, True)
 
     def _say(self, message: str, warn: bool = False) -> None:

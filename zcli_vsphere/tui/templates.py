@@ -201,7 +201,8 @@ class TemplateForm(ModalScreen[dict | None]):
                     id="tplform-note",
                 )
             yield PaneBar(
-                pane_hints(("enter", "save"), ("tab", "next field"), ("esc", "cancel")),
+                pane_hints(("⏎", "save"), ("^S", "save"), ("tab", "next field"),
+                           ("esc", "cancel")),
                 classes="pane-hints",
             )
 
@@ -263,6 +264,11 @@ class PropertyForm(ModalScreen[dict | None]):
                 if not self.editable:
                     yield Static(Text("\n  this OVA has no configurable properties\n",
                                       style=theme.MUTED))
+                else:
+                    # A standing note belongs in the body; the footer is for keys, and
+                    # this sat there in the shape of the busy sentence.
+                    yield Static(Text("  an empty field is asked for at deploy",
+                                      style=theme.MUTED))
                 # Measured from the keys, capped so one long key cannot leave a field two
                 # cells wide. The deploy form does the same with the full keys; this one
                 # shows `short_key`, so the two columns differ in width and agree in shape.
@@ -279,8 +285,8 @@ class PropertyForm(ModalScreen[dict | None]):
                         yield label
                         yield self._field(prop, index)
             yield PaneBar(
-                pane_hints(("tab", "next field"), ("enter", "save"), ("esc", "cancel"),
-                           ("", "empty = ask at deploy")),
+                pane_hints(("⏎", "save"), ("^S", "save"), ("tab", "next field"),
+                           ("esc", "cancel")),
                 classes="pane-hints",
             )
 
@@ -407,7 +413,7 @@ class TemplateScreen(DeployRunner, Screen):
         yield KeyHints(
             [
                 ("x", "actions"), ("a", "add"), ("e", "edit"), ("d", "delete"),
-                ("space", "select"), ("^A", "all"), ("esc/q", "back"),
+                ("space", "select"), ("^A", "all"), ("r", "refresh"), ("q/esc", "back"),
             ],
             id="hints",
         )
@@ -1004,7 +1010,10 @@ class TemplateScreen(DeployRunner, Screen):
         existing = [p for p in plans if p.replaces is not None]
         if existing and not force:
             names = ", ".join(p.entity_name for p in existing)
-            self._say(f"already on {self.app.session.env.name}: {names}   [F to force-sync]", True)
+            # The key that does it, where it is: force-sync lives in the `x` pane as `f`,
+            # and a bare `F` is bound to nothing on this screen.
+            self._say(f"already on {self.app.session.env.name}: {names}   "
+                      f"[x then f to force-sync]", True)
             return
         if problems and not plans:
             self._say(problems[0], True)

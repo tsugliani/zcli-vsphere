@@ -69,7 +69,7 @@ class ServiceScreen(Screen):
             yield Static(id="svcsummary")
         yield Static(id="result")
         yield KeyHints(
-            [("x", "actions"), ("r", "refresh"), ("esc/q", "back")],
+            [("x", "actions"), ("r", "refresh"), ("q/esc", "back")],
             id="hints",
         )
 

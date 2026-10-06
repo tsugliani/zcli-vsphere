@@ -145,7 +145,7 @@ class LogScreen(ModalScreen[None]):
         self._paint()
 
     def action_yank_path(self) -> None:
-        """`y` copies the path, as it copies the inventory path everywhere else."""
+        """Ctrl+Y copies the path, as it copies identifiers everywhere else."""
         path = str(log.log_path())
         self.app.copy_to_clipboard(path)
         self.notify(f"copied {path}")

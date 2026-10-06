@@ -49,7 +49,10 @@ class NicScreen(ModalScreen[None]):
         Binding("enter,right", "choose", "choose", show=False),
         # The same key the events pane and the list screens filter with.
         Binding("ctrl+f,slash", "focus_filter", "filter", show=False),
-        Binding("ctrl+r", "reload", "refresh", show=False),
+        # `r`, as every other pane spells refresh; Ctrl+R stays for the hand that learnt it.
+        # The filter is shown and focused only while a portgroup is being picked, and that
+        # stage's footer does not offer refresh.
+        Binding("r,ctrl+r", "reload", "refresh", show=False),
         # `c` connect and `d` disconnect, as a *context* shortcut: inside a pane whose
         # whole subject is one VM's legs, they are the two words for what you came here to
         # do. The app-wide rule that a key means one thing is for the keys you press
@@ -278,6 +281,9 @@ class NicScreen(ModalScreen[None]):
         self._paint()
 
     def action_back(self) -> None:
+        if self.busy:
+            self.notify("reconfiguring — the pane closes when vCenter has answered")
+            return
         if self.picking is None:
             self.action_close()
             return
@@ -310,8 +316,13 @@ class NicScreen(ModalScreen[None]):
         if self.picking is not None:
             return pane_hints(("type", "filter"), ("⏎", "connect here"), ("↑↓", "move"),
                               ("esc", "back"))
-        return pane_hints(("⏎", "change network"), ("c", "connect"), ("d", "disconnect"),
-                          ("↑↓", "move"), ("^R", "refresh"), ("q/esc", "close"))
+        # One of `c connect` and `d disconnect`: the one the adapter under the cursor can
+        # take. Both, always, was a footer naming a key that did nothing on every row.
+        nic = self.nics[self.cursor] if self.nics and self.cursor < len(self.nics) else None
+        toggle = ([("d", "disconnect")] if nic is not None and nic.connected else
+                  [("c", "connect")] if nic is not None else [])
+        return pane_hints(("⏎", "change network"), *toggle,
+                          ("↑↓", "move"), ("r", "refresh"), ("q/esc", "close"))
 
     def _paint(self) -> None:
         self.query_one("#nics-title", PaneBar).update(pane_title(self._title()))

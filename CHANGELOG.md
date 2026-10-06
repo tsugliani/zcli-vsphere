@@ -54,6 +54,25 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **Every footer tells the truth, and a pane goes quiet while it works.** The xvMotion wizard
+  kept offering its phase keys, Enter and `r` through a migration and never left the busy
+  state afterwards, so a second migration from the same pane was impossible; it says
+  `migrating…` and nothing else while the copy runs, refuses `esc` until it is done, and
+  comes back to idle on success or failure. The mount, remove and add-datastore panes do the
+  same — `mounting…`, `removing…`, and no `esc` mid-task — and their bodies no longer take the
+  arrows once the host list overflows. vMotion and storage vMotion refuse `esc` and `^Y`
+  mid-move; the NIC pane refuses `esc` mid-reconfigure, offers `c connect` or `d disconnect`
+  for the adapter under the cursor rather than both on every row, and refreshes on `r` like
+  every other pane. The alarms footer says what `A` will do next; `r refresh` is listed on
+  the list views and the template manager, where it was bound and unlisted; the forms show
+  `^S save`; the copy pane says `1-9 a-z`; the console pane says `v open vmrc` and `b copy
+  client url`; the environment manager's `c` says `connect` or `drop` for the row under the
+  cursor. The way out is spelled one way — `q/esc` where both close, `esc` where only escape
+  does, `n/esc` on a confirmation — and Enter is `⏎` in every pane footer and `enter` in
+  every screen footer, as the design draws them; the settings pane's `←→` is `→←` like the
+  wizards'. The filter pane binds `escape` rather than catching it in `on_key`, and the
+  Ctrl+K palette and the related-objects picker draw their footers through the shared helper,
+  so their keys wear the key colour. A test file holds the spellings and the busy states.
 - **Widths are measured everywhere, and nothing is cut as if it ended there.** Every TUI
   list column is as wide as its longest value: the name column was capped at forty and the
   others at their declared width, so `dvportgroup-11738`, a distributed switch's full name

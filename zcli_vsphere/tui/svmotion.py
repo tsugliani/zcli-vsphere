@@ -166,7 +166,7 @@ class SvMotionScreen(ModalScreen[None]):
         cursor. The host vMotion pane has offered this since it existed."""
         from .detail import CopyScreen
 
-        if not self.plan.targets:
+        if not self.plan.targets or self._moving:
             return
         target = self.plan.targets[self.cursor]
         self.app.push_screen(CopyScreen(
@@ -176,16 +176,19 @@ class SvMotionScreen(ModalScreen[None]):
         ))
 
     def action_close(self) -> None:
+        if self._moving:
+            self.notify("the relocate is running — the bar says how far it has got")
+            return
         self.dismiss(None)
 
     # ── drawing ──────────────────────────────────────────────────────────────
 
     def _hints(self) -> Text:
         if self._moving:
-            return pane_hints(("", "moving …"))
+            return pane_hints(("", "moving…"))
         if self._done:
             return pane_hints(("esc", "close"))
-        return pane_hints(("↑↓", "datastore"), ("enter", "move"), ("^Y", "identifiers"),
+        return pane_hints(("↑↓", "datastore"), ("⏎", "move"), ("^Y", "copy"),
                           ("esc", "close"))
 
     def _row_text(self, target: svmotion.Target, selected: bool) -> Text:

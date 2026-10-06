@@ -10,6 +10,7 @@ TCP, TLS, login or privileges failed is the difference between a fix and a guess
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 
 from rich.text import Text
@@ -203,7 +204,7 @@ class ConfirmScreen(ModalScreen[bool]):
             with Vertical(id="confirm-body", classes="pane-body"):
                 yield Static(Text(f" {self.detail}" if self.detail else "",
                                   style=theme.MUTED))
-            yield PaneBar(pane_hints(("y", "yes"), ("n / esc", "no")),
+            yield PaneBar(pane_hints(("y", "yes"), ("n/esc", "no")),
                           classes="pane-hints")
 
     def action_yes(self) -> None:
@@ -256,10 +257,20 @@ class EnvScreen(Screen):
                 ("t", "test"),
                 ("d", "delete"),
                 ("s", "set default"),
-                ("c", "connect / drop"),
+                ("c", "connect"),
             ],
             id="hints",
         )
+
+    def _refresh_hints(self) -> None:
+        """`c` says what it does to the row under the cursor: connect, or drop. It said
+        `connect / drop`, the one shape the footer rule names as a lie."""
+        env = self._current()
+        in_tree = env is not None and env.name in getattr(self.app, "sessions", {})
+        hints = [("enter", "connect"), ("a", "add"), ("e", "edit"), ("t", "test"),
+                 ("d", "delete"), ("s", "set default"), ("c", "drop" if in_tree else "connect")]
+        with contextlib.suppress(Exception):
+            self.query_one("#hints", KeyHints).set_hints(hints)
 
     HEADERS = ("", "NAME", "HOST", "USER", "TLS", "VERSION", "LAST OK", "IN TREE")
 
@@ -360,6 +371,7 @@ class EnvScreen(Screen):
 
     def on_data_table_row_highlighted(self, _event) -> None:
         self._show()
+        self._refresh_hints()
 
     def on_click(self, event) -> None:
         if event.chain >= 2:

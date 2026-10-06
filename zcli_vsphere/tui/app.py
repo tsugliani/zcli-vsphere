@@ -311,6 +311,7 @@ class ListScreen(RowActions, Screen):
             ("enter", "open"),
             ("x", "actions"),
             ("^F", "filter"),
+            ("r", "refresh"),
             ("^Y", "identifiers"),
             ("tab", "next view"),
             ("?", "help"),
@@ -632,6 +633,10 @@ class ListScreen(RowActions, Screen):
 class FilterScreen(ModalScreen[str]):
     """A one-line filter prompt, opened by ``/``."""
 
+    # A binding, as every other pane spells its way out, not an `on_key` nobody
+    # auditing the keymap would find.
+    BINDINGS = [Binding("escape", "cancel", "cancel", show=False)]
+
     def __init__(self, initial: str = "", tag: str = ""):
         super().__init__()
         self.initial = initial
@@ -660,9 +665,8 @@ class FilterScreen(ModalScreen[str]):
     def on_input_submitted(self, event: Input.Submitted) -> None:
         self.dismiss(event.value)
 
-    def on_key(self, event) -> None:
-        if event.key == "escape":
-            self.dismiss(self.initial)
+    def action_cancel(self) -> None:
+        self.dismiss(self.initial)
 
 
 class ExplorerScreen(RowActions, Screen):
@@ -1712,17 +1716,20 @@ class PaletteScreen(ModalScreen[dict]):
         else:
             out.append(" no matches", style=theme.MUTED)
 
-        out.append("\n ")
+        out.append("\n")
+        # The keys through `pane_hints`, so they wear the key colour every other footer
+        # uses rather than the muted of the words around them.
         if not self._flat:
             # No list means nothing to move through or open; offering both reads as though
             # the pane were broken rather than empty.
-            out.append("nothing matched   esc close", style=theme.MUTED)
+            out.append(" nothing matched  ", style=theme.MUTED)
+            out.append_text(pane_hints(("esc", "close")))
             self.query_one("#palette-preview", Static).update(out)
             return
         # Ctrl+O is not repeated here: it now sits on the group header it acts on, and the
         # same key twice on one screen reads as two different keys.
-        out.append(f"{total} in {groups} group{'' if groups == 1 else 's'}"
-                   f"   ↑↓ move   ⏎ open   esc close", style=theme.MUTED)
+        out.append(f" {total} in {groups} group{'' if groups == 1 else 's'}  ", style=theme.MUTED)
+        out.append_text(pane_hints(("↑↓", "move"), ("⏎", "open"), ("esc", "close")))
         self.query_one("#palette-preview", Static).update(out)
 
     def _scroll_to_cursor(self) -> None:

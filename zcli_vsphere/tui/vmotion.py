@@ -359,7 +359,7 @@ class VMotionScreen(ModalScreen[None]):
     def action_copy(self) -> None:
         from .detail import CopyScreen
 
-        if not self.hosts:
+        if not self.hosts or self.moving:
             return
         host = self.hosts[self.cursor]
         self.app.push_screen(CopyScreen(
@@ -369,4 +369,7 @@ class VMotionScreen(ModalScreen[None]):
         ))
 
     def action_close(self) -> None:
+        if self.moving:
+            self.notify("the migration is running — the bar says how far it has got")
+            return
         self.dismiss(None)

@@ -171,11 +171,14 @@ class AlarmScreen(Screen):
             with pane:
                 yield DataTable(id="alarms", cursor_type="row", zebra_stripes=False)
             yield Static(id="alarmsummary")
-        yield KeyHints(
-            [("x", "actions"), ("r", "refresh"), ("A", "hide acknowledged"),
-             ("tab", "next view"), ("esc/q", "back")],
-            id="hints",
-        )
+        yield KeyHints(self._hints(), id="hints")
+
+    def _hints(self) -> list[tuple[str, str]]:
+        # What `A` does *next*, not what it did: the footer said `hide acknowledged`
+        # after one press had already hidden them, and a second press showed them again.
+        return [("x", "actions"), ("r", "refresh"),
+                ("A", "hide acknowledged" if self.show_acked else "show acknowledged"),
+                ("tab", "next view"), ("q/esc", "back")]
 
     HEADERS = ("SEVERITY", "ALARM", "OBJECT", "TYPE", "SINCE")
 
@@ -201,6 +204,7 @@ class AlarmScreen(Screen):
     def action_toggle_acked(self) -> None:
         self.show_acked = not self.show_acked
         self._paint(self._alarms)
+        self.query_one("#hints", KeyHints).set_hints(self._hints())
 
     def _current(self) -> metrics.Alarm | None:
         table = self.query_one("#alarms", DataTable)
@@ -363,7 +367,7 @@ class TaskScreen(Screen):
                 yield DataTable(id="tasks", cursor_type="row", zebra_stripes=False)
             yield Static(id="tasksummary")
         yield KeyHints(
-            [("r", "refresh"), ("tab", "next view"), ("esc/q", "back")],
+            [("r", "refresh"), ("tab", "next view"), ("q/esc", "back")],
             id="hints",
         )
 

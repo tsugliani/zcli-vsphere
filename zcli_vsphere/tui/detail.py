@@ -215,7 +215,7 @@ class PromptScreen(ModalScreen[str | None]):
                     yield box
                 else:
                     yield Input(value=self.initial, id="prompt-input", classes="finput")
-            yield PaneBar(pane_hints(("enter", "confirm"), ("esc", "cancel")),
+            yield PaneBar(pane_hints(("⏎", "confirm"), ("esc", "cancel")),
                          id="form-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
@@ -274,7 +274,7 @@ class ConfirmActionScreen(ModalScreen[bool]):
             yield bar
             with VerticalScroll(id="confirm-body", classes="pane-body"):
                 yield Static(self._body())
-            yield PaneBar(pane_hints(("y", "yes"), ("n / esc", "no")),
+            yield PaneBar(pane_hints(("y", "yes"), ("n/esc", "no")),
                          id="confirm-hints", classes="pane-hints")
 
     def _body(self) -> Text:
@@ -509,16 +509,17 @@ class ChildPicker(ModalScreen[dict | None]):
 
     def _paint_hint(self) -> None:
         total = sum(len(rows) for _tag, rows in self.all_groups)
-        hint = Text(" ")
+        hint = Text()
         if not self.rows:
-            hint.append(f"nothing matches — {total} related   esc close", style=theme.MUTED)
+            hint.append(f" nothing matches — {total} related  ", style=theme.MUTED)
+            hint.append_text(pane_hints(("esc", "close")))
             self.query_one("#picker-hint", Static).update(hint)
             return
         shown = f"{len(self.rows)} of {total}" if len(self.rows) != total else str(total)
-        # Inside 72 cells: the modal is 76 wide less its border and padding, and the first
-        # version of this line was clipped mid-word at "esc close".
-        hint.append(f"{shown} related   type filters   ↑↓ move   ⏎ open   esc close",
-                    style=theme.MUTED)
+        # The keys through `pane_hints`, in the key colour every other footer uses.
+        hint.append(f" {shown} related  ", style=theme.MUTED)
+        hint.append_text(pane_hints(("type", "filter"), ("↑↓", "move"), ("⏎", "open"),
+                                    ("esc", "close")))
         self.query_one("#picker-hint", Static).update(hint)
 
     def _scroll_to_cursor(self) -> None:
@@ -904,7 +905,7 @@ class CopyScreen(ModalScreen[None]):
             # `pane_hints`, not a sentence in the muted style: this pane spelled its keys
             # in the label colour, which is the one thing a footer must not do — the
             # letter you are being asked to press looked like the words around it.
-            yield PaneBar(pane_hints(("a-z", "copy that line"), (self.JSON_KEY, "json"),
+            yield PaneBar(pane_hints(("1-9 a-z", "copy that line"), (self.JSON_KEY, "json"),
                                      ("esc", "close")),
                           id="copy-hint", classes="pane-hints")
 
@@ -1026,7 +1027,8 @@ class ConsoleScreen(ModalScreen[None]):
             with VerticalScroll(id="console-body", classes="pane-body"):
                 yield Static(self._body())
             yield PaneBar(
-                pane_hints(("^Y", "copy…"), ("b", "client url"), ("v", "vmrc url"),
+                # What each key does, not what it is about: `v` opens VMRC and `b` copies.
+                pane_hints(("^Y", "copy…"), ("b", "copy client url"), ("v", "open vmrc"),
                            ("o", "open in browser"), ("esc", "close")),
                 id="console-hint", classes="pane-hints",
             )
@@ -1225,7 +1227,7 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
              # one — rather than in here, where they pushed `^K search` and `esc/q/← back`
              # off the end of a 110-column terminal.
              ("^Y", "identifiers"),
-             ("^K", "search"), ("esc/q/←", "back")],
+             ("^K", "search"), ("q/esc/←", "back")],
             id="hints",
         )
 

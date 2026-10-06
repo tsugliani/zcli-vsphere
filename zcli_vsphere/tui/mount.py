@@ -161,7 +161,12 @@ class MountScreen(ModalScreen[None]):
         with Vertical(id="mount", classes="pane-modal"):
             yield PaneBar(pane_title(f"Mount on other hosts · {self.row.get('name', '?')}"),
                           id="mount-title", classes="pane-title")
-            with VerticalScroll(id="mount-body", classes="pane-body"):
+            # Not focusable: once the host list overflowed, the focused scroller took the
+            # arrows before the screen's cursor bindings did — the bug `settings.py`
+            # describes, on the one pane where the arrows pick what gets mounted.
+            body = VerticalScroll(id="mount-body", classes="pane-body")
+            body.can_focus = False
+            with body:
                 yield Static(id="mount-share")
                 yield Static(id="mount-hosts")
                 yield Results(id="mount-results")
@@ -200,6 +205,9 @@ class MountScreen(ModalScreen[None]):
         self._paint()
 
     def action_close(self) -> None:
+        if self._mounting:
+            self.notify("mounting — the pane closes when every host has answered")
+            return
         self.dismiss(None)
 
     # ── doing it ─────────────────────────────────────────────────────────────
@@ -270,9 +278,10 @@ class MountScreen(ModalScreen[None]):
                 out.append("\n")
             hosts.update(out)
 
-        self.query_one("#mount-hints", PaneBar).update(pane_hints(
-            ("↑↓", "host"), ("space", "select"), ("^A", "all"),
-            ("enter", "mount"), ("esc", "close")))
+        self.query_one("#mount-hints", PaneBar).update(
+            pane_hints(("", "mounting…")) if self._mounting else
+            pane_hints(("↑↓", "host"), ("space", "select"), ("^A", "all"),
+                       ("⏎", "mount"), ("esc", "close")))
 
 
 class RemoveScreen(ModalScreen[None]):
@@ -313,7 +322,9 @@ class RemoveScreen(ModalScreen[None]):
         with Vertical(id="remove", classes="pane-modal"):
             yield PaneBar(pane_title(f"Remove from hosts · {self.row.get('name', '?')}"),
                           id="remove-title", classes="pane-title")
-            with VerticalScroll(id="remove-body", classes="pane-body"):
+            body = VerticalScroll(id="remove-body", classes="pane-body")
+            body.can_focus = False
+            with body:
                 yield Static(id="remove-share")
                 yield Static(id="remove-hosts")
                 yield Results(id="remove-results")
@@ -353,6 +364,9 @@ class RemoveScreen(ModalScreen[None]):
         self._paint()
 
     def action_close(self) -> None:
+        if self._removing:
+            self.notify("removing — the pane closes when every host has answered")
+            return
         self.dismiss(None)
 
     # ── doing it ─────────────────────────────────────────────────────────────
@@ -446,9 +460,10 @@ class RemoveScreen(ModalScreen[None]):
                 out.append("\n")
             hosts.update(out)
 
-        self.query_one("#remove-hints", PaneBar).update(pane_hints(
-            ("↑↓", "host"), ("space", "select"), ("^A", "all"),
-            ("enter", "remove"), ("esc", "close")))
+        self.query_one("#remove-hints", PaneBar).update(
+            pane_hints(("", "removing…")) if self._removing else
+            pane_hints(("↑↓", "host"), ("space", "select"), ("^A", "all"),
+                       ("⏎", "remove"), ("esc", "close")))
 
 
 def step_bar(step: int) -> Text:
@@ -773,6 +788,9 @@ class AddDatastoreWizard(ModalScreen[None]):
         self.action_finish()
 
     def action_close(self) -> None:
+        if self._mounting:
+            self.notify("mounting — the pane closes when every host has answered")
+            return
         self.dismiss(None)
 
     # ── doing it ─────────────────────────────────────────────────────────────
@@ -814,9 +832,9 @@ class AddDatastoreWizard(ModalScreen[None]):
 
     def _hints(self) -> Text:
         if self._mounting:
-            return pane_hints(("", "mounting …"))
+            return pane_hints(("", "mounting…"))
         if self.step == len(STEPS) - 1:
-            return pane_hints(("→←", "step"), ("enter", "mount"), ("esc", "close"))
+            return pane_hints(("→←", "step"), ("⏎", "mount"), ("esc", "close"))
         if self.step == 3:
             return pane_hints(("→←", "step"), ("tab", "which tab"), ("↑↓", "row"),
                               ("space", "choose"), ("esc", "close"))
