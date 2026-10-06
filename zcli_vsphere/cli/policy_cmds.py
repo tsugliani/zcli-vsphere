@@ -201,7 +201,10 @@ def register(policy_app: typer.Typer) -> None:
                               (0, 0, 1, 2)))
             return
         grid = render.grid(padding=(0, 1))
-        grid.add_column("NAME", width=40, no_wrap=False, overflow="fold")
+        # A floor measured over the names, as every grid here: at a constant forty with
+        # `fold`, a longer policy name wrapped onto a second line whatever the terminal.
+        grid.add_column("NAME", width=render.pad_column([policy["name"] for policy in rows],
+                                                        minimum=len("NAME")))
         grid.add_column("KIND", width=7)
         grid.add_column("RULES", no_wrap=False, overflow="fold")
         for policy in rows:

@@ -328,20 +328,37 @@ class NicScreen(ModalScreen[None]):
             return out + self._network_rows()
         return out + self._nic_rows()
 
+    def _room(self) -> int:
+        """The pane body's width, or a generous guess before the first layout.
+
+        The two lists here are one `Static` drawing several columns, so the block manages
+        its own widths: the portgroup name takes what the fixed columns leave, and a name
+        longer than that ends in a marker rather than running into the column after it or
+        being cut as if it ended there — which is what a constant 34 did.
+        """
+        try:
+            width = self.query_one("#nics-body").size.width
+        except Exception:  # noqa: BLE001 - before compose has run
+            width = 0
+        return width - 2 if width > 20 else 110
+
     def _nic_rows(self) -> Text:
         out = Text()
         if not self.nics:
             out.append(" this VM has no network adapters\n", style=theme.MUTED)
             return out
         label_w = max(len(nic.label) for nic in self.nics) + 2
-        net_w = min(max(len(nic.network) for nic in self.nics) + 2, 34)
+        # Cursor gutter, label, MAC, the kind chip, the state word and the arrow.
+        fixed = 3 + label_w + 19 + 10 + len("disconnected") + 4
+        net_w = min(max(len(nic.network) for nic in self.nics) + 2,
+                    max(16, self._room() - fixed))
         for index, nic in enumerate(self.nics):
             current = index == self.cursor
             out.append(" ▸ " if current else "   ",
                        style=theme.AMBER if current else theme.LINE)
             out.append(f"{nic.label:<{label_w}}", style=theme.INK)
             out.append(f"{nic.mac:<19}", style=theme.MAC)
-            out.append(f"{nic.network[:net_w - 1]:<{net_w}}", style=theme.PORTGROUP)
+            out.append(f"{theme.elide(nic.network, net_w - 1):<{net_w}}", style=theme.PORTGROUP)
             # One colour for what kind of portgroup this is, not a hue invented here: it
             # was blue for a dvpg and teal for a standard one, against `pg_kind_style`
             # saying cyan for both and reserving the other hues for what is wrong with it.
@@ -362,16 +379,21 @@ class NicScreen(ModalScreen[None]):
         if not rows:
             out.append(f" nothing matches {self.needle!r}\n", style=theme.MUTED)
             return out
-        width = min(max(len(net.get("name", "")) for net in rows) + 2, 40)
         # Measured: a trunk reads `vlan 0-4094`, eleven characters against a guessed ten.
         vlan_w = max([6] + [len(f"vlan {net['_vlan']}") for net in rows
                             if net.get("_vlan")]) + 1
+        switch_w = max((len(str(net.get("_switch", ""))) for net in rows), default=0)
+        # The name takes what the other columns leave, and ends in a marker past that.
+        fixed = 3 + 6 + vlan_w + switch_w + 4
+        width = min(max(len(net.get("name", "")) for net in rows) + 2,
+                    max(16, self._room() - fixed))
         for index, net in enumerate(rows):
             current = index == self.cursor
             here = self.picking is not None and net.get("name") == self.picking.network
             out.append(" ▸ " if current else "   ",
                        style=theme.AMBER if current else theme.LINE)
-            out.append(f"{net.get('name', '?')[:width - 1]:<{width}}", style=theme.INK)
+            out.append(f"{theme.elide(net.get('name', '?'), width - 1):<{width}}",
+                       style=theme.INK)
             out.append(f"{net.get('_kind', 'std'):<6}", style=theme.MUTED)
             vlan = net.get("_vlan")
             out.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}",

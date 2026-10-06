@@ -242,7 +242,7 @@ def index_refresh(
     for name, why in failed:
         line = Text("  ")
         line.append(f"{theme.FAIL} ", style="crit")
-        line.append(f"{name:<14}", style="ink")
+        line.append(f"{name:<{max(14, len(name) + 2)}}", style=theme.ENV)
         line.append(why, style="crit")
         out.print(line)
     out.print(Padding(Text(f"{len(written)} of {len(written) + len(failed)} indexed",

@@ -445,35 +445,29 @@ def bar_cells() -> int:
     return _bar_cells
 
 
-# A fitted column is the first one in every table, so a single pathological name pushes
-# every other column right and off a narrow terminal. Forty cells is past the longest name
-# in any environment measured so far and still leaves room for the rest.
-FIT_MAX = 40
-
-
 def column_width(column: Column, rows: list[dict], extra: int = 0) -> int:
-    """What a column needs for the rows it is about to show, bounded by what it may take.
+    """What a column needs for the rows it is about to show — measured, and never capped.
 
-    Textual measures a column itself given `width=None`, but it measures without a bound,
-    and every column here is followed by another one. So:
+    A bar is not measured at all: its cell count is what the cell rendering was computed
+    from, so it has to be decided before the row exists. Every other column is as wide as
+    its longest value, and no wider than that.
 
-    * a bar is not measured at all — its cell count is what the cell rendering was computed
-      from, so it has to be decided before the row exists;
-    * a name may pass its declared width, up to `FIT_MAX`, because that number was chosen
-      against one environment and every environment since has been asked to fit it;
-    * everything else may shrink below its declared width but never exceed it. `TYPE` took
-      seven cells to say `dvpg`; a VLAN trunk list is `100,1636,2636,3336,674` and would
-      take twenty-two, pushing the switch name off the row.
+    It was capped — a name at forty cells, everything else at its declared width — on the
+    argument that one long value pushes the columns after it off a narrow terminal. But
+    this is a `DataTable`, which scrolls sideways where a fixed terminal would truncate,
+    and design/tui.md §zcli_list names that cap as the bug: a value cut short is exactly
+    the value that tells one row from another, and `host list` on the command line showed
+    the same hosts whole. `dvportgroup-11738`, a `Segment-Lab-Admin-Net` portgroup, a guest
+    name with its version — each had been losing its tail here and nowhere else.
+
+    `extra` is the deepest indent a grouped view prepends to this column's cell (two cells
+    per level, in the name column). It is added on top of the measured width so a nested
+    name is not truncated by the stem in front of it.
     """
     if column.grow:
         return column.width
-    cap = FIT_MAX if column.fit else column.width
     widest = max((len(str(column.get(row))) for row in rows), default=0)
-    # `extra` is the deepest indent a grouped view prepends to this column's cell (two cells
-    # per level, in the name column). It is added on top of the measured width so a nested
-    # name is not truncated by the stem in front of it — a bug the list views hit until the
-    # width counted the indent. See design/tui.md.
-    return min(cap, max(len(column.header), widest)) + extra
+    return max(len(column.header), widest) + extra
 
 
 def usage_cell(used: float, total: float) -> str:

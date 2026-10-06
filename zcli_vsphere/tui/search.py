@@ -501,12 +501,21 @@ class SearchScreen(RowActions, Screen):
         # one has to state its own width before rendering a cell — see issue 145, where the
         # palette inherited the Storage view's.
         spec = TYPES.get(self.tag_filter)
-        bars = [c.width - objects.USAGE_SUFFIX
-                for c in (spec.columns if spec else ()) if c.grow]
-        # Same as the list views: the column decides how much room there is, the setting
-        # decides how much of it to use.
-        objects.set_bar_cells(theme.bar_cells(min(bars), self.app.settings)
-                              if bars else objects.bar_cells())
+        grow = [c for c in (spec.columns if spec else ()) if c.grow]
+        # Same as the list views, and the same arithmetic as `ListScreen._size_bars`: the
+        # bar takes what the terminal leaves after the fixed columns, and the setting
+        # decides how much of it to use. This read the column's declared width alone, so
+        # a 230-column window drew the same eleven cells a laptop did.
+        if grow:
+            from .app import PANE_FRAME
+
+            room = min(c.width for c in grow) - objects.USAGE_SUFFIX
+            fixed = sum(c.width for c in spec.columns if not c.grow)
+            spare = self.app.size.width - PANE_FRAME - fixed - sum(c.width for c in grow)
+            room += max(0, spare) // len(grow)
+            if not self.app.settings.auto_bars:
+                room = min(room, max(self.app.settings.bar_width, objects.USAGE_SUFFIX))
+            objects.set_bar_cells(theme.bar_cells(room, self.app.settings))
         rows = self._source()
         self._total = len(rows)
 
@@ -526,7 +535,8 @@ class SearchScreen(RowActions, Screen):
 
         if columns or not table.columns:
             table.clear(columns=True)
-            measured = field_table.widths(self.rows, self.field_keys, self.tag_filter)
+            # Uncapped, as every list column in the TUI is: the table scrolls sideways.
+            measured = field_table.widths(self.rows, self.field_keys, self.tag_filter, cap=None)
             # The type marker is four cells in front of the tag, in both the icon and the
             # text form — see type_marker, which keeps them the same width on purpose.
             measured = [w + 4 if key == "type" else w

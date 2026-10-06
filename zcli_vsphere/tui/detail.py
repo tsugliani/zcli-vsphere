@@ -455,9 +455,16 @@ class ChildPicker(ModalScreen[dict | None]):
         self._row_at = {}
         line = 0
         index = 0
-        # One wider than the longest name, so the widest entry still has a gutter — and the
-        # truncation is one shorter again for the same reason.
-        width = min(max((len(r.get("name", "")) for r in self.rows), default=10) + 1, 34)
+        # One wider than the longest name, so the widest entry still has a gutter, and no
+        # wider than the pane leaves beside the detail column — a name past that ends in a
+        # marker rather than being cut at a constant as if it ended there.
+        try:
+            room = self.query_one("#picker-body").size.width - 2
+        except Exception:  # noqa: BLE001 - before the first layout
+            room = 0
+        detail_w = max((len(self._detail(r)) for r in self.rows), default=0)
+        longest = max((len(r.get("name", "")) for r in self.rows), default=10) + 1
+        width = min(longest, max(12, room - 6 - detail_w)) if room > 20 else longest
 
         for tag, rows in self.groups:
             spec = TYPES.get(tag)
@@ -470,7 +477,7 @@ class ChildPicker(ModalScreen[dict | None]):
                 self._row_at[line] = index
                 out.append(f" {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
                 out.append_text(type_marker(tag, self.app.settings.icons))
-                out.append(f"{row.get('name', '?')[:width - 1]:<{width}}",
+                out.append(f"{theme.elide(row.get('name', '?'), width - 1):<{width}}",
                            style=theme.INK if selected else theme.MUTED)
                 out.append(self._detail(row), style=theme.MUTED)
                 out.append("\n")

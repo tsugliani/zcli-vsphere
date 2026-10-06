@@ -1569,6 +1569,7 @@ class PaletteScreen(ModalScreen[dict]):
         line = 0
         index = 0
         total = 0
+        room = self._room()
         for tag, rows, shown in plan:
             total += len(rows)
             # A group named for another environment rather than for a type: its rows come
@@ -1609,6 +1610,27 @@ class PaletteScreen(ModalScreen[dict]):
             body.append("\n")
             line += 1
 
+            # Measured over the rows about to be shown, within the pane, not cut at 25,
+            # 10 and 51: a name, an environment or a path longer than the constant lost
+            # its tail silently — and the path is the one column this pane is opened for.
+            # The name takes its longest value up to a third of the pane, the environment
+            # its longest, the preview columns share what is left, and anything longer
+            # than its column ends in a marker. The path keeps its *end*, which is the
+            # part that names the thing. This is one `Static` drawing several columns, so
+            # it manages its own widths — a row wider than the pane wraps, and a wrapped
+            # row breaks the line-to-row map the cursor and the mouse read.
+            name_w = min(max((len(r.get("name", "")) for r in shown), default=0) + 1,
+                         max(20, room // 3))
+            env_w = (min(max((len(r.get("_env", "")) for r in shown), default=0) + 1, 16)
+                     if any(r.get("_env") for r in shown) and not remote else 0)
+            budget = max(12, room - 3 - 4 - name_w - env_w)
+            preview = [] if remote else [
+                (column, min(max(column.width,
+                                 max((len(str(column.get(r))) for r in shown), default=0)),
+                             max(column.width if not column.grow else PALETTE_BAR
+                                 + objects.USAGE_SUFFIX,
+                                 budget // max(1, len(spec.preview_columns)) - 1)))
+                for column in spec.preview_columns]
             for row in shown:
                 self._lines.append(line)
                 self._row_at[line] = index
@@ -1617,35 +1639,38 @@ class PaletteScreen(ModalScreen[dict]):
                 # The palette is the one place several types share a list, so the marker
                 # earns its keep most here.
                 body.append_text(type_marker(row.get("tag", ""), self.app.settings.icons))
-                body.append(f"{row.get('name', ''):<26.25}",
+                body.append(f"{theme.elide(row.get('name', ''), name_w - 1):<{name_w}}",
                             style=theme.INK if index == self.cursor else theme.MUTED)
-                if row.get("_env") and not remote:
+                if env_w:
                     # Which vCenter it is in, when more than one is open: two labs with the
                     # same naming scheme have four `esxi11`s between them, and a list that
                     # does not say which is a list you cannot act on.
-                    body.append(f"{row['_env']:<11.10}", style=theme.ENV)
+                    body.append(f"{theme.elide(row.get('_env', ''), env_w - 1):<{env_w}}",
+                                style=theme.ENV)
                 if remote:
                     # An index holds a path and nothing else worth a column; the path is
                     # what answers the question that sent you here.
-                    body.append(f"{row.get('path', ''):<52.51}", style=theme.MUTED)
+                    body.append(theme.elide_left(row.get("path", ""),
+                                                 max(20, room - 6 - name_w)), style=theme.MUTED)
                     body.append("\n")
                     line += 1
                     index += 1
                     continue
-                for column in spec.preview_columns:
+                for column, cell in preview:
                     # A bar reads its width from a module global that whichever table drew
                     # last owns, so a datastore hit came out sized for the Storage view and
                     # chopped mid-bar by this field. The palette states its own width.
                     if column.grow:
                         objects.set_bar_cells(PALETTE_BAR)
-                        cell = PALETTE_BAR + objects.USAGE_SUFFIX
-                    else:
-                        # Each column to its own declared width, not one shared 16: forcing
-                        # GUEST (20) into 16 dropped "Debian GNU/Linux 12" to "Debian
-                        # GNU/Linux" and left the next column's CPU count reading as its
-                        # version — "Debian GNU/Linux 2".
-                        cell = column.width
-                    body.append(f"{column.get(row):<{cell + 1}.{cell}}", style=theme.MUTED)
+                        body.append(f"{column.get(row):<{PALETTE_BAR + objects.USAGE_SUFFIX + 1}}",
+                                    style=theme.MUTED)
+                        continue
+                    # Each column to its longest value among the rows shown, within its
+                    # share of the pane, and a marker past that: forcing GUEST (20) into
+                    # 16 once dropped "Debian GNU/Linux 12" to "Debian GNU/Linux", and a
+                    # silent cut at the declared 20 was the same fault with a bigger number.
+                    body.append(f"{theme.elide(str(column.get(row)), cell):<{cell + 1}}",
+                                style=theme.MUTED)
                 body.append("\n")
                 line += 1
                 index += 1
@@ -1658,20 +1683,32 @@ class PaletteScreen(ModalScreen[dict]):
                 # Clicking the "more" line opens the group too: it is the line that says
                 # rows are missing, so it is the line a mouse goes for.
                 self._group_at[line] = tag
-                body.append(f"      +{hidden} more — {names:.44}\n", style=theme.MUTED)
+                body.append(f"      +{hidden} more — {theme.elide(names, max(20, room - 20))}\n",
+                            style=theme.MUTED)
                 line += 1
 
         self.query_one("#results", Static).update(body)
         self._paint_footer(total, len(plan))
         self._scroll_to_cursor()
 
+    def _room(self) -> int:
+        """The results pane's width, or a generous guess before the first layout — what
+        the path column and the "more" line are measured against."""
+        try:
+            width = self.query_one("#palette-results").size.width
+        except Exception:  # noqa: BLE001 - before compose has run
+            width = 0
+        return width - 2 if width > 20 else 120
+
     def _paint_footer(self, total: int, groups: int) -> None:
         """Two lines: what the cursor is on, and what the pane can do."""
         out = Text()
         if self._flat:
             row = self._flat[self.cursor]
-            out.append(f" {row['moref']:<15}", style=theme.MOREF)
-            out.append(f"{row['path']:.62}", style=theme.MUTED)
+            moref_w = max(15, len(row["moref"]) + 2)
+            out.append(f" {row['moref']:<{moref_w}}", style=theme.MOREF)
+            out.append(theme.elide_left(row["path"], max(20, self._room() - moref_w - 2)),
+                       style=theme.MUTED)
         else:
             out.append(" no matches", style=theme.MUTED)
 

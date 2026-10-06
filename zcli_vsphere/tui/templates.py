@@ -98,6 +98,10 @@ def progress_line(name: str, progress) -> str:
     )
 
 
+# The ON ENV column of the template list: a sync's bar and rate are drawn into it, so the
+# bar's width is read off this rather than guessed beside it.
+ENV_CELL_WIDTH = 30
+
 def confirm_spec(plans, env: str, *, force: bool, problems: list[str]) -> tuple:
     """What the sync confirmation says: title, consequence, and the detail rows.
 
@@ -112,7 +116,9 @@ def confirm_spec(plans, env: str, *, force: bool, problems: list[str]) -> tuple:
                           + (f"  across {len(plans)} templates" if len(plans) > 1 else ""))]
     if len(plans) > 1:
         # Named, not just counted: "3 templates" is not something you can check.
-        details.append(("templates", ", ".join(p.template.name for p in plans)[:52]))
+        # Whole: `zcli_field` wraps a long value, and a list of names cut at 52 was a
+        # list of names you could not check.
+        details.append(("templates", ", ".join(p.template.name for p in plans)))
     details += [
         ("folder", first.folder_path + ("" if first.folder_exists else "   (created)")),
         ("datastore", first.datastore.name),
@@ -420,7 +426,7 @@ class TemplateScreen(DeployRunner, Screen):
         # Keyed, because the tick updates this one column in place rather than rebuilding
         # the table — a full reload would re-read the encrypted config and the inventory
         # twice a second for a moving bar.
-        table.add_column(Text("ON ENV", style=theme.MUTED), width=30, key="onenv")
+        table.add_column(Text("ON ENV", style=theme.MUTED), width=ENV_CELL_WIDTH, key="onenv")
         self.reload()
         # Jobs write into plain objects from a worker thread, so the screen samples them.
         # Half a second is smooth enough for a bar and costs nothing: it is a dict read,
@@ -534,7 +540,10 @@ class TemplateScreen(DeployRunner, Screen):
         job = self.app.sync_jobs.get(name, env_of(self.app.session))
 
         if job is not None and job.state == "transferring":
-            cell = progress_bar(job.percent, 10, settings=self.app.settings)
+            # The ON ENV column is thirty cells; the rate beside the bar takes eleven and
+            # the percentage five, and the bar has the rest — read off the column, not a
+            # ten somebody picked.
+            cell = progress_bar(job.percent, ENV_CELL_WIDTH - 11 - 5, settings=self.app.settings)
             cell.append(f" {human_bytes(job.rate)}/s", style=theme.RATE)
             return cell
         if job is not None and job.state == "planning":
@@ -574,16 +583,22 @@ class TemplateScreen(DeployRunner, Screen):
 
         pane.border_title = f"{tpl.name} · OVF properties"
         out = Text()
+        # Measured over the properties about to be shown: `guestinfo.*` keys run past
+        # twenty-four and a value past twenty was cut as if it ended there.
+        key_w = max((len(prop.key) for prop in tpl.properties), default=0) + 2
+        value_w = max((len("••••••••" if _is_secret(p.key) else str(p.value or ASK))
+                       for p in tpl.properties), default=0) + 2
         for prop in tpl.properties:
             secret = _is_secret(prop.key)
-            out.append(f" {prop.key:<24}", style=theme.INK if prop.user_configurable else theme.MUTED)
+            out.append(f" {prop.key:<{key_w}}",
+                       style=theme.INK if prop.user_configurable else theme.MUTED)
             # The type column is gone. `string` against nine keys out of ten told nobody
             # anything, and where it is *not* a string the value says so better than the
             # word does: a toggle reads true/false and an enumeration lists its options.
             if prop.value is None:
-                out.append(f"{ASK:<20}", style=theme.ORANGE)
+                out.append(f"{ASK:<{value_w}}", style=theme.ORANGE)
             else:
-                out.append(f"{'••••••••' if secret else prop.value:<20.20}", style=theme.AMBER)
+                out.append(f"{'••••••••' if secret else prop.value:<{value_w}}", style=theme.AMBER)
             if prop.choices:
                 out.append(f"one of: {', '.join(prop.choices)}\n", style=theme.MUTED)
             else:

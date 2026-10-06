@@ -148,7 +148,10 @@ def files_list(
     # a long policy name — `mgmt-domain-cl01 - Optimal Datastore Default Policy - AutoRAID` —
     # does not push the name off the row; the name is the identity and wins the width.
     policy_w = max((len(policy_of(entry)) for _d, entry in walked), default=0)
-    policy_col = min(max(len("POLICY"), policy_w), 44) if policy_w else 0
+    # The cap is a third of the terminal, not a constant forty-four: on a wide terminal
+    # the policy name is whole, and on a narrow one the name column still wins.
+    policy_col = (min(max(len("POLICY"), policy_w), max(24, render.console().width // 3))
+                  if policy_w else 0)
     # The name column is capped against the terminal rather than sized on the longest name,
     # because on vSAN both are long: a 49-character template name beside a 36-character
     # object UUID is wider than any terminal, and the column that lost the argument was

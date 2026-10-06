@@ -76,7 +76,9 @@ class IdLine(Static):
         # where a key hint belongs; saying it twice on one screen is noise, and saying it
         # twice is how one of the two goes stale.
         line = Text(" ")
-        line.append(f"{self._moref:<15}", style=theme.MOREF)
+        # Padded to the moref, with a gutter, not to a constant: `dvportgroup-11738` is
+        # seventeen characters, and at fifteen it ran straight into the path.
+        line.append(f"{self._moref:<{max(15, len(self._moref) + 2)}}", style=theme.MOREF)
         line.append(self._path, style=theme.MUTED)
         return line
 

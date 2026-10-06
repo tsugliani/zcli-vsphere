@@ -77,11 +77,13 @@ def test_alignment_values_are_valid():
             )
 
 
-def test_a_column_is_measured_against_its_rows_and_bounded():
-    """A name may pass its declared width — that number was chosen against one environment
-    — up to the cap, because the name is the first column and an unbounded one pushes every
-    column after it off the row. Everything else may only shrink."""
-    from zcli_vsphere.objects import FIT_MAX, column_width
+def test_a_column_is_measured_against_its_rows_and_never_capped():
+    """A list column is as wide as its longest value — design/tui.md §zcli_list: a
+    `DataTable` scrolls sideways where a terminal would truncate, so a value is never cut.
+    It was capped at forty for a name and at the declared width for everything else, and
+    `dvportgroup-11738`, a long portgroup name and a guest with its version each lost their
+    tail here and nowhere else."""
+    from zcli_vsphere.objects import column_width
 
     name = next(c for c in TYPES["ds"].columns if c.header == "NAME")
     kind = next(c for c in TYPES["ds"].columns if c.header == "TYPE")
@@ -90,16 +92,20 @@ def test_a_column_is_measured_against_its_rows_and_bounded():
     assert column_width(name, [{"name": "NFS-01"}]) == len("NFS-01")
     assert column_width(name, []) == len("NAME"), "an empty table still shows its heading"
     assert column_width(name, [{"name": "x"}]) == len("NAME"), "and never sizes below it"
-    assert column_width(name, [{"name": "a" * 200}]) == FIT_MAX
+    assert column_width(name, [{"name": "a" * 200}]) == 200, "a name is never cut"
     # The longest wins, not the first or the last.
     assert column_width(name, [{"name": "short"}, {"name": "a" * 30}]) == 30
 
-    # A plain column shrinks to its content and stops at what it declared.
+    # A plain column shrinks to its content and grows past what it declared when a value
+    # needs it: a VLAN trunk list is twenty-two characters in a column declared at ten.
     assert column_width(kind, [{"summary.type": "nfs"}]) == len("TYPE")
-    assert column_width(kind, [{"summary.type": "x" * 40}]) == kind.width
+    assert column_width(kind, [{"summary.type": "x" * 40}]) == 40
 
-    # A bar is not measured at all: the cells were decided before the row was rendered.
-    assert column_width(used, [{"name": "anything"}]) == used.width
+    # A bar is not measured: its cells were decided before the row existed.
+    assert column_width(used, [{}]) == used.width
+
+    # The grouped views add the deepest stem to the name column, on top of the measure.
+    assert column_width(name, [{"name": "NFS-01"}], extra=4) == len("NFS-01") + 4
 
 
 def test_bar_never_shows_a_block_at_zero():

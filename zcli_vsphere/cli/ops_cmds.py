@@ -256,27 +256,29 @@ def register(vm_app: typer.Typer) -> None:
             out.print(Padding(Text("no portgroup on this VM's host is available",
                                    style="muted"), (0, 0, 1, 2)))
             return
-        width = min(max(len(net.get("name", "")) for net in targets) + 2, 40)
-        # Measured, not guessed: a trunk reads `vlan 0-4094`, which is eleven characters
-        # and ran straight into the switch name at a guessed ten.
-        vlan_w = max([6] + [len(f"vlan {net['_vlan']}") for net in targets
-                            if net.get("_vlan")]) + 1
-        # The switch names are the longest thing here — a provider names them after the
-        # host and the datacenter, thirty-odd characters
-        # is 31 — and a guessed 24 ran the note after it straight into the name.
-        switch_w = max([6] + [len(str(net.get("_switch", ""))) for net in targets]) + 2
+        # The same table `vm net list` became: floors measured over the rows, and the grid
+        # owns the gaps and the terminal's width. Hand-padded fields cut the name at a
+        # constant forty as if it ended there, and ran a trunk's `vlan 0-4094` into the
+        # switch name at a guessed ten.
+        grid = render.grid()
+        grid.add_column("NAME", width=render.pad_column([n.get("name", "?") for n in targets],
+                                                        minimum=len("NAME")))
+        grid.add_column("TYPE", width=4)
+        grid.add_column("VLAN", width=4)
+        grid.add_column("SWITCH", width=6)
+        grid.add_column("", width=1)
         for net in targets:
-            line = Text("  ")
-            line.append(f"{net.get('name', '?')[:width - 1]:<{width}}", style="ink")
-            line.append(f"{net.get('_kind', 'std'):<6}", style="muted")
             vlan = net.get("_vlan")
-            # Through the one function that knows a trunk from an id from `mixed`.
-            line.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}",
-                        style=objects.pg_vlan_style(net) if vlan else "muted")
-            line.append(f"{net.get('_switch', ''):<{switch_w}}", style="muted")
-            if net.get("name") in current:
-                line.append("a NIC is on this one", style="ok")
-            out.print(line)
+            grid.add_row(
+                Text(net.get("name", "?"), style="ink"),
+                Text(net.get("_kind", "std"), style="muted"),
+                # Through the one function that knows a trunk from an id from `mixed`.
+                Text(f"vlan {vlan}" if vlan else "",
+                     style=objects.pg_vlan_style(net) if vlan else "muted"),
+                Text(str(net.get("_switch", "")), style="muted"),
+                Text("a NIC is on this one" if net.get("name") in current else "", style="ok"),
+            )
+        out.print(Padding(grid, (0, 0, 0, 2)))
         out.print(Padding(Text(f"{len(targets)} reachable from this VM's host",
                                style="muted"), (1, 0, 1, 2)))
 

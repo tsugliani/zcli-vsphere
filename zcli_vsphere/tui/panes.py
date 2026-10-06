@@ -87,6 +87,29 @@ def _clock(when, *, date: bool = True) -> Text:
     return Text(stamp(when) if date else f"{when:%H:%M:%S}", style=theme.AGE)
 
 
+# The task list's bar, sized by `TaskScreen._paint` from the screen it is on. A module
+# value because the column builders take a task and the settings and nothing else — the
+# same shape as `objects.set_bar_cells`, for the same reason.
+_TASK_BAR = 12
+
+
+def size_task_bar(app_width: int, settings) -> None:
+    """Auto takes a share of the screen; a width you set is honoured by `progress_bar`.
+
+    The task list drew twelve cells on every terminal, which is the width `progress_bar`
+    falls back to when nobody says — the one list in the app whose bar answered to
+    neither the screen nor F10.
+    """
+    global _TASK_BAR
+    share = max(12, min(theme.BAR_MAX, (max(app_width, 80) - 6) // 6))
+    _TASK_BAR = share if getattr(settings, "auto_bars", True) else max(
+        6, getattr(settings, "bar_width", share))
+
+
+def task_bar_cells() -> int:
+    return _TASK_BAR
+
+
 def progress_bar(percent: float, width: int = 12, *, settings: object | None = None) -> Text:
     """A bar that stays legible at 0% and 100%.
 
@@ -358,7 +381,8 @@ class TaskScreen(Screen):
         ("task", "TASK", lambda t, s: Text(t.name, style=theme.INK)),
         ("object", "OBJECT", lambda t, s: Text(t.target, style=theme.INK)),
         ("progress", "PROGRESS",
-         lambda t, s: progress_bar(t.progress, settings=s) if t.state in ("running", "queued")
+         lambda t, s: progress_bar(t.progress, task_bar_cells(), settings=s)
+         if t.state in ("running", "queued")
          else Text(t.error if t.error else "", style=theme.RED)),
         ("state", "STATE",
          lambda t, s: Text(t.state, style=task_colour(t.state))),
@@ -511,6 +535,9 @@ class TaskScreen(Screen):
         scroll_y = table.scroll_offset.y
         table.clear()
 
+        # The bar's width, from the screen this pane is on and the F10 setting — before
+        # the cells are built, because the builders take a task and the settings only.
+        size_task_bar(self.app.size.width, self.app.settings)
         columns = self._columns()
         rows = []
         for task in tasks:

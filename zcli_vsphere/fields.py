@@ -249,18 +249,21 @@ def parse_keys(text: str, tag: str, rows: list[dict]) -> list[str]:
     return out
 
 
-def widths(rows: list[dict], keys: list[str], tag: str, cap: int = 40) -> list[int]:
-    """Measured column widths, bounded — the same rule the list views follow.
+def widths(rows: list[dict], keys: list[str], tag: str, cap: int | None = 40) -> list[int]:
+    """Measured column widths, with a floor for the terminal and none for the pane.
 
-    The bound exists so one long value cannot push every column after it off the row. A
-    path is exempt, because there is nothing after it to push and because a truncated
-    inventory path is the one thing this column exists to give you: it goes into
-    ``-e ENV vm info /dc/vm/…`` and half of it is no use at all.
+    On the command line the bound is a *floor* — `render.grid` grows a column past it when
+    the terminal has room and hands the widest back when it does not — so one long value
+    cannot set the layout for every row. The Search pane passes ``cap=None``: a `DataTable`
+    scrolls sideways where a terminal would truncate, and design/tui.md §zcli_list says a
+    list column is never cut. A path is exempt either way, because a truncated inventory
+    path is the one thing that column exists to give you: it goes into ``-e ENV vm info
+    /dc/vm/…`` and half of it is no use at all.
     """
     out = []
     for key in keys:
         widest = max((len(value(r, key, tag)) for r in rows), default=0)
-        limit = widest if key == "path" else cap
+        limit = widest if (key == "path" or cap is None) else cap
         out.append(min(limit, max(len(heading(tag, key)), widest)))
     return out
 

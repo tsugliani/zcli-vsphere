@@ -1596,9 +1596,10 @@ def vm_nic_rows(session, vm) -> list:
         cards = list(ops.nics(vm))
     except Exception as exc:  # noqa: BLE001 - a partial view beats an empty page
         return [("error", Text(str(exc), style=theme.RED), None)]
-    # Measured, like everywhere else: a 21-character portgroup name ran straight into the
-    # backing type with no space at all.
-    width = min(max((len(ops.network_name(session, d)) for d in cards), default=18) + 2, 34)
+    # Measured, like everywhere else, and *not* capped: the cap at 34 meant a name of 33
+    # or more was padded to exactly its own length and ran straight into the backing type
+    # — the fault the measurement had been added to fix, back at the cap.
+    width = max((len(ops.network_name(session, d)) for d in cards), default=18) + 2
     out = []
     for device in cards:
         connected = bool(device.connectable and device.connectable.connected)
@@ -2853,7 +2854,7 @@ def pod_blocks(session, row: dict, *, width: int, cells_for) -> list:
     # terminal, where the datastore names happen to be long.
     room = width - ROW_INDENT - PCT_CELL - theme.BAR_MIN - max(
         (len(f) for f in short.values()), default=0)
-    name_width = max(12, min(max((len(n) for n in short), default=0) + 1, 27, room))
+    name_width = max(12, min(max((len(n) for n in short), default=0) + 1, room))
 
     # The readable figures, or the compact ones when they cost the bar.
     figures = long if cells_beside(name_width, long.values()) > theme.BAR_MIN else short
@@ -2864,7 +2865,8 @@ def pod_blocks(session, row: dict, *, width: int, cells_for) -> list:
         store_capacity = store.get("summary.capacity", 0) or 0
         store_free = store.get("summary.freeSpace", 0) or 0
         used = ((store_capacity - store_free) / store_capacity * 100) if store_capacity else 0
-        line = Text(f"{store.get('name', '?')[:name_width - 1]:<{name_width}}", style=theme.INK)
+        line = Text(f"{theme.elide(store.get('name', '?'), name_width - 1):<{name_width}}",
+                    style=theme.INK)
         line.append(f"{theme.bar_pct(used, cells)}  ", style=theme.gradient(used))
         line.append(figures[store.get("name", "?")], style=theme.MUTED)
         members.append(("", line, None))

@@ -54,6 +54,23 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **Widths are measured everywhere, and nothing is cut as if it ended there.** Every TUI
+  list column is as wide as its longest value: the name column was capped at forty and the
+  others at their declared width, so `dvportgroup-11738`, a distributed switch's full name
+  and a guest with its version each lost their tail in the Storage, Networks, Hosts and VMs
+  views and nowhere else — a `DataTable` scrolls sideways, which is what the design asks
+  for. The NIC pane, the child picker and the Ctrl+K palette measure their columns against
+  the pane they are drawn in and end a value longer than its column in `…` rather than
+  cutting it silently at 34, 40, 25 or 51; the palette's path keeps its end, which is the
+  part that names the thing. `vm net targets` is a grid with measured floors like `vm net
+  list`; the `vm info` network rows always keep a gap after a long portgroup name; the
+  identity line under every screen pads to its moref rather than to fifteen; the OVF
+  property sheet, the xvMotion adapter list and the sync confirmation show keys, values and
+  names whole. The task list's progress bar, the template list's transfer bar and the Search
+  view's usage bars take the room the screen has, as the list views' bars do, instead of
+  twelve, ten or the declared column. On the command line, `policy storage list` measures
+  its name column and `datastore files list` caps the policy column against the terminal
+  rather than at forty-four.
 - **Every kind of value wears its role's colour, on both surfaces.** `theme.py` had a role
   for each thing this tool repeats — an environment, a moref, a VLAN, an age, an available
   update — and the places that drew them had kept picking hues. The update arrow `↑` is

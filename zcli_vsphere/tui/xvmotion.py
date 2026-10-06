@@ -87,10 +87,11 @@ def source_lines(source: xvmotion.Source) -> Text:
     if source.nics:
         out.append("\n NETWORK ADAPTERS\n", style=f"bold {theme.CYAN}")
         width = max(len(n.label) for n in source.nics) + 2
+        net_w = max(len(n.network) for n in source.nics) + 2
         for nic in source.nics:
             out.append(f"   {nic.label:<{width}}", style=theme.MUTED)
             out.append(f"{nic.mac:<20}", style=theme.MAC)
-            out.append(f"{nic.network:<26}", style=theme.INK)
+            out.append(f"{nic.network:<{net_w}}", style=theme.PORTGROUP)
             out.append(f"{nic.kind}  ", style=theme.MUTED)
             out.append("connected\n" if nic.connected else "disconnected\n",
                        style=theme.state_colour("connected" if nic.connected else "off"))

@@ -199,11 +199,12 @@ def protected_list(
 
     multi = len(names) > 1
     name_col = render.pad_column((r["name"] or "?" for r in rows), minimum=28)
+    env_col = render.pad_column((r.get("_env", "") for r in rows), minimum=12)
     for r in rows:
         declared = r.get("source") == "declared"
         line = Text("  ")
         if multi:
-            line.append(f"{r.get('_env', ''):<14}", style=theme.ENV)
+            line.append(f"{r.get('_env', ''):<{env_col}}", style=theme.ENV)
         line.append(f"{'you ' if declared else 'auto'}  ",
                     style=theme.SHIELD if declared else "muted")
         line.append_text(objects.marker(_tag_of(r)))
