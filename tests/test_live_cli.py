@@ -72,7 +72,8 @@ def test_vsan_read_verbs_report_on_a_real_cluster(monkeypatch, live_session):
     assert resync["active"] is (resync["objects"] > 0)
     disks = payload(monkeypatch, live_session, ["vsan", "disks"])
     assert disks["architecture"] in {"OSA", "ESA", "mixed", "none"}
-    assert disks["disks"], "a running vSAN cluster has disks"
+    # Grouped per host since the payload took the API's shape: `groups[].disks[]`.
+    assert any(group["disks"] for group in disks["groups"]), "a running vSAN cluster has disks"
 
     # The same status is a section on the cluster page, the summary both surfaces read from
     # one `pageview` function — so `cluster info` carries it too, not only the `vsan` group.
@@ -302,12 +303,12 @@ def test_the_power_commands_move_a_real_vm(monkeypatch, live_session, scratch_vm
     result, out = cli(monkeypatch, live_session, ["vm", "on", name, "-y"])
     assert result.exit_code == 0, out[-400:]
     live_session.invalidate("vm")
-    assert payload(monkeypatch, live_session, ["vm", "info", name])["pwr"] == "poweredOn"
+    assert payload(monkeypatch, live_session, ["vm", "info", name])["power_state"] == "poweredOn"
 
     result, out = cli(monkeypatch, live_session, ["vm", "off", name, "-y"])
     assert result.exit_code == 0, out[-400:]
     live_session.invalidate("vm")
-    assert payload(monkeypatch, live_session, ["vm", "info", name])["pwr"] == "poweredOff"
+    assert payload(monkeypatch, live_session, ["vm", "info", name])["power_state"] == "poweredOff"
 
 
 @e2e
@@ -835,7 +836,7 @@ def test_a_directory_is_made_a_file_uploaded_and_an_iso_attached(monkeypatch, li
                          ["datastore", "files", "list", directory.display])
         assert [row["name"] for row in listed] == [source.name]
         assert listed[0]["kind"] == "iso", "the browser reads the type, and this is an .iso"
-        assert listed[0]["size"] == source.stat().st_size
+        assert listed[0]["size_bytes"] == source.stat().st_size
 
         # The refusal, against a real file this time: the unit tier proves the check, and
         # only here can it be proved against a file that is genuinely on a datastore.
