@@ -26,6 +26,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "website" / "assets" / "cli"
@@ -639,8 +640,15 @@ def refuse_foreign_environments(config_dir: Path) -> list[str]:
 
 
 # Wide enough that nothing this tool prints reaches it, so a probe run measures the
-# output's own width rather than the width it was given.
+# output's own width rather than the width it was given. A measurement, never a picture:
+# nothing is published at this width.
 PROBE_WIDTH = 400
+
+# The widest a capture is *taken* at. A command whose rows need more than this — a log, an
+# event stream in its verbose mode — is captured at `CLI_WIDTH` and allowed to fold, because
+# that width is the life of a log and a 400-column picture of one is a picture of nothing.
+# Asked for: "use 250, not 400; 400 is not even realistic".
+MAX_WIDTH = 250
 
 
 def content_width(text: str, terminal: int | None = None) -> int:
@@ -717,7 +725,22 @@ def styled_width(markup: str) -> int:
     return widest
 
 
+class Fit(NamedTuple):
+    """Where a capture is taken: the width, the lines it must have there, and whether that
+    is a fold accepted because the rows need more than `MAX_WIDTH`."""
+
+    width: int
+    lines: int
+    folded: bool = False
+
+
 def fitting_width(env: str, argv: list[str], floor: int) -> tuple[int, int]:
+    """`fitting` as the `(width, lines)` pair the first callers took."""
+    fit = fitting(env, argv, floor)
+    return fit.width, fit.lines
+
+
+def fitting(env: str, argv: list[str], floor: int) -> Fit:
     """The narrowest width this command draws itself whole at, and the lines it has there.
 
     A CLI has no width of its own: it draws to the terminal it is given, and the terminal
@@ -734,6 +757,13 @@ def fitting_width(env: str, argv: list[str], floor: int) -> tuple[int, int]:
 
     Almost every capture still comes out at `CLI_WIDTH`: the median row is 95 columns, and a
     command that fits has nothing to search for.
+
+    The fold test is the *line count at the floor*, never the measured width. A `vm info`
+    panel and a `host settings` rule paint to the edge of whatever terminal they are given,
+    so they measure as wide as the probe while folding nothing; keyed on width they were
+    being taken at 400 columns for a line that would have been drawn at 120. And nothing is
+    taken wider than `MAX_WIDTH`: past it the command is captured at the floor and the fold
+    is accepted and reported, rather than published as a picture nobody can read.
     """
     import tempfile
 
@@ -745,19 +775,24 @@ def fitting_width(env: str, argv: list[str], floor: int) -> tuple[int, int]:
         needed = styled_width(markup.read_text()) if markup.exists() else 0
     wanted = content_lines(whole)
     needed = max(needed, content_width(whole, PROBE_WIDTH))
-    # Checked at the floor too, not assumed: content measured at exactly the floor still
-    # folds there, because a grid needs a cell more than its content to stay on one line.
-    # `host vmknics` measured 120 wide at a 120 floor, was handed the floor unchecked, and
-    # the website showed every adapter's service tag folded onto a line of its own.
-    if needed <= floor and content_lines(_run(env, argv, floor)) == wanted:
-        return floor, wanted
+    # Checked at the floor, not assumed: content measured at exactly the floor still folds
+    # there, because a grid needs a cell more than its content to stay on one line. `host
+    # vmknics` measured 120 wide at a 120 floor, was handed the floor unchecked, and the
+    # website showed every adapter's service tag folded onto a line of its own.
+    at_floor = content_lines(_run(env, argv, floor))
+    if at_floor == wanted:
+        return Fit(floor, wanted)
     start = max(needed, floor + 1)
-    for width in (start, start + 2, start + 4, start + 8, start + 16, PROBE_WIDTH):
+    candidates = [w for w in (start, start + 2, start + 4, start + 8, start + 16)
+                  if w <= MAX_WIDTH]
+    if candidates and candidates[-1] < MAX_WIDTH:
+        candidates.append(MAX_WIDTH)
+    for width in candidates:
         if content_lines(_run(env, argv, width)) == wanted:
-            return width, wanted
-    # Nothing fitted, which cannot happen while `PROBE_WIDTH` is wider than anything this
-    # tool prints. Reported by `capture`, whose line check is the one that fails loudly.
-    return PROBE_WIDTH, wanted
+            return Fit(width, wanted)
+    # The rows need more than the widest picture this tool takes. The floor, folded, and
+    # said so: `capture` reports it beside the tick rather than failing the shot.
+    return Fit(floor, at_floor, folded=True)
 
 
 def _shoot(env: str, name: str, argv: list[str], width: int, suffixes: tuple[str, ...],
@@ -818,28 +853,21 @@ def _shoot(env: str, name: str, argv: list[str], width: int, suffixes: tuple[str
 
 def capture(env: str, name: str, argv: list[str], expect: int = 0,
             *, measure: bool = True) -> tuple[bool, str]:
-    """Take one shot: the picture at the standard width, the text at the width it needs.
+    """Take one shot: both halves from one run, at the width the command needs.
 
-    Two runs, and which is which matters.
+    A CLI has no width of its own — it draws to the terminal it is given and the *terminal*
+    wraps what does not fit — so a capture folded at 120 columns shows the reader a property
+    of the capture rather than of the tool. The width is measured (`fitting`), and then the
+    **picture** (`--svg`, for the README and `svg_drift.py`) and the **text** (`--html`, for
+    the website, where it sits in a `white-space: pre` block the reader's window scrolls) are
+    written by the same invocation. One run, one output: two runs a minute apart is where
+    "the numbers disagree" came from, and the picture used to be taken at the standard
+    width unchecked — `host vmknics` sat in the repository folded for a release.
 
-    The **picture** is fixed at `CLI_WIDTH`. It is what the README embeds — GitHub renders
-    markdown and cannot show a `<pre>`, so seven of these are the only CLI the README has —
-    and what `svg_drift.py` compares against the last release. Both of those want one width
-    for all of them: a comparison between two zoom levels is not a comparison, and a README
-    whose pictures are each a different size reads as an accident.
-
-    The **text** is what the website shows, and it is taken at whatever width the command
-    needs. A CLI has no width of its own — it draws to the terminal it is given and the
-    *terminal* wraps what does not fit — so a page that shows a command's output folded at
-    120 columns is showing the reader a property of the capture rather than of the tool. In
-    a browser the text is `white-space: pre` inside a scrolling block: the reader's window
-    decides what is visible, which is what a terminal does.
-
-    They are no longer one invocation, which they used to have to be: the two views sat side
-    by side behind a swap button, and output from two different runs a minute apart is where
-    "the numbers disagree" comes from. They are never shown together now — the picture is
-    for the README and the drift report, the text is for the website — so the estate moving
-    between the two runs costs nothing that anybody sees.
+    Almost every capture is at `CLI_WIDTH`, so the pictures compare at one zoom. One that
+    needs more is taken at the narrowest width up to `MAX_WIDTH` that holds its rows, and
+    one whose rows need more than that is taken at `CLI_WIDTH`, folded, with the fold
+    reported beside its tick.
 
     Returns whether it worked and the line to print for it, rather than printing: several of
     these run at once, and a caller that owns the printing can keep the report in the order
@@ -862,18 +890,16 @@ def capture(env: str, name: str, argv: list[str], expect: int = 0,
         ok, said, sizes = _shoot(env, name, argv, CLI_WIDTH, ("svg", "html"), expect, None)
         return ok, said or f"  ✓ {name}  ({sizes['svg']} KB + {sizes['html']} KB)"
 
-    ok, said, sizes = _shoot(env, name, argv, CLI_WIDTH, ("svg",), expect, None)
+    fit = fitting(env, argv, CLI_WIDTH)
+    ok, said, sizes = _shoot(env, name, argv, fit.width, ("svg", "html"), expect, fit.lines)
     if not ok:
         return False, said
 
-    width, lines = fitting_width(env, argv, CLI_WIDTH)
-    text_ok, text_said, text_sizes = _shoot(
-        env, name, argv, width, ("html",), expect, lines)
-    if not text_ok:
-        return False, text_said
-
-    at = "" if width == CLI_WIDTH else f", text at {width}"
-    return True, f"  ✓ {name}  ({sizes['svg']} KB + {text_sizes['html']} KB{at})"
+    if fit.folded:
+        at = f", folds at {CLI_WIDTH} — its rows need more than {MAX_WIDTH} columns"
+    else:
+        at = "" if fit.width == CLI_WIDTH else f", at {fit.width}"
+    return True, f"  ✓ {name}  ({sizes['svg']} KB + {sizes['html']} KB{at})"
 
 
 def stage(env: str, argv: list[str]) -> tuple[bool, str]:

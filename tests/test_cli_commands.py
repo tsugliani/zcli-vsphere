@@ -5354,6 +5354,24 @@ def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
     width, lines = cli_shots.fitting_width("zcli-qa", ["host", "vmknics"], 120)
     assert lines == 18 and width == 121, (width, lines)
 
+    # The fold test is the line count, never the width. A panel paints to the edge of any
+    # terminal it is given, so `vm info` measured as wide as the probe while folding
+    # nothing — and was being taken at 400 columns for a line drawn the same at 120.
+    def paints_to_the_edge(env, argv, width, html=None):
+        return ("─" * width + "\n") + ("state   ● poweredOn\n") * 5
+    monkeypatch.setattr(cli_shots, "_run", paints_to_the_edge)
+    assert cli_shots.fitting("zcli-qa", ["vm", "info"], 120) == cli_shots.Fit(120, 6, False)
+
+    # And nothing is taken wider than `MAX_WIDTH`. A log line is as long as the log made
+    # it; past 250 columns the command is captured at the floor, folded, and the fold is
+    # reported rather than a 400-column picture nobody can read being published.
+    def a_log(env, argv, width, html=None):
+        return ("x" * 300 + "\n") * 4 if width >= 300 else ("x" * 150 + "\n") * 8
+    monkeypatch.setattr(cli_shots, "_run", a_log)
+    fit = cli_shots.fitting("zcli-qa", ["log"], 120)
+    assert fit == cli_shots.Fit(120, 8, True), fit
+    assert cli_shots.MAX_WIDTH == 250 and cli_shots.PROBE_WIDTH > cli_shots.MAX_WIDTH
+
 
 def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     """`--dry-run` on the two commands that change an estate.
