@@ -477,8 +477,10 @@ class ChildPicker(ModalScreen[dict | None]):
                 self._row_at[line] = index
                 out.append(f" {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
                 out.append_text(type_marker(tag, self.app.settings.icons))
+                # Ink on every row, as in the palette: the cursor is the `▸`, and a list
+                # that greys everything but the cursor reads as a list of disabled entries.
                 out.append(f"{theme.elide(row.get('name', '?'), width - 1):<{width}}",
-                           style=theme.INK if selected else theme.MUTED)
+                           style=f"bold {theme.INK}" if selected else theme.INK)
                 out.append(self._detail(row), style=theme.MUTED)
                 out.append("\n")
                 line += 1

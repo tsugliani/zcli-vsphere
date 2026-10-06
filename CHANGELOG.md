@@ -54,6 +54,11 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **Ctrl+K draws its results in ink, and each cell in its column's colour.** Every row but
+  the cursor's was muted, and every preview cell with it, so a list of hits read as a list
+  of disabled entries and a datastore at 94% looked like one at 4%. The names are in ink,
+  the power words, bars and versions wear the colour the list views give them, and the
+  related-objects picker follows.
 - **Every footer tells the truth, and a pane goes quiet while it works.** The xvMotion wizard
   kept offering its phase keys, Enter and `r` through a migration and never left the busy
   state afterwards, so a second migration from the same pane was impossible; it says

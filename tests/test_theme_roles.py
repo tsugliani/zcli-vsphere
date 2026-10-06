@@ -177,3 +177,49 @@ def test_a_single_choice_is_a_round_box_and_a_tick_is_a_result():
     assert 'out.append("(", style=theme.MUTED)' in search and "theme.OK} " not in search
     assert 'f"[{theme.CHECK}] on"' in sources["cli/env_cmds.py"]
     assert "theme.ON if svc.running" in sources["tui/services.py"]
+
+
+def test_the_palette_draws_results_in_ink_and_cells_in_their_columns_colour():
+    """Ctrl+K drew every row but the cursor's in muted, and every preview cell muted, so a
+    list of hits read as a list of disabled entries and a datastore at 94% looked like one
+    at 4%. Muted is for a value that is present but secondary; a result is the thing the
+    pane is for, and a cell wears its column's colour as it does in every list view."""
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere import theme
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import PaletteScreen, ZcliApp
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            await settle(pilot)
+            await pilot.press("ctrl+k", *"zbox")
+            await settle(pilot)
+            screen = app.screen
+            assert isinstance(screen, PaletteScreen)
+            text = screen.query_one("#results").render()
+            return text, list(screen._flat)
+
+    text, rows = asyncio.run(drive())
+
+    def rgb(hex_colour: str) -> str:
+        # Textual re-spells a hex as `rgb(r,g,b)` on the way to the screen.
+        r, g, b = (int(hex_colour[i:i + 2], 16) for i in (1, 3, 5))
+        return f"rgb({r},{g},{b})"
+
+    plain = text.plain
+    muted_names = []
+    for row in rows:
+        name = row.get("name", "")
+        start = plain.find(name)
+        assert start >= 0, f"{name} is not drawn"
+        styles = {str(span.style) for span in text.spans if span.start <= start < span.end}
+        if any(rgb(theme.MUTED) in style for style in styles):
+            muted_names.append(name)
+    assert not muted_names, f"results drawn in muted: {muted_names}"
+    # And a power word carries the state colour rather than the muted of the row.
+    colours = {str(span.style) for span in text.spans}
+    assert any(rgb(theme.GOOD) in style for style in colours), \
+        f"no preview cell carries a state colour: {sorted(colours)}"

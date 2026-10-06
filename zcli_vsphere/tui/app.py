@@ -1643,8 +1643,12 @@ class PaletteScreen(ModalScreen[dict]):
                 # The palette is the one place several types share a list, so the marker
                 # earns its keep most here.
                 body.append_text(type_marker(row.get("tag", ""), self.app.settings.icons))
+                # In ink, every row: a result is the thing this pane is for, and muted is
+                # for a value that is present but secondary (design/README.md §The palette).
+                # Every row but the cursor's was grey, which read as a list of disabled
+                # entries. The cursor is the `▸`, as it is in every other list.
                 body.append(f"{theme.elide(row.get('name', ''), name_w - 1):<{name_w}}",
-                            style=theme.INK if index == self.cursor else theme.MUTED)
+                            style=f"bold {theme.INK}" if index == self.cursor else theme.INK)
                 if env_w:
                     # Which vCenter it is in, when more than one is open: two labs with the
                     # same naming scheme have four `esxi11`s between them, and a list that
@@ -1655,7 +1659,7 @@ class PaletteScreen(ModalScreen[dict]):
                     # An index holds a path and nothing else worth a column; the path is
                     # what answers the question that sent you here.
                     body.append(theme.elide_left(row.get("path", ""),
-                                                 max(20, room - 6 - name_w)), style=theme.MUTED)
+                                                 max(20, room - 6 - name_w)), style=theme.INK)
                     body.append("\n")
                     line += 1
                     index += 1
@@ -1664,17 +1668,22 @@ class PaletteScreen(ModalScreen[dict]):
                     # A bar reads its width from a module global that whichever table drew
                     # last owns, so a datastore hit came out sized for the Storage view and
                     # chopped mid-bar by this field. The palette states its own width.
+                    # Each cell in its column's own colour — the usage gradient on a bar,
+                    # the state colour on a power word, the role on a version — exactly as
+                    # the list views and the explorer's preview draw the same columns. They
+                    # were all muted here, so a datastore at 94% looked like one at 4%.
+                    style = theme.hexed(column.style(row) if column.style else None)
                     if column.grow:
                         objects.set_bar_cells(PALETTE_BAR)
                         body.append(f"{column.get(row):<{PALETTE_BAR + objects.USAGE_SUFFIX + 1}}",
-                                    style=theme.MUTED)
+                                    style=style)
                         continue
                     # Each column to its longest value among the rows shown, within its
                     # share of the pane, and a marker past that: forcing GUEST (20) into
                     # 16 once dropped "Debian GNU/Linux 12" to "Debian GNU/Linux", and a
                     # silent cut at the declared 20 was the same fault with a bigger number.
                     body.append(f"{theme.elide(str(column.get(row)), cell):<{cell + 1}}",
-                                style=theme.MUTED)
+                                style=style)
                 body.append("\n")
                 line += 1
                 index += 1
