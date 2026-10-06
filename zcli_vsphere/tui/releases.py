@@ -136,7 +136,7 @@ class ReleaseScreen(ModalScreen[None]):
 
     def _hints(self) -> Text:
         return pane_hints(("⏎", "open release notes"), ("↑↓", "move"), ("^Y", "copy"),
-                          ("r", "refresh"), ("esc", "close"))
+                          ("r", "refresh"), ("q/esc", "close"))
 
     def _paint(self) -> None:
         self.query_one("#releases-title", PaneBar).update(pane_title(self._title()))

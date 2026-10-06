@@ -196,7 +196,7 @@ class VMotionScreen(ModalScreen[None]):
         if self.moving:
             return pane_hints(("", "migrating…"))
         return pane_hints(("⏎", "migrate here"), ("↑↓", "move"), ("^Y", "copy"),
-                          ("esc", "close"))
+                          ("q/esc", "close"))
 
     def _paint(self) -> None:
         self.query_one("#vmotion-title", PaneBar).update(pane_title(self._title()))

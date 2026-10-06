@@ -101,7 +101,7 @@ class HelpScreen(ModalScreen[None]):
             )
             with VerticalScroll(id="help-body", classes="pane-body"):
                 yield Static(self._body())
-            yield PaneBar(pane_hints(("esc", "close")), id="help-hint",
+            yield PaneBar(pane_hints(("q/esc", "close")), id="help-hint",
                           classes="pane-hints")
 
     def _body(self) -> Text:

@@ -35,8 +35,7 @@ def _footer_pairs() -> list[tuple[str, str, str]]:
 def test_footers_spell_keys_one_way():
     """`esc/q`, `q/esc`, `esc/q/←`, `n / esc` were four spellings of leaving; `enter` and
     `⏎` two of confirming; `→←` and `←→` two of the same arrows. One each: `q/esc` where
-    both close (tui.md §zcli_panel_hints names it), `⏎` in a pane's footer, `enter` only in
-    a screen's, `→←`, `n/esc`."""
+    both close, `⏎` in a pane's footer, `enter` only in a screen's, `→←`, `n/esc`."""
     offenders = []
     for where, key, _label in _footer_pairs():
         if key in ("esc/q", "esc/q/←", "n / esc", "←→", "^R"):
@@ -44,6 +43,47 @@ def test_footers_spell_keys_one_way():
         if key == "enter" and "pane_hints" in Path(TUI / where.split(":")[0]).read_text().splitlines()[int(where.split(":")[1]) - 1]:
             offenders.append(f"{where}: a pane footer spells enter as ⏎")
     assert not offenders, "\n".join(offenders)
+
+
+def test_a_pane_says_q_esc_exactly_when_both_keys_close_it():
+    """Derived from the panes themselves: every one the registry can build is opened, and
+    its footer must say `q/esc` when the pane binds `q` beside `escape` and no field has
+    focus — and must not when only `esc` leaves it, or when a field is focused and `q` is
+    a letter typed rather than a key pressed. Twenty panes bound both and said `esc`."""
+    from textual.widgets import Input, TextArea
+
+    from tests import panes
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def drive() -> list[str]:
+        wrong = []
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            await settle(pilot)
+            for name, build in sorted(panes.FACTORIES.items()):
+                if build is None:
+                    continue
+                screen = build(app)
+                app.push_screen(screen)
+                await settle(pilot)
+                hints = " ".join(h.render().plain for h in screen.query(".pane-hints"))
+                keys = {k.strip() for b in type(screen).BINDINGS
+                        for k in str(getattr(b, "key", b)).split(",")}
+                typing = isinstance(app.focused, (Input, TextArea))
+                busy = "…" in hints and "esc" not in hints
+                both = "q" in keys and "escape" in keys and not typing
+                if both and not busy and "q/esc" not in hints:
+                    wrong.append(f"{name} binds q and escape, nothing is typing, footer: {hints!r}")
+                if (not both) and "q/esc" in hints:
+                    wrong.append(f"{name} says q/esc but q does not close it here: {hints!r}")
+                app.pop_screen()
+                await settle(pilot)
+        return wrong
+
+    wrong = asyncio.run(drive())
+    assert not wrong, "\n".join(wrong)
 
 
 def test_the_xvmotion_wizard_goes_quiet_while_it_migrates_and_comes_back():
@@ -173,3 +213,86 @@ def test_the_filter_pane_binds_its_way_out():
     keys = {k.strip() for b in FilterScreen.BINDINGS for k in b.key.split(",")}
     assert "escape" in keys
     assert not hasattr(FilterScreen, "on_key"), "escape is a binding, not an on_key"
+
+
+def test_the_process_pane_pages_opens_on_one_enter_and_follows_its_cursor():
+    """Reported, three at once: *page up/down don't work — Linux has many processes; Enter
+    needs two presses, the first only selects; the indicator walks off the bottom of the
+    list and scrolling does not follow it.* The last was true of every hand-drawn chooser,
+    so the follow is one helper (`keep_cursor_in_view`) and the NIC, mount and storage
+    vMotion panes call it too."""
+    from datetime import datetime
+
+    from tests.pilot import settle
+    from zcli_vsphere import guest
+    from zcli_vsphere.demo import GUEST_PASSWORD, GUEST_USER, DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.guest import GuestProcessDetail, GuestProcessScreen
+
+    session = DemoSession()
+    when = datetime(2026, 10, 6, 10, 0)
+    many = [guest.Process(pid=100 + i, name=f"worker-{i:03}", owner="root", cmd=f"/bin/w {i}",
+                          started=when, cpu_percent=float(i % 7), mem_percent=0.1)
+            for i in range(80)]
+
+    async def drive() -> dict:
+        app = ZcliApp(session)
+        async with app.run_test(size=(120, 30)) as pilot:
+            row = next(r for r in app.session.cached("vm") if r["name"] == "zbox-35")
+            screen = GuestProcessScreen(app.session, row,
+                                        auth=guest.Credentials(GUEST_USER, GUEST_PASSWORD),
+                                        source=lambda s, v, a: list(many))
+            app.push_screen(screen)
+            await settle(pilot)
+            out = {}
+            # One Enter from the filter opens the row under the cursor.
+            await pilot.press("enter")
+            await settle(pilot)
+            out["after_one_enter"] = type(app.screen).__name__
+            app.pop_screen()
+            await settle(pilot)
+            # A page moves by a screenful, not a row.
+            before = screen.cursor
+            await pilot.press("pagedown")
+            await settle(pilot)
+            out["page"] = screen.cursor - before
+            # Walk down past the bottom of the pane: the cursor's line stays in view.
+            for _ in range(30):
+                await pilot.press("down")
+            await settle(pilot)
+            body = screen.query_one("#gps-body")
+            drawn = screen.query_one("#gps-list").render().plain.split("\n")
+            line = next(i for i, text in enumerate(drawn) if "▸" in text[:6])
+            top, height = body.scroll_offset.y, body.size.height
+            out["cursor_line"], out["top"], out["height"] = line, top, height
+            await pilot.press("end")
+            await settle(pilot)
+            out["at_end"] = screen.cursor
+            await pilot.press("home")
+            await settle(pilot)
+            out["at_home"] = screen.cursor
+            return out
+
+    state = asyncio.run(drive())
+    assert state["after_one_enter"] == GuestProcessDetail.__name__, state
+    assert state["page"] > 1, "page down moved by a row"
+    assert state["top"] <= state["cursor_line"] < state["top"] + state["height"], state
+    assert state["top"] > 0, "the pane never scrolled"
+    assert state["at_end"] == 79 and state["at_home"] == 0
+
+
+def test_every_hand_drawn_chooser_keeps_its_cursor_in_view():
+    """The helper is called wherever a `Static` draws a `▸` cursor over a scroller: the
+    panes with a long list and no list widget to scroll for them."""
+    import re
+    from pathlib import Path
+
+    tui = Path(__file__).resolve().parents[1] / "zcli_vsphere" / "tui"
+    for name in ("guest.py", "nics.py", "svmotion.py", "mount.py"):
+        source = (tui / name).read_text()
+        assert "keep_cursor_in_view(" in source, f"{name} draws a cursor and never scrolls to it"
+    # And every call hands it the text it just drew, not something else.
+    for name in ("guest.py", "nics.py", "svmotion.py", "mount.py"):
+        source = (tui / name).read_text()
+        for call in re.findall(r"keep_cursor_in_view\(self\.query_one\(\"#[\w-]+\"\), (\w+)\)", source):
+            assert call in ("drawn", "out"), call

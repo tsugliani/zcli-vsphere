@@ -35,7 +35,7 @@ from ..vsphere import env_of
 from . import resilient
 from .detail import ConfirmActionScreen, CopyScreen, PromptScreen
 from .panes import progress_bar
-from .widgets import PaneBar, Toggle, pane_hints, pane_title
+from .widgets import PaneBar, Toggle, keep_cursor_in_view, pane_hints, pane_title
 
 # What the run pane keeps on screen. The clipboard still gets the whole text.
 SHOWN_LINES = 2000
@@ -244,12 +244,24 @@ class GuestAuth:
 class GuestProcessScreen(GuestAuth, ModalScreen[None]):
     """What the guest is running, and `K` to end one of them behind the red confirm."""
 
+    # The filter is focused on open by `on_mount`, not by Textual: with the default,
+    # coming back from the detail pane refocused the filter, and `K`, `P`, `M`, `home`
+    # and `end` went into it as text until Enter was pressed again.
+    AUTO_FOCUS = ""
+
     BINDINGS = [
         Binding("escape,q", "close", "close", show=False),
         Binding("down", "next", "next", show=False),
         Binding("up", "prev", "previous", show=False),
-        # Enter in the filter hands focus to the list, so the letters below reach the
-        # screen; on the list it is a no-op — there is nothing to go into.
+        # A guest has a hundred of these: the page keys and home/end move the cursor by a
+        # screenful and to the ends, as they do in every list widget.
+        Binding("pagedown", "page_down", "page down", show=False),
+        Binding("pageup", "page_up", "page up", show=False),
+        Binding("home", "first", "first", show=False),
+        Binding("end", "last", "last", show=False),
+        # Enter opens the process under the cursor — from the filter too, in one press: the
+        # cursor is already on the row, and a first Enter that only moved focus read as
+        # the key not working.
         Binding("enter", "pick", "pick", show=False),
         Binding("ctrl+f,slash", "focus_filter", "filter", show=False),
         Binding("r,ctrl+r", "reload", "refresh", show=False),
@@ -406,13 +418,13 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self.action_pick()
 
     def action_pick(self) -> None:
-        # From the filter, Enter hands focus to the list: nothing else on the pane can take
-        # it, so the keys fall through to the screen's own bindings — which is where `K`,
-        # `P`, `M`, `r` and `^Y` live. On the list, Enter opens the process under the cursor.
+        # Enter opens the process under the cursor. From the filter it also hands focus to
+        # the list — nothing else on the pane can take it, so afterwards the letters fall
+        # through to the screen's own bindings, where `K`, `P`, `M`, `r` and `^Y` live —
+        # but it opens in the same press: the cursor was already on the row.
         if self._filtering():
             self.set_focus(None)
             self._paint()
-            return
         if not self._rows() or self.busy:
             return
         proc = self._rows()[self.cursor]
@@ -425,14 +437,34 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
         self._paint()
 
     def action_next(self) -> None:
-        if self._rows():
-            self.cursor = min(self.cursor + 1, len(self._rows()) - 1)
-            self._paint()
+        self._move(1)
 
     def action_prev(self) -> None:
+        self._move(-1)
+
+    def action_page_down(self) -> None:
+        self._move(self._page())
+
+    def action_page_up(self) -> None:
+        self._move(-self._page())
+
+    def action_first(self) -> None:
+        self._move(-len(self._rows()))
+
+    def action_last(self) -> None:
+        self._move(len(self._rows()))
+
+    def _move(self, by: int) -> None:
         if self._rows():
-            self.cursor = max(self.cursor - 1, 0)
+            self.cursor = max(0, min(self.cursor + by, len(self._rows()) - 1))
             self._paint()
+
+    def _page(self) -> int:
+        """A screenful of rows: the body's height less the header line it carries."""
+        try:
+            return max(1, self.query_one("#gps-body").size.height - 2)
+        except Exception:  # noqa: BLE001 - before compose has run
+            return 10
 
     def action_copy(self) -> None:
         if not self._rows():
@@ -527,7 +559,9 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
     def _paint(self) -> None:
         self.query_one("#gps-title", PaneBar).update(pane_title(self._title()))
         self.query_one("#gps-hint", PaneBar).update(self._hints())
-        self.query_one("#gps-list", Static).update(self._body())
+        drawn = self._body()
+        self.query_one("#gps-list", Static).update(drawn)
+        keep_cursor_in_view(self.query_one("#gps-body"), drawn)
 
 
 # ── files ────────────────────────────────────────────────────────────────────
@@ -630,6 +664,10 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         Binding("escape,q", "back", "back", show=False),
         Binding("down", "next", "next", show=False),
         Binding("up", "prev", "previous", show=False),
+        Binding("pagedown", "page_down", "page down", show=False),
+        Binding("pageup", "page_up", "page up", show=False),
+        Binding("home", "first", "first", show=False),
+        Binding("end", "last", "last", show=False),
         # Forward: into a directory, and for a file into getting it.
         Binding("enter,right", "open", "open", show=False),
         # Up one directory, never out of the pane: the inspector's reading of `←`, out of
@@ -790,14 +828,33 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
         self._paint()
 
     def action_next(self) -> None:
-        if self._rows():
-            self.cursor = min(self.cursor + 1, len(self._rows()) - 1)
-            self._paint()
+        self._move(1)
 
     def action_prev(self) -> None:
+        self._move(-1)
+
+    def action_page_down(self) -> None:
+        self._move(self._page())
+
+    def action_page_up(self) -> None:
+        self._move(-self._page())
+
+    def action_first(self) -> None:
+        self._move(-len(self._rows()))
+
+    def action_last(self) -> None:
+        self._move(len(self._rows()))
+
+    def _move(self, by: int) -> None:
         if self._rows():
-            self.cursor = max(self.cursor - 1, 0)
+            self.cursor = max(0, min(self.cursor + by, len(self._rows()) - 1))
             self._paint()
+
+    def _page(self) -> int:
+        try:
+            return max(1, self.query_one("#gfiles-body").size.height - 2)
+        except Exception:  # noqa: BLE001 - before compose has run
+            return 10
 
     def action_copy(self) -> None:
         entry = self._rows()[self.cursor] if self._rows() else None
@@ -1093,7 +1150,9 @@ class GuestFilesScreen(GuestAuth, ModalScreen[None]):
     def _paint(self) -> None:
         self.query_one("#gfiles-title", PaneBar).update(pane_title(self._title()))
         self.query_one("#gfiles-hint", PaneBar).update(self._hints())
-        self.query_one("#gfiles-list", Static).update(self._body())
+        drawn = self._body()
+        self.query_one("#gfiles-list", Static).update(drawn)
+        keep_cursor_in_view(self.query_one("#gfiles-body"), drawn)
         self.query_one("#gfiles-result", Static).update(self._result())
 
 

@@ -373,8 +373,10 @@ class XvMotionWizard(ModalScreen[None]):
             return [("", "migrating…")]
         if self.phase == len(PHASES) - 1:
             return [("→←", "phase"), ("⏎", "migrate"), ("r", "check again"),
-                    ("esc", "close")]
-        return [("→←", "phase"), ("⏎", "choose"), ("esc", "close")]
+                    ("q/esc", "close")]
+        # `esc` alone on the phases with fields, where `q` is a letter typed into one.
+        leave = ("q/esc", "close") if not self._fields_for(self.phase) else ("esc", "close")
+        return [("→←", "phase"), ("⏎", "choose"), leave]
 
     def _paint(self) -> None:
         """Draw the current phase.

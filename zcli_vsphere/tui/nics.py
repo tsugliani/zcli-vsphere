@@ -25,11 +25,16 @@ from .. import objects, ops, pageview, theme
 from ..errors import fault_text
 from ..hostview import chip
 from . import resilient
-from .widgets import PaneBar, pane_hints, pane_title
+from .widgets import PaneBar, keep_cursor_in_view, pane_hints, pane_title
 
 
 class NicScreen(ModalScreen[None]):
     """One VM's NICs, and the portgroups they can be moved to."""
+
+    # Nothing focused on open. Textual focuses the first focusable widget, which was the
+    # *hidden* filter — so `c`, `d` and `r` were typed into a field nobody could see rather
+    # than reaching the screen. The filter takes focus only when a portgroup is picked.
+    AUTO_FOCUS = ""
 
     BINDINGS = [
         # `escape` steps back one stage and closes from the first, rather than always
@@ -327,7 +332,9 @@ class NicScreen(ModalScreen[None]):
     def _paint(self) -> None:
         self.query_one("#nics-title", PaneBar).update(pane_title(self._title()))
         self.query_one("#nics-hint", PaneBar).update(self._hints())
-        self.query_one("#nics-list", Static).update(self._body())
+        drawn = self._body()
+        self.query_one("#nics-list", Static).update(drawn)
+        keep_cursor_in_view(self.query_one("#nics-body"), drawn)
 
     def _body(self) -> Text:
         out = Text()

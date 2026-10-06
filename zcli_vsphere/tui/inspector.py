@@ -313,10 +313,10 @@ class InspectorScreen(ModalScreen[None]):
 
     def _hints(self) -> Text:
         if self.showing_methods:
-            return pane_hints(("M", "properties"), ("^Y", "copy"), ("esc", "close"))
+            return pane_hints(("M", "properties"), ("^Y", "copy"), ("q/esc", "close"))
         return pane_hints(("→", "expand"), ("⏎", "focus here"), ("←", "collapse / out"),
                           ("↑↓", "move"), ("M", "methods"), ("^Y", "copy"),
-                          ("esc", "close"))
+                          ("q/esc", "close"))
 
     def _paint(self) -> None:
         self.query_one("#inspect-title", PaneBar).update(pane_title(self._title()))

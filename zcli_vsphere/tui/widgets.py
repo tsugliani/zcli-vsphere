@@ -646,3 +646,30 @@ def key_hint(key: str, what: str) -> Text:
     out.append(key, style=f"bold {theme.AMBER}")
     out.append(f" to {what}]", style=theme.MUTED)
     return out
+
+
+def keep_cursor_in_view(scroller, drawn: Text, *, slack: int = 1) -> None:
+    """Scroll a hand-drawn list so the row carrying the cursor stays on screen.
+
+    A list drawn into one `Static` has no cursor the scroller knows about: the arrows moved
+    the `▸` down the text and the pane did not follow, so on a guest with two hundred
+    processes the mark walked off the bottom and the operator moved blind. The palette kept
+    its own line map for this; here the row is found by the glyph, at the start of the line
+    where every chooser draws it, so any pane can call this after it updates its text —
+    the process and file browsers, the NIC pane, the migration and mount choosers.
+
+    `slack` keeps a line of context above and below, so a header or the next candidate
+    stays in sight when the cursor reaches an edge.
+    """
+    lines = drawn.plain.split("\n")
+    line = next((index for index, text in enumerate(lines) if theme.CURSOR in text[:6]), None)
+    if line is None:
+        return
+    height = scroller.size.height or 0
+    if height <= 1:
+        return  # before the first layout there is nothing to scroll within
+    top = scroller.scroll_offset.y
+    if line < top + slack:
+        scroller.scroll_to(y=max(0, line - slack), animate=False)
+    elif line >= top + height - slack:
+        scroller.scroll_to(y=line - height + 1 + slack, animate=False)

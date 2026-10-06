@@ -12240,9 +12240,11 @@ def test_the_two_shares_wear_the_usage_gradient():
 
 
 def test_p_and_m_order_the_list_and_the_title_says_which():
-    by_cpu = _guest_pane("ps", keys=["enter"])
-    by_mem = _guest_pane("ps", keys=["enter", "M"])
-    back = _guest_pane("ps", keys=["enter", "M", "P"])
+    # Enter opens the detail in one press now; `esc` comes back with nothing focused, so
+    # the letters reach the list.
+    by_cpu = _guest_pane("ps", keys=["enter", "escape"])
+    by_mem = _guest_pane("ps", keys=["enter", "escape", "M"])
+    back = _guest_pane("ps", keys=["enter", "escape", "M", "P"])
     assert by_cpu["title"].endswith("· by cpu") and by_mem["title"].endswith("· by memory")
     assert back["title"].endswith("· by cpu")
 
@@ -12269,12 +12271,16 @@ def test_enter_on_a_process_opens_its_detail_with_the_whole_command_line():
     assert "K kill" in state["detail_hints"]
 
 
-def test_the_process_filter_narrows_and_enter_hands_focus_to_the_list():
+def test_the_process_filter_narrows_and_one_enter_opens_the_match():
     state = _guest_pane("ps", keys=["s", "s", "h"])
     assert "sshd" in state["body"] and "systemd-udevd" not in state["body"]
     assert "1 of 8" in state["title"]
+    # One Enter from the filter opens the row under the cursor: the first press used to
+    # only hand focus to the list, which read as the key not working.
     state = _guest_pane("ps", keys=["s", "s", "h", "enter"])
-    assert state["focused"] is None, "enter left the filter so the letters reach the pane"
+    assert state["top"] == "GuestProcessDetail" and "sshd" in state["detail_body"]
+    state = _guest_pane("ps", keys=["s", "s", "h", "enter", "escape"])
+    assert state["focused"] is None, "back from the detail, the letters reach the pane"
     assert "K kill" in state["hints"] and "^F filter" in state["hints"]
 
 
@@ -12316,11 +12322,14 @@ def test_declining_the_kill_kills_nothing():
 def test_a_protected_vm_lists_its_processes_and_offers_no_kill():
     """A protected object stays readable; what it does not get is the key. The footer says
     what the pane will do, and `K` on it does nothing (AGENTS.md §8b)."""
-    state = _guest_pane("ps", vm="sddcmgr", keys=["enter", "K"])
+    state = _guest_pane("ps", vm="sddcmgr", keys=["enter", "escape", "K"])
     assert state["screen"].protected
     assert "protected · read-only" in state["body"]
     assert "K kill" not in state["hints"]
     assert state["top"] == "GuestProcessScreen", "K opened a confirm on a protected VM"
+    # Nor from the detail pane, which offers no `K` either.
+    state = _guest_pane("ps", vm="sddcmgr", keys=["enter", "K"])
+    assert state["top"] == "GuestProcessDetail" and "K kill" not in state["detail_hints"]
 
 
 def test_the_file_pane_lists_directories_first_with_a_way_up():

@@ -25,7 +25,7 @@ from ..errors import fault_text
 from ..objects import human_bytes
 from . import resilient
 from .panes import progress_bar
-from .widgets import PaneBar, pane_hints, pane_title, type_marker
+from .widgets import PaneBar, keep_cursor_in_view, pane_hints, pane_title, type_marker
 
 # The same width the vMotion pane gives a host's load: enough to see a shape, not enough
 # to be read as a measurement. The percentage beside it is the measurement.
@@ -187,9 +187,9 @@ class SvMotionScreen(ModalScreen[None]):
         if self._moving:
             return pane_hints(("", "moving…"))
         if self._done:
-            return pane_hints(("esc", "close"))
+            return pane_hints(("q/esc", "close"))
         return pane_hints(("↑↓", "datastore"), ("⏎", "move"), ("^Y", "copy"),
-                          ("esc", "close"))
+                          ("q/esc", "close"))
 
     def _row_text(self, target: svmotion.Target, selected: bool) -> Text:
         moving = self.plan.moving
@@ -245,6 +245,7 @@ class SvMotionScreen(ModalScreen[None]):
                                            not self._moving and not self._done))
             out.append("\n")
         listing.update(out)
+        keep_cursor_in_view(self.query_one("#svmotion-body"), out)
 
         result = self.query_one("#svmotion-result", Static)
         if self._moving:

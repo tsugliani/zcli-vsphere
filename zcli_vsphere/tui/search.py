@@ -106,8 +106,8 @@ class OptionPicker(ModalScreen[list[str] | None]):
         self.query_one("#optpick-list", Static).update(out)
         self._scroll_to_cursor()
 
-        hints = ([("space", "toggle"), ("⏎", "apply"), ("esc", "cancel")] if self.multi
-                 else [("⏎", "choose"), ("esc", "cancel")])
+        hints = ([("space", "toggle"), ("⏎", "apply"), ("q/esc", "cancel")] if self.multi
+                 else [("⏎", "choose"), ("q/esc", "cancel")])
         self.query_one("#optpick-hints", Static).update(pane_hints(*hints))
 
     def _scroll_to_cursor(self) -> None:
@@ -212,7 +212,7 @@ class OptionsScreen(ModalScreen[dict | None]):
                 out.append(f"           {blocked}\n", style=theme.MUTED)
         self.query_one("#searchopts-list", Static).update(out)
         self.query_one("#searchopts-hints", Static).update(
-            pane_hints(("↑↓", "move"), ("⏎", "change"), ("esc", "close"))
+            pane_hints(("↑↓", "move"), ("⏎", "change"), ("q/esc", "close"))
         )
 
     def action_next(self) -> None:

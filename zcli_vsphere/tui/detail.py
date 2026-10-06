@@ -601,7 +601,7 @@ class ActionScreen(ModalScreen[object]):
                                   classes="pane-body")
             body.can_focus = False
             yield body
-            yield PaneBar(pane_hints(("⏎", "run"), ("↑↓", "move"), ("esc", "close")),
+            yield PaneBar(pane_hints(("⏎", "run"), ("↑↓", "move"), ("q/esc", "close")),
                          id="actions-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
@@ -772,7 +772,7 @@ class EventScreen(ModalScreen[None]):
                             classes="pane-body")
             yield PaneBar(pane_hints(("^F", "filter"), ("+ -", "how many"),
                                      ("PgUp/PgDn", "scroll"), ("r", "refresh"),
-                                     ("esc", "close")),
+                                     ("q/esc", "close")),
                           classes="pane-hints")
 
     def on_mount(self) -> None:
@@ -908,7 +908,7 @@ class CopyScreen(ModalScreen[None]):
             # in the label colour, which is the one thing a footer must not do — the
             # letter you are being asked to press looked like the words around it.
             yield PaneBar(pane_hints(("1-9 a-z", "copy that line"), (self.JSON_KEY, "json"),
-                                     ("esc", "close")),
+                                     ("q/esc", "close")),
                           id="copy-hint", classes="pane-hints")
 
     def as_json(self) -> str:
@@ -1031,7 +1031,7 @@ class ConsoleScreen(ModalScreen[None]):
             yield PaneBar(
                 # What each key does, not what it is about: `v` opens VMRC and `b` copies.
                 pane_hints(("^Y", "copy…"), ("b", "copy client url"), ("v", "open vmrc"),
-                           ("o", "open in browser"), ("esc", "close")),
+                           ("o", "open in browser"), ("q/esc", "close")),
                 id="console-hint", classes="pane-hints",
             )
 

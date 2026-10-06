@@ -54,6 +54,17 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **The guest lists page, open on one Enter, and follow their cursor.** In the process
+  pane and the file browser, `PgUp`/`PgDn` move by a screenful and `Home`/`End` to the
+  ends — a guest has a hundred processes. `⏎` on a process opens its detail in one press,
+  from the filter too, where the first press used to only move focus. And every
+  hand-drawn chooser scrolls to keep its `▸` on screen — the process and file browsers,
+  the NIC pane, storage vMotion, the mount and remove panes, the datastore wizard — where
+  the mark used to walk off the bottom of the list. The NIC pane no longer focuses its
+  hidden filter on open, which swallowed `c`, `d` and `r` as text.
+- **Every pane that closes on `q` as well as `esc` says `q/esc`** — twenty said `esc`
+  while `q` closed them too; a pane whose field is focused keeps `esc`, since `q` there is
+  a letter typed. A test opens every pane and holds its footer to its bindings.
 - **The guest process pane and `vm guest ps` read like `top`.** Heaviest first: the CPU
   and memory shares come from the guest's own `ps` through the same Tools channel, in one
   extra round trip, and wear the usage gradient the bars wear — green at nothing, red at

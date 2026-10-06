@@ -316,8 +316,11 @@ because none of those keys do anything until the task returns.
 The busy sentence is built by the same `pane_hints()` with an empty key, so it sits on the
 same line in the same ink rather than becoming a second kind of footer.
 
-**One spelling for one key, everywhere.** `q/esc` where both close, `esc` where only
-escape does (a form, the inner stage of a two-stage pane), `n/esc` on a confirmation; `⏎`
+**One spelling for one key, everywhere.** `q/esc` where both close and nothing on the pane
+takes typed letters; `esc` alone where only escape does — a form, the inner stage of a
+two-stage pane, or any stage with a field focused, since `q` there is a letter typed, not a
+key pressed (the palette, the pickers, `zcli_run`, the wizards' field steps); `n/esc` on a
+confirmation; `⏎`
 in a pane's footer and `enter` in a screen's, as the wireframes draw them; `→←` for the
 arrows that step, `↑↓` for the arrows that move; `^Y`, `^F`, `^A` for the control keys;
 `r refresh`, never `^R`. The footer said `esc/q`, `q/esc`, `esc/q/←` and `n / esc` for one
@@ -629,13 +632,13 @@ means, not so the pane can grow rules of its own.
     │     n  modify NIC connection  portgroup per adapter│
     │     d  destroy                confirms             │
     │                                                    │
-    │   ⏎ run   ↑↓ move   esc close                      │  zcli_panel_hints
+    │   ⏎ run   ↑↓ move   q/esc close                    │  zcli_panel_hints
     └────────────────────────────────────────────────────┘
 ```
 
 **Structure** — The three skeleton parts and nothing else: a `zcli_panel_title` of
 `object · actions`, a `zcli_panel_body` holding `zcli_actions`, a `zcli_panel_hints` of
-`⏎ run   ↑↓ move   esc close`.
+`⏎ run   ↑↓ move   q/esc close`.
 
 **Displayed** — On `x`, wherever an object is under the cursor: a list screen, a detail
 page — where the `zcli_actions` column beside `zcli_page` lists the same entries — the
@@ -791,7 +794,7 @@ what it filters.
     │   ▸ dvpg-vlan42                                    │
     │     dvpg-vlan43                                    │
     ├────────────────────────────────────────────────────┤
-    │   ⏎ choose   ↑↓ move   esc close                   │
+    │   ⏎ choose   ↑↓ move   q/esc cancel                │
     └────────────────────────────────────────────────────┘
 ```
 

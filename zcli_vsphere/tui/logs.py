@@ -91,7 +91,7 @@ class LogScreen(ModalScreen[None]):
                 yield Static(id="logs-text")
             yield PaneBar(
                 pane_hints(("+ -", "level"), ("r", "refresh"), ("^Y", "copy path"),
-                           ("esc", "close")),
+                           ("q/esc", "close")),
                 id="logs-hint", classes="pane-hints",
             )
 

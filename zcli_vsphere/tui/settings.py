@@ -245,7 +245,7 @@ class ValueScreen(ModalScreen[object]):
             # frame over the page behind it.
             with VerticalScroll(classes="pane-body"):
                 yield Static(id="values-list")
-            yield PaneBar(pane_hints(("↑↓", "move"), ("⏎", "choose"), ("esc", "close")),
+            yield PaneBar(pane_hints(("↑↓", "move"), ("⏎", "choose"), ("q/esc", "close")),
                           classes="pane-hints")
 
     def on_mount(self) -> None:
@@ -341,7 +341,7 @@ class SettingsScreen(ModalScreen[None]):
                 yield Static(id="settings-text")
             yield PaneBar(
                 pane_hints(("tab", "section"), ("↑↓", "move"), ("→←", "adjust"),
-                           ("space", "toggle"), ("⏎", "values"), ("esc", "close")),
+                           ("space", "toggle"), ("⏎", "values"), ("q/esc", "close")),
                 id="settings-hint", classes="pane-hints",
             )
 

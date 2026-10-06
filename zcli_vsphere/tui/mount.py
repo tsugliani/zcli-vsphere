@@ -29,7 +29,15 @@ from textual.widgets import Input, Static
 from .. import mounts, theme
 from ..errors import fault_text
 from .resilient import guarded
-from .widgets import SPIN_INTERVAL, PaneBar, Toggle, pane_hints, pane_title, spinner_frame
+from .widgets import (
+    SPIN_INTERVAL,
+    PaneBar,
+    Toggle,
+    keep_cursor_in_view,
+    pane_hints,
+    pane_title,
+    spinner_frame,
+)
 
 # The wizard's steps, in the order they are asked. The recap is a step of its own because
 # a mount that lands on four hosts is worth reading back before it starts.
@@ -277,11 +285,12 @@ class MountScreen(ModalScreen[None]):
                            style=theme.INK if picked or here else theme.MUTED)
                 out.append("\n")
             hosts.update(out)
+            keep_cursor_in_view(self.query_one("#mount-body"), out)
 
         self.query_one("#mount-hints", PaneBar).update(
             pane_hints(("", "mounting…")) if self._mounting else
             pane_hints(("↑↓", "host"), ("space", "select"), ("^A", "all"),
-                       ("⏎", "mount"), ("esc", "close")))
+                       ("⏎", "mount"), ("q/esc", "close")))
 
 
 class RemoveScreen(ModalScreen[None]):
@@ -459,11 +468,12 @@ class RemoveScreen(ModalScreen[None]):
                            style=theme.INK if picked or here else theme.MUTED)
                 out.append("\n")
             hosts.update(out)
+            keep_cursor_in_view(self.query_one("#remove-body"), out)
 
         self.query_one("#remove-hints", PaneBar).update(
             pane_hints(("", "removing…")) if self._removing else
             pane_hints(("↑↓", "host"), ("space", "select"), ("^A", "all"),
-                       ("⏎", "remove"), ("esc", "close")))
+                       ("⏎", "remove"), ("q/esc", "close")))
 
 
 def step_bar(step: int) -> Text:
@@ -831,18 +841,20 @@ class AddDatastoreWizard(ModalScreen[None]):
     # ── drawing ──────────────────────────────────────────────────────────────
 
     def _hints(self) -> Text:
+        # `q/esc` on the list steps, where both leave; `esc` alone on the field step, where
+        # `q` is a letter typed into the field under the cursor (tui.md §zcli_panel_hints).
         if self._mounting:
             return pane_hints(("", "mounting…"))
         if self.step == len(STEPS) - 1:
-            return pane_hints(("→←", "step"), ("⏎", "mount"), ("esc", "close"))
+            return pane_hints(("→←", "step"), ("⏎", "mount"), ("q/esc", "close"))
         if self.step == 3:
             return pane_hints(("→←", "step"), ("tab", "which tab"), ("↑↓", "row"),
-                              ("space", "choose"), ("esc", "close"))
+                              ("space", "choose"), ("q/esc", "close"))
         if self.step == 1:
             return pane_hints(("→←", "step"), ("↑↓", "field"), ("space", "toggle"),
                               ("esc", "close"))
         return pane_hints(("→←", "step"), ("↑↓", "row"), ("space", "select"),
-                          ("esc", "close"))
+                          ("q/esc", "close"))
 
     def _picker(self, label: str, options: list[str], chosen: str) -> Text:
         out = Text(f"\n {label}\n", style=theme.MUTED)
@@ -903,6 +915,7 @@ class AddDatastoreWizard(ModalScreen[None]):
                     out.append(f"   {note}", style=theme.ORANGE)
                 out.append("\n")
             content.update(out)
+            keep_cursor_in_view(self.query_one("#add-ds-body"), out)
         elif self.step == 1:
             content.update(Text("\n What is being mounted\n", style=theme.MUTED))
         elif self.step == 2:
@@ -917,6 +930,7 @@ class AddDatastoreWizard(ModalScreen[None]):
                            style=theme.INK if picked or here else theme.MUTED)
                 out.append("\n")
             content.update(out)
+            keep_cursor_in_view(self.query_one("#add-ds-body"), out)
         elif self.step == 3:
             out = Text("\n ")
             for index, name in enumerate(("vmknics on all hosts", "vmknic per host")):
@@ -940,6 +954,7 @@ class AddDatastoreWizard(ModalScreen[None]):
                                style=theme.AMBER if chosen else theme.MUTED)
                     out.append("\n")
             content.update(out)
+            keep_cursor_in_view(self.query_one("#add-ds-body"), out)
         else:
             share = self.share
             out = Text("\n Ready to mount\n\n", style=theme.MUTED)
@@ -964,3 +979,4 @@ class AddDatastoreWizard(ModalScreen[None]):
                 out.append("\n enter", style=theme.AMBER)
                 out.append(" mounts it on every host above\n", style=theme.MUTED)
             content.update(out)
+            keep_cursor_in_view(self.query_one("#add-ds-body"), out)
