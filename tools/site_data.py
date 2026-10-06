@@ -137,7 +137,7 @@ RELEASES: tuple[Release, ...] = (
                 output is not.""",
                 tui="every_pane_has_a_picture[guest.GuestRunScreen]",
                 cli="guest-run",
-                command="zcli-vsphere vm guest run zbox-35 'uname -a' -y",
+                command="zcli-vsphere vm guest run zbox-35 'uname -srm' -y",
             ),
             Case(
                 slug="rel-0321-ps",
@@ -1898,7 +1898,7 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "op-guest-ps": ("every_pane_has_a_picture[guest.GuestProcessScreen]", "guest-ps",
                     "zcli-vsphere vm guest ps zbox-35 --filter systemd"),
     "op-guest-run": ("every_pane_has_a_picture[guest.GuestRunScreen]", "guest-run",
-                     "zcli-vsphere vm guest run zbox-35 'uname -a' -y"),
+                     "zcli-vsphere vm guest run zbox-35 'uname -srm' -y"),
     "op-guest-files": ("every_pane_has_a_picture[guest.GuestFilesScreen]", "guest-files",
                        "zcli-vsphere vm guest files list zbox-35 /var/log"),
     # No TUI half: data sets are a CLI feature so far, and an empty string is how this
@@ -4474,7 +4474,7 @@ $ zcli-vsphere env test cloud
                 with the code at the end of each echoed line.""",
                 tui="every_pane_has_a_picture[guest.GuestRunScreen]",
                 cli="guest-run",
-                command="zcli-vsphere vm guest run zbox-35 'uname -a' -y",
+                command="zcli-vsphere vm guest run zbox-35 'uname -srm' -y",
                 note="A command asks first; `-y` skips the question, `--detach` returns the pid "
                      "without waiting, and a timeout leaves the job running and names the pid "
                      "and the file its output is still going into.",

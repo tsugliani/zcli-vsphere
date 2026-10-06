@@ -413,7 +413,7 @@ SHOTS: list[tuple] = [
     # Filtered: a real guest lists a hundred kernel threads before its first daemon, and a
     # picture of them is a picture of nothing. `systemd` is the half-dozen that run the box.
     ("guest-ps", ["vm", "guest", "ps", "zbox-35", "--filter", "systemd"]),
-    ("guest-run", ["vm", "guest", "run", "zbox-35", "uname -a", "-y"]),
+    ("guest-run", ["vm", "guest", "run", "zbox-35", "uname -srm", "-y"]),
     ("guest-files", ["vm", "guest", "files", "list", "zbox-35", "/var/log"]),
     # Every environment's index, in inventory order, with what the index is for above it.
     ("index-refresh", ["index", "refresh", "--all-envs"]),
