@@ -3449,7 +3449,8 @@ def test_the_palette_draws_the_same_bar_whatever_was_on_screen_before():
 
     assert theme.BAR_FULL in direct, "the host hits show their CPU and memory usage"
     assert direct == after_storage, "and show it identically whatever drew last"
-    assert objects.bar_cells() == PALETTE_BAR
+    # The bar is sized from the pane, never under the old fixed width.
+    assert PALETTE_BAR <= objects.bar_cells() <= theme.BAR_MAX
 
 
 def test_a_list_view_measures_every_column_against_its_rows():

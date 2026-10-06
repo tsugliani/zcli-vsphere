@@ -223,3 +223,32 @@ def test_the_palette_draws_results_in_ink_and_cells_in_their_columns_colour():
     colours = {str(span.style) for span in text.spans}
     assert any(rgb(theme.GOOD) in style for style in colours), \
         f"no preview cell carries a state colour: {sorted(colours)}"
+
+
+def test_the_palette_shows_a_datastore_fullness_bar_sized_to_the_pane():
+    """Asked after the colours landed: *why do hosts have a visualization but not
+    datastores? and is it fixed, because it seems to not autosize?* Datastores fell to the
+    default preview — TYPE, CAPACITY, FREE — and the hosts' bars came along only because
+    theirs sit in those three; the bar was eleven cells on every terminal."""
+    import asyncio
+
+    from textual.widgets import Static
+
+    from tests.pilot import settle
+    from zcli_vsphere import objects, theme
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import PALETTE_BAR, ZcliApp
+
+    assert "USED" in objects.TYPES["ds"].palette_preview
+
+    async def bars_at(width: int) -> tuple[str, int]:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(width, 30)) as pilot:
+            await pilot.press("ctrl+k", *"ds:")
+            await settle(pilot)
+            return app.screen.query_one("#results", Static).render().plain, objects.bar_cells()
+
+    narrow, narrow_cells = asyncio.run(bars_at(100))
+    wide, wide_cells = asyncio.run(bars_at(220))
+    assert theme.BAR_FULL in narrow or theme.BAR_EMPTY in narrow, "no datastore bar drawn"
+    assert PALETTE_BAR <= narrow_cells < wide_cells <= theme.BAR_MAX, (narrow_cells, wide_cells)

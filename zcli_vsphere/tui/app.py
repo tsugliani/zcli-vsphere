@@ -1378,6 +1378,8 @@ class ExplorerScreen(RowActions, Screen):
 
 # The palette gives every column the same sixteen cells, so a bar has that minus the
 # " 100%" that follows it.
+# The fewest cells a palette bar is drawn at — what it used to be drawn at, always. The
+# bar takes its share of the pane now (`PaletteScreen._bar_cells`) and never less than this.
 PALETTE_BAR = 16 - objects.USAGE_SUFFIX
 
 # The Detail sidebar's width to assume before it has been laid out — a percent-width pane
@@ -1628,12 +1630,16 @@ class PaletteScreen(ModalScreen[dict]):
             env_w = (min(max((len(r.get("_env", "")) for r in shown), default=0) + 1, 16)
                      if any(r.get("_env") for r in shown) and not remote else 0)
             budget = max(12, room - 3 - 4 - name_w - env_w)
+            share = budget // max(1, len(spec.preview_columns)) - 1
+            # A bar takes its share of the pane, as the list views' bars take the
+            # terminal's — it was a fixed eleven cells on a laptop and on a 230-column
+            # window alike — and F10's width is honoured here as everywhere.
+            bar = self._bar_cells(share)
             preview = [] if remote else [
-                (column, min(max(column.width,
-                                 max((len(str(column.get(r))) for r in shown), default=0)),
-                             max(column.width if not column.grow else PALETTE_BAR
-                                 + objects.USAGE_SUFFIX,
-                                 budget // max(1, len(spec.preview_columns)) - 1)))
+                (column, bar + objects.USAGE_SUFFIX if column.grow else
+                 min(max(column.width,
+                         max((len(str(column.get(r))) for r in shown), default=0)),
+                     max(column.width, share)))
                 for column in spec.preview_columns]
             for row in shown:
                 self._lines.append(line)
@@ -1674,9 +1680,8 @@ class PaletteScreen(ModalScreen[dict]):
                     # were all muted here, so a datastore at 94% looked like one at 4%.
                     style = theme.hexed(column.style(row) if column.style else None)
                     if column.grow:
-                        objects.set_bar_cells(PALETTE_BAR)
-                        body.append(f"{column.get(row):<{PALETTE_BAR + objects.USAGE_SUFFIX + 1}}",
-                                    style=style)
+                        objects.set_bar_cells(bar)
+                        body.append(f"{column.get(row):<{cell + 1}}", style=style)
                         continue
                     # Each column to its longest value among the rows shown, within its
                     # share of the pane, and a marker past that: forcing GUEST (20) into
@@ -1703,6 +1708,13 @@ class PaletteScreen(ModalScreen[dict]):
         self.query_one("#results", Static).update(body)
         self._paint_footer(total, len(plan))
         self._scroll_to_cursor()
+
+    def _bar_cells(self, share: int) -> int:
+        """How wide a usage bar is here: its share of the pane under the setting's rule,
+        never under `PALETTE_BAR`, never over `theme.BAR_MAX`."""
+        cells = theme.bar_cells(max(PALETTE_BAR, share - objects.USAGE_SUFFIX),
+                                self.app.settings)
+        return max(PALETTE_BAR, cells)
 
     def _room(self) -> int:
         """The results pane's width, or a generous guess before the first layout — what

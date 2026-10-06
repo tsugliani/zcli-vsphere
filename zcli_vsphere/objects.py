@@ -1088,6 +1088,11 @@ DATASTORE = ObjectType(
     plural="DATASTORES",
     vim_type=vim.Datastore,
     props=DS_PROPS,
+    # Said rather than left to the default "three after the name", which was TYPE,
+    # CAPACITY and FREE: the fullness bar is the one thing a datastore hit is scanned
+    # for, and the hosts beside it in the palette carried theirs only because their
+    # bars happen to sit in those three. Free beside the bar, as the Storage view reads.
+    palette_preview=("TYPE", "FREE", "USED"),
     columns=(
         Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
         Column("TYPE", 7, ds_kind, raw=ds_kind),

@@ -63,7 +63,11 @@ if it is stale.
   the cursor's was muted, and every preview cell with it, so a list of hits read as a list
   of disabled entries and a datastore at 94% looked like one at 4%. The names are in ink,
   the power words, bars and versions wear the colour the list views give them, and the
-  related-objects picker follows.
+  related-objects picker follows. A datastore hit shows its fullness bar beside the free
+  figure — it fell to the default preview of TYPE, CAPACITY and FREE while the hosts beside
+  it carried their bars only because theirs sit in the first three columns — and every bar
+  in the palette takes its share of the pane under the F10 setting, where it was eleven
+  cells on a laptop and a 230-column window alike.
 - **Every footer tells the truth, and a pane goes quiet while it works.** The xvMotion wizard
   kept offering its phase keys, Enter and `r` through a migration and never left the busy
   state afterwards, so a second migration from the same pane was impossible; it says
