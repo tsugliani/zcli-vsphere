@@ -123,3 +123,54 @@ def test_policy_list_measures_its_name_column(monkeypatch):
     source = inspect.getsource(policy_cmds)
     assert 'grid.add_column("NAME", width=40' not in source
     assert 'render.pad_column([policy["name"] for policy in rows]' in source
+
+
+def test_the_process_pane_reads_like_top_and_a_long_name_cannot_starve_the_command():
+    """Reported: *the vm action (x-t) is unreadable, columns are weirdly sized*. NAME was
+    measured to the longest name and came second, so one kernel thread pushed every other
+    column right and the command off the pane. The columns are `top`'s and `vm guest ps`'s
+    — PID USER STARTED NAME COMMAND — the name is capped against the pane with a marker,
+    and the command takes the rest."""
+    import asyncio
+    from datetime import datetime
+
+    from tests.pilot import running, settle
+    from zcli_vsphere import guest
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.guest import GuestProcessScreen
+
+    session = DemoSession()
+    # An ordinary VM: a management appliance is protected, and the pane leads with that.
+    row = next(r for r in session.cached("vm")
+               if r.get("runtime.powerState") == "poweredOn" and r["name"].startswith("zbox"))
+    when = datetime(2026, 10, 6, 10, 42)
+    procs = [
+        guest.Process(pid=1, name="systemd", owner="root", cmd="/sbin/init", started=when),
+        guest.Process(pid=612, name="kworker/u8:3-events_unbound", owner="root", cmd="",
+                      started=when),
+        guest.Process(pid=4200, name="python3", owner="serviceaccount-with-a-long-name",
+                      cmd="/usr/bin/python3 /opt/app/server.py --config /etc/app/server.yaml "
+                          "--listen 0.0.0.0:8080 --workers 4 --log-level info", started=when),
+    ]
+
+    async def drive() -> str:
+        async with running(session, size=(110, 40)) as (app, pilot):
+            screen = GuestProcessScreen(session, row)
+            app.push_screen(screen)
+            await settle(pilot)
+            screen.processes = procs
+            screen.error = None
+            return screen._body().plain
+
+    body = asyncio.run(drive())
+    lines = [line for line in body.splitlines() if line.strip()]
+    header = lines[0].split()
+    assert header == ["PID", "USER", "STARTED", "NAME", "COMMAND"], header
+    # The command column starts where the header says, on every row, with a gap before it.
+    start = lines[0].index("COMMAND")
+    for line in lines[1:]:
+        assert line[start - 1] == " ", f"a column ran into COMMAND: {line!r}"
+    # Nothing is wider than the pane, and what was cut says so.
+    assert all(len(line) <= 108 for line in lines), max(len(line) for line in lines)
+    assert "…" in body, "a long name or command was cut without a marker"
+    assert "/usr/bin/python3" in body, "the command column was starved"

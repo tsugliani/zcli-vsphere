@@ -19,7 +19,7 @@
     
     <section class="gallery">
       <h3>TUI
-        <span class="galcount">79 captures — 76 more moved</span></h3>
+        <span class="galcount">80 captures — 77 more moved</span></h3>
       <div class="galgrid"><figure class="galshot">
         <figcaption><span class="galtag changed">changed</span>
           <code>search view options</code></figcaption>
@@ -1410,6 +1410,11 @@ verbs that asked. Without a terminal and without <code>-y</code>, these now exit
 </ul>
 <h3>Changed</h3>
 <ul>
+<li><strong>The guest process pane reads like <code>top</code>.</strong> Its columns are <code>vm guest ps</code>'s — PID,
+USER, STARTED, NAME, COMMAND — where NAME came second and was measured to the longest
+name, so one <code>kworker/u8:3-events_unbound</code> pushed every other column right and the
+command off the pane. The name is capped against the pane with a marker, the command
+takes the rest, and the command line caps the name the same way against the terminal.</li>
 <li><strong>Ctrl+K draws its results in ink, and each cell in its column's colour.</strong> Every row but
 the cursor's was muted, and every preview cell with it, so a list of hits read as a list
 of disabled entries and a datastore at 94% looked like one at 4%. The names are in ink,

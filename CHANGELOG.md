@@ -54,6 +54,11 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **The guest process pane reads like `top`.** Its columns are `vm guest ps`'s — PID,
+  USER, STARTED, NAME, COMMAND — where NAME came second and was measured to the longest
+  name, so one `kworker/u8:3-events_unbound` pushed every other column right and the
+  command off the pane. The name is capped against the pane with a marker, the command
+  takes the rest, and the command line caps the name the same way against the terminal.
 - **Ctrl+K draws its results in ink, and each cell in its column's colour.** Every row but
   the cursor's was muted, and every preview cell with it, so a list of hits read as a list
   of disabled entries and a datastore at 94% looked like one at 4%. The names are in ink,

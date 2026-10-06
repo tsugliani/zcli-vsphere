@@ -130,10 +130,13 @@ def _print_processes(row: dict, found: list[guest.Process], total: int) -> None:
         out.print(Padding(Text(f"no processes in {row['name']}"
                                + (" match" if total else ""), style="muted"), (0, 0, 1, 2)))
         return
+    width = render.console().width
     pid_w = max(len("PID"), *(len(str(p.pid)) for p in found))
     user_w = max(len("USER"), *(len(p.owner) for p in found))
     stamp_w = len("MM-DD HH:MM")
-    name_w = max(len("NAME"), *(len(p.name) for p in found))
+    # Capped against the terminal, like the command column: a `kworker/u8:3-events_unbound`
+    # measured whole took a fifth of an 80-column terminal from the command beside it.
+    name_w = min(max(len("NAME"), *(len(p.name) for p in found)), max(12, width // 5))
     # The command column is last and the one that gives way. Its cap is a measurement
     # against the terminal, never a constant, and Rich does the cutting: a `no_wrap` column
     # with no cap measures as its longest cell, which on a real guest is a kernel thread's
@@ -141,13 +144,13 @@ def _print_processes(row: dict, found: list[guest.Process], total: int) -> None:
     # to nothing to make room for it.
     # Five columns at `padding=(0, 1)` is a cell either side of each, and the grid is
     # indented two: fourteen cells of chrome before a character of content.
-    room = render.console().width - (pid_w + user_w + stamp_w + name_w + 14)
+    room = width - (pid_w + user_w + stamp_w + name_w + 14)
     longest = max(len("COMMAND"), *(len(p.cmd) for p in found))
     grid = render.grid(padding=(0, 1))
     grid.add_column("PID", width=pid_w, justify="right")
     grid.add_column("USER", width=user_w)
     grid.add_column("STARTED", width=stamp_w)
-    grid.add_column("NAME", width=name_w)
+    grid.add_column("NAME", width=name_w, no_wrap=True, overflow="ellipsis")
     grid.add_column("COMMAND", width=max(len("COMMAND"), min(longest, room)), no_wrap=True,
                     overflow="ellipsis")
     for proc in found:

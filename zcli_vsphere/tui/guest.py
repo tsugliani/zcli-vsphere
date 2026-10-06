@@ -449,23 +449,41 @@ class GuestProcessScreen(GuestAuth, ModalScreen[None]):
                 out.append("\n  no processes" + (" match" if self.needle else "") + "\n",
                            style=theme.MUTED)
             return out
+        # The shape of `top`, and of `vm guest ps`: PID, USER, STARTED, NAME, then the
+        # command taking what is left. NAME was measured to the longest name and came
+        # second, so one `kworker/u8:3-events_unbound` pushed every other column to the
+        # right and the command off the pane; the user and the time are short and fixed,
+        # the name is capped against the pane with a marker, and the command gets the rest.
+        room = self._room()
         pid_w = max([len("PID"), *(len(str(p.pid)) for p in rows)])
-        name_w = max([len("NAME"), *(len(p.name) for p in rows)])
-        owner_w = max([len("OWNER"), *(len(p.owner) for p in rows)])
+        user_w = min(max([len("USER"), *(len(p.owner) for p in rows)]), 12)
         stamp_w = len("MM-DD HH:MM")
+        name_w = min(max([len("NAME"), *(len(p.name) for p in rows)]), max(12, room // 5))
+        fixed = 5 + pid_w + 2 + user_w + 2 + stamp_w + 2 + name_w + 2
+        cmd_w = max(len("COMMAND"), room - fixed)
 
-        out.append(f"\n     {'PID':>{pid_w}}  {'NAME':<{name_w}}  {'OWNER':<{owner_w}}  "
-                   f"{'STARTED':<{stamp_w}}  CMD\n", style=theme.MUTED)
+        out.append(f"\n     {'PID':>{pid_w}}  {'USER':<{user_w}}  {'STARTED':<{stamp_w}}  "
+                   f"{'NAME':<{name_w}}  COMMAND\n", style=theme.MUTED)
         for index, proc in enumerate(rows):
             current = index == self.cursor
             out.append(f"  {theme.CURSOR if current else ' '}  ", style=theme.AMBER)
             # An identity, in the hue the app gives one — the pid is what `K` acts on.
             out.append(f"{proc.pid:>{pid_w}}  ", style=theme.MOREF)
-            out.append(f"{proc.name:<{name_w}}  ", style=theme.INK)
-            out.append(f"{proc.owner:<{owner_w}}  ", style=theme.MUTED)
+            out.append(f"{theme.elide(proc.owner, user_w):<{user_w}}  ", style=theme.MUTED)
             out.append(f"{_stamp(proc.started):<{stamp_w}}  ", style=theme.AGE)
-            out.append(f"{proc.cmd}\n", style=theme.MUTED)
+            out.append(f"{theme.elide(proc.name, name_w):<{name_w}}  ",
+                       style=f"bold {theme.INK}" if current else theme.INK)
+            out.append(f"{theme.elide(proc.cmd, cmd_w)}\n", style=theme.MUTED)
         return out
+
+    def _room(self) -> int:
+        """The pane body's width, or a generous guess before the first layout — what the
+        name and command columns are measured against."""
+        try:
+            width = self.query_one("#gps-body").size.width
+        except Exception:  # noqa: BLE001 - before compose has run
+            width = 0
+        return width - 2 if width > 20 else 110
 
     def _paint(self) -> None:
         self.query_one("#gps-title", PaneBar).update(pane_title(self._title()))
