@@ -24,6 +24,9 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 from .errors import UsageError
 from .log import register_secret
 
+# What `env rm` does, in the words both surfaces confirm with — see `ops.CONSEQUENCE`.
+FORGET_ENV_CONSEQUENCE = "the saved connection only — the vCenter itself is untouched"
+
 SyncMethod = Literal["auto", "stream", "cache"]
 
 # Default template folder. $dc expands to the datacenter name so one default works on

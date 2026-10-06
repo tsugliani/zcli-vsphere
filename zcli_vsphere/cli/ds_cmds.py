@@ -248,8 +248,7 @@ def ds_rm(
         from .ops_cmds import _confirm
 
         _confirm(state, f"remove {name} from {len(targets)} host(s)", targets,
-                 detail="nothing is registered on it — mounting it again is the only way "
-                        "back", yes=False)
+                 detail=mounts.REMOVE_CONSEQUENCE, yes=False)
 
     with render.working(f"removing {name} from {len(targets)} hosts",
                         quiet=state.as_json):

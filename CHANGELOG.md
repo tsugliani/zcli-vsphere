@@ -42,7 +42,26 @@ if it is stale.
 
 ## [Unreleased]
 
+### Breaking
+- **`--confirm NAME` is gone from `vm snapshot rm`, `vm snapshot revert`, `vapp rm`,
+  `policy storage update` and `policy storage rm`.** It was a second way past the typed-name
+  confirmation, and the rule is that `-y` is the only one — two ways to authorise a destroy
+  is one too many. A script that passed `--confirm` passes `-y` now.
+- **The command line asks before `vm on`, `vm shutdown`, `vm restart`, every `vapp` power
+  verb, `host maintenance enter` and `vm xvmotion`.** The TUI confirmed each of these and the
+  CLI ran them unasked. Each prompt says what the call does — the same sentence the pane
+  shows — and `-y` skips it, which is what a script that meant it already passed on the
+  verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
+
 ### Changed
+- **One sentence per operation, on both surfaces.** `power off` said *pulls the cord — the
+  guest is not asked to shut down* in the TUI and *pulls the cord, the guest is not asked to
+  shut down* on the command line; a template destroy had three wordings; `datastore rm` and
+  its pane disagreed about the way back. Each sentence lives in the library now, read by the
+  pane and the prompt alike, and a test holds both to it. `template unsync` and `env rm` and
+  `template rm` say what they do before asking, and a declined `unsync` exits 6 where it
+  used to return 0 — a "no" that looked like a success to the script that asked. Red is spent
+  on the destroys only: `vm rm`, `template unsync` and a force-sync that replaces.
 - **Every command that changes the estate rehearses with `--dry-run`, and every verb in the
   protected registry is refused before its plan — on both surfaces.** Fourteen commands
   reached a mutating call and never read the flag: `vm net add`, `connect` and

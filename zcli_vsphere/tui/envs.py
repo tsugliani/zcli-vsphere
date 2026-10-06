@@ -545,7 +545,7 @@ class EnvScreen(Screen):
         if not env:
             return
         self.app.push_screen(
-            ConfirmScreen(f"Remove environment {env.name}?", "the vCenter itself is untouched"),
+            ConfirmScreen(f"Remove environment {env.name}?", config.FORGET_ENV_CONSEQUENCE),
             lambda yes: self._delete(env, yes),
         )
 

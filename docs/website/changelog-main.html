@@ -674,8 +674,28 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Changed</h3>
+      <div class="relbody"><h3>Breaking</h3>
 <ul>
+<li><strong><code>--confirm NAME</code> is gone from <code>vm snapshot rm</code>, <code>vm snapshot revert</code>, <code>vapp rm</code>,
+<code>policy storage update</code> and <code>policy storage rm</code>.</strong> It was a second way past the typed-name
+confirmation, and the rule is that <code>-y</code> is the only one — two ways to authorise a destroy
+is one too many. A script that passed <code>--confirm</code> passes <code>-y</code> now.</li>
+<li><strong>The command line asks before <code>vm on</code>, <code>vm shutdown</code>, <code>vm restart</code>, every <code>vapp</code> power
+verb, <code>host maintenance enter</code> and <code>vm xvmotion</code>.</strong> The TUI confirmed each of these and the
+CLI ran them unasked. Each prompt says what the call does — the same sentence the pane
+shows — and <code>-y</code> skips it, which is what a script that meant it already passed on the
+verbs that asked. Without a terminal and without <code>-y</code>, these now exit rather than run.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>One sentence per operation, on both surfaces.</strong> <code>power off</code> said <em>pulls the cord — the
+guest is not asked to shut down</em> in the TUI and <em>pulls the cord, the guest is not asked to
+shut down</em> on the command line; a template destroy had three wordings; <code>datastore rm</code> and
+its pane disagreed about the way back. Each sentence lives in the library now, read by the
+pane and the prompt alike, and a test holds both to it. <code>template unsync</code> and <code>env rm</code> and
+<code>template rm</code> say what they do before asking, and a declined <code>unsync</code> exits 6 where it
+used to return 0 — a &quot;no&quot; that looked like a success to the script that asked. Red is spent
+on the destroys only: <code>vm rm</code>, <code>template unsync</code> and a force-sync that replaces.</li>
 <li><strong>Every command that changes the estate rehearses with <code>--dry-run</code>, and every verb in the
 protected registry is refused before its plan — on both surfaces.</strong> Fourteen commands
 reached a mutating call and never read the flag: <code>vm net add</code>, <code>connect</code> and

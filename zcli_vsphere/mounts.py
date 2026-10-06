@@ -52,6 +52,10 @@ from .log import mod
 
 log = mod("mounts")
 
+# What removing a datastore from its hosts does, in the words both surfaces confirm with —
+# see `ops.CONSEQUENCE` for why the sentence lives here and nowhere else.
+REMOVE_CONSEQUENCE = "nothing is registered on it — mounting the share again is the only way back"
+
 # What vSphere calls the two protocols on the wire. The client says "NFS 3" and "NFS 4.1".
 NFS3 = "NFS"
 NFS41 = "NFS41"

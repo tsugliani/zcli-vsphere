@@ -61,7 +61,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         return inventory.resolve_one(state.session(), ref, "va")
 
     # ── power ────────────────────────────────────────────────────────────────
-    def _power(verb: str, fn, *, destructive: bool, warning: str = "", guarded: bool = True):
+    def _power(verb: str, fn, *, guarded: bool = True):
         def command(
             ctx: typer.Context,
             ref: str,
@@ -102,11 +102,14 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 out.print()
                 return
 
-            if destructive and not (yes or state.yes):
+            # Every power verb asks, in the sentence the vApp pane confirms with. Only `off`
+            # asked for a release; the rule — and the pane — have always covered all of
+            # them, because each one reaches every member at once.
+            if not (yes or state.yes):
                 out = render.console()
                 out.print()
-                out.print(Padding(Text(f"{theme.WARN} {verb}: {warning}", style="warn"),
-                                  (0, 0, 1, 2)))
+                out.print(Padding(Text(f"{theme.WARN} {verb}: {vapps.CONSEQUENCE[verb]}",
+                                       style="warn"), (0, 0, 1, 2)))
                 for entity in entities:
                     line = Text("    ")
                     line.append(entity.name, style="ink")
@@ -145,14 +148,11 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         command.__doc__ = f"{verb.capitalize()} a vApp, honouring its start/stop order."
         return command
 
-    vapp_app.command("on")(_power("power on", vapps.power_on, destructive=False,
-                                  guarded=False))
-    vapp_app.command("shutdown")(_power("shutdown", vapps.shutdown, destructive=False))
-    vapp_app.command("suspend")(_power("suspend", vapps.suspend, destructive=False))
-    vapp_app.command("restart")(_power("restart", vapps.restart, destructive=False))
-    vapp_app.command("off")(
-        _power("power off", vapps.power_off, destructive=True,
-               warning="immediate — ignores stop order and stop actions")
+    vapp_app.command("on")(_power("power on", vapps.power_on, guarded=False))
+    vapp_app.command("shutdown")(_power("shutdown", vapps.shutdown))
+    vapp_app.command("suspend")(_power("suspend", vapps.suspend))
+    vapp_app.command("restart")(_power("restart", vapps.restart))
+    vapp_app.command("off")(_power("power off", vapps.power_off)
     )
 
     # ── order ────────────────────────────────────────────────────────────────
@@ -386,7 +386,6 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         ref: str,
         keep_vms: bool = typer.Option(False, "--keep-vms", help="Delete only the container."),
         pool: str = typer.Option(None, "--pool", help="Where kept VMs go."),
-        confirm: str = typer.Option(None, "--confirm", help="Type the vApp name."),
         yes: bool = typer.Option(False, "-y", "--yes", help="Skip the name confirmation."),
     ) -> None:
         """Destroy a vApp. Requires typing its name — this can destroy several running VMs."""
@@ -441,8 +440,10 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
 
         # A y/N is too easy to answer by reflex for the one command that can destroy
         # several running VMs at once.
+        # `-y` is the one way past this; `--confirm NAME` was a second, and two ways to
+        # authorise a destroy is one too many (design/cli.md §zcli_prompt).
         if not (state.yes or yes):
-            typed = confirm or typer.prompt(f"  Type the vApp name to confirm ({row['name']})")
+            typed = typer.prompt(f"  Type the vApp name to confirm ({row['name']})")
             vapps.confirm_by_name(row["name"], typed)
 
         target = (

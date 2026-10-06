@@ -127,9 +127,13 @@ def confirm_spec(plans, env: str, *, force: bool, problems: list[str]) -> tuple:
                                 f"{others[0]}" + (f" (+{len(others) - 1} more)"
                                                   if len(others) > 1 else "")))
 
+    # The replace is the one thing here that destroys, so it is said in the same words the
+    # command line says it, and the names it happens to go in the detail column, not into
+    # the sentence.
     consequence = ""
     if existing:
-        consequence = "replaces " + ", ".join(p.entity_name for p in existing)
+        consequence = importer.REPLACE_CONSEQUENCE
+        details.append(("replaces", ", ".join(p.entity_name for p in existing)))
     if problems:
         consequence += ("  ·  " if consequence else "") + f"skipping {len(problems)}"
 
@@ -644,7 +648,7 @@ class TemplateScreen(DeployRunner, Screen):
         self.app.push_screen(
             ConfirmActionScreen(
                 f"remove {tpl.name} from the local catalog",
-                "the copy on the vCenter stays   [u to remove that]",
+                importer.FORGET_CONSEQUENCE,
             ),
             lambda ok: self._delete(tpl.name) if ok else None,
         )
@@ -673,8 +677,9 @@ class TemplateScreen(DeployRunner, Screen):
         self.app.push_screen(
             ConfirmActionScreen(
                 f"delete {tpl.name} from {self.app.session.env.name}",
-                f"destroys the template at {where} — "
-                f"the catalog entry stays, so S syncs it back",
+                importer.DESTROY_TEMPLATE_CONSEQUENCE,
+                [("at", where)],
+                destructive=True,
             ),
             lambda ok: self._start_unsync(tpl.name) if ok else None,
         )
@@ -996,7 +1001,9 @@ class TemplateScreen(DeployRunner, Screen):
             plans, self.app.session.env.name, force=force, problems=problems
         )
         self.app.push_screen(
-            ConfirmActionScreen(title, consequence, details),
+            # Red when something is replaced: a force-sync destroys the old template, and
+            # the command line's prompt for it is red for the same reason.
+            ConfirmActionScreen(title, consequence, details, destructive=bool(existing)),
             lambda ok: self._start_all(plans) if ok else None,
         )
 

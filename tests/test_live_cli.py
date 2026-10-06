@@ -2337,10 +2337,13 @@ def test_snapshots_are_taken_and_removed_by_the_one_you_meant(monkeypatch, live_
     assert "nothing was removed" in out
     assert len(storage_info.snapshot_nodes(vm)) == 5
 
-    # A confirmation that is not the name removes nothing either.
+    # A confirmation that is not the name removes nothing either. Typed at the prompt:
+    # `--confirm NAME` went with the rule that `-y` is the only way past a confirmation.
+    import typer
+
+    monkeypatch.setattr(typer, "prompt", lambda *a, **k: "not-the-name")
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "snapshot", "rm", vm.name, "/base/branch-a/checkpoint",
-                       "--confirm", "not-the-name"])
+                      ["vm", "snapshot", "rm", vm.name, "/base/branch-a/checkpoint"])
     assert result.exit_code == USAGE, out[-500:]
     assert len(storage_info.snapshot_nodes(vm)) == 5
 
@@ -2348,8 +2351,7 @@ def test_snapshots_are_taken_and_removed_by_the_one_you_meant(monkeypatch, live_
     # prints it — the `#` form is exercised by the revert test below.
     _path, target_id, _node = storage_info.find_snapshot(vm, "/base/branch-a/checkpoint")
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "snapshot", "rm", vm.name, str(target_id),
-                       "--confirm", "checkpoint"])
+                      ["vm", "snapshot", "rm", vm.name, str(target_id), "-y"])
     assert result.exit_code == OK, out[-500:]
     paths = [path for path, _sid, _n in storage_info.snapshot_nodes(vm)]
     assert paths == ["/base", "/base/branch-a", "/base/branch-b",
@@ -2418,15 +2420,17 @@ def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, li
     assert current_name() == "more", "a dry run moved the current snapshot"
 
     # A confirmation that is not the name reverts nothing.
+    import typer
+
+    monkeypatch.setattr(typer, "prompt", lambda *a, **k: "not-the-name")
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "snapshot", "revert", vm.name, str(base_id),
-                       "--confirm", "not-the-name"])
+                      ["vm", "snapshot", "revert", vm.name, str(base_id)])
     assert result.exit_code == USAGE, out[-500:]
     assert current_name() == "more"
 
     # By id, with the name typed: the VM is back at base.
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "snapshot", "revert", vm.name, str(base_id), "--confirm", "base"])
+                      ["vm", "snapshot", "revert", vm.name, str(base_id), "-y"])
     assert result.exit_code == OK, out[-500:]
     assert current_name() == "base", "revert did not land on the snapshot it named"
 
@@ -2437,7 +2441,7 @@ def test_snapshot_revert_returns_the_vm_to_the_snapshot_it_names(monkeypatch, li
 
     # A unique name reverts too, and lands where it says.
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "snapshot", "revert", vm.name, "work", "--confirm", "work"])
+                      ["vm", "snapshot", "revert", vm.name, "work", "-y"])
     assert result.exit_code == OK, out[-500:]
     assert current_name() == "work"
 
@@ -2480,7 +2484,7 @@ def test_a_disk_only_snapshot_of_a_running_vm_reverts_to_the_state_it_promises(
     result, out = cli(monkeypatch, live_session, ["vm", "off", vm.name, "-y"])
     assert result.exit_code == OK, out[-400:]
     result, out = cli(monkeypatch, live_session,
-                      ["vm", "snapshot", "revert", vm.name, str(sid), "--confirm", "live-disk"])
+                      ["vm", "snapshot", "revert", vm.name, str(sid), "-y"])
     assert result.exit_code == OK, out[-400:]
 
     assert _settles(vm, promised), (

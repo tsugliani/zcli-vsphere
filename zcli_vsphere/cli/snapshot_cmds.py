@@ -511,7 +511,6 @@ def snapshot_rm(
     snapshot: str = typer.Argument(..., help="Its id (7), its path (/a/b), or its name."),
     children: bool = typer.Option(False, "--children",
                                   help="Remove everything under it as well."),
-    confirm: str = typer.Option(None, "--confirm", help="Type the snapshot's name."),
     yes: bool = typer.Option(False, "-y", "--yes", help="Skip the confirmation."),
 ) -> None:
     """Remove a snapshot, and only the one you meant.
@@ -592,8 +591,7 @@ def snapshot_rm(
         # `node.name`, not the tail of the path: a name can contain a slash (`VM Snapshot
         # 8/20/2026, 4:33:39 PM`), and splitting the path to recover it asked you to type
         # `2026, 4:33:39 PM` — which is not the name, so nothing would ever confirm.
-        typed = confirm or typer.prompt(
-            f"  Type the snapshot's name to confirm ({node.name})")
+        typed = typer.prompt(f"  Type the snapshot's name to confirm ({node.name})")
         if typed.strip() != node.name:
             raise UsageError("that is not the snapshot's name — nothing was removed")
 
@@ -616,7 +614,6 @@ def snapshot_revert(
     ctx: typer.Context,
     ref: str,
     snapshot: str = typer.Argument(..., help="Its id (7), its path (/a/b), or its name."),
-    confirm: str = typer.Option(None, "--confirm", help="Type the snapshot's name."),
     yes: bool = typer.Option(False, "-y", "--yes", help="Skip the confirmation."),
 ) -> None:
     """Revert a VM to a snapshot — its disks, and its memory where the snapshot has it.
@@ -685,8 +682,7 @@ def snapshot_revert(
     # Typed rather than a y/N, like `rm` and `vapp rm`: this discards the running state for
     # good, and a reflex `y` is exactly what a guard is for.
     if not (state.yes or yes):
-        typed = confirm or typer.prompt(
-            f"  Type the snapshot's name to confirm ({name})")
+        typed = typer.prompt(f"  Type the snapshot's name to confirm ({name})")
         if typed.strip() != name:
             raise UsageError("that is not the snapshot's name — nothing was reverted")
 

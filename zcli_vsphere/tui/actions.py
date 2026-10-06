@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .. import ops, vapps
+from .. import importer, ops, vapps
 
 
 @dataclass(frozen=True)
@@ -112,25 +112,27 @@ VM_ACTIONS = (
     # is arrowed through — the row under the cursor is one Enter from running. The
     # confirmations differ because the risks do: what each one says is what that particular
     # call actually does to the guest.
+    # The sentences are `ops.CONSEQUENCE`, shared with the command line: the design asks
+    # for the same words on both surfaces, and this table had its own for a release.
     Action("p", "power on", _vm(ops.power_on), needs=("poweredOff", "suspended"),
-           confirm="starts the guest, and anything it serves"),
+           confirm=ops.CONSEQUENCE["power on"]),
     # `requires` rather than a note: `ops.shutdown` refuses without Tools and says so, so
     # offering the row as runnable is offering a keystroke whose only outcome is an error.
     # The note used to read `needs Tools` on every VM, including the ones where Tools was
     # answering — a prerequisite stated at somebody it does not apply to.
     Action(
         "s", "shutdown guest", _vm(ops.shutdown), needs="poweredOn", requires="tools",
-        confirm="asks the guest to shut down", guarded=True,
+        confirm=ops.CONSEQUENCE["shutdown"], guarded=True,
     ),
     Action("r", "restart guest", _vm(ops.restart), needs="poweredOn", requires="tools",
-           confirm="asks the guest to reboot", guarded=True),
+           confirm=ops.CONSEQUENCE["restart"], guarded=True),
     Action(
         "o", "power off", _vm(ops.power_off), needs=("poweredOn", "suspended"),
-        confirm="pulls the cord — the guest is not asked to shut down", guarded=True,
+        confirm=ops.CONSEQUENCE["power off"], guarded=True,
     ),
     Action(
         "e", "reset", _vm(ops.reset), needs="poweredOn",
-        confirm="hard reset, like the button", guarded=True,
+        confirm=ops.CONSEQUENCE["reset"], guarded=True,
     ),
     Action(
         "k", "send keys",
@@ -199,7 +201,7 @@ VM_ACTIONS = (
         # screen already binds to something harmless.
         "U", "upgrade hardware", _vm(ops.upgrade_hardware), needs="poweredOff",
         note="newest the host supports",
-        confirm="an upgraded VM will not run on an older host", guarded=True,
+        confirm=ops.CONSEQUENCE["hardware upgrade"], guarded=True,
     ),
     # `n` for network. It was `w` for wiring, because `n` had been "new snapshot" before
     # snapshots came off this surface — but that association is years dead, the guard that
@@ -228,7 +230,7 @@ TEMPLATE_ACTIONS = (
            note="name · placement · networks", opens="deploy"),
     Action(
         "d", "delete template", lambda session, row, value=None: _destroy_template(row),
-        confirm="removes the template from this vCenter",
+        confirm=importer.DESTROY_TEMPLATE_CONSEQUENCE,
         destructive=True, guarded=True,
     ),
 )
@@ -245,7 +247,7 @@ HOST_ACTIONS = (
     # is one the operator said not to. Leaving is the direction the estate wants.
     Action(
         "m", "enter maintenance", lambda session, row, value=None: _maintenance(row, True),
-        confirm="evacuates or refuses depending on DRS",
+        confirm=ops.CONSEQUENCE["maintenance"],
         needs="notInMaintenance", guarded=True,
     ),
     # `M`, not `x`: `x` is what opened this pane, on every screen in the app, and a key
@@ -264,21 +266,21 @@ VAPP_ACTIONS = (
     # The same rule as the VM pane, and more so: a vApp's power actions reach every member
     # at once, in the order the vApp declares.
     Action("p", "power on", lambda session, row, value=None: vapps.power_on(row["obj"]),
-           confirm="starts every member, in the vApp's own order"),
+           confirm=vapps.CONSEQUENCE["power on"]),
     # Every way the members go down at once is guarded; `power on` is the one that is not.
     Action("s", "shutdown", lambda session, row, value=None: vapps.shutdown(row["obj"]),
            note="ordered, honours stop actions",
-           confirm="shuts every member down, in the vApp order", guarded=True),
+           confirm=vapps.CONSEQUENCE["shutdown"], guarded=True),
     Action(
         "o", "power off", lambda session, row, value=None: vapps.power_off(row["obj"]),
-        confirm="immediate — ignores stop order and stop actions", guarded=True,
+        confirm=vapps.CONSEQUENCE["power off"], guarded=True,
     ),
     # `z`, not `u`: `u` opens the release list on a host and on the vCenter, and a key
     # that means "what updates are available" on two object types and "suspend this one"
     # on a third is the drift the keymap rules exist to stop. `z` is nobody's reflex and
     # reads as sleep, which is what a suspend is.
     Action("z", "suspend", lambda session, row, value=None: vapps.suspend(row["obj"]),
-           confirm="suspends every member — they stop serving", guarded=True),
+           confirm=vapps.CONSEQUENCE["suspend"], guarded=True),
 )
 
 DATASTORE_ACTIONS = (

@@ -47,13 +47,18 @@ def _targets(state, refs: list[str], filter_: list[str] | None = None, tag: str 
 
 
 def _confirm(state, question: str, rows: list[dict], detail: str = "",
-             *, yes: bool = False) -> None:
-    """Destructive confirmation that lists what will be affected before asking."""
+             *, yes: bool = False, destructive: bool = False) -> None:
+    """The CLI's `zcli_confirm`: the consequence, what it happens to, one question.
+
+    `destructive` is what `vm rm` passes and nothing else: red is spent on the one that
+    does not come back, so the amber on every other confirmation still means something.
+    """
     if state.yes or yes:
         return
     out = render.console()
     out.print()
-    out.print(Padding(Text(f"{theme.WARN} {question}", style="warn"), (0, 0, 1, 2)))
+    out.print(Padding(Text(f"{theme.WARN} {question}", style="crit" if destructive else "warn"),
+                      (0, 0, 1, 2)))
     # Measured over the rows about to be printed: a name longer than the column ran
     # straight into the path beside it, and every object in this list is named by
     # somebody else.
@@ -172,7 +177,7 @@ def register(vm_app: typer.Typer) -> None:
     """Attach the mutating commands. Called from the CLI package to keep imports flat."""
 
     # ── power ────────────────────────────────────────────────────────────────
-    def _power(verb: str, fn, *, destructive: bool, warning: str = "", guarded: bool = True):
+    def _power(verb: str, fn, *, guarded: bool = True):
         def command(
             ctx: typer.Context,
             refs: list[str] = typer.Argument(None, help="Name, path, moref or glob."),
@@ -193,8 +198,11 @@ def register(vm_app: typer.Typer) -> None:
             if state.dry_run:
                 _dry_run(state, verb, rows)
                 return
-            if destructive:
-                _confirm(state, f"{verb}: {warning}", rows, yes=yes)
+            # Every power verb asks, the gentle ones included, in the sentence the TUI's
+            # pane confirms with. `on`, `shutdown` and `restart` ran unasked for a release:
+            # a guest shutdown is polite to the operating system and abrupt to whoever is
+            # using what it serves, and the design has said so on both surfaces all along.
+            _confirm(state, f"{verb}: {ops.CONSEQUENCE[verb]}", rows, yes=yes)
             _report(state, _bulk(state, rows, lambda r: fn(r["obj"])), verb)
 
         command.__doc__ = f"{verb.capitalize()} one or more VMs."
@@ -202,16 +210,11 @@ def register(vm_app: typer.Typer) -> None:
 
     # `on` is the one power verb the guard leaves alone: starting an appliance is the
     # direction the estate wants.
-    vm_app.command("on")(_power("power on", ops.power_on, destructive=False, guarded=False))
-    vm_app.command("shutdown")(_power("shutdown", ops.shutdown, destructive=False))
-    vm_app.command("restart")(_power("restart", ops.restart, destructive=False))
-    vm_app.command("off")(
-        _power("power off", ops.power_off, destructive=True,
-               warning="pulls the cord, the guest is not asked to shut down")
-    )
-    vm_app.command("reset")(
-        _power("reset", ops.reset, destructive=True, warning="hard reset, like the button")
-    )
+    vm_app.command("on")(_power("power on", ops.power_on, guarded=False))
+    vm_app.command("shutdown")(_power("shutdown", ops.shutdown))
+    vm_app.command("restart")(_power("restart", ops.restart))
+    vm_app.command("off")(_power("power off", ops.power_off))
+    vm_app.command("reset")(_power("reset", ops.reset))
 
     # ── network ──────────────────────────────────────────────────────────────
     net_app = typer.Typer(no_args_is_help=True)
@@ -588,12 +591,8 @@ def register(vm_app: typer.Typer) -> None:
             return
 
         _confirm(
-            state,
-            f"upgrade {row['name']} from {was}"
-            + (f" to {version}?" if version else " to the newest this host supports?"),
-            [row],
-            detail="an upgraded VM will not run on an older host, and the change cannot "
-                   "be undone from here",
+            state, f"hardware upgrade: {ops.CONSEQUENCE['hardware upgrade']}", [row],
+            detail=f"from {was} to {version or 'the newest this host supports'}",
             yes=yes,
         )
 
@@ -970,6 +969,7 @@ def register(vm_app: typer.Typer) -> None:
                                           help='map a source network: "VM Network=Prod"'),
         check_only: bool = typer.Option(False, "--check",
                                         help="run the pre-flight and stop"),
+        yes: bool = typer.Option(False, "-y", "--yes", help="Skip the confirmation."),
     ) -> None:
         """Move a VM to another vCenter — cross-vCenter vMotion.
 
@@ -1066,6 +1066,9 @@ def register(vm_app: typer.Typer) -> None:
             raise UsageError(f"{row['name']} cannot be migrated as planned",
                              detail=f"{len(errors)} error(s) from the destination",
                              hint="fix what is named above, or re-run with --check")
+        # The wizard confirms this; the command ran it unasked. Same sentence on both.
+        _confirm(state, f"migrate to {dst_env.name}: "
+                        f"{xvmotion.consequence(plan.source, dst_env.name)}", [row], yes=yes)
 
         with render.working(f"migrating {row['name']} → {dst_env.name}",
                             quiet=state.as_json or state.quiet):
@@ -1108,7 +1111,7 @@ def register(vm_app: typer.Typer) -> None:
                 + (f", {plural(count, 'snapshot')}" if count else "")
             )
         _confirm(state, "DESTROY — Virtual Machine and related files will be DELETED !", rows,
-                 "\n    ".join(detail_lines), yes=yes)
+                 "\n    ".join(detail_lines), yes=yes, destructive=True)
         _report(state, _bulk(state, rows, lambda r: ops.destroy(r["obj"])), "destroy")
 
     @vm_app.command("clone")

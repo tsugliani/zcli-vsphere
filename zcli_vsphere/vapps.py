@@ -30,6 +30,16 @@ from .ops import POWER_OFF, POWER_ON, task
 
 log = mod("vapp")
 
+# What each power verb does to the members, in the words both surfaces confirm with — see
+# `ops.CONSEQUENCE` for why the sentence lives here and nowhere else.
+CONSEQUENCE: dict[str, str] = {
+    "power on": "starts every member, in the vApp's own order",
+    "shutdown": "shuts every member down, in the vApp order",
+    "power off": "immediate — ignores stop order and stop actions",
+    "suspend": "suspends every member — they stop serving",
+    "restart": "restarts every member, in the vApp order",
+}
+
 CHUNK = 1024 * 1024
 TIMEOUT = httpx.Timeout(30.0, read=300.0, write=300.0)
 

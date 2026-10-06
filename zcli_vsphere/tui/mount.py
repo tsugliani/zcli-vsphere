@@ -372,8 +372,7 @@ class RemoveScreen(ModalScreen[None]):
         self.app.push_screen(
             ConfirmActionScreen(
                 f"remove {name} from {len(targets)} host(s)",
-                f"{name} is unmounted from {where}. Nothing is registered on it; "
-                "mounting the share again is the only way back.",
+                mounts.REMOVE_CONSEQUENCE,
                 [("datastore", name),
                  ("server", f"{self.share.server}:{self.share.folder}"),
                  ("hosts", where)],

@@ -698,18 +698,13 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
 def _warn_replace(plan: importer.Plan, *, yes: bool) -> None:
     out = render.console()
     out.print()
-    out.print(Padding(Text(f"{theme.WARN} DESTRUCTIVE", style="crit"), (0, 0, 1, 2)))
-    line = Text("    delete   ")
+    out.print(Padding(Text(f"{theme.WARN} force-sync {plan.entity_name}: "
+                           f"{importer.REPLACE_CONSEQUENCE}", style="crit"), (0, 0, 1, 2)))
+    line = Text("    replaces   ")
     line.append(f"template {plan.entity_name}", style="bold")
     line.append(f"   {plan.replaces['path']}", style="muted")
     out.print(line)
-    out.print(
-        Padding(
-            Text("the old template is renamed first and destroyed only after the new import "
-                 "succeeds", style="muted"),
-            (1, 0, 1, 4),
-        )
-    )
+    out.print()
     if not yes and not typer.confirm(f"  Replace {plan.entity_name}?", default=False):
         raise Aborted("cancelled by the operator")
 

@@ -39,6 +39,12 @@ from .ops import task
 log = mod("xvmotion")
 
 
+def consequence(source, env_name: str) -> str:
+    """What a cross-vCenter migration does, in the words both surfaces confirm with — see
+    `ops.CONSEQUENCE` for why the sentence lives here and nowhere else."""
+    return f"moves {source.total_gb:.0f} GB and re-registers the VM on {env_name}"
+
+
 # ── the destination ──────────────────────────────────────────────────────────
 
 

@@ -633,8 +633,7 @@ class XvMotionWizard(ModalScreen[None]):
         self.app.push_screen(
             ConfirmActionScreen(
                 f"migrate {source.name} → {self.plan.env_name}",
-                f"moves {source.total_gb:.0f} GB and re-registers the VM on "
-                f"{self.plan.env_name}",
+                xvmotion.consequence(source, self.plan.env_name),
                 [("from", env_of(self.session)),
                  ("to", self.plan.env_name),
                  ("storage", f"{source.total_gb:.0f} GB across {len(source.disks)} disk(s)"),

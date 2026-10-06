@@ -36,6 +36,16 @@ from .ops import task
 
 log = mod("import")
 
+# The three things that can be done to a template, in the words both surfaces confirm with
+# — see `ops.CONSEQUENCE` for why the sentences live here and nowhere else. The first is the
+# destroy on a vCenter (`template unsync`, and the TUI's delete on a template row); the
+# second only forgets a catalog entry; the third is a force-sync over an existing template.
+DESTROY_TEMPLATE_CONSEQUENCE = ("the template and its files will be DELETED from this vCenter — "
+                                "a catalog entry stays, and a sync puts it back")
+FORGET_CONSEQUENCE = "the catalog entry only — the copy on any vCenter stays"
+REPLACE_CONSEQUENCE = ("replaces the template on the vCenter — the old one is renamed first and "
+                       "destroyed only after the new import succeeds")
+
 CHUNK = 1024 * 1024
 STALL_SECONDS = 30
 TIMEOUT = httpx.Timeout(30.0, read=120.0, write=120.0)

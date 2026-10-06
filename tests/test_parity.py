@@ -2222,3 +2222,148 @@ def test_no_current_source_claims_snapshots_cannot_be_written():
     assert not offences, (
         "a current-state source claims snapshots cannot be created/reverted/deleted, but "
         f"those commands ship: {offences}. Update the copy, not this list.")
+
+
+# ── confirmations: one sentence per operation, on both surfaces ──────────────
+#
+# design/tui.md §zcli_confirm and design/cli.md §zcli_prompt both say the same words on both
+# surfaces. The sentence lives in the library — `ops.CONSEQUENCE`, `vapps.CONSEQUENCE`,
+# `mounts.REMOVE_CONSEQUENCE`, the three in `importer`, `config.FORGET_ENV_CONSEQUENCE`,
+# `xvmotion.consequence` — and this maps each TUI action or pane that confirms to the
+# constant it must carry and the CLI command that must read the same one.
+
+# (tag, action label) -> (module, attribute or key) the action's `confirm` must equal.
+CONFIRMS_WITH = {
+    ("vm", "power on"): ("ops", "CONSEQUENCE", "power on"),
+    ("vm", "shutdown guest"): ("ops", "CONSEQUENCE", "shutdown"),
+    ("vm", "restart guest"): ("ops", "CONSEQUENCE", "restart"),
+    ("vm", "power off"): ("ops", "CONSEQUENCE", "power off"),
+    ("vm", "reset"): ("ops", "CONSEQUENCE", "reset"),
+    ("vm", "upgrade hardware"): ("ops", "CONSEQUENCE", "hardware upgrade"),
+    ("h", "enter maintenance"): ("ops", "CONSEQUENCE", "maintenance"),
+    ("va", "power on"): ("vapps", "CONSEQUENCE", "power on"),
+    ("va", "shutdown"): ("vapps", "CONSEQUENCE", "shutdown"),
+    ("va", "power off"): ("vapps", "CONSEQUENCE", "power off"),
+    ("va", "suspend"): ("vapps", "CONSEQUENCE", "suspend"),
+    ("tpl", "delete template"): ("importer", "DESTROY_TEMPLATE_CONSEQUENCE", None),
+}
+
+# CLI command -> the text its body must contain to be reading the shared sentence.
+CLI_READS = {
+    "vm on": "ops.CONSEQUENCE[verb]",
+    "vm shutdown": "ops.CONSEQUENCE[verb]",
+    "vm restart": "ops.CONSEQUENCE[verb]",
+    "vm off": "ops.CONSEQUENCE[verb]",
+    "vm reset": "ops.CONSEQUENCE[verb]",
+    "vm hw upgrade": "ops.CONSEQUENCE['hardware upgrade']",
+    "host maintenance enter": "ops.CONSEQUENCE['maintenance']",
+    "vapp on": "vapps.CONSEQUENCE[verb]",
+    "vapp shutdown": "vapps.CONSEQUENCE[verb]",
+    "vapp off": "vapps.CONSEQUENCE[verb]",
+    "vapp suspend": "vapps.CONSEQUENCE[verb]",
+    "vapp restart": "vapps.CONSEQUENCE[verb]",
+    "datastore rm": "mounts.REMOVE_CONSEQUENCE",
+    "template unsync": "importer.DESTROY_TEMPLATE_CONSEQUENCE",
+    "template rm": "importer.FORGET_CONSEQUENCE",
+    "env rm": "config.FORGET_ENV_CONSEQUENCE",
+    "vm xvmotion": "xvmotion.consequence(",
+}
+
+# Panes that confirm outside the action table, and the shared sentence each must read —
+# and the one CLI module whose prompt sits in a helper rather than the command body.
+PANE_READS = {
+    "zcli_vsphere/cli/sync_cmds.py": "importer.REPLACE_CONSEQUENCE",
+    "zcli_vsphere/tui/mount.py": "mounts.REMOVE_CONSEQUENCE",
+    "zcli_vsphere/tui/templates.py": "importer.DESTROY_TEMPLATE_CONSEQUENCE",
+    "zcli_vsphere/tui/envs.py": "config.FORGET_ENV_CONSEQUENCE",
+    "zcli_vsphere/tui/xvmotion.py": "xvmotion.consequence(",
+}
+
+
+def _cli_sources() -> dict[str, str]:
+    import inspect
+
+    out = {}
+
+    def walk(cmd, path=()):
+        subs = getattr(cmd, "commands", None)
+        if subs:
+            for name, sub in subs.items():
+                if getattr(sub, "hidden", False) and getattr(sub, "commands", None):
+                    continue
+                walk(sub, (*path, name))
+            return
+        if getattr(cmd, "hidden", False):
+            return
+        callback = getattr(cmd, "callback", None)
+        function = getattr(callback, "__wrapped__", callback)
+        if function is not None:
+            out[" ".join(path)] = inspect.getsource(function)
+
+    walk(typer.main.get_command(cli_app))
+    return out
+
+
+def test_every_confirmation_says_the_same_thing_on_both_surfaces():
+    """The TUI's actions and the CLI's prompts each had their own sentence for a release —
+    `pulls the cord — …` against `pulls the cord, …`, three wordings for one template
+    destroy, a maintenance consequence the CLI never said at all. The sentence lives in the
+    library now, and both surfaces are read for it here."""
+    from pathlib import Path
+
+    from zcli_vsphere import importer, ops, vapps
+    from zcli_vsphere.tui import actions as table
+
+    modules = {"ops": ops, "vapps": vapps, "importer": importer}
+    labels = {(tag, a.label): a for tag, actions in table.ACTIONS.items() for a in actions}
+    problems = []
+    for (tag, label), (module, attribute, key) in CONFIRMS_WITH.items():
+        action = labels.get((tag, label))
+        if action is None:
+            problems.append(f"no TUI action {tag}:{label}")
+            continue
+        wanted = getattr(modules[module], attribute)
+        wanted = wanted[key] if key is not None else wanted
+        if action.confirm != wanted:
+            problems.append(f"{tag}:{label} confirms with {action.confirm!r}, "
+                            f"not {module}.{attribute}{'[' + key + ']' if key else ''}")
+    # Every action that confirms is in the map, so a new one cannot grow its own words.
+    unmapped = sorted(f"{tag}:{a.label}" for (tag, _l), a in labels.items()
+                      if a.confirm and (tag, a.label) not in CONFIRMS_WITH
+                      and a.label != "destroy")   # `destroy` is the one both design docs spell out
+    if unmapped:
+        problems.append(f"actions confirming with words of their own: {unmapped}")
+
+    sources = _cli_sources()
+    for command, needle in CLI_READS.items():
+        body = sources.get(command)
+        if body is None:
+            problems.append(f"no CLI command `{command}`")
+        elif needle not in body:
+            problems.append(f"`{command}` does not read {needle}")
+    root = Path(__file__).resolve().parents[1]
+    for pane, needle in PANE_READS.items():
+        if needle not in (root / pane).read_text():
+            problems.append(f"{pane} does not read {needle}")
+    assert not problems, "\n".join(problems)
+
+
+def test_no_command_offers_a_second_way_past_its_confirmation():
+    """`-y` is the only thing that skips a confirmation (design/cli.md §zcli_prompt): two
+    ways to authorise a destroy is one too many. `--confirm NAME` was the second, on five
+    commands, and it is gone."""
+    offending = []
+
+    def walk(cmd, path=()):
+        subs = getattr(cmd, "commands", None)
+        if subs:
+            for name, sub in subs.items():
+                walk(sub, (*path, name))
+            return
+        for param in getattr(cmd, "params", ()):
+            opts = set(getattr(param, "opts", ()) or ())
+            if opts & {"--confirm", "--force-yes", "--no-confirm", "--assume-yes"}:
+                offending.append(f"{' '.join(path)}: {sorted(opts)}")
+
+    walk(typer.main.get_command(cli_app))
+    assert not offending, offending

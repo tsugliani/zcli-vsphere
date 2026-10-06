@@ -403,7 +403,6 @@ def register(policy_app: typer.Typer) -> None:
         vsan_ftt: int = _VSAN_FTT,
         rule: list[str] = _RULE,
         tag: list[str] = _TAG,
-        confirm: str = typer.Option(None, "--confirm", help="Type the policy name."),
         yes: bool = typer.Option(False, "-y", "--yes", help="Skip the name confirmation."),
     ) -> None:
         """Replace a policy's rules. vCenter reapplies it to everything using it."""
@@ -449,7 +448,7 @@ def register(policy_app: typer.Typer) -> None:
             out.print()
             if not (state.yes or yes):
                 confirm_by_name(content.name,
-                                confirm or typer.prompt(f"  Type the policy name ({content.name})"))
+                                typer.prompt(f"  Type the policy name ({content.name})"))
 
         policies.update_policy(session, content, vsan_rules, tag_rules)
         if state.as_json:
@@ -466,7 +465,6 @@ def register(policy_app: typer.Typer) -> None:
     def policy_rm(
         ctx: typer.Context,
         name: str,
-        confirm: str = typer.Option(None, "--confirm", help="Type the policy name."),
         yes: bool = typer.Option(False, "-y", "--yes", help="Skip the name confirmation."),
     ) -> None:
         """Delete a storage policy. Refused while anything still uses it."""
@@ -498,8 +496,8 @@ def register(policy_app: typer.Typer) -> None:
 
         if not (state.yes or yes):
             confirm_by_name(content.name,
-                            confirm or typer.prompt(f"  Type the policy name to confirm "
-                                                    f"({content.name})"))
+                            typer.prompt(f"  Type the policy name to confirm "
+                                         f"({content.name})"))
         policies.delete(session, content)
         if state.as_json:
             render.print_json({"action": "delete", "name": content.name})

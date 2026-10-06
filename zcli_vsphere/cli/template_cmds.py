@@ -559,12 +559,18 @@ def _report_diff(out, appeared: list[str], vanished: list[str]) -> None:
 @app.command("rm")
 def template_rm(ctx: typer.Context, name: str) -> None:
     """Remove a template from the catalog. Never touches any vCenter."""
+    from ..errors import Aborted
     from . import state_of
 
     state = state_of(ctx)
     _get(state.cfg, name)
-    if not state.yes and not typer.confirm(f"  Remove {name} from the catalog?", default=False):
-        raise typer.Exit(6)
+    if not state.yes:
+        out = render.console()
+        out.print()
+        out.print(Padding(Text(f"remove {name} from the catalog: {importer.FORGET_CONSEQUENCE}",
+                               style="warn"), (0, 0, 1, 2)))
+        if not typer.confirm("  Continue?", default=False):
+            raise Aborted("cancelled by the operator")
     del state.cfg.templates[name]
     config.save(state.cfg)
     render.console().print(Padding(Text(f"{theme.OK} removed {name}", style="ok"), (1, 0, 1, 2)))
@@ -603,15 +609,13 @@ def template_unsync(
         _dry_run(state, f"delete the template from {session.env.name}", [row])
         return
 
+    # The same shape and words as the template pane's delete: declining is exit 6, where
+    # it used to return 0 — a "no" that looked like a success to the script that asked.
+    from .ops_cmds import _confirm
+
+    _confirm(state, f"delete template {name} from {session.env.name}: "
+                    f"{importer.DESTROY_TEMPLATE_CONSEQUENCE}", [row], yes=yes, destructive=True)
     out = render.console()
-    if not (yes or state.yes):
-        out.print(Padding(
-            Text(f"{theme.WARN} delete template {name} from {session.env.name}?", style="warn"),
-            (1, 0, 0, 2),
-        ))
-        out.print(Padding(Text(f"at {row.get('path', '?')}", style="muted"), (0, 0, 1, 4)))
-        if not typer.confirm("  proceed"):
-            return
 
     message = importer.unsync_template(session, name)
     if state.as_json:

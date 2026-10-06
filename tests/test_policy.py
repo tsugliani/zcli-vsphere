@@ -271,9 +271,12 @@ def test_update_refuses_a_system_policy(monkeypatch, spbm):
 def test_update_warns_and_confirms_when_the_policy_is_in_use(monkeypatch, spbm):
     spbm.store["zpod-ftt0"] = _content("zpod-ftt0", [("hostFailuresToTolerate", 0)])
     spbm.used["zpod-ftt0"] = {"homes": 2, "disks": 3, "count": 5, "vms": ["a", "b"]}
-    # The name typed back — here through --confirm, the non-interactive form of the prompt.
-    result, out = _run(monkeypatch, ["policy", "storage", "update", "zpod-ftt0", "--vsan-ftt", "1",
-                                     "--confirm", "zpod-ftt0"])
+    # The name typed back at the prompt. `--confirm NAME` was the non-interactive form and
+    # went with the rule that `-y` is the only way past a confirmation.
+    import typer
+
+    monkeypatch.setattr(typer, "prompt", lambda *a, **k: "zpod-ftt0")
+    result, out = _run(monkeypatch, ["policy", "storage", "update", "zpod-ftt0", "--vsan-ftt", "1"])
     assert result.exit_code == 0, out
     assert "reapplies" in out and spbm.updated == [("zpod-ftt0", [("hostFailuresToTolerate", 1)], [])]
 

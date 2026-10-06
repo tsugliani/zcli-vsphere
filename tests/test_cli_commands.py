@@ -3586,8 +3586,9 @@ def test_guarded_commands_refuse_before_the_confirmation(monkeypatch):
     assert result.exit_code != 0
     assert "management appliance" in result.output
 
-    # Power *on* is the direction the estate wants, so it is not guarded.
-    result, done = run(monkeypatch, ["vm", "on", "nsx-mgr-01"], rows=protected)
+    # Power *on* is the direction the estate wants, so it is not guarded — it asks, like
+    # every power verb, and `-y` is the answer.
+    result, done = run(monkeypatch, ["vm", "on", "nsx-mgr-01", "-y"], rows=protected)
     assert result.exit_code == 0, result.output
     assert done == [1]
 
@@ -7315,3 +7316,59 @@ def test_find_with_fields_draws_bars_as_wide_and_as_coloured_as_the_list_view(mo
 
     host = rows_for(demo_session(), "h")[0]
     assert fields.style(host, "col:CPU", "h"), "the bar carries the gradient"
+
+
+def test_the_gentle_power_verbs_ask_first_and_a_no_does_nothing(monkeypatch):
+    """`vm on`, `shutdown` and `restart` ran unasked for a release while the TUI confirmed
+    each of them. The design says every power action asks, the gentle ones included, in
+    the sentence that says what that call does — and `-y` is how a script says it means it.
+    """
+    from zcli_vsphere import ops
+
+    for verb, command in (("power on", "on"), ("shutdown", "shutdown"), ("restart", "restart")):
+        result, done = run(monkeypatch, ["vm", command, "zbox-01"], answers=[False])
+        assert result.exit_code == 6, f"{command}: {result.exit_code}\n{result.output}"
+        assert done == [], f"{command} ran after a no"
+        assert ops.CONSEQUENCE[verb] in result.output, result.output
+
+        _result, done = run(monkeypatch, ["vm", command, "zbox-01", "-y"])
+        assert done == [1], f"{command} -y did not run"
+
+
+def test_host_maintenance_enter_asks_in_the_panes_words(monkeypatch):
+    from zcli_vsphere import ops
+
+    entered = []
+    monkeypatch.setattr(ops, "maintenance", lambda host, enter: entered.append(enter) or "ok")
+    host = [{"name": "esxi11", "moref": "host-1", "path": "/dc/host/esxi11", "tag": "h",
+             "obj": N(name="esxi11")}]
+
+    result, _done = run(monkeypatch, ["host", "maintenance", "enter", "esxi11"],
+                        rows=host, answers=[False])
+    assert result.exit_code == 6 and entered == [], result.output
+    assert ops.CONSEQUENCE["maintenance"] in result.output
+
+    result, _done = run(monkeypatch, ["host", "maintenance", "enter", "esxi11", "-y"], rows=host)
+    assert result.exit_code == 0 and entered == [True], result.output
+    # Leaving is the direction the estate wants, and never asks.
+    result, _done = run(monkeypatch, ["host", "maintenance", "exit", "esxi11"], rows=host)
+    assert result.exit_code == 0 and entered == [True, False], result.output
+
+
+def test_a_declined_unsync_is_an_abort_not_a_success(monkeypatch):
+    """Declining `template unsync` returned 0 — a "no" that looked like a success to the
+    script that asked. It is exit 6 now, through the same confirmation every other
+    destructive command uses, in the words the template pane confirms with."""
+    from zcli_vsphere import importer
+
+    _catalog(monkeypatch, **{"zbox-13.6": {}})
+    row = {"name": "zbox-13.6", "moref": "vm-9", "path": "/dc/vm/zcli-templates/zbox-13.6",
+           "obj": N(name="zbox-13.6")}
+    monkeypatch.setattr(importer, "find_synced", lambda s, name, **kw: row)
+    monkeypatch.setattr(importer, "unsync_template", lambda s, name: "deleted")
+
+    result, _done = run(monkeypatch, ["template", "unsync", "zbox-13.6"],
+                        session=_session(), answers=[False])
+    assert result.exit_code == 6, result.output
+    # Folded at the pipe width, so compared with the whitespace collapsed.
+    assert importer.DESTROY_TEMPLATE_CONSEQUENCE in " ".join(result.output.split())

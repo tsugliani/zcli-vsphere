@@ -284,8 +284,15 @@ def env_rm(ctx: typer.Context, name: str) -> None:
     state = state_of(ctx)
     if name not in state.cfg.environments:
         raise UsageError(f"unknown environment: {name}", hint="zcli-vsphere env list")
-    if not state.yes and not typer.confirm(f"  Remove environment {name}?", default=False):
-        raise typer.Exit(6)
+    if not state.yes:
+        from ..errors import Aborted
+
+        out = render.console()
+        out.print()
+        out.print(Padding(Text(f"remove environment {name}: {config.FORGET_ENV_CONSEQUENCE}",
+                               style="warn"), (0, 0, 1, 2)))
+        if not typer.confirm("  Continue?", default=False):
+            raise Aborted("cancelled by the operator")
     del state.cfg.environments[name]
     if state.cfg.default_env == name:
         state.cfg.default_env = next(iter(state.cfg.environments), None)

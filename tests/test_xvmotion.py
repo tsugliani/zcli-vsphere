@@ -521,11 +521,31 @@ def test_a_source_network_with_no_mapping_falls_back_to_the_same_name(monkeypatc
     coincidence. It saves typing when the estates do agree."""
     result, moved = _run(monkeypatch,
                          ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
-                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01"])
+                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01", "-y"])
 
     assert result.exit_code == 0, result.output
     assert moved, "it did not migrate"
     assert moved[0].networks["VM Network"]["name"] == "VM Network"
+
+
+def test_the_command_asks_before_it_migrates_and_a_no_moves_nothing(monkeypatch):
+    """The wizard confirmed this with a sentence about what moves and where the VM ends
+    up; the command ran it unasked. Same sentence, `-y` to skip, exit 6 on a no."""
+    import typer
+
+    from zcli_vsphere import xvmotion as mod
+
+    asked = []
+    monkeypatch.setattr(typer, "confirm", lambda *a, **k: asked.append(a) or False)
+    result, moved = _run(monkeypatch,
+                         ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01"])
+
+    assert asked, "it never asked"
+    assert result.exit_code == 6, result.output
+    assert not moved, "a declined migration moved the VM"
+    source = mod.Source(name="xvtest-01", nics=[_nic()])
+    assert mod.consequence(source, "cloud") in result.output
 
 
 def test_check_stops_before_moving_anything(monkeypatch):

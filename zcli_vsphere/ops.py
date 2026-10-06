@@ -278,6 +278,23 @@ PROTECTED_VERBS = ("power off", "shutdown", "restart", "reset", "hardware upgrad
                    "destroy", "snapshot revert", "snapshot rm", "disk grow", "NIC change",
                    "guest run", "guest kill", "guest file rm/mv/upload")
 
+# What each operation does, in the words both surfaces confirm with. One sentence per verb,
+# here rather than in either surface: design/tui.md §zcli_confirm and design/cli.md
+# §zcli_prompt both require the *same words* on both — two descriptions of one operation
+# are two levels of alarm for one thing — and the TUI's actions and the CLI's prompts had
+# each drifted into their own for a release. Read by `tui/actions.py` and `cli/ops_cmds.py`;
+# the vApp, datastore, template and environment sentences live beside their own modules.
+CONSEQUENCE: dict[str, str] = {
+    "power on": "starts the guest, and anything it serves",
+    "shutdown": "asks the guest to shut down",
+    "restart": "asks the guest to reboot",
+    "power off": "pulls the cord — the guest is not asked to shut down",
+    "reset": "hard reset, like the button",
+    "hardware upgrade": "an upgraded VM will not run on an older host, and the change cannot "
+                        "be undone from here",
+    "maintenance": "evacuates or refuses depending on DRS",
+}
+
 # The impacting verbs per object type — what a declared "block-all" entry blocks and what the
 # audit prints. Reads and the additive verbs (`on`, `mount`, `snapshot create`, `exit`
 # maintenance) never appear, because a protected object stays recoverable. The verbs match
