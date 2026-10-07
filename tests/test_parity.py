@@ -2385,45 +2385,47 @@ def test_every_build_book_entry_has_its_own_number():
     assert not repeated, f"build book numbers used twice: {repeated}"
 
 
-def test_a_narrow_capture_is_not_a_zoomed_one():
-    """Asked for: the gallery's `vm guest ps … --filter vmtoolsd` was "pretty zoomed in". A
-    CLI picture is exported as wide as its content and the page stretched every picture to
-    its column, so a 68-column capture drew characters nearly twice the size of the
-    120-column pane beside it. Every picture is scaled by its column count now, so the
-    characters are one size across the site; a capture wider than the floor keeps the
-    full column and shrinks a little, as before."""
+def test_every_picture_is_a_terminal_between_120_and_160_columns():
+    """Asked for: "the SVG terminal window should always be 120–160 width irrelevant to the
+    content — a 60-character output sits in a 120 window and keeps that zoom even if it
+    feels a bit empty; a large command like host vmknics should hold into 160." The export
+    draws the whole terminal rather than the content's width, the capture tool keeps the
+    terminal between its floor and its bound, and the page never rescales a picture — it
+    did for a day, and a shrunken window was the wrong trade.
+
+    Holds: design/README.md §Screencasts
+    """
     import re
     import sys
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(root / "tools"))
-    from capture_size import CLI_WIDTH, TUI
-    from shots import SNAPS, columns_of, scaled
+    from capture_size import TUI
+    from cli_shots import MAX_WIDTH
+    from shots import CLI_SHOTS, NARROWEST, SNAPS, WIDEST, columns_of
+
+    assert (NARROWEST, WIDEST) == (TUI[0], MAX_WIDTH) == (120, 160)
 
     # The geometry is read off a real 120-column snapshot, not trusted.
     reference = next(SNAPS.glob("test_every_pane_has_a_picture[*.svg")).read_text()
-    assert columns_of(reference) == TUI[0] == CLI_WIDTH
+    assert columns_of(reference) == TUI[0]
 
-    narrow = re.sub(r'viewBox="0 0 [\d.]+', 'viewBox="0 0 836', reference, count=1)
-    assert columns_of(narrow) == 67
-    assert 'style="width:55.8%"' in scaled(narrow)
-    assert "style=" not in scaled(reference), "the reference width takes the whole column"
+    # A capture the lab could not retake keeps its previous picture, by the capture tool's
+    # own rule, and says so here with the date — an entry that outlives the outage is a
+    # stale picture nobody will look for.
+    not_retaken = {
+        "index-refresh": "vcf910400 lab unreachable on 2026-10-07; --all-envs exits 3",
+    }
+    outside = [f"{path.name}: {columns_of(path.read_text())} columns"
+               for path in sorted(CLI_SHOTS.glob("*.svg"))
+               if path.stem not in not_retaken
+               and not NARROWEST <= columns_of(path.read_text()) <= WIDEST]
+    assert not outside, "captures outside the 120–160 window:\n  " + "\n  ".join(outside)
+    for name in not_retaken:
+        assert (CLI_SHOTS / f"{name}.svg").exists(), f"{name} is excused and gone"
 
-    # And on the built pages: every inlined picture narrower than the floor carries the
-    # share its columns earn, and none wider does.
-    seen = 0
-    for page in sorted((root / "docs/website").glob("*.html")):
-        for match in re.finditer(r"<svg\b[^>]*>", page.read_text()):
-            tag = match.group(0)
-            columns = columns_of(tag)
-            if not columns:
-                continue
-            style = re.search(r'style="width:([\d.]+)%"', tag)
-            if columns < CLI_WIDTH:
-                seen += 1
-                assert style and abs(float(style.group(1)) - columns / CLI_WIDTH * 100) < 0.1, (
-                    f"{page.name}: a {columns}-column picture at the full width")
-            else:
-                assert style is None, f"{page.name}: a {columns}-column picture scaled down"
-    assert seen, "no narrow capture found on the site — has the walk stopped working?"
+    # And the page draws every picture as it is: no inline width on any inlined terminal.
+    rescaled = [page.name for page in sorted((root / "docs/website").glob("*.html"))
+                if re.search(r'<svg\b[^>]*style="width:', page.read_text())]
+    assert not rescaled, f"pages that rescale a picture: {rescaled}"

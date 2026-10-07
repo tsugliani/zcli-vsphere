@@ -244,17 +244,17 @@
     </g>
 </svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa folder list</span>
 
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">NAME                         CHILDREN</span>       
-  Discovered virtual machine          1       
-  dup-a                               1       
-  dup-b                               1       
-  lab-staging                         0       
-  vcf-management-services             3       
-  vcf-templates                       1       
-  zcli-templates                      9       
-                                              
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   7 folders</span>                               
-                                              
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">NAME                         CHILDREN</span>                                                                                 
+  Discovered virtual machine          1                                                                                 
+  dup-a                               1                                                                                 
+  dup-b                               1                                                                                 
+  lab-staging                         0                                                                                 
+  vcf-management-services             3                                                                                 
+  vcf-templates                       1                                                                                 
+  zcli-templates                      9                                                                                 
+                                                                                                                        
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   7 folders</span>                                                                                                         
+                                                                                                                        
 </pre></div></div>
       
     </article>
@@ -269,12 +269,12 @@
       <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run folder rm /mgmt-domain-dc01/vm/lab-staging</span>
 
-  <span style="font-weight: bold">would remove 1 folder(s)</span>                                                    
-                                                                              
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">/mgmt-domain-dc01/vm/lab-staging</span>                                          
-                                                                              
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">all empty · nothing was changed</span>                                             
-                                                                              
+  <span style="font-weight: bold">would remove 1 folder(s)</span>                                                                                              
+                                                                                                                        
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">/mgmt-domain-dc01/vm/lab-staging</span>                                                                                    
+                                                                                                                        
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">all empty · nothing was changed</span>                                                                                       
+                                                                                                                        
 </pre></div></div>
       
     </article>
@@ -496,24 +496,26 @@
     </g>
 </svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vapp info zbox-lab</span>
 
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> zbox-lab </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</span>
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab</span>                                                                                                                             <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
-                                                                                                                                                                                            
-  <span style="color: var(--c-5fb6b6); font-weight: bold">STATE</span>                                                                                                                                                                                     
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">power         poweredOn</span>                                                                                                                                                                 
-                                                                                                                                                                                            
-  <span style="color: var(--c-5fb6b6); font-weight: bold">VIRTUAL MACHINES (2)</span>                                                                                                                                                                      
-                              <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">CPU                                            MEM ACTIVE                                     MEM CONSUMED                                              SIZE</span>  
-    <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">● </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-03 </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">10.60.108.58    </span><span style="color: var(--c-63bc8c); text-decoration-color: var(--c-63bc8c)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-63bc8c); text-decoration-color: var(--c-63bc8c)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">████████████████████░░░░░░░░░░░░░░░░░░░░  50%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  2 vCPU     4 GB</span>
-    <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">● </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-04 </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">10.60.108.51    </span><span style="color: var(--c-63bc8c); text-decoration-color: var(--c-63bc8c)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-63bc8c); text-decoration-color: var(--c-63bc8c)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">████████████████████░░░░░░░░░░░░░░░░░░░░  52%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  2 vCPU     4 GB</span>
-                                                                                                                                                                                            
-  <span style="color: var(--c-5fb6b6); font-weight: bold">PROPERTIES</span>                                                                                                                                                                                
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">count         0</span>                                                                                                                                                                         
-                                                                                                                                                                                            
-  <span style="color: var(--c-5fb6b6); font-weight: bold">IDS</span>                                                                                                                                                                                       
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">path          /mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab</span>                                                                                                                
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">moref         </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">resgroup-v43</span>                                                                                                                                                              
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> zbox-lab </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">─────────────────────────────────────────────────────────────────────────────────────────────────────────╮</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab</span>                                                         <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
+                                                                                                                        
+  <span style="color: var(--c-5fb6b6); font-weight: bold">STATE</span>                                                                                                                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">power         poweredOn</span>                                                                                             
+                                                                                                                        
+  <span style="color: var(--c-5fb6b6); font-weight: bold">VIRTUAL MACHINES (2)</span>                                                                                                  
+                              <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">CPU                      MEM ACTIVE               MEM CONSUMED                        SIZE</span>
+    <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">● </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-03 </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">10.60.108.58    </span><span style="color: var(--c-62bc8c); text-decoration-color: var(--c-62bc8c)">█░░░░░░░░░░░░░░░░░   0%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-63bc8c); text-decoration-color: var(--c-63bc8c)">█░░░░░░░░░░░░░░░░░   1%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">█████████░░░░░░░░░  50%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  2 vCPU     4 </span>
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">GB</span>                                                                                                                  
+    <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">● </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-04 </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">10.60.108.51    </span><span style="color: var(--c-63bc8c); text-decoration-color: var(--c-63bc8c)">█░░░░░░░░░░░░░░░░░   1%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-63bc8c); text-decoration-color: var(--c-63bc8c)">█░░░░░░░░░░░░░░░░░   1%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">█████████░░░░░░░░░  52%</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  2 vCPU     4 </span>
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">GB</span>                                                                                                                  
+                                                                                                                        
+  <span style="color: var(--c-5fb6b6); font-weight: bold">PROPERTIES</span>                                                                                                            
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">count         0</span>                                                                                                     
+                                                                                                                        
+  <span style="color: var(--c-5fb6b6); font-weight: bold">IDS</span>                                                                                                                   
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">path          /mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab</span>                                            
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">moref         </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">resgroup-v43</span>                                                                                          
 
 </pre></div></div>
       

@@ -32,13 +32,13 @@
       <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm guest get-all zbox-36 -d com.zpod.fw</span>
 
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE                      </span>                
-  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">applied           </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">2026-08-24T18:07:00Z       </span>                
-  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">rule.https        </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">allow 443 from any         </span>                
-  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">rule.ssh          </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">allow 22 from 10.60.59.0/26</span>                
-                                                                 
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">3 entries</span>                                                      
-                                                                 
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE                      </span>                                                                       
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">applied           </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">2026-08-24T18:07:00Z       </span>                                                                       
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">rule.https        </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">allow 443 from any         </span>                                                                       
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">rule.ssh          </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">allow 22 from 10.60.59.0/26</span>                                                                       
+                                                                                                                        
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">3 entries</span>                                                                                                             
+                                                                                                                        
 </pre></div></div>
       <p class="note">Driven hard against a lab rather than reasoned about. The three
                 ceilings were bisected and one of them was wrong here — a description is
@@ -61,12 +61,12 @@
       <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm guest get-all zbox-35 -d com.zpod.beacon</span>
 
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE     </span>                                     
-  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">magic_token       </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">41        </span>                                     
-  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">written_at        </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1787512748</span>                                     
-                                                                     
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2 entries</span>                                                          
-                                                                     
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE     </span>                                                                                        
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">magic_token       </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">41        </span>                                                                                        
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">written_at        </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1787512748</span>                                                                                        
+                                                                                                                        
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2 entries</span>                                                                                                             
+                                                                                                                        
 </pre></div></div>
       <p class="note">Two things to design around, both measured: a guest-written value
                 carries <em>no provenance</em> — vCenter records nothing about who wrote it —
@@ -295,38 +295,38 @@
     </g>
 </svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host info esxi11.zcli-qa.zpod.io -s &#x27;network-topology, vmkernel-ports&#x27;</span>
 
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.zcli-qa.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">───────────────────────────────────────────────────────────────────────╮</span>
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</span>                                 <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
-                                                                                                    
-  <span style="color: var(--c-5fb6b6); font-weight: bold">NETWORK TOPOLOGY</span>                                                                                  
-    <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">[vSwitch-lab] standard</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)"> · mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1500</span>                                                               
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  lab-dmz          vlan 20 ─┐</span>                                                                   
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  lab-isolated     vlan 0  ─┤</span>                                                                   
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  lab-priv-d097a7  vlan 0  ─┘</span>                                                                   
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  (no uplinks on this host)</span>                                                                     
-                                                                                                    
-    <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">[zcli-vsphere-test-284e9e15-sw] standard</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)"> · mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1500</span>                                             
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  zcli-vsphere-test-284e9e15-pg  vlan 0 ──</span>                                                      
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  (no uplinks on this host)</span>                                                                     
-                                                                                                    
-    <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">[mgmt-domain-cl01-vds01] distributed</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)"> · mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000</span>                                                 
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  VLAN42                              vlan 42 ─┐</span>                                                
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  VLAN43                              vlan 43  │</span>                                                
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  VLAN44                              vlan 44  │</span>                                                
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  mgmt-domain-cl01-vds01-pg-esx-mgmt  vlan 0  ─┤──┬ vmnic0  10 Gb</span>                               
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  mgmt-domain-cl01-vds01-pg-vm-mgmt   vlan 0   │  └ vmnic1  10 Gb</span>                               
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  mgmt-domain-cl01-vds01-pg-vmotion   vlan 10  │</span>                                                
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  mgmt-domain-cl01-vds01-pg-vsan      vlan 20 ─┘</span>                                                
-                                                                                                    
-                                                                                                    
-  <span style="color: var(--c-5fb6b6); font-weight: bold">VMKERNEL PORTS</span>                                                                                    
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk0          </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">10.60.108.11  </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">vlan 0   </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01-vds01-pg-esx-mgmt  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1500  </span><span style="color: var(--c-10141b); background-color: var(--c-6ea9dc); font-weight: bold"> management </span> 
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk1          </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">172.16.10.11  </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">vlan 10  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01-vds01-pg-vmotion   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000  </span><span style="color: var(--c-10141b); background-color: var(--c-5fb6b6); font-weight: bold"> vmotion </span>    
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk2          </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">172.16.20.11  </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">vlan 20  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01-vds01-pg-vsan      </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000  </span><span style="color: var(--c-10141b); background-color: var(--c-f0c24b); font-weight: bold"> vsan </span>       
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk10         </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">172.16.30.13  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—                                   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000  </span><span style="color: var(--c-10141b); background-color: var(--c-d98ca6); font-weight: bold"> vnetworking </span>
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk11         </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">172.16.30.14  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—                                   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000  </span><span style="color: var(--c-10141b); background-color: var(--c-d98ca6); font-weight: bold"> vnetworking </span>
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk50         </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">169.254.1.1   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—                                   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1500  </span>             
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.zcli-qa.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">───────────────────────────────────────────────────────────────────────────────────────────╮</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</span>                                                     <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
+                                                                                                                        
+  <span style="color: var(--c-5fb6b6); font-weight: bold">NETWORK TOPOLOGY</span>                                                                                                      
+    <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">[vSwitch-lab] standard</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)"> · mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1500</span>                                                                                   
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  lab-dmz          vlan 20 ─┐</span>                                                                                       
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  lab-isolated     vlan 0  ─┤</span>                                                                                       
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  lab-priv-d097a7  vlan 0  ─┘</span>                                                                                       
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  (no uplinks on this host)</span>                                                                                         
+                                                                                                                        
+    <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">[zcli-vsphere-test-284e9e15-sw] standard</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)"> · mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1500</span>                                                                 
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  zcli-vsphere-test-284e9e15-pg  vlan 0 ──</span>                                                                          
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  (no uplinks on this host)</span>                                                                                         
+                                                                                                                        
+    <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">[mgmt-domain-cl01-vds01] distributed</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)"> · mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000</span>                                                                     
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  VLAN42                              vlan 42 ─┐</span>                                                                    
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  VLAN43                              vlan 43  │</span>                                                                    
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  VLAN44                              vlan 44  │</span>                                                                    
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  mgmt-domain-cl01-vds01-pg-esx-mgmt  vlan 0  ─┤──┬ vmnic0  10 Gb</span>                                                   
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  mgmt-domain-cl01-vds01-pg-vm-mgmt   vlan 0   │  └ vmnic1  10 Gb</span>                                                   
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  mgmt-domain-cl01-vds01-pg-vmotion   vlan 10  │</span>                                                                    
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  mgmt-domain-cl01-vds01-pg-vsan      vlan 20 ─┘</span>                                                                    
+                                                                                                                        
+                                                                                                                        
+  <span style="color: var(--c-5fb6b6); font-weight: bold">VMKERNEL PORTS</span>                                                                                                        
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk0          </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">10.60.108.11  </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">vlan 0   </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01-vds01-pg-esx-mgmt  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1500  </span><span style="color: var(--c-10141b); background-color: var(--c-6ea9dc); font-weight: bold"> management </span>                     
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk1          </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">172.16.10.11  </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">vlan 10  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01-vds01-pg-vmotion   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000  </span><span style="color: var(--c-10141b); background-color: var(--c-5fb6b6); font-weight: bold"> vmotion </span>                        
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk2          </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">172.16.20.11  </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">vlan 20  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01-vds01-pg-vsan      </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000  </span><span style="color: var(--c-10141b); background-color: var(--c-f0c24b); font-weight: bold"> vsan </span>                           
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk10         </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">172.16.30.13  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—                                   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000  </span><span style="color: var(--c-10141b); background-color: var(--c-d98ca6); font-weight: bold"> vnetworking </span>                    
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk11         </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">172.16.30.14  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—                                   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">8000  </span><span style="color: var(--c-10141b); background-color: var(--c-d98ca6); font-weight: bold"> vnetworking </span>                    
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk50         </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">169.254.1.1   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—                                   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu </span><span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">1500  </span>                                 
 
 </pre></div></div>
       
@@ -599,7 +599,8 @@
     </g>
 </svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host info esxi11.zcli-qa.zpod.io --section ?</span>
 
-<span style="color: var(--c-e4695e); text-decoration-color: var(--c-e4695e)">  ✗ usage  sections on this object: state, hardware, load, evacuation, network-topology, physical-nics, vmkernel-ports, storage-adapters, storage-devices, advanced-settings, ids</span>
+<span style="color: var(--c-e4695e); text-decoration-color: var(--c-e4695e)">  ✗ usage  sections on this object: state, hardware, load, evacuation, network-topology, physical-nics, vmkernel-ports, </span>
+<span style="color: var(--c-e4695e); text-decoration-color: var(--c-e4695e)">storage-adapters, storage-devices, advanced-settings, ids</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">           exit 2</span>
 
 </pre></div></div>
@@ -611,7 +612,7 @@
       <div class="galgrid"><figure class="galshot">
         <figcaption><span class="galtag changed">changed</span>
           <code>compute picker</code></figcaption>
-        <svg style="width:91.7%" class="rich-terminal" viewBox="0 0 1360 782.0" xmlns="http://www.w3.org/2000/svg">
+        <svg class="rich-terminal" viewBox="0 0 1360 782.0" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -804,7 +805,7 @@
       </figure><figure class="galshot">
         <figcaption><span class="galtag changed">changed</span>
           <code>mount pane shows what each host said</code></figcaption>
-        <svg style="width:83.3%" class="rich-terminal" viewBox="0 0 1238 782.0" xmlns="http://www.w3.org/2000/svg">
+        <svg class="rich-terminal" viewBox="0 0 1238 782.0" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -1203,7 +1204,7 @@
       <div class="galgrid"><figure class="galshot">
         <figcaption><span class="galtag new">new</span>
           <code>guest-beacon</code></figcaption>
-        <svg style="width:58.3%" class="rich-terminal" viewBox="0 0 872 245.2" xmlns="http://www.w3.org/2000/svg">
+        <svg class="rich-terminal" viewBox="0 0 872 245.2" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -1296,7 +1297,7 @@
       </figure><figure class="galshot">
         <figcaption><span class="galtag new">new</span>
           <code>guest-bundle</code></figcaption>
-        <svg style="width:77.5%" class="rich-terminal" viewBox="0 0 1153 489.2" xmlns="http://www.w3.org/2000/svg">
+        <svg class="rich-terminal" viewBox="0 0 1153 489.2" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -1429,7 +1430,7 @@
       </figure><figure class="galshot">
         <figcaption><span class="galtag new">new</span>
           <code>guest-datasets</code></figcaption>
-        <svg style="width:79.2%" class="rich-terminal" viewBox="0 0 1177 318.4" xmlns="http://www.w3.org/2000/svg">
+        <svg class="rich-terminal" viewBox="0 0 1177 318.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 

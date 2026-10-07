@@ -33,7 +33,8 @@ from zcli_vsphere.objects import human_bytes
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "website" / "assets" / "cli"
 NAME = "vm-export"
-WIDTH = 92
+# The capture floor: a picture is a terminal of at least 120 columns (design/README.md).
+WIDTH = 120
 
 COMMAND = "zcli-vsphere -e zcli-qa vm export vcsa-export-test -o vcsa.ova --max-concurrent 8"
 

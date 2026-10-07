@@ -663,12 +663,19 @@ def _svg_columns(path) -> int:
     return round((float(box.group(1)) - 19) / 12.2)
 
 
-def test_the_svg_is_as_wide_as_the_output_not_as_wide_as_the_terminal(monkeypatch,
-                                                                     tmp_path):
-    """A 225-column terminal exported 225 columns of panel border around sixty columns of
-    output. The picture should follow the content, so the same command gives the same
-    picture whatever terminal it was run in."""
-    monkeypatch.setenv("COLUMNS", "240")
+def test_the_svg_is_as_wide_as_the_terminal_the_command_ran_in(monkeypatch, tmp_path):
+    """The picture is the terminal, however little is written in it.
+
+    It used to follow the content — a 225-column terminal had exported 225 columns of panel
+    border around sixty columns of output, and the fix was to trim the picture to what was
+    printed. That made every picture a different size, and on a page that draws each one to
+    the same width a sixty-column answer came out at twice the zoom of a hundred-and-twenty
+    column table. Decided the other way (2026-10-07): "the outer SVG terminal window should
+    always be 120–160 width irrelevant to the content; a 60-character output keeps the 120
+    window even if it feels a bit empty." The capture tool keeps the terminal in that range;
+    an operator's own `--svg` gets the terminal they ran it in.
+    """
+    monkeypatch.setenv("COLUMNS", "160")
     wide = tmp_path / "wide.svg"
     run(monkeypatch, ["--svg", str(wide), "vm", "rm", "zbox-01"], answers=[False])
 
@@ -676,8 +683,8 @@ def test_the_svg_is_as_wide_as_the_output_not_as_wide_as_the_terminal(monkeypatc
     narrow = tmp_path / "narrow.svg"
     run(monkeypatch, ["--svg", str(narrow), "vm", "rm", "zbox-01"], answers=[False])
 
-    assert _svg_columns(wide) == _svg_columns(narrow), "the terminal still decides the width"
-    assert _svg_columns(wide) < 120, f"nothing was reclaimed: {_svg_columns(wide)} columns"
+    assert _svg_columns(wide) == 160, f"the terminal decides the width: {_svg_columns(wide)}"
+    assert _svg_columns(narrow) == 120, f"the terminal decides the width: {_svg_columns(narrow)}"
 
 
 def test_the_svg_never_draws_wider_than_the_terminal_did(monkeypatch, tmp_path):
@@ -5303,16 +5310,19 @@ def test_a_capture_is_measured_in_columns_and_not_in_bytes():
 
 def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
     """The rule the website's pictures depend on: a shot is of the command, not of a
-    terminal that was too narrow for it.
+    terminal that was too narrow for it — within the bound.
 
     Ten of the fifty-three captures were being taken at a fixed 120 columns while their rows
     were wider, so the last column was folded onto a line of its own — `host vmknics` needs
-    122, `event` needs 216. Reported from the website, where a reader with a wide browser
-    saw wrapped output and no reason for it.
+    123. Reported from the website, where a reader with a wide browser saw wrapped output
+    and no reason for it.
 
     The width is measured and then *checked*, because a table asked for exactly its content
-    reflows rather than fitting: this stands in for `event`, which draws 212 columns of
-    content across 10 lines and needs a 216-column terminal to do it.
+    reflows rather than fitting. And the search stops at `MAX_WIDTH`: "every CLI capture fits
+    into 120–160; complex output should hold onto 160" (2026-10-07). A command whose rows
+    need more than that — `event` once wanted 216 columns of terminal, and is captured as
+    prose now — is taken at the floor, folded, and the fold is reported, because at that
+    point it is the command's output that wants narrowing, not the picture widening.
     """
     import sys
     from pathlib import Path
@@ -5320,20 +5330,39 @@ def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
     import cli_shots
 
-    def fake(env, argv, width, html=None):
+    assert cli_shots.MAX_WIDTH == 160, "the bound the captures were asked to hold to"
+
+    def squeezed(width):
+        # Rich sizes a table whose rows are wider than the terminal *to* the terminal, so
+        # its rows reach the last column at every width narrower than they need.
+        return ("y" * width + "\n") * 12
+
+    def needs_150(env, argv, width, html=None):
         # The probe run also writes the styled markup, which is where the width that counts
         # a cell's own padding is read from. A stand-in has to accept it and can leave the
-        # file alone: `fitting_width` falls back to the plain measurement when there is none.
+        # file alone: `fitting` falls back to the plain measurement when there is none.
+        if width >= 150:
+            return ("x" * 148 + "\n") * 10
+        if width >= 122:
+            return squeezed(width)                   # reflowed: more lines, to the edge
+        return ("z" * width + "\n") * 20            # narrower still, more lines again
+
+    monkeypatch.setattr(cli_shots, "_run", needs_150)
+    assert cli_shots.fitting("zcli-qa", ["host", "vmknics"], 120) == cli_shots.Fit(150, 10), \
+        "a command that needs more than the floor and less than the bound gets its width"
+
+    def needs_216(env, argv, width, html=None):
         if width >= 216:
             return ("x" * 212 + "\n") * 10
         if width >= 122:
-            return ("y" * 100 + "\n") * 12          # reflowed: narrower rows, more lines
-        return ("z" * 60 + "\n") * 20               # narrower still, more lines again
+            return squeezed(width)
+        return ("z" * width + "\n") * 20
 
-    monkeypatch.setattr(cli_shots, "_run", fake)
-    width, lines = cli_shots.fitting_width("zcli-qa", ["event"], 120)
-    assert lines == 10, "the line count comes from the unconstrained run"
-    assert width == 216, f"settled on {width}, where the output does not fit whole"
+    monkeypatch.setattr(cli_shots, "_run", needs_216)
+    fit = cli_shots.fitting("zcli-qa", ["event"], 120)
+    assert fit == cli_shots.Fit(120, 20, folded=True), (
+        f"a command whose rows need more than {cli_shots.MAX_WIDTH} is taken at the floor, "
+        f"folded, and says so — not {fit}")
 
     # And a command that fits keeps the standard width rather than being shrunk to its own
     # content: the pictures on a page are compared with each other, and a narrower one
@@ -5364,19 +5393,19 @@ def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
 
     # And nothing is run wider than `MAX_WIDTH` — the probe included, which is why the probe
     # is never a fit by itself. A table whose rows need 300 is squeezed by Rich to fill any
-    # narrower terminal exactly; it folds the same way at 249 as at 250, so the line count
-    # alone would call 249 a fit. Reaching the last column is what gives it away. Past the
+    # narrower terminal exactly; it folds the same way at 159 as at 160, so the line count
+    # alone would call 159 a fit. Reaching the last column is what gives it away. Past the
     # bound the command is captured at the floor, folded, and the fold is reported.
     def a_wide_table(env, argv, width, html=None):
         if width >= 300:
             return ("x" * 300 + "\n") * 4
-        if width >= 200:
+        if width >= 140:
             return ("x" * width + "\n" + "y" * 60 + "\n") * 4      # squeezed: fills, 8 lines
         return ("x" * width + "\n" + "y" * 60 + "\n" + "z\n") * 4  # folds more: 12 lines
     monkeypatch.setattr(cli_shots, "_run", a_wide_table)
     fit = cli_shots.fitting("zcli-qa", ["policy", "list"], 120)
     assert fit == cli_shots.Fit(120, 12, True), fit
-    assert cli_shots.MAX_WIDTH == 250 and cli_shots.PROBE_WIDTH == cli_shots.MAX_WIDTH
+    assert cli_shots.MAX_WIDTH == 160 and cli_shots.PROBE_WIDTH == cli_shots.MAX_WIDTH
 
 
 def test_prose_is_captured_at_the_standard_width_unmeasured(monkeypatch):

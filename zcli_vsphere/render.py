@@ -41,7 +41,8 @@ _printed: list[tuple[tuple, dict]] = []
 _no_color = False
 
 # A picture narrower than this is harder to read than one with slack in it, and a one-line
-# result would otherwise export as a sliver.
+# result would otherwise export as a sliver. A floor for an export from a terminal that
+# narrow; the ordinary case is the terminal's own width — see `_needed_width`.
 MIN_SVG_WIDTH = 46
 
 
@@ -82,29 +83,19 @@ def record_svg(path: str | None, html: str | None = None) -> None:
 
 
 def _needed_width(probe: Console, command: str = "") -> int:
-    """The narrowest console that shows everything printed without wrapping it further.
+    """The width of the picture: the terminal the command ran in.
 
-    Rich measures a renderable as (minimum, maximum): the maximum is the width at which
-    nothing wraps, which for a panel is its content plus its borders — so an expanding
-    panel stops dictating the width of the picture and starts following it. Capped at the
-    real console, because anything wider than that was already wrapped on the way out and
-    re-drawing it wider would show a layout nobody saw.
+    It used to be the narrowest console that showed everything without wrapping it — the
+    content's own width, measured — so a one-line answer exported as a sixty-column sliver
+    and a wide table as a hundred-and-twenty-column sheet, and on a page that draws every
+    picture to one width the sliver came out at twice the zoom of the sheet. Asked for, and
+    decided against: the terminal window is the frame the reader compares pictures by, so a
+    picture is the terminal, however little is written in it. The capture tool keeps that
+    terminal between 120 and 160 columns, and a user's own `--svg` gets the terminal they
+    ran it in — `COLUMNS` when there is no terminal, which is how the captures set it.
     """
-    from rich.control import Control
-    from rich.measure import Measurement
-
-    # The command line goes into the picture above the output, so it is part of what has
-    # to fit. `vm snapshot info vcflicense` prints a fifty-cell panel and was captured at
-    # fifty cells, wrapping the command that produced it onto two lines.
-    widest = len(command) + 2 if command else 0
-    for args, _kwargs in _printed:
-        for renderable in args:
-            if isinstance(renderable, Control):
-                continue
-            with contextlib.suppress(Exception):
-                widest = max(widest,
-                             Measurement.get(probe, probe.options, renderable).maximum)
-    return max(MIN_SVG_WIDTH, min(probe.width, widest))
+    del command  # the command line is drawn inside the picture and no longer sizes it
+    return max(MIN_SVG_WIDTH, probe.width)
 
 
 def _svg_console(width: int) -> Console:
@@ -178,10 +169,10 @@ def write_svg(command: str) -> str | None:
     terminal is usually that something went wrong in it, and an exporter that only fires
     on success would miss every case worth exporting.
 
-    Re-rendered rather than copied. What the terminal showed was laid out for the
-    terminal's width, and a wide one leaves the picture mostly empty around a panel border
-    stretched to meet it — so the same renderables are drawn again, into a console exactly
-    as wide as they need.
+    Re-rendered rather than copied, into a recording console of the terminal's own width:
+    the picture is the terminal the command ran in, with the command on the line above its
+    output. It was once drawn into a console exactly as wide as the content, which made
+    every picture a different size — see `_needed_width`.
     """
     if not _svg_path:
         return None

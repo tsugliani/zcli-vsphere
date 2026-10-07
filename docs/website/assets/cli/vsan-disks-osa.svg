@@ -1,4 +1,4 @@
-<svg class="rich-terminal" viewBox="0 0 1031 538.0" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 0 1629 538.0" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -19,121 +19,121 @@
         font-weight: 700;
     }
 
-    .terminal-37248073-matrix {
+    .terminal-2842783401-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-37248073-title {
+    .terminal-2842783401-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-37248073-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-37248073-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-37248073-r3 { fill: #ced6e0 }
-.terminal-37248073-r4 { fill: #2b333f }
-.terminal-37248073-r5 { fill: #5fb6b6 }
-.terminal-37248073-r6 { fill: #737e8c }
-.terminal-37248073-r7 { fill: #61bc8d }
+    .terminal-2842783401-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-2842783401-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-2842783401-r3 { fill: #ced6e0 }
+.terminal-2842783401-r4 { fill: #2b333f }
+.terminal-2842783401-r5 { fill: #5fb6b6 }
+.terminal-2842783401-r6 { fill: #737e8c }
+.terminal-2842783401-r7 { fill: #61bc8d }
     </style>
 
     <defs>
-    <clipPath id="terminal-37248073-clip-terminal">
-      <rect x="0" y="0" width="1011.5999999999999" height="487.0" />
+    <clipPath id="terminal-2842783401-clip-terminal">
+      <rect x="0" y="0" width="1609.3999999999999" height="487.0" />
     </clipPath>
-    <clipPath id="terminal-37248073-line-0">
-    <rect x="0" y="1.5" width="1012.6" height="24.65"/>
+    <clipPath id="terminal-2842783401-line-0">
+    <rect x="0" y="1.5" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-1">
-    <rect x="0" y="25.9" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-1">
+    <rect x="0" y="25.9" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-2">
-    <rect x="0" y="50.3" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-2">
+    <rect x="0" y="50.3" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-3">
-    <rect x="0" y="74.7" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-3">
+    <rect x="0" y="74.7" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-4">
-    <rect x="0" y="99.1" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-4">
+    <rect x="0" y="99.1" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-5">
-    <rect x="0" y="123.5" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-5">
+    <rect x="0" y="123.5" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-6">
-    <rect x="0" y="147.9" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-6">
+    <rect x="0" y="147.9" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-7">
-    <rect x="0" y="172.3" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-7">
+    <rect x="0" y="172.3" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-8">
-    <rect x="0" y="196.7" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-8">
+    <rect x="0" y="196.7" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-9">
-    <rect x="0" y="221.1" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-9">
+    <rect x="0" y="221.1" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-10">
-    <rect x="0" y="245.5" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-10">
+    <rect x="0" y="245.5" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-11">
-    <rect x="0" y="269.9" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-11">
+    <rect x="0" y="269.9" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-12">
-    <rect x="0" y="294.3" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-12">
+    <rect x="0" y="294.3" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-13">
-    <rect x="0" y="318.7" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-13">
+    <rect x="0" y="318.7" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-14">
-    <rect x="0" y="343.1" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-14">
+    <rect x="0" y="343.1" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-15">
-    <rect x="0" y="367.5" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-15">
+    <rect x="0" y="367.5" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-16">
-    <rect x="0" y="391.9" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-16">
+    <rect x="0" y="391.9" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-17">
-    <rect x="0" y="416.3" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-17">
+    <rect x="0" y="416.3" width="1610.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-37248073-line-18">
-    <rect x="0" y="440.7" width="1012.6" height="24.65"/>
+<clipPath id="terminal-2842783401-line-18">
+    <rect x="0" y="440.7" width="1610.4" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1029" height="536" rx="8"/>
+    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1627" height="536" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-37248073-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-2842783401-clip-terminal)">
     
-    <g class="terminal-37248073-matrix">
-    <text class="terminal-37248073-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-37248073-line-0)">$&#160;</text><text class="terminal-37248073-r2" x="24.4" y="20" textLength="280.6" clip-path="url(#terminal-37248073-line-0)">zcli-vsphere&#160;vsan&#160;disks</text><text class="terminal-37248073-r3" x="1012.6" y="20" textLength="12.2" clip-path="url(#terminal-37248073-line-0)">
-</text><text class="terminal-37248073-r3" x="1012.6" y="44.4" textLength="12.2" clip-path="url(#terminal-37248073-line-1)">
-</text><text class="terminal-37248073-r4" x="0" y="68.8" textLength="61" clip-path="url(#terminal-37248073-line-2)">&#160;&#160;└─&#160;</text><text class="terminal-37248073-r5" x="61" y="68.8" textLength="48.8" clip-path="url(#terminal-37248073-line-2)">&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="109.8" y="68.8" textLength="73.2" clip-path="url(#terminal-37248073-line-2)">esx-01</text><text class="terminal-37248073-r3" x="1012.6" y="68.8" textLength="12.2" clip-path="url(#terminal-37248073-line-2)">
-</text><text class="terminal-37248073-r4" x="0" y="93.2" textLength="97.6" clip-path="url(#terminal-37248073-line-3)">&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-37248073-r3" x="97.6" y="93.2" textLength="122" clip-path="url(#terminal-37248073-line-3)">disk&#160;group</text><text class="terminal-37248073-r6" x="219.6" y="93.2" textLength="366" clip-path="url(#terminal-37248073-line-3)">&#160;&#160;·&#160;&#160;6.99&#160;TiB&#160;usable&#160;·&#160;6&#160;disks</text><text class="terminal-37248073-r3" x="1012.6" y="93.2" textLength="12.2" clip-path="url(#terminal-37248073-line-3)">
-</text><text class="terminal-37248073-r4" x="0" y="117.6" textLength="134.2" clip-path="url(#terminal-37248073-line-4)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="117.6" textLength="24.4" clip-path="url(#terminal-37248073-line-4)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="117.6" textLength="134.2" clip-path="url(#terminal-37248073-line-4)">cache&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="117.6" textLength="158.6" clip-path="url(#terminal-37248073-line-4)">&#160;&#160;2.91&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="117.6" textLength="549" clip-path="url(#terminal-37248073-line-4)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29b9565ce0651bcca2)</text><text class="terminal-37248073-r3" x="1012.6" y="117.6" textLength="12.2" clip-path="url(#terminal-37248073-line-4)">
-</text><text class="terminal-37248073-r4" x="0" y="142" textLength="134.2" clip-path="url(#terminal-37248073-line-5)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="142" textLength="24.4" clip-path="url(#terminal-37248073-line-5)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="142" textLength="134.2" clip-path="url(#terminal-37248073-line-5)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="142" textLength="158.6" clip-path="url(#terminal-37248073-line-5)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="142" textLength="549" clip-path="url(#terminal-37248073-line-5)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29a8e95460021a9f56)</text><text class="terminal-37248073-r3" x="1012.6" y="142" textLength="12.2" clip-path="url(#terminal-37248073-line-5)">
-</text><text class="terminal-37248073-r4" x="0" y="166.4" textLength="134.2" clip-path="url(#terminal-37248073-line-6)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="166.4" textLength="24.4" clip-path="url(#terminal-37248073-line-6)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="166.4" textLength="134.2" clip-path="url(#terminal-37248073-line-6)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="166.4" textLength="158.6" clip-path="url(#terminal-37248073-line-6)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="166.4" textLength="549" clip-path="url(#terminal-37248073-line-6)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29e29b008e3c6b9578)</text><text class="terminal-37248073-r3" x="1012.6" y="166.4" textLength="12.2" clip-path="url(#terminal-37248073-line-6)">
-</text><text class="terminal-37248073-r4" x="0" y="190.8" textLength="134.2" clip-path="url(#terminal-37248073-line-7)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="190.8" textLength="24.4" clip-path="url(#terminal-37248073-line-7)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="190.8" textLength="134.2" clip-path="url(#terminal-37248073-line-7)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="190.8" textLength="158.6" clip-path="url(#terminal-37248073-line-7)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="190.8" textLength="549" clip-path="url(#terminal-37248073-line-7)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29ca5d41ff6ed45cfc)</text><text class="terminal-37248073-r3" x="1012.6" y="190.8" textLength="12.2" clip-path="url(#terminal-37248073-line-7)">
-</text><text class="terminal-37248073-r4" x="0" y="215.2" textLength="134.2" clip-path="url(#terminal-37248073-line-8)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="215.2" textLength="24.4" clip-path="url(#terminal-37248073-line-8)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="215.2" textLength="134.2" clip-path="url(#terminal-37248073-line-8)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="215.2" textLength="158.6" clip-path="url(#terminal-37248073-line-8)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="215.2" textLength="549" clip-path="url(#terminal-37248073-line-8)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c295bf159dde4608aeb)</text><text class="terminal-37248073-r3" x="1012.6" y="215.2" textLength="12.2" clip-path="url(#terminal-37248073-line-8)">
-</text><text class="terminal-37248073-r4" x="0" y="239.6" textLength="134.2" clip-path="url(#terminal-37248073-line-9)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;└─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="239.6" textLength="24.4" clip-path="url(#terminal-37248073-line-9)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="239.6" textLength="134.2" clip-path="url(#terminal-37248073-line-9)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="239.6" textLength="158.6" clip-path="url(#terminal-37248073-line-9)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;0&#160;B&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="239.6" textLength="561.2" clip-path="url(#terminal-37248073-line-9)">Absent&#160;vSAN&#160;Disk&#160;(naa.6000c299a5d07c6e8016ab9)</text><text class="terminal-37248073-r3" x="1012.6" y="239.6" textLength="12.2" clip-path="url(#terminal-37248073-line-9)">
-</text><text class="terminal-37248073-r4" x="0" y="264" textLength="97.6" clip-path="url(#terminal-37248073-line-10)">&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-37248073-r3" x="97.6" y="264" textLength="122" clip-path="url(#terminal-37248073-line-10)">disk&#160;group</text><text class="terminal-37248073-r6" x="219.6" y="264" textLength="366" clip-path="url(#terminal-37248073-line-10)">&#160;&#160;·&#160;&#160;8.73&#160;TiB&#160;usable&#160;·&#160;6&#160;disks</text><text class="terminal-37248073-r3" x="1012.6" y="264" textLength="12.2" clip-path="url(#terminal-37248073-line-10)">
-</text><text class="terminal-37248073-r4" x="0" y="288.4" textLength="134.2" clip-path="url(#terminal-37248073-line-11)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="288.4" textLength="24.4" clip-path="url(#terminal-37248073-line-11)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="288.4" textLength="134.2" clip-path="url(#terminal-37248073-line-11)">cache&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="288.4" textLength="158.6" clip-path="url(#terminal-37248073-line-11)">&#160;&#160;2.91&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="288.4" textLength="549" clip-path="url(#terminal-37248073-line-11)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c2998b416e4b9ef175c)</text><text class="terminal-37248073-r3" x="1012.6" y="288.4" textLength="12.2" clip-path="url(#terminal-37248073-line-11)">
-</text><text class="terminal-37248073-r4" x="0" y="312.8" textLength="134.2" clip-path="url(#terminal-37248073-line-12)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="312.8" textLength="24.4" clip-path="url(#terminal-37248073-line-12)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="312.8" textLength="134.2" clip-path="url(#terminal-37248073-line-12)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="312.8" textLength="158.6" clip-path="url(#terminal-37248073-line-12)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="312.8" textLength="549" clip-path="url(#terminal-37248073-line-12)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c297f94a8e8d2c45a19)</text><text class="terminal-37248073-r3" x="1012.6" y="312.8" textLength="12.2" clip-path="url(#terminal-37248073-line-12)">
-</text><text class="terminal-37248073-r4" x="0" y="337.2" textLength="134.2" clip-path="url(#terminal-37248073-line-13)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="337.2" textLength="24.4" clip-path="url(#terminal-37248073-line-13)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="337.2" textLength="134.2" clip-path="url(#terminal-37248073-line-13)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="337.2" textLength="158.6" clip-path="url(#terminal-37248073-line-13)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="337.2" textLength="549" clip-path="url(#terminal-37248073-line-13)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c2942fccf018edc8a21)</text><text class="terminal-37248073-r3" x="1012.6" y="337.2" textLength="12.2" clip-path="url(#terminal-37248073-line-13)">
-</text><text class="terminal-37248073-r4" x="0" y="361.6" textLength="134.2" clip-path="url(#terminal-37248073-line-14)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="361.6" textLength="24.4" clip-path="url(#terminal-37248073-line-14)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="361.6" textLength="134.2" clip-path="url(#terminal-37248073-line-14)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="361.6" textLength="158.6" clip-path="url(#terminal-37248073-line-14)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="361.6" textLength="549" clip-path="url(#terminal-37248073-line-14)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c2949c8a1818484d54a)</text><text class="terminal-37248073-r3" x="1012.6" y="361.6" textLength="12.2" clip-path="url(#terminal-37248073-line-14)">
-</text><text class="terminal-37248073-r4" x="0" y="386" textLength="134.2" clip-path="url(#terminal-37248073-line-15)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="386" textLength="24.4" clip-path="url(#terminal-37248073-line-15)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="386" textLength="134.2" clip-path="url(#terminal-37248073-line-15)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="386" textLength="158.6" clip-path="url(#terminal-37248073-line-15)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="386" textLength="549" clip-path="url(#terminal-37248073-line-15)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29363c776100d48635)</text><text class="terminal-37248073-r3" x="1012.6" y="386" textLength="12.2" clip-path="url(#terminal-37248073-line-15)">
-</text><text class="terminal-37248073-r4" x="0" y="410.4" textLength="134.2" clip-path="url(#terminal-37248073-line-16)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-37248073-r7" x="134.2" y="410.4" textLength="24.4" clip-path="url(#terminal-37248073-line-16)">●&#160;</text><text class="terminal-37248073-r6" x="158.6" y="410.4" textLength="134.2" clip-path="url(#terminal-37248073-line-16)">capacity&#160;&#160;&#160;</text><text class="terminal-37248073-r3" x="292.8" y="410.4" textLength="158.6" clip-path="url(#terminal-37248073-line-16)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-37248073-r6" x="451.4" y="410.4" textLength="549" clip-path="url(#terminal-37248073-line-16)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c292c6a9ed381240e56)</text><text class="terminal-37248073-r3" x="1012.6" y="410.4" textLength="12.2" clip-path="url(#terminal-37248073-line-16)">
-</text><text class="terminal-37248073-r3" x="1012.6" y="434.8" textLength="12.2" clip-path="url(#terminal-37248073-line-17)">
-</text><text class="terminal-37248073-r6" x="24.4" y="459.2" textLength="512.4" clip-path="url(#terminal-37248073-line-18)">12&#160;disks&#160;in&#160;2&#160;groups&#160;·&#160;OSA&#160;·&#160;21.54&#160;TiB&#160;raw</text><text class="terminal-37248073-r3" x="1012.6" y="459.2" textLength="12.2" clip-path="url(#terminal-37248073-line-18)">
-</text><text class="terminal-37248073-r3" x="1012.6" y="483.6" textLength="12.2" clip-path="url(#terminal-37248073-line-19)">
+    <g class="terminal-2842783401-matrix">
+    <text class="terminal-2842783401-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-2842783401-line-0)">$&#160;</text><text class="terminal-2842783401-r2" x="24.4" y="20" textLength="280.6" clip-path="url(#terminal-2842783401-line-0)">zcli-vsphere&#160;vsan&#160;disks</text><text class="terminal-2842783401-r3" x="1610.4" y="20" textLength="12.2" clip-path="url(#terminal-2842783401-line-0)">
+</text><text class="terminal-2842783401-r3" x="1610.4" y="44.4" textLength="12.2" clip-path="url(#terminal-2842783401-line-1)">
+</text><text class="terminal-2842783401-r4" x="0" y="68.8" textLength="61" clip-path="url(#terminal-2842783401-line-2)">&#160;&#160;└─&#160;</text><text class="terminal-2842783401-r5" x="61" y="68.8" textLength="48.8" clip-path="url(#terminal-2842783401-line-2)">&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="109.8" y="68.8" textLength="73.2" clip-path="url(#terminal-2842783401-line-2)">esx-01</text><text class="terminal-2842783401-r3" x="1610.4" y="68.8" textLength="12.2" clip-path="url(#terminal-2842783401-line-2)">
+</text><text class="terminal-2842783401-r4" x="0" y="93.2" textLength="97.6" clip-path="url(#terminal-2842783401-line-3)">&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r3" x="97.6" y="93.2" textLength="122" clip-path="url(#terminal-2842783401-line-3)">disk&#160;group</text><text class="terminal-2842783401-r6" x="219.6" y="93.2" textLength="366" clip-path="url(#terminal-2842783401-line-3)">&#160;&#160;·&#160;&#160;6.99&#160;TiB&#160;usable&#160;·&#160;6&#160;disks</text><text class="terminal-2842783401-r3" x="1610.4" y="93.2" textLength="12.2" clip-path="url(#terminal-2842783401-line-3)">
+</text><text class="terminal-2842783401-r4" x="0" y="117.6" textLength="134.2" clip-path="url(#terminal-2842783401-line-4)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="117.6" textLength="24.4" clip-path="url(#terminal-2842783401-line-4)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="117.6" textLength="134.2" clip-path="url(#terminal-2842783401-line-4)">cache&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="117.6" textLength="158.6" clip-path="url(#terminal-2842783401-line-4)">&#160;&#160;2.91&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="117.6" textLength="549" clip-path="url(#terminal-2842783401-line-4)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29b9565ce0651bcca2)</text><text class="terminal-2842783401-r3" x="1610.4" y="117.6" textLength="12.2" clip-path="url(#terminal-2842783401-line-4)">
+</text><text class="terminal-2842783401-r4" x="0" y="142" textLength="134.2" clip-path="url(#terminal-2842783401-line-5)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="142" textLength="24.4" clip-path="url(#terminal-2842783401-line-5)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="142" textLength="134.2" clip-path="url(#terminal-2842783401-line-5)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="142" textLength="158.6" clip-path="url(#terminal-2842783401-line-5)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="142" textLength="549" clip-path="url(#terminal-2842783401-line-5)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29a8e95460021a9f56)</text><text class="terminal-2842783401-r3" x="1610.4" y="142" textLength="12.2" clip-path="url(#terminal-2842783401-line-5)">
+</text><text class="terminal-2842783401-r4" x="0" y="166.4" textLength="134.2" clip-path="url(#terminal-2842783401-line-6)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="166.4" textLength="24.4" clip-path="url(#terminal-2842783401-line-6)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="166.4" textLength="134.2" clip-path="url(#terminal-2842783401-line-6)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="166.4" textLength="158.6" clip-path="url(#terminal-2842783401-line-6)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="166.4" textLength="549" clip-path="url(#terminal-2842783401-line-6)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29e29b008e3c6b9578)</text><text class="terminal-2842783401-r3" x="1610.4" y="166.4" textLength="12.2" clip-path="url(#terminal-2842783401-line-6)">
+</text><text class="terminal-2842783401-r4" x="0" y="190.8" textLength="134.2" clip-path="url(#terminal-2842783401-line-7)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="190.8" textLength="24.4" clip-path="url(#terminal-2842783401-line-7)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="190.8" textLength="134.2" clip-path="url(#terminal-2842783401-line-7)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="190.8" textLength="158.6" clip-path="url(#terminal-2842783401-line-7)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="190.8" textLength="549" clip-path="url(#terminal-2842783401-line-7)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29ca5d41ff6ed45cfc)</text><text class="terminal-2842783401-r3" x="1610.4" y="190.8" textLength="12.2" clip-path="url(#terminal-2842783401-line-7)">
+</text><text class="terminal-2842783401-r4" x="0" y="215.2" textLength="134.2" clip-path="url(#terminal-2842783401-line-8)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="215.2" textLength="24.4" clip-path="url(#terminal-2842783401-line-8)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="215.2" textLength="134.2" clip-path="url(#terminal-2842783401-line-8)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="215.2" textLength="158.6" clip-path="url(#terminal-2842783401-line-8)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="215.2" textLength="549" clip-path="url(#terminal-2842783401-line-8)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c295bf159dde4608aeb)</text><text class="terminal-2842783401-r3" x="1610.4" y="215.2" textLength="12.2" clip-path="url(#terminal-2842783401-line-8)">
+</text><text class="terminal-2842783401-r4" x="0" y="239.6" textLength="134.2" clip-path="url(#terminal-2842783401-line-9)">&#160;&#160;&#160;&#160;&#160;│&#160;&#160;└─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="239.6" textLength="24.4" clip-path="url(#terminal-2842783401-line-9)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="239.6" textLength="134.2" clip-path="url(#terminal-2842783401-line-9)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="239.6" textLength="158.6" clip-path="url(#terminal-2842783401-line-9)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;0&#160;B&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="239.6" textLength="561.2" clip-path="url(#terminal-2842783401-line-9)">Absent&#160;vSAN&#160;Disk&#160;(naa.6000c299a5d07c6e8016ab9)</text><text class="terminal-2842783401-r3" x="1610.4" y="239.6" textLength="12.2" clip-path="url(#terminal-2842783401-line-9)">
+</text><text class="terminal-2842783401-r4" x="0" y="264" textLength="97.6" clip-path="url(#terminal-2842783401-line-10)">&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-2842783401-r3" x="97.6" y="264" textLength="122" clip-path="url(#terminal-2842783401-line-10)">disk&#160;group</text><text class="terminal-2842783401-r6" x="219.6" y="264" textLength="366" clip-path="url(#terminal-2842783401-line-10)">&#160;&#160;·&#160;&#160;8.73&#160;TiB&#160;usable&#160;·&#160;6&#160;disks</text><text class="terminal-2842783401-r3" x="1610.4" y="264" textLength="12.2" clip-path="url(#terminal-2842783401-line-10)">
+</text><text class="terminal-2842783401-r4" x="0" y="288.4" textLength="134.2" clip-path="url(#terminal-2842783401-line-11)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="288.4" textLength="24.4" clip-path="url(#terminal-2842783401-line-11)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="288.4" textLength="134.2" clip-path="url(#terminal-2842783401-line-11)">cache&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="288.4" textLength="158.6" clip-path="url(#terminal-2842783401-line-11)">&#160;&#160;2.91&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="288.4" textLength="549" clip-path="url(#terminal-2842783401-line-11)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c2998b416e4b9ef175c)</text><text class="terminal-2842783401-r3" x="1610.4" y="288.4" textLength="12.2" clip-path="url(#terminal-2842783401-line-11)">
+</text><text class="terminal-2842783401-r4" x="0" y="312.8" textLength="134.2" clip-path="url(#terminal-2842783401-line-12)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="312.8" textLength="24.4" clip-path="url(#terminal-2842783401-line-12)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="312.8" textLength="134.2" clip-path="url(#terminal-2842783401-line-12)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="312.8" textLength="158.6" clip-path="url(#terminal-2842783401-line-12)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="312.8" textLength="549" clip-path="url(#terminal-2842783401-line-12)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c297f94a8e8d2c45a19)</text><text class="terminal-2842783401-r3" x="1610.4" y="312.8" textLength="12.2" clip-path="url(#terminal-2842783401-line-12)">
+</text><text class="terminal-2842783401-r4" x="0" y="337.2" textLength="134.2" clip-path="url(#terminal-2842783401-line-13)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="337.2" textLength="24.4" clip-path="url(#terminal-2842783401-line-13)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="337.2" textLength="134.2" clip-path="url(#terminal-2842783401-line-13)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="337.2" textLength="158.6" clip-path="url(#terminal-2842783401-line-13)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="337.2" textLength="549" clip-path="url(#terminal-2842783401-line-13)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c2942fccf018edc8a21)</text><text class="terminal-2842783401-r3" x="1610.4" y="337.2" textLength="12.2" clip-path="url(#terminal-2842783401-line-13)">
+</text><text class="terminal-2842783401-r4" x="0" y="361.6" textLength="134.2" clip-path="url(#terminal-2842783401-line-14)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="361.6" textLength="24.4" clip-path="url(#terminal-2842783401-line-14)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="361.6" textLength="134.2" clip-path="url(#terminal-2842783401-line-14)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="361.6" textLength="158.6" clip-path="url(#terminal-2842783401-line-14)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="361.6" textLength="549" clip-path="url(#terminal-2842783401-line-14)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c2949c8a1818484d54a)</text><text class="terminal-2842783401-r3" x="1610.4" y="361.6" textLength="12.2" clip-path="url(#terminal-2842783401-line-14)">
+</text><text class="terminal-2842783401-r4" x="0" y="386" textLength="134.2" clip-path="url(#terminal-2842783401-line-15)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="386" textLength="24.4" clip-path="url(#terminal-2842783401-line-15)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="386" textLength="134.2" clip-path="url(#terminal-2842783401-line-15)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="386" textLength="158.6" clip-path="url(#terminal-2842783401-line-15)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="386" textLength="549" clip-path="url(#terminal-2842783401-line-15)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c29363c776100d48635)</text><text class="terminal-2842783401-r3" x="1610.4" y="386" textLength="12.2" clip-path="url(#terminal-2842783401-line-15)">
+</text><text class="terminal-2842783401-r4" x="0" y="410.4" textLength="134.2" clip-path="url(#terminal-2842783401-line-16)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-2842783401-r7" x="134.2" y="410.4" textLength="24.4" clip-path="url(#terminal-2842783401-line-16)">●&#160;</text><text class="terminal-2842783401-r6" x="158.6" y="410.4" textLength="134.2" clip-path="url(#terminal-2842783401-line-16)">capacity&#160;&#160;&#160;</text><text class="terminal-2842783401-r3" x="292.8" y="410.4" textLength="158.6" clip-path="url(#terminal-2842783401-line-16)">&#160;&#160;1.75&#160;TiB&#160;&#160;&#160;</text><text class="terminal-2842783401-r6" x="451.4" y="410.4" textLength="549" clip-path="url(#terminal-2842783401-line-16)">Local&#160;NVMe&#160;Disk&#160;(naa.6000c292c6a9ed381240e56)</text><text class="terminal-2842783401-r3" x="1610.4" y="410.4" textLength="12.2" clip-path="url(#terminal-2842783401-line-16)">
+</text><text class="terminal-2842783401-r3" x="1610.4" y="434.8" textLength="12.2" clip-path="url(#terminal-2842783401-line-17)">
+</text><text class="terminal-2842783401-r6" x="24.4" y="459.2" textLength="512.4" clip-path="url(#terminal-2842783401-line-18)">12&#160;disks&#160;in&#160;2&#160;groups&#160;·&#160;OSA&#160;·&#160;21.54&#160;TiB&#160;raw</text><text class="terminal-2842783401-r3" x="1610.4" y="459.2" textLength="12.2" clip-path="url(#terminal-2842783401-line-18)">
+</text><text class="terminal-2842783401-r3" x="1610.4" y="483.6" textLength="12.2" clip-path="url(#terminal-2842783401-line-19)">
 </text>
     </g>
     </g>

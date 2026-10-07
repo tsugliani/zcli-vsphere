@@ -54,6 +54,15 @@ if it is stale.
   verbs that asked. Without a terminal and without `-y`, these now exit rather than run.
 
 ### Changed
+- **A `--svg` picture is the terminal the command ran in, not a crop of its output.** The
+  export drew a console exactly as wide as what was printed, so a one-line answer came out
+  as a sixty-column sliver and a wide table as a hundred-and-twenty-column sheet — and on
+  the website, which draws every picture to one width, the sliver was zoomed to twice the
+  size of the sheet beside it. The picture is the full terminal width now (`COLUMNS` when
+  there is no terminal), and the website's captures are all taken between 120 and 160
+  columns, so no two differ in zoom by more than a third. A table whose rows need more than
+  160 is captured folded at 120 and the fold is reported, because at that width it is the
+  command's output that wants narrowing. Every CLI capture was re-taken.
 - **`vm net targets` marks the NIC's current portgroup the way the pane does.** The row ended
   in a green sentence, *a NIC is on this one*, while the NIC pane drew the amber `←` every
   chooser in the app uses. The command prints the arrow now, and the design names the mark.

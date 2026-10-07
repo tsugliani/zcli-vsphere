@@ -641,10 +641,14 @@ def refuse_foreign_environments(config_dir: Path) -> list[str]:
 
 # The widest terminal this tool ever gives a command — to measure it or to take its picture.
 # One bound, not two: the probe ran at 400 for a while, on the argument that a measurement
-# is not a picture, and was asked down to this. "400 is not even realistic; 250 should be
-# the upper bound." A table whose rows need more than this is captured at `CLI_WIDTH`,
-# folded, and the fold is reported — `fitting` says how it tells that apart from a fit.
-MAX_WIDTH = 250
+# is not a picture, and was asked down to 250, then to this. "Try to make every CLI capture
+# fit into 120–160 width; the zoom level difference should be minimal for a user, and
+# complex CLI output should all hold onto 160." The picture is the terminal (`render`
+# draws the full width, not the content's), so with the floor at 120 and the bound here no
+# two captures differ in zoom by more than a third. A table whose rows need more than this
+# is captured at `CLI_WIDTH`, folded, and the fold is reported — `fitting` says how it tells
+# that apart from a fit — and is a command whose output wants narrowing, not a wider shot.
+MAX_WIDTH = 160
 PROBE_WIDTH = MAX_WIDTH
 
 # Commands whose long lines are prose, not rows: an event stream, a log. Prose wraps as a
@@ -756,9 +760,10 @@ def fitting(env: str, argv: list[str], floor: int) -> Fit:
 
     Measured rather than guessed, and then *checked*, because the content's own width is not
     the width it needs: a table asked for exactly its content reflows instead, dropping a
-    column narrower and folding more rows than before — the events capture wants 212 columns
-    of content and 216 of terminal. So the widths above the content are tried in turn until
-    the output has the same number of lines it has when nothing constrains it at all.
+    column narrower and folding more rows than before — the events capture wanted 212
+    columns of content and 216 of terminal, which is why it is prose now. So the widths
+    above the content are tried in turn until the output has the same number of lines it
+    has when nothing constrains it at all.
 
     Almost every capture still comes out at `CLI_WIDTH`: the median row is 95 columns, and a
     command that fits has nothing to search for.
