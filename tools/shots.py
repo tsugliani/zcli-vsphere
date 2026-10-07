@@ -10,11 +10,41 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from capture_size import CLI_WIDTH
 from theme_map import tokenise
 
 ROOT = Path(__file__).resolve().parent.parent
 SNAPS = ROOT / "tests" / "__snapshots__" / "test_tui_snapshot"
 CLI_SHOTS = ROOT / "docs" / "website" / "assets" / "cli"
+
+# Rich's export geometry: a column is 12.2 px and the picture carries a 9 px margin either
+# side, so a 120-column terminal exports 1482 px wide. The exporter keeps both numbers as
+# locals, so they are written here and checked against a 120-column snapshot by a test.
+_CHAR_PX = 12.2
+_MARGIN_PX = 18
+
+
+def columns_of(svg: str) -> int:
+    """How many terminal columns an exported picture is, read off its `viewBox`."""
+    found = re.search(r'viewBox="0 0 ([\d.]+)', svg)
+    return round((float(found.group(1)) - _MARGIN_PX) / _CHAR_PX) if found else 0
+
+
+def scaled(svg: str, floor: int = CLI_WIDTH) -> str:
+    """A capture narrower than the floor takes a proportional share of its container.
+
+    A CLI picture is exported exactly as wide as its content, and the page stretched every
+    picture to the full width of its column — so a 68-column `vm guest ps … --filter`
+    had characters nearly twice the size of the 120-column pane beside it, and the gallery
+    read as a row of different zoom levels. Asked for, and rightly: the trimming was a
+    choice, the zoom was not. With the width set from the column count, every character
+    on the site is the size it is in a 120-column picture; a capture that needed more than
+    the floor keeps the full column and shrinks a little, as it did before.
+    """
+    columns = columns_of(svg)
+    if not columns or columns >= floor:
+        return svg
+    return re.sub(r"<svg\b", f'<svg style="width:{columns / floor * 100:.1f}%"', svg, count=1)
 
 
 def clean(text: str, prefix: str, *, themable: bool = True) -> str:
@@ -62,14 +92,17 @@ def tui(name: str, prefix: str) -> str:
     path = SNAPS / f"test_{name}.svg"
     if not path.exists():
         return ""
-    return clean(path.read_text(), prefix, themable=not is_a_theme_picture(name))
+    # Scaled like a CLI capture: today's snapshots are all 120 columns and take the whole
+    # column, but the release pages carry pictures taken at 79 to 110 when the app was
+    # smaller, and a character has to be one size on those pages too.
+    return scaled(clean(path.read_text(), prefix, themable=not is_a_theme_picture(name)))
 
 
 def cli(name: str, prefix: str) -> str:
     path = CLI_SHOTS / f"{name}.svg"
     if not path.exists():
         return ""
-    return clean(path.read_text(), prefix, themable=not is_a_theme_picture(name))
+    return scaled(clean(path.read_text(), prefix, themable=not is_a_theme_picture(name)))
 
 
 def cli_text(name: str) -> str:
@@ -85,5 +118,5 @@ def cli_text(name: str) -> str:
     return text if is_a_theme_picture(name) else tokenise(text)
 
 
-__all__ = ["CLI_SHOTS", "SNAPS", "clean", "cli", "cli_text",
-           "is_a_theme_picture", "tui"]
+__all__ = ["CLI_SHOTS", "SNAPS", "clean", "cli", "cli_text", "columns_of",
+           "is_a_theme_picture", "scaled", "tui"]

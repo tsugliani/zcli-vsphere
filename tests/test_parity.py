@@ -2383,3 +2383,47 @@ def test_every_build_book_entry_has_its_own_number():
     numbers = [issue["n"] for issue in ISSUES]
     repeated = sorted({n for n in numbers if numbers.count(n) > 1})
     assert not repeated, f"build book numbers used twice: {repeated}"
+
+
+def test_a_narrow_capture_is_not_a_zoomed_one():
+    """Asked for: the gallery's `vm guest ps … --filter vmtoolsd` was "pretty zoomed in". A
+    CLI picture is exported as wide as its content and the page stretched every picture to
+    its column, so a 68-column capture drew characters nearly twice the size of the
+    120-column pane beside it. Every picture is scaled by its column count now, so the
+    characters are one size across the site; a capture wider than the floor keeps the
+    full column and shrinks a little, as before."""
+    import re
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from capture_size import CLI_WIDTH, TUI
+    from shots import SNAPS, columns_of, scaled
+
+    # The geometry is read off a real 120-column snapshot, not trusted.
+    reference = next(SNAPS.glob("test_every_pane_has_a_picture[*.svg")).read_text()
+    assert columns_of(reference) == TUI[0] == CLI_WIDTH
+
+    narrow = re.sub(r'viewBox="0 0 [\d.]+', 'viewBox="0 0 836', reference, count=1)
+    assert columns_of(narrow) == 67
+    assert 'style="width:55.8%"' in scaled(narrow)
+    assert "style=" not in scaled(reference), "the reference width takes the whole column"
+
+    # And on the built pages: every inlined picture narrower than the floor carries the
+    # share its columns earn, and none wider does.
+    seen = 0
+    for page in sorted((root / "docs/website").glob("*.html")):
+        for match in re.finditer(r"<svg\b[^>]*>", page.read_text()):
+            tag = match.group(0)
+            columns = columns_of(tag)
+            if not columns:
+                continue
+            style = re.search(r'style="width:([\d.]+)%"', tag)
+            if columns < CLI_WIDTH:
+                seen += 1
+                assert style and abs(float(style.group(1)) - columns / CLI_WIDTH * 100) < 0.1, (
+                    f"{page.name}: a {columns}-column picture at the full width")
+            else:
+                assert style is None, f"{page.name}: a {columns}-column picture scaled down"
+    assert seen, "no narrow capture found on the site — has the walk stopped working?"

@@ -36,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from shots import CLI_SHOTS, SNAPS, cli_text  # noqa: E402
+from shots import CLI_SHOTS, SNAPS, cli_text, scaled  # noqa: E402
 from shots import cli as cli_shot  # noqa: E402
 from shots import tui as tui_shot  # noqa: E402
 from site_data import (  # noqa: E402
@@ -332,8 +332,10 @@ def gallery_html(version: str, prefix: str) -> str:
         cards = []
         for at, change in enumerate(changes):
             name = _capture_name(surface.key, change.name)
-            body = clean(change.after, f"{prefix}-{surface.key}{at}",
-                         themable=not is_a_theme_picture(change.name))
+            # Through `scaled` like every other picture: the release pages carry captures
+            # taken at the widths the app had then, and a character is one size here too.
+            body = scaled(clean(change.after, f"{prefix}-{surface.key}{at}",
+                                themable=not is_a_theme_picture(change.name)))
             label = "new" if change.status == "added" else "changed"
             cards.append(f"""<figure class="galshot">
         <figcaption><span class="galtag {label}">{label}</span>
