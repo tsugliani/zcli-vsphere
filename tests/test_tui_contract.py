@@ -5611,6 +5611,31 @@ def test_a_vapp_shows_a_bar_per_member_when_the_pane_can_hold_them():
     assert count == len(vapp.get("vm") or [])
 
 
+def test_a_vapp_member_row_never_outgrows_the_width_it_was_given():
+    """`vapp info zbox-lab` at 120 columns wrapped every member's `GB` onto a line of its
+    own: the figures at the end of a row were budgeted at 15 cells and drawn at 17, so the
+    bars were sized two cells too wide and the row spilled. Reported as "this looks awful",
+    which it did. Every row, and the heading over the bars, has to fit the width the
+    builder was given — at every width, since the bars are sized from what is left — and
+    the `SIZE` heading has to end where the figures under it end."""
+    from zcli_vsphere import pageview
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    session = DemoSession()
+    vapp = max(session.cached("va"), key=lambda r: len(r.get("vm") or []))
+    app = ZcliApp(session)
+    for width in (80, 90, 100, 112, 116, 120, 140, 160):
+        rows, _count = pageview.vapp_member_rows(session, vapp, width=width,
+                                                 settings=app.settings)
+        lines = [line.plain.rstrip() for _l, line, _s in rows]
+        too_wide = [line for line in lines if len(line) > width]
+        assert not too_wide, f"at {width}: {too_wide[0]!r} is {len(too_wide[0])} wide"
+        if "SIZE" in lines[0]:
+            assert len(lines[0]) == len(lines[1]), (
+                f"at {width}: the heading ends at {len(lines[0])}, the row at {len(lines[1])}")
+
+
 def test_both_surfaces_read_the_same_two_percentages():
     """The vApp page and `vapp info` answer the same question, so they must not compute it
     twice — the CLI drew a bar from one formula and the TUI from another once already."""

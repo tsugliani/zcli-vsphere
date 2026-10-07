@@ -2443,7 +2443,11 @@ def vapp_member_rows(session, row: dict, *, width: int, settings=None) -> tuple[
     # address column. Measured from the same numbers rather than guessed, because a header
     # that is two cells out is worse than no header.
     prefix = 2 + name_col + 16
-    figures = 15  # "  2 vCPU    8 GB"
+    # The two figures at the end, measured from the format that draws them rather than
+    # counted by hand: a hand count of 15 was two short of the 17 cells `  2 vCPU     4 GB`
+    # takes, so at 120 columns `vapp info` wrapped every member's `GB` onto a line of its
+    # own and the `SIZE` heading sat two cells left of the figures under it.
+    figures = len(f"{0:>3} vCPU  {'':>7}")
     spare = width - prefix - figures
     # Three bars where they fit, two where they do not, none on a narrow pane.
     columns = 3 if spare >= 3 * (theme.BAR_MIN + PCT_CELL) else 2

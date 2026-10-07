@@ -166,3 +166,39 @@ def test_command_json_is_a_single_object_for_one_environment(monkeypatch):
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
     assert isinstance(payload, dict) and payload["counts"]["hosts"] == 3
+
+
+def test_a_cluster_row_never_wraps_its_density(overview, monkeypatch):
+    """Reported from a 120-column terminal: the cluster's `mem 0.5:1` sat alone on the
+    next line. The three bars were sized from what was left and drawn at their six-cell
+    floor when that was less, so the row ran two cells long. The bars give way — three,
+    two, one, none — and the ratios the row is read for stay on it, at every width."""
+    from rich.cells import cell_len
+
+    from zcli_vsphere import render
+    from zcli_vsphere.cli.report_cmds import _density
+
+    cluster = overview.cluster_usage[0]
+    density = _density(cluster).strip()
+    assert density, "the demo cluster carries a density to keep on the line"
+
+    def cluster_line(width: int) -> str:
+        monkeypatch.setenv("COLUMNS", str(width))
+        render._console = None
+        try:
+            console = Console(file=io.StringIO(), width=width, force_terminal=False)
+            _render(console, overview)
+        finally:
+            render._console = None
+        lines = console.file.getvalue().splitlines()
+        return next(line.rstrip() for line in lines if f" {cluster.name} " in line)
+
+    gauges_seen = []
+    for width in (80, 90, 100, 110, 120, 128, 140, 160):
+        line = cluster_line(width)
+        assert cell_len(line) <= width, f"at {width}: {cell_len(line)} cells\n{line}"
+        assert density in line, f"at {width}: the density wrapped or vanished\n{line}"
+        gauges_seen.append(sum(label in line for label in ("cpu █", "cpu ░", "mem", "act")))
+    # Wider is never fewer bars, and the widest shows all three.
+    assert gauges_seen == sorted(gauges_seen), gauges_seen
+    assert "act" in cluster_line(160)

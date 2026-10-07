@@ -203,6 +203,20 @@ if it is stale.
   one that asks before it refuses.
 
 ### Fixed
+- **`env report` never wraps a cluster's density onto a line of its own.** The three load
+  bars were sized from what was left of the line and drawn at their six-cell floor when
+  that was less — so at 120 columns, with a 22-character host name under the cluster, the
+  row ran two cells long and `mem 0.5:1` landed alone on the next line. The bars give way
+  now the way the vApp page's do: three where they fit, two where they do not, one, then
+  none, and the cluster's ratios stay. At 120 columns that lab shows `cpu` and `mem`;
+  `act` returns from 128.
+- **`vapp info` no longer wraps each member's size onto a line of its own.** The two
+  figures at the end of a member row were budgeted at fifteen cells and drawn at
+  seventeen, so the three bars were sized two cells too wide, the row spilled past a
+  120-column terminal with `GB` alone on the next line, and the `SIZE` heading sat two
+  cells left of the figures under it. The figures are measured from the format that
+  draws them now, on both surfaces, and a test holds every row and the heading to the
+  width the builder was given.
 - **`vm rm --dry-run` destroyed.** The command never read the flag: it listed the disk and
   the snapshots that would go, asked y/N, and a yes destroyed the VM under the one option
   that promises nothing happens. It prints the plan and stops now, like every other verb

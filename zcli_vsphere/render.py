@@ -33,10 +33,10 @@ _console: Console | None = None
 _svg_path: str | None = None
 _html_path: str | None = None
 
-# What was printed this run, as the renderables themselves rather than as laid-out text.
-# Rich's own recorder keeps the latter, which is why it cannot be re-flowed: `--svg` wants
-# the picture at the width the *content* needs, and a 220-column terminal records 220
-# columns of panel border around sixty columns of output.
+# What was printed this run, as the renderables themselves rather than as laid-out text,
+# so `--svg` can draw them again into a recording console of the terminal's own width with
+# the command line above them. (They were once re-flowed to the content's width instead;
+# `_needed_width` says why they are not any more.)
 _printed: list[tuple[tuple, dict]] = []
 _no_color = False
 

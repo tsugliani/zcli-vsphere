@@ -176,8 +176,16 @@ def _render_compute(out, over: report.Overview) -> None:
         # third of what is left after the name column, the labels, a host's shared figure and
         # a cluster's density. Each bar's own percentage carries its number; the absolute GHz
         # and GB are one command away and would only crowd the line.
-        cells = theme.bar_cells(
-            max(6, (width - column - shr_w - dens_w - 34) // 3), settings)
+        #
+        # Three bars where they fit at the bar's floor, two where they do not, one, then
+        # none — the way the vApp page gives up its bars. The floor used to win instead:
+        # a 120-column terminal with a 22-character host name was two cells short of three
+        # six-cell bars, the bars were drawn at six anyway, and the cluster's `mem 0.5:1`
+        # wrapped onto a line of its own. The density is what stays, because the ratios
+        # are what the row is read for; a bar at its floor is barely a bar.
+        room = width - column - shr_w - dens_w
+        gauges = next((n for n in (3, 2, 1) if (room - _GAUGE_FIXED[n]) // n >= theme.BAR_MIN), 0)
+        cells = theme.bar_cells((room - _GAUGE_FIXED[gauges]) // gauges, settings) if gauges else 0
 
         root_line = Text("  ", style=theme.LINE)
         root_line.append_text(marker("vc"))
@@ -187,7 +195,7 @@ def _render_compute(out, over: report.Overview) -> None:
             line = Text(stem, style=theme.LINE)
             line.append_text(marker("cl" if depth == 0 else "h"))
             line.append(f"{node.name:<{column - len(stem) - 4}}", style="ink")
-            _append_load(line, node, cells)
+            _append_load(line, node, cells, gauges)
             out.print(line)
 
     out.print()
@@ -280,16 +288,32 @@ def _append_density(line: Text, node: report.NodeUsage) -> None:
                 style=_ratio_style(node.mem_consolidation, 1.25, 1.5))
 
 
-def _append_load(line: Text, node: report.NodeUsage, cells: int) -> None:
+# What a row spends on its gauges besides the bars themselves, by how many it draws: the
+# labels (`cpu `, `   mem `, `   act `), five cells of `  NN%` after each bar, and one of
+# slack. Measured from the strings `_append_load` writes, so the budget and the row agree.
+_GAUGE_FIXED = {
+    0: 0,
+    1: len("cpu ") + 5 + 1,
+    2: len("cpu ") + len("   mem ") + 10 + 1,
+    3: len("cpu ") + len("   mem ") + len("   act ") + 15 + 1,
+}
+
+
+def _append_load(line: Text, node: report.NodeUsage, cells: int, gauges: int = 3) -> None:
     """The cpu, memory-consumed and memory-active gauges, on one line — the gap between the
-    last two is the reclaimable memory — with a cluster's density figures after them."""
-    line.append("cpu ", style="muted")
-    line.append(_gauge(node.cpu.percent, cells), style=theme.gradient(node.cpu.percent))
-    line.append("   mem ", style="muted")
-    line.append(_gauge(node.memory.percent, cells), style=theme.gradient(node.memory.percent))
-    line.append("   act ", style="muted")
-    active = node.active.percent if node.active else 0.0
-    line.append(_gauge(active, cells), style=theme.gradient(active))
+    last two is the reclaimable memory — with a cluster's density figures after them.
+    `gauges` is how many of the three the width holds, left to right."""
+    if gauges >= 1:
+        line.append("cpu ", style="muted")
+        line.append(_gauge(node.cpu.percent, cells), style=theme.gradient(node.cpu.percent))
+    if gauges >= 2:
+        line.append("   mem ", style="muted")
+        line.append(_gauge(node.memory.percent, cells),
+                    style=theme.gradient(node.memory.percent))
+    if gauges >= 3:
+        line.append("   act ", style="muted")
+        active = node.active.percent if node.active else 0.0
+        line.append(_gauge(active, cells), style=theme.gradient(active))
     if node.shared_gb >= 1:
         line.append(f"  shr {node.shared_gb:.0f}G", style="muted")
     _append_density(line, node)
