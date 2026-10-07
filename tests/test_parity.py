@@ -2411,19 +2411,10 @@ def test_every_picture_is_a_terminal_between_120_and_160_columns():
     reference = next(SNAPS.glob("test_every_pane_has_a_picture[*.svg")).read_text()
     assert columns_of(reference) == TUI[0]
 
-    # A capture the lab could not retake keeps its previous picture, by the capture tool's
-    # own rule, and says so here with the date — an entry that outlives the outage is a
-    # stale picture nobody will look for.
-    not_retaken = {
-        "index-refresh": "vcf910400 lab unreachable on 2026-10-07; --all-envs exits 3",
-    }
     outside = [f"{path.name}: {columns_of(path.read_text())} columns"
                for path in sorted(CLI_SHOTS.glob("*.svg"))
-               if path.stem not in not_retaken
-               and not NARROWEST <= columns_of(path.read_text()) <= WIDEST]
+               if not NARROWEST <= columns_of(path.read_text()) <= WIDEST]
     assert not outside, "captures outside the 120–160 window:\n  " + "\n  ".join(outside)
-    for name in not_retaken:
-        assert (CLI_SHOTS / f"{name}.svg").exists(), f"{name} is excused and gone"
 
     # And the page draws every picture as it is: no inline width on any inlined terminal.
     rescaled = [page.name for page in sorted((root / "docs/website").glob("*.html"))
