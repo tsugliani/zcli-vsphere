@@ -364,11 +364,15 @@ def resolve(session, ref: str, tag: str | tuple[str, ...] | None = None, *,
     tags = tuple(tag) if isinstance(tag, (tuple, list)) else (tag,) if tag else tuple(TYPES)
     candidates = all_rows(session, tags)
 
-    if is_moref(ref):
-        hits = [r for r in candidates if r["moref"] == ref]
-        if hits:
-            return hits
-        # Fall through: something that looks like a moref may still be a name.
+    # An exact moref first, whatever its shape. `is_moref` knows vSphere's `vm-18`; it
+    # does not know `vcenter`, the moref this tool mints for the vCenter's own row — so a
+    # hit on that row from another environment's index connected, asked for "vcenter" by
+    # name, and was told there was no object named that. The row is in `candidates` under
+    # that moref; equality is the test, and a name that happens to equal a moref falls
+    # through to the name lookup as it always did.
+    hits = [r for r in candidates if r["moref"] == ref]
+    if hits:
+        return hits
 
     if is_path(ref) or is_glob(ref):
         wanted = _absolute(session, ref)

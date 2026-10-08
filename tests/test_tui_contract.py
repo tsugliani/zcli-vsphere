@@ -6328,6 +6328,44 @@ def test_opening_a_hit_from_another_environment_connects_to_it():
     assert "switch_screen" in arrive, "the screens underneath belong to the old vCenter"
 
 
+def test_a_vcenter_hit_from_another_environment_opens_its_page(monkeypatch):
+    """The jump itself, end to end on fixtures: a remote hit on a vCenter's own row —
+    moref `vcenter`, the one this tool mints — connects, resolves it live, switches the
+    session and lands on the vCenter's detail page. It landed on an error toast instead,
+    because the resolver did not recognise that moref; see the inventory test."""
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere import config as config_mod
+    from zcli_vsphere import inventory, vsphere
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    here, there = DemoSession(), DemoSession()
+    hit = {**inventory.vcenter_row(there), "_env": "demo803", "_age": "1h ago",
+           "_remote": True}
+
+    cfg = config_mod.Config()
+    cfg.environments["demo803"] = config_mod.Environment(
+        name="demo803", host="vcsa.demo803.zpod.io", user="u", password="p")
+    monkeypatch.setattr(config_mod, "load", lambda: cfg)
+    monkeypatch.setattr(vsphere, "connect", lambda env: there)
+
+    async def jump() -> tuple:
+        app = ZcliApp(here)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            app._jump(hit)
+            await app.workers.wait_for_complete()
+            await settle(pilot)
+            screen = app.screen
+            return (isinstance(screen, DetailScreen), screen.row.get("tag"),
+                    screen.row.get("name"), app.session is there)
+
+    assert asyncio.run(jump()) == (True, "vc", hit["name"], True)
+
+
 def test_advanced_search_spans_every_environment_by_default():
     """Ctrl+K stays local unless you type `@`, because that pane is about getting
     somewhere fast. This view is where you go when the question is shaped rather than

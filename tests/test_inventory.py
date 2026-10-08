@@ -123,6 +123,21 @@ def test_the_rule_is_not_only_for_hosts(demo_session):
         rows.pop()
 
 
+def test_the_vcenter_row_resolves_by_the_moref_the_tool_mints_for_it(demo_session):
+    """Reported from advanced search: a hit on `vcsa.demo803.zpod.io` in another
+    environment's index connected and then said `no object named "vcenter" on demo803`.
+    The hit was the vCenter's own row, whose moref is the synthetic `vcenter`, and the
+    resolver only tried morefs shaped like `vm-18` — so it went looking for a *name*. The
+    same row opened fine once that environment was the connected one, because the local
+    path draws the row it has instead of resolving it. An exact moref is a hit whatever
+    its shape, with the type given and without."""
+    from zcli_vsphere.inventory import resolve_one, vcenter_row
+
+    expected = vcenter_row(demo_session)["name"]
+    assert resolve_one(demo_session, "vcenter", "vc")["name"] == expected
+    assert resolve_one(demo_session, "vcenter")["tag"] == "vc"
+
+
 def test_resolve_by_absolute_path(demo_session):
     hits = inventory.resolve(demo_session, "/mgmt-domain-dc01/vm/zcli-templates/zbox-35")
     assert hits[0]["moref"] == _zbox35_moref(demo_session)

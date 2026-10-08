@@ -203,6 +203,13 @@ if it is stale.
   one that asks before it refuses.
 
 ### Fixed
+- **Advanced search can open a vCenter found in another environment's index.** A hit on
+  `vcsa.demo803.zpod.io` connected and then said `no object named "vcenter" on demo803`:
+  the hit was the vCenter's own row, whose moref is the `vcenter` this tool mints for it,
+  and the resolver only recognised morefs shaped like `vm-18` — so it looked the row up by
+  *name* and found nothing. The same row opened once that environment was the connected
+  one, which is what made it look intermittent. An exact moref is a hit whatever its
+  shape, so the jump lands on the vCenter page as it does for a VM or a host.
 - **The datastore page's vSAN note no longer denies what `vsan health` and `vsan capacity`
   read.** It said the health check catalogue and dedup savings "are reported only by the
   vSAN Management API, which this tool does not speak", a release after both commands
