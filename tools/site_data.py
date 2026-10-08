@@ -97,6 +97,79 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.22",
+        date="2026-10-08",
+        headline="The release that holds the command line to the TUI's promises. Every verb "
+                 "that changes the estate rehearses with `--dry-run` — fourteen never read the "
+                 "flag, and `vm rm --dry-run` destroyed — and every verb the protected registry "
+                 "names is refused before its plan on both surfaces; `vm on`, `shutdown`, "
+                 "`restart`, the vApp power verbs, `host maintenance enter` and `vm xvmotion` "
+                 "ask first, as the panes always did, and `--confirm NAME` is gone because `-y` "
+                 "is the one way past a prompt. Every kind of value wears its role's colour on "
+                 "both surfaces, every TUI column is as wide as its longest value, every footer "
+                 "tells the truth and a pane that waits says so inside itself. The guest process "
+                 "pane and `vm guest ps` read like `top`. Also fixed: `vm disk list` crashed "
+                 "without `--json`, advanced search could not open a vCenter found in another "
+                 "environment's index, and two rows wrapped at 120 columns.",
+        highlights=(
+            Case(
+                slug="rel-0322-rehearse",
+                title="Rehearse first, and be asked",
+                prose="""<code>--dry-run</code> prints the plan and stops, on every command that
+                changes the estate — fourteen reached their call without reading the flag, and
+                <code>vm rm</code> destroyed under the one option that promises nothing happens.
+                The power verbs, maintenance and cross-vCenter migration ask before they act,
+                with the sentence the pane shows, and a verb the protected registry names is
+                refused before its plan and before its prompt. The red confirm on the right is
+                the same question the command line now asks.""",
+                tui="every_pane_has_a_picture[detail.ConfirmActionScreen]",
+                cli="ds-rm-plan",
+                command="zcli-vsphere --dry-run datastore rm NFS-02",
+            ),
+            Case(
+                slug="rel-0322-roles",
+                title="One colour per kind of value",
+                prose="""An environment, a moref, a VLAN, an age, an available update: each has
+                a role in <code>theme.py</code>, and the places that drew them had kept picking
+                hues — the update arrow was green in four places and cyan in a fifth, a
+                disconnected NIC was red, orange or grey by command. Every identifier on an
+                <code>info</code> page is in the identity colour the TUI&#x27;s identity line
+                already used, and a change to a role reaches the forty places that spelled it
+                by hand.""",
+                tui="detail_screen_vm",
+                cli="vm-info",
+                command="zcli-vsphere vm info zbox-35 -s 'identity, utilisation, vmware-tools'",
+            ),
+            Case(
+                slug="rel-0322-top",
+                title="The guest's processes, heaviest first",
+                prose="""The CPU and memory shares come from the guest&#x27;s own
+                <code>ps</code> through the same Tools channel and wear the usage gradient the
+                bars wear. <kbd>P</kbd> and <kbd>M</kbd> order the pane, <code>--sort</code>
+                the command line, and the title says which. The command line is off the row —
+                it pushed every column about and was cut anyway — and <kbd>⏎</kbd> opens the
+                process whole, with <kbd>K</kbd> to end it from there behind the red confirm.""",
+                tui="every_pane_has_a_picture[guest.GuestProcessScreen]",
+                cli="guest-ps",
+                command="zcli-vsphere vm guest ps zbox-35 --filter systemd",
+            ),
+            Case(
+                slug="rel-0322-widths",
+                title="Measured, never cut",
+                prose="""Every TUI list column is as wide as its longest value, so a
+                distributed portgroup&#x27;s full name, a switch&#x27;s and a guest with its
+                version keep their tails; a table scrolls sideways, which is what the design
+                asks for. Panes that cannot scroll end a long value in <code>…</code> rather
+                than cutting it at a number somebody picked, and the identity line under every
+                screen pads to its moref. On the command line the policy list measures its name
+                column and the file listing caps the policy column against the terminal.""",
+                tui="network_list",
+                cli="net-list",
+                command="zcli-vsphere network list",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.21",
         date="2026-10-02",
         headline="The release that reaches inside a guest over VMware Tools. `vm guest ps`, "

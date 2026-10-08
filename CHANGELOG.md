@@ -42,6 +42,8 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.22] — 2026-10-08
+
 ### Breaking
 - **`--confirm NAME` is gone from `vm snapshot rm`, `vm snapshot revert`, `vapp rm`,
   `policy storage update` and `policy storage rm`.** It was a second way past the typed-name
