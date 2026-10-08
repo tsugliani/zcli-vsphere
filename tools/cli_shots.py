@@ -656,8 +656,10 @@ PROBE_WIDTH = MAX_WIDTH
 # `CLI_WIDTH`, unmeasured. Asked for: "events/logs should be limited at our default value of
 # 120; that is inherently the life of a log in its verbose mode, and I don't want to alter
 # the visualisation to 250 just for an SVG showing logs unreadable." By shot name, like the
-# other exemptions in this file.
-PROSE = frozenset({"events"})
+# other exemptions in this file. `ds-vsan` wraps two notes under its capacity bar, and
+# `policy-list` wraps each policy's rules — a cell that is a list joined by ` · ` wraps
+# like a sentence and needs 200 columns not to; neither is a folded row.
+PROSE = frozenset({"events", "ds-vsan", "policy-list"})
 
 
 def content_width(text: str, terminal: int | None = None) -> int:
@@ -672,10 +674,12 @@ def content_width(text: str, terminal: int | None = None) -> int:
     panel measured 400 columns wide at a 400-column probe, so it looked like the widest
     content in the repository and asked to be captured at 404. What a panel is worth
     measuring for is the text inside it, which wraps like prose and is not the thing this
-    is protecting.
+    is protecting. A frame is left out by its shape as well (`is_frame`), so a panel drawn
+    a cell short of the terminal does not slip through as the widest row.
     """
     return max((width for line in text.splitlines() if not line.startswith(LIVE_FRAME)
-                for width in [cell_len(Text.from_ansi(line).plain.rstrip())]
+                for plain in [Text.from_ansi(line).plain.rstrip()] if not is_frame(plain)
+                for width in [cell_len(plain)]
                 if terminal is None or width < terminal), default=0)
 
 
@@ -705,6 +709,26 @@ def _run(env: str, argv: list[str], width: int, html: Path | None = None) -> str
     ).stdout
 
 
+def is_frame(plain: str) -> bool:
+    """Whether a line is a panel's border or a rule rather than a row of output.
+
+    A page's header panel paints its frame to the edge of any terminal it is given, and
+    so does a rule; neither says anything about how wide the rows need to be. One line of
+    box-drawing at both ends is what that looks like — the app's tables have no borders,
+    so a row never starts and ends in the box-drawing block. `host info … -s
+    storage-devices` was being captured folded at 120 "because its rows need more than
+    160" when its widest row needs 141: the frame counted as the measured width, so no
+    width under the bound was tried, and as a row reaching the last column, so every width
+    that was tried read as a squeezed table.
+    """
+    line = plain.strip()
+    return len(line) >= 2 and _box(line[0]) and _box(line[-1])
+
+
+def _box(char: str) -> bool:
+    return "\u2500" <= char <= "\u257f"
+
+
 def styled_width(markup: str) -> int:
     """How wide the output is, counting the space a cell's background paints.
 
@@ -723,6 +747,8 @@ def styled_width(markup: str) -> int:
     body = body[body.index(">") + 1:]
     widest = 0
     for line in body.split("\n"):
+        if is_frame(html_mod.unescape(re.sub(r"<[^>]+>", "", line))):
+            continue
         at, ends = 0, 0
         for chunk in re.split(r"(<span[^>]*>.*?</span>)", line):
             if not chunk:
@@ -820,8 +846,9 @@ def fills(text: str, terminal: int) -> bool:
     the terminal exactly, so its rows reach it — at every width narrower than the rows.
     That is what tells a fold from a fit when the probe is as wide as the bound.
     """
-    return any(cell_len(Text.from_ansi(line).plain.rstrip()) >= terminal
-               for line in text.splitlines() if not line.startswith(LIVE_FRAME))
+    return any(cell_len(plain) >= terminal
+               for line in text.splitlines() if not line.startswith(LIVE_FRAME)
+               for plain in [Text.from_ansi(line).plain.rstrip()] if not is_frame(plain))
 
 
 def _shoot(env: str, name: str, argv: list[str], width: int, suffixes: tuple[str, ...],

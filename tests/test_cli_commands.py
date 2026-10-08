@@ -5408,6 +5408,40 @@ def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
     assert cli_shots.MAX_WIDTH == 160 and cli_shots.PROBE_WIDTH == cli_shots.MAX_WIDTH
 
 
+def test_a_panel_frame_is_not_a_row_that_fills_the_terminal(monkeypatch):
+    """`host info … -s storage-devices` was captured folded at 120 "because its rows need
+    more than 160" — its widest row needs 141. The page's header panel paints its frame to
+    the edge of any terminal, and the frame was counted twice against the command: as the
+    measured width, so no width under the bound was even tried, and as a row reaching the
+    last column, so every width that was tried read as a squeezed table. A frame is not a
+    row: box-drawing at both ends, which no table row in this app has."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    import cli_shots
+
+    def frame(width: int) -> str:
+        return ("  ╭" + "─" * (width - 4) + "╮\n"
+                "  │ /dc/host/cl/esxi11" + " " * (width - 23) + "│\n"
+                "  ╰" + "─" * (width - 4) + "╯\n")
+
+    assert all(cli_shots.is_frame(line) for line in frame(80).splitlines())
+    assert not cli_shots.is_frame("  └─    esxi11  cpu ███░░  21%"), "a tree stem is a row"
+    assert not cli_shots.is_frame("x" * 80), "and so is a squeezed table's row"
+    assert not cli_shots.fills(frame(80), 80), "a frame reaches the edge and is not a fill"
+    assert cli_shots.fills(frame(80) + "x" * 80 + "\n", 80), "a row that does still is"
+
+    def framed(env, argv, width, html=None):
+        rows = (("x" * 141 + "\n") * 8 if width > 141
+                else ("x" * width + "\n" + "y" * 20 + "\n") * 8)   # folded: twice the lines
+        return frame(width) + rows
+
+    monkeypatch.setattr(cli_shots, "_run", framed)
+    fit = cli_shots.fitting("zcli-qa", ["host", "info"], 120)
+    assert fit == cli_shots.Fit(143, 11), f"the frame still folds the capture: {fit}"
+
+
 def test_prose_is_captured_at_the_standard_width_unmeasured(monkeypatch):
     """design/README.md: *prose is not a row.* `event` wraps its messages like a terminal
     would, so the line count rises as the terminal narrows exactly as a folded table's

@@ -247,10 +247,12 @@ never the measured width, since a panel paints to the edge of any terminal and f
 nothing; and a candidate whose rows reach the last column is a squeezed table, not a fit. A
 table whose rows need more than the bound is captured at 120, folded, with the fold said in
 the capture report — and is a command whose output wants narrowing, not a wider picture.
-**Prose is not a row.** An event stream or a log is sentences, and a sentence wraps at 120
-the way it would in a terminal: those commands are named in the tool and captured at the
-standard width unmeasured — that width is the life of a log, and a 160-column picture of
-one is a picture of nothing. A spinner's redraws are not lines: a captured stream keeps
+**Prose is not a row.** An event stream or a log is sentences, and so are a page's notes
+and a policy's list of rules; a sentence wraps at 120 the way it would in a terminal.
+Those commands are named in the tool and captured at the standard width unmeasured — that
+width is the life of a log, and a 160-column picture of one is a picture of nothing. A
+panel's frame is not a row either: it paints to the edge of any terminal, and the
+measurement leaves it out by its shape. A spinner's redraws are not lines: a captured stream keeps
 every frame, one per tick, and two runs of the same command never agree on a count that
 includes them. `tools/cli_shots.py` is the one place this is decided; a command that cannot
 be captured keeps its previous picture rather than publishing a picture of a connection
