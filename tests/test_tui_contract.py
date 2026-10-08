@@ -6352,16 +6352,21 @@ def test_advanced_search_spans_every_environment_by_default():
     assert 'row.get("_remote")' in open_source and "self.app._jump(row)" in open_source
 
 
-def test_the_vsan_block_states_what_it_cannot_reach():
-    """Health checks, dedup savings and per-object compliance live in the vSAN Management
-    SDK, which this tool does not speak. Naming the gap is better than an operator
-    assuming the page is complete."""
+def test_the_vsan_block_says_where_the_rest_is_and_what_is_not_read():
+    """The page once said the health catalogue and dedup savings were "reported only by
+    the vSAN Management API, which this tool does not speak" — and kept saying it for a
+    release after `vsan health` and `vsan capacity` started speaking it. Naming the gap is
+    better than an operator assuming the page is complete; naming a gap that is closed
+    sends them to the vSphere client for something one command away. The note points at
+    the two commands and still names what no command reads."""
     import inspect
 
     from zcli_vsphere import pageview
 
     source = inspect.getsource(pageview.vsan_blocks)
-    assert "vSAN Management API" in source
+    assert "vsan health" in source and "vsan capacity" in source
+    assert "not read" in source, "what is still not read is still named"
+    assert "does not speak" not in source
 
     health = inspect.getsource(pageview._vsan_health_rows)
     for expected in ("nodes", "partition", "resyncing", "raw capacity"):

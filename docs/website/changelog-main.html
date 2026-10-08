@@ -1453,6 +1453,13 @@ one that asks before it refuses.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
+<li><strong>The datastore page's vSAN note no longer denies what <code>vsan health</code> and <code>vsan capacity</code>
+read.</strong> It said the health check catalogue and dedup savings &quot;are reported only by the
+vSAN Management API, which this tool does not speak&quot;, a release after both commands
+started speaking it — sending an operator to the vSphere client for two things one
+command away. The note names the two commands now, on both surfaces, and still names
+what no command reads: per-object placement and compliance. The website's vSAN page said
+the same thing twice and says this instead.</li>
 <li><strong><code>env report</code> never wraps a cluster's density onto a line of its own.</strong> The three load
 bars were sized from what was left of the line and drawn at their six-cell floor when
 that was less — so at 120 columns, with a 22-character host name under the cluster, the

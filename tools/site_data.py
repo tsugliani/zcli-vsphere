@@ -3009,12 +3009,15 @@ CHAPTER_PAGES: tuple[Page, ...] = (
           disk under RAID-5 (2+1) measured 1.57× rather than 1.50× on the lab these
           pictures come from: about 3.5 GB beside the data, which is ESA's mirrored log and
           per-object metadata. Whether that is a constant or proportional is not settled by
-          two VMs of the same size, and this tool does not speak the vSAN Management API
-          that would say — hence a window rather than a claim.</p>
-          <p><strong>What is not here.</strong> Per-object placement, the health check
-          catalogue, dedup savings and per-object compliance are reported only by the vSAN
-          Management API. The vSphere client shows them; this tool says so rather than
-          approximating them.</p>
+          two VMs of the same size, and <code>vsan capacity</code> reports the cluster's
+          physical use after dedup and compression without breaking it down per object —
+          hence a window rather than a claim.</p>
+          <p><strong>What is not here.</strong> Per-object placement and per-object
+          compliance. The health check catalogue is on <code>vsan health</code> and the
+          dedup and compression savings on <code>vsan capacity</code>, both read from the
+          vSAN Management API since 0.3.17; the per-object views are what the vSphere
+          client still has over this page, and the page says so rather than approximating
+          them.</p>
           </div>
         </section>
 

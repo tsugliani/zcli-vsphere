@@ -1025,8 +1025,9 @@ def vsan_blocks(session, row: dict, *, bar_cells: int, width: int = 0,
                 settings=None, expanded: bool = False) -> list:
     """The vSAN section of a datastore page, for both surfaces.
 
-    Deduplication and compression live in the vSAN Management SDK — a separate endpoint
-    this tool does not speak — so they are named as unavailable rather than guessed at.
+    Deduplication and compression savings and the health check catalogue live in the vSAN
+    Management API, which `vsan capacity` and `vsan health` read; this page names those
+    commands rather than repeating them, and names what no command reads yet.
 
     The command line had the health half and none of the rest, so it gains: which cluster
     this datastore belongs to, whether auto-claim and checksum are on, the master node,
@@ -1061,11 +1062,13 @@ def vsan_blocks(session, row: dict, *, bar_cells: int, width: int = 0,
                      theme.state_colour(bool(checksum))))
 
     rows += _vsan_health_rows(session, cluster, esa=esa, bar_cells=bar_cells)
+    # Where the rest of the answer is, and what is not read at all. This denied the vSAN
+    # Management API for a release after `vsan health` and `vsan capacity` started reading
+    # it — a page sending an operator to the vSphere client for two things one command away.
     rows.append((
         CONTINUED,
-        Text("the health check catalogue, dedup savings and per-object compliance "
-             "are reported only by the vSAN Management API, which this tool does "
-             "not speak", style=theme.MUTED),
+        Text("health checks: vsan health · dedup savings: vsan capacity · "
+             "per-object placement and compliance: not read", style=theme.MUTED),
         None,
     ))
     rows += _vsan_balance_rows(session, cluster, esa=esa, width=width,

@@ -203,6 +203,13 @@ if it is stale.
   one that asks before it refuses.
 
 ### Fixed
+- **The datastore page's vSAN note no longer denies what `vsan health` and `vsan capacity`
+  read.** It said the health check catalogue and dedup savings "are reported only by the
+  vSAN Management API, which this tool does not speak", a release after both commands
+  started speaking it — sending an operator to the vSphere client for two things one
+  command away. The note names the two commands now, on both surfaces, and still names
+  what no command reads: per-object placement and compliance. The website's vSAN page said
+  the same thing twice and says this instead.
 - **`env report` never wraps a cluster's density onto a line of its own.** The three load
   bars were sized from what was left of the line and drawn at their six-cell floor when
   that was less — so at 120 columns, with a 22-character host name under the cluster, the
