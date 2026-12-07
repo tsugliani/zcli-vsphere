@@ -97,6 +97,31 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.23",
+        date="2026-11-29",
+        headline="A small one. `vm hw set --nested-hv` exposes hardware assisted virtualization "
+                 "to the guest, which a hypervisor inside it needs — nested ESXi, KVM on Talos — "
+                 "and since vSphere changes it only with the VM off, a running VM reports it as "
+                 "skipped rather than sending a task that fails. Also fixed: `vm hw set` applied "
+                 "CPU and memory under `--dry-run`, and `vm screenshot` could not find the "
+                 "datacenter of a VM inside a vApp.",
+        highlights=(
+            Case(
+                slug="rel-0323-nested-hv",
+                title="A hypervisor in the guest, and the plan first",
+                prose="""<code>--nested-hv</code> is the vSphere Client&#x27;s <em>Expose
+                hardware assisted virtualization to the guest OS</em>, on the same verb that
+                changes CPU and memory. vSphere takes it only from a VM that is off, so on a
+                running one it is reported as skipped with the reason, like a CPU change
+                without hot-add. And <code>vm hw set</code> now honours
+                <code>--dry-run</code>: it printed nothing and applied the change, and the
+                plan below is what it prints instead.""",
+                cli="vm-hw-set-plan",
+                command="zcli-vsphere --dry-run vm hw set zbox-35 --cpu 4 --nested-hv",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.22",
         date="2026-10-08",
         headline="The release that holds the command line to the TUI's promises. Every verb "

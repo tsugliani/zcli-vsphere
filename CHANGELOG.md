@@ -42,6 +42,23 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.23] — 2026-11-29
+
+### Added
+- **`vm hw set --nested-hv/--no-nested-hv`** turns "Expose hardware assisted virtualization
+  to the guest OS" on or off, which a hypervisor in the guest needs (nested ESXi, KVM on
+  Talos). vSphere changes it only with the VM off, so on a running VM it is reported as
+  skipped, like a CPU change without hot-add.
+
+### Fixed
+- **`vm hw set` honours `--dry-run`.** It applied CPU and memory changes under the flag; it
+  prints the plan now, and the dry-run sweep covers it.
+- **`vm hw set` no longer says "applied live" for a change made to a VM that is off**, which
+  every nested-HV change is. It says "applied".
+- **`vm screenshot` (and anything else that needs a VM's datacenter) works for a VM inside a
+  vApp.** Such a VM has no `parent`, only `parentVApp`, and the walk up to the datacenter
+  stopped there with "could not find the datacenter".
+
 ## [0.3.22] — 2026-10-08
 
 ### Breaking

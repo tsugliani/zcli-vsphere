@@ -395,6 +395,10 @@ SHOTS: list[tuple] = [
     # pointed at a VM that stays.
     ("vm-hw-upgrade", ["vm", "hw", "upgrade", STAGED_VM, "-y"]),
     ("vm-hw-refused", ["vm", "hw", "upgrade", "zbox-35", "-y"], 2),
+    # `hw set` as the plan: it applied CPU and memory under `--dry-run` until 0.3.23, and the
+    # nested-HV switch it gained then only changes with the VM off, so the plan is the shot.
+    ("vm-hw-set-plan", ["--dry-run", "vm", "hw", "set", "zbox-35", "--cpu", "4",
+                        "--nested-hv"]),
     # Data sets, read rather than written. The access columns are the point of the picture:
     # `GUEST` is what decides whether the feature does anything at all, and the one set to
     # NONE is there so the warning is in the shot rather than described beside it.
@@ -565,6 +569,11 @@ def is_read_only(argv: list[str]) -> tuple[bool, str]:
         return (head in GUEST_READS, "" if head in GUEST_READS else f"guest run {head or '?'}")
 
     dry = "--dry-run" in argv
+    # `vm hw set` alone among the `set` verbs, read before it was let through: `hw_set`
+    # resolves the VM and — `if state.dry_run` — prints the plan and returns, above
+    # `ops.set_hardware` and so above every reconfigure. The other `set`s were not read.
+    if dry and "hw" in argv and argv[argv.index("hw") + 1:argv.index("hw") + 2] == ["set"]:
+        return True, ""
     for word in argv:
         if word.startswith("-"):
             continue
