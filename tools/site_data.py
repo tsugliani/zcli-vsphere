@@ -98,7 +98,7 @@ class Release:
 RELEASES: tuple[Release, ...] = (
     Release(
         version="0.3.23",
-        date="2026-11-29",
+        date="2026-12-07",
         headline="A small one. `vm hw set --nested-hv` exposes hardware assisted virtualization "
                  "to the guest, which a hypervisor inside it needs — nested ESXi, KVM on Talos — "
                  "and since vSphere changes it only with the VM off, a running VM reports it as "

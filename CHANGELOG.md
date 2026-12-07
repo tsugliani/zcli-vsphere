@@ -42,7 +42,7 @@ if it is stale.
 
 ## [Unreleased]
 
-## [0.3.23] — 2026-11-29
+## [0.3.23] — 2026-12-07
 
 ### Added
 - **`vm hw set --nested-hv/--no-nested-hv`** turns "Expose hardware assisted virtualization
