@@ -59,6 +59,8 @@ PLANS: dict[str, list[str]] = {
     "vm net disconnect": ["vm", "net", "disconnect", "zbox-35"],
     "vm disk add":       ["vm", "disk", "add", "zbox-35", "--size", "10G"],
     "vm hw upgrade":     ["vm", "hw", "upgrade", "zbox-35"],
+    # It applied CPU, memory and nested HV under `--dry-run` until nested HV was added.
+    "vm hw set":         ["vm", "hw", "set", "zbox-35", "--cpu", "4", "--nested-hv"],
     "host maintenance enter": ["host", "maintenance", "enter", "esxi11"],
     "host maintenance exit":  ["host", "maintenance", "exit", "esxi11"],
     "host service start":   ["host", "service", "start", "esxi11"],

@@ -3305,6 +3305,36 @@ def test_a_hardware_upgrade_refuses_a_running_vm_and_never_schedules_one():
                                 version="vmx-21") == "already vmx-21"
 
 
+def test_nested_hv_is_changed_only_with_the_vm_off(monkeypatch):
+    """`vm hw set --nested-hv` is "Expose hardware assisted virtualization to the guest OS",
+    which a hypervisor in the guest needs (nested ESXi, KVM on Talos). vSphere refuses the
+    change on a running VM, so it is reported as skipped there rather than sent as a task
+    that fails; already at the value is nothing to do; off, it is one reconfigure.
+    """
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import ops
+
+    sent: list = []
+    monkeypatch.setattr(ops, "_reconfigure", lambda vm, spec: sent.append(spec))
+
+    def _vm(state: str, nested: bool):
+        return N(name="zbox-03", runtime=N(powerState=state),
+                 config=N(nestedHVEnabled=nested, cpuHotAddEnabled=False,
+                          memoryHotAddEnabled=False, hardware=N(numCPU=2, memoryMB=4096)))
+
+    assert ops.set_hardware(_vm("poweredOn", False), nested_hv=True) == [
+        {"field": "nested-hv", "applied": False, "from": False, "to": True,
+         "reason": "changes only while off"}]
+    assert not sent, "a running VM was sent a reconfigure vSphere refuses"
+
+    assert ops.set_hardware(_vm("poweredOff", True), nested_hv=True) == [] and not sent
+
+    assert ops.set_hardware(_vm("poweredOff", False), nested_hv=True) == [
+        {"field": "nested-hv", "applied": True, "from": False, "to": True}]
+    assert len(sent) == 1 and sent[0].nestedHVEnabled is True
+
+
 def test_a_guest_shutdown_without_tools_is_refused_with_the_hard_way_out():
     """The CLI half of what the actions pane greys out.
 

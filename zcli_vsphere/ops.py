@@ -1029,12 +1029,26 @@ def add_nic(vm, network_obj, *, kind: str = "vmxnet3") -> str:
 # ── hardware ─────────────────────────────────────────────────────────────────
 
 
-def set_hardware(vm, *, cpu: int | None = None, memory_mb: int | None = None) -> list[dict]:
-    """Change CPU and memory, one at a time so a hot-add limitation on one does not block
-    the other. Returns what happened per field, including what was deferred and why."""
+def set_hardware(vm, *, cpu: int | None = None, memory_mb: int | None = None,
+                 nested_hv: bool | None = None) -> list[dict]:
+    """Change CPU, memory and nested hardware virtualization, one at a time so a hot-add
+    limitation on one does not block the others. Returns what happened per field, including
+    what was deferred and why."""
     results: list[dict] = []
     powered_on = vm.runtime.powerState == POWER_ON
     config = vm.config
+
+    # "Expose hardware assisted virtualization to the guest OS": a hypervisor in the guest
+    # (nested ESXi, KVM on Talos) needs it, and vSphere only changes it with the VM off.
+    current_hv = bool(getattr(config, "nestedHVEnabled", False))
+    if nested_hv is not None and nested_hv != current_hv:
+        if vm.runtime.powerState != POWER_OFF:
+            results.append({"field": "nested-hv", "applied": False, "from": current_hv,
+                            "to": nested_hv, "reason": "changes only while off"})
+        else:
+            _reconfigure(vm, vim.vm.ConfigSpec(nestedHVEnabled=nested_hv))
+            results.append({"field": "nested-hv", "applied": True, "from": current_hv,
+                            "to": nested_hv})
 
     for field, value, hot_add, current in (
         ("cpu", cpu, config.cpuHotAddEnabled, config.hardware.numCPU),
@@ -1608,7 +1622,8 @@ def screenshot(session, vm) -> tuple[str, bytes]:
 def _datacenter_of(session, entity):
     cursor = entity
     while cursor is not None and not isinstance(cursor, vim.Datacenter):
-        cursor = getattr(cursor, "parent", None)
+        # A VM inside a vApp has no parent, only parentVApp.
+        cursor = getattr(cursor, "parent", None) or getattr(cursor, "parentVApp", None)
     if cursor is None:
         raise TaskFailed("could not find the datacenter for this object")
     return cursor

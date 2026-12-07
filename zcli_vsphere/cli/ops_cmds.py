@@ -619,17 +619,27 @@ def register(vm_app: typer.Typer) -> None:
         ref: str,
         cpu: int = typer.Option(None, "--cpu"),
         memory: str = typer.Option(None, "--memory", help="e.g. 8G."),
+        nested_hv: bool = typer.Option(
+            None, "--nested-hv/--no-nested-hv",
+            help="Expose hardware assisted virtualization to the guest. VM must be off."),
     ) -> None:
-        """Change CPU and/or memory, honouring hot-add."""
+        """Change CPU, memory and/or nested virtualization, honouring hot-add."""
         from . import state_of
 
         state = state_of(ctx)
         row = inventory.resolve_one(state.session(), ref, "vm")
         memory_mb = int(_parse_size(memory) * 1024) if memory else None
-        if cpu is None and memory_mb is None:
-            raise UsageError("nothing to change", hint="give --cpu and/or --memory")
+        if cpu is None and memory_mb is None and nested_hv is None:
+            raise UsageError("nothing to change",
+                             hint="give --cpu, --memory and/or --nested-hv/--no-nested-hv")
+        if state.dry_run:
+            wanted = [f"{k} {v}" for k, v in (("cpu", cpu), ("memory", memory),
+                      ("nested-hv", None if nested_hv is None else ("on" if nested_hv else "off")))
+                      if v is not None]
+            _dry_run(state, "set " + ", ".join(wanted), [row])
+            return
 
-        results = ops.set_hardware(row["obj"], cpu=cpu, memory_mb=memory_mb)
+        results = ops.set_hardware(row["obj"], cpu=cpu, memory_mb=memory_mb, nested_hv=nested_hv)
         if state.as_json:
             render.print_json(results)
             return
@@ -640,10 +650,12 @@ def register(vm_app: typer.Typer) -> None:
             out.print(Padding(Text("already at those values", style="muted"), (0, 0, 1, 2)))
             return
         for item in results:
+            was, now = (("on" if v else "off") if isinstance(v, bool) else v
+                        for v in (item["from"], item["to"]))
             if item["applied"]:
-                render.step(out, item["field"], f"{item['from']} → {item['to']}", "applied live")
+                render.step(out, item["field"], f"{was} → {now}", "applied")
             else:
-                render.step(out, item["field"], f"{item['from']} → {item['to']} skipped",
+                render.step(out, item["field"], f"{was} → {now} skipped",
                       item["reason"] + " · power off and retry", warn=True)
         out.print()
 
