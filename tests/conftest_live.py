@@ -322,10 +322,25 @@ def untrack(obj) -> None:
 
 
 def _name_now(obj) -> str:
-    """The object's name, or `""` if it will not answer. Never raises."""
+    """The object's name, or `""` if it will not answer. Never raises.
+
+    Two kinds are tracked as a pair rather than a managed object, and answered `""` for
+    every one of them once, which teardown read as "cannot be shown to be ours" and left
+    behind — a vSwitch, a portgroup, a category and two tags per `--live-e2e` run:
+
+    * `(host, name)` — a standard switch or portgroup lives on one host and has no moref to
+      move on, so the name it was created under *is* its identity;
+    * `(client, id)` — a tag or category, whose name is read back from vCenter by its id.
+    """
     try:
         if isinstance(obj, tuple):
-            return ""
+            owner, key = obj
+            if hasattr(owner, "configManager"):
+                return str(key)
+            if (tag := owner.tags().get(key)) is not None:
+                return tag.name
+            category = owner.categories().get(key)
+            return category.name if category is not None else ""
         return str(getattr(obj, "name", "") or "")
     except Exception:  # noqa: BLE001 - an object that will not answer has no name to check
         return ""

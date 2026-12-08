@@ -67,6 +67,11 @@ if it is stale.
   empty and its page with no configured memory; the pool is made after the boxes now. Its
   closing note prints the three commands that give a new lab NFS-02 … NFS-05 — zPodFactory
   creates the exports now, a small disk each.
+- **A `--live-e2e` run removes the switch, portgroup, tags and category it made.** Teardown
+  refuses anything it cannot name, and it named an object tracked as a pair — `(host,
+  name)`, `(client, id)` — as nothing, so each run left a vSwitch, a portgroup, a category
+  and two tags behind, and the stale sweep never looks at those. A host-side object is
+  named by the name it was created under, a tag or category by reading it back.
 - **The estate, the pictures and the `--json` recordings are of the rebuilt zcli-qa.** Every
   CLI capture was re-taken there and the TUI snapshots re-drawn from the new estate; the
   recordings moved in value only, no key and no type. `index-refresh` keeps its previous

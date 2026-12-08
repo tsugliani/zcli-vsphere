@@ -34208,6 +34208,10 @@ moved zbox-41 and zbox-42 into it before either existed, so a first run left the
 empty and its page with no configured memory; the pool is made after the boxes now. Its
 closing note prints the three commands that give a new lab NFS-02 … NFS-05 — zPodFactory
 creates the exports now, a small disk each.</li>
+<li><strong>A <code>--live-e2e</code> run removes the switch, portgroup, tags and category it made.</strong> Teardown
+refuses anything it cannot name, and it named an object tracked as a pair — <code>(host, name)</code>, <code>(client, id)</code> — as nothing, so each run left a vSwitch, a portgroup, a category
+and two tags behind, and the stale sweep never looks at those. A host-side object is
+named by the name it was created under, a tag or category by reading it back.</li>
 <li><strong>The estate, the pictures and the <code>--json</code> recordings are of the rebuilt zcli-qa.</strong> Every
 CLI capture was re-taken there and the TUI snapshots re-drawn from the new estate; the
 recordings moved in value only, no key and no type. <code>index-refresh</code> keeps its previous
