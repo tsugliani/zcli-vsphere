@@ -19,78 +19,78 @@
         font-weight: 700;
     }
 
-    .terminal-2136281902-matrix {
+    .terminal-241046456-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-2136281902-title {
+    .terminal-241046456-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-2136281902-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-2136281902-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-2136281902-r3 { fill: #ced6e0 }
-.terminal-2136281902-r4 { fill: #2b333f }
-.terminal-2136281902-r5 { fill: #5fb6b6 }
-.terminal-2136281902-r6 { fill: #737e8c }
-.terminal-2136281902-r7 { fill: #61bc8d }
+    .terminal-241046456-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-241046456-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-241046456-r3 { fill: #ced6e0 }
+.terminal-241046456-r4 { fill: #2b333f }
+.terminal-241046456-r5 { fill: #5fb6b6 }
+.terminal-241046456-r6 { fill: #737e8c }
+.terminal-241046456-r7 { fill: #61bc8d }
     </style>
 
     <defs>
-    <clipPath id="terminal-2136281902-clip-terminal">
+    <clipPath id="terminal-241046456-clip-terminal">
       <rect x="0" y="0" width="1463.0" height="413.79999999999995" />
     </clipPath>
-    <clipPath id="terminal-2136281902-line-0">
+    <clipPath id="terminal-241046456-line-0">
     <rect x="0" y="1.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-1">
+<clipPath id="terminal-241046456-line-1">
     <rect x="0" y="25.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-2">
+<clipPath id="terminal-241046456-line-2">
     <rect x="0" y="50.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-3">
+<clipPath id="terminal-241046456-line-3">
     <rect x="0" y="74.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-4">
+<clipPath id="terminal-241046456-line-4">
     <rect x="0" y="99.1" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-5">
+<clipPath id="terminal-241046456-line-5">
     <rect x="0" y="123.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-6">
+<clipPath id="terminal-241046456-line-6">
     <rect x="0" y="147.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-7">
+<clipPath id="terminal-241046456-line-7">
     <rect x="0" y="172.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-8">
+<clipPath id="terminal-241046456-line-8">
     <rect x="0" y="196.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-9">
+<clipPath id="terminal-241046456-line-9">
     <rect x="0" y="221.1" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-10">
+<clipPath id="terminal-241046456-line-10">
     <rect x="0" y="245.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-11">
+<clipPath id="terminal-241046456-line-11">
     <rect x="0" y="269.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-12">
+<clipPath id="terminal-241046456-line-12">
     <rect x="0" y="294.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-13">
+<clipPath id="terminal-241046456-line-13">
     <rect x="0" y="318.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-14">
+<clipPath id="terminal-241046456-line-14">
     <rect x="0" y="343.1" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2136281902-line-15">
+<clipPath id="terminal-241046456-line-15">
     <rect x="0" y="367.5" width="1464" height="24.65"/>
             </clipPath>
     </defs>
@@ -102,26 +102,26 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-2136281902-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-241046456-clip-terminal)">
     
-    <g class="terminal-2136281902-matrix">
-    <text class="terminal-2136281902-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-2136281902-line-0)">$&#160;</text><text class="terminal-2136281902-r2" x="24.4" y="20" textLength="414.8" clip-path="url(#terminal-2136281902-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vsan&#160;disks</text><text class="terminal-2136281902-r3" x="1464" y="20" textLength="12.2" clip-path="url(#terminal-2136281902-line-0)">
-</text><text class="terminal-2136281902-r3" x="1464" y="44.4" textLength="12.2" clip-path="url(#terminal-2136281902-line-1)">
-</text><text class="terminal-2136281902-r4" x="0" y="68.8" textLength="61" clip-path="url(#terminal-2136281902-line-2)">&#160;&#160;├─&#160;</text><text class="terminal-2136281902-r5" x="61" y="68.8" textLength="48.8" clip-path="url(#terminal-2136281902-line-2)">&#160;&#160;&#160;</text><text class="terminal-2136281902-r3" x="109.8" y="68.8" textLength="268.4" clip-path="url(#terminal-2136281902-line-2)">esxi11.zcli-qa.zpod.io</text><text class="terminal-2136281902-r3" x="1464" y="68.8" textLength="12.2" clip-path="url(#terminal-2136281902-line-2)">
-</text><text class="terminal-2136281902-r4" x="0" y="93.2" textLength="97.6" clip-path="url(#terminal-2136281902-line-3)">&#160;&#160;│&#160;&#160;└─&#160;</text><text class="terminal-2136281902-r3" x="97.6" y="93.2" textLength="146.4" clip-path="url(#terminal-2136281902-line-3)">storage&#160;pool</text><text class="terminal-2136281902-r6" x="244" y="93.2" textLength="390.4" clip-path="url(#terminal-2136281902-line-3)">&#160;&#160;·&#160;&#160;840.00&#160;GiB&#160;usable&#160;·&#160;2&#160;disks</text><text class="terminal-2136281902-r3" x="1464" y="93.2" textLength="12.2" clip-path="url(#terminal-2136281902-line-3)">
-</text><text class="terminal-2136281902-r4" x="0" y="117.6" textLength="134.2" clip-path="url(#terminal-2136281902-line-4)">&#160;&#160;│&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-2136281902-r7" x="134.2" y="117.6" textLength="24.4" clip-path="url(#terminal-2136281902-line-4)">●&#160;</text><text class="terminal-2136281902-r6" x="158.6" y="117.6" textLength="134.2" clip-path="url(#terminal-2136281902-line-4)">singleTier&#160;</text><text class="terminal-2136281902-r3" x="292.8" y="117.6" textLength="158.6" clip-path="url(#terminal-2136281902-line-4)">800.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-2136281902-r6" x="451.4" y="117.6" textLength="658.8" clip-path="url(#terminal-2136281902-line-4)">Local&#160;NVMe&#160;Disk&#160;(eui.6d7924ccf719cc98000c2966c3a0dcfa)</text><text class="terminal-2136281902-r3" x="1464" y="117.6" textLength="12.2" clip-path="url(#terminal-2136281902-line-4)">
-</text><text class="terminal-2136281902-r4" x="0" y="142" textLength="134.2" clip-path="url(#terminal-2136281902-line-5)">&#160;&#160;│&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-2136281902-r7" x="134.2" y="142" textLength="24.4" clip-path="url(#terminal-2136281902-line-5)">●&#160;</text><text class="terminal-2136281902-r6" x="158.6" y="142" textLength="134.2" clip-path="url(#terminal-2136281902-line-5)">singleTier&#160;</text><text class="terminal-2136281902-r3" x="292.8" y="142" textLength="158.6" clip-path="url(#terminal-2136281902-line-5)">&#160;40.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-2136281902-r6" x="451.4" y="142" textLength="658.8" clip-path="url(#terminal-2136281902-line-5)">Local&#160;NVMe&#160;Disk&#160;(eui.2b3c47f3f0106dde000c296d0617d73b)</text><text class="terminal-2136281902-r3" x="1464" y="142" textLength="12.2" clip-path="url(#terminal-2136281902-line-5)">
-</text><text class="terminal-2136281902-r4" x="0" y="166.4" textLength="61" clip-path="url(#terminal-2136281902-line-6)">&#160;&#160;├─&#160;</text><text class="terminal-2136281902-r5" x="61" y="166.4" textLength="48.8" clip-path="url(#terminal-2136281902-line-6)">&#160;&#160;&#160;</text><text class="terminal-2136281902-r3" x="109.8" y="166.4" textLength="268.4" clip-path="url(#terminal-2136281902-line-6)">esxi12.zcli-qa.zpod.io</text><text class="terminal-2136281902-r3" x="1464" y="166.4" textLength="12.2" clip-path="url(#terminal-2136281902-line-6)">
-</text><text class="terminal-2136281902-r4" x="0" y="190.8" textLength="97.6" clip-path="url(#terminal-2136281902-line-7)">&#160;&#160;│&#160;&#160;└─&#160;</text><text class="terminal-2136281902-r3" x="97.6" y="190.8" textLength="146.4" clip-path="url(#terminal-2136281902-line-7)">storage&#160;pool</text><text class="terminal-2136281902-r6" x="244" y="190.8" textLength="390.4" clip-path="url(#terminal-2136281902-line-7)">&#160;&#160;·&#160;&#160;840.00&#160;GiB&#160;usable&#160;·&#160;2&#160;disks</text><text class="terminal-2136281902-r3" x="1464" y="190.8" textLength="12.2" clip-path="url(#terminal-2136281902-line-7)">
-</text><text class="terminal-2136281902-r4" x="0" y="215.2" textLength="134.2" clip-path="url(#terminal-2136281902-line-8)">&#160;&#160;│&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-2136281902-r7" x="134.2" y="215.2" textLength="24.4" clip-path="url(#terminal-2136281902-line-8)">●&#160;</text><text class="terminal-2136281902-r6" x="158.6" y="215.2" textLength="134.2" clip-path="url(#terminal-2136281902-line-8)">singleTier&#160;</text><text class="terminal-2136281902-r3" x="292.8" y="215.2" textLength="158.6" clip-path="url(#terminal-2136281902-line-8)">&#160;40.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-2136281902-r6" x="451.4" y="215.2" textLength="658.8" clip-path="url(#terminal-2136281902-line-8)">Local&#160;NVMe&#160;Disk&#160;(eui.c89c3edbc1069293000c29619e409239)</text><text class="terminal-2136281902-r3" x="1464" y="215.2" textLength="12.2" clip-path="url(#terminal-2136281902-line-8)">
-</text><text class="terminal-2136281902-r4" x="0" y="239.6" textLength="134.2" clip-path="url(#terminal-2136281902-line-9)">&#160;&#160;│&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-2136281902-r7" x="134.2" y="239.6" textLength="24.4" clip-path="url(#terminal-2136281902-line-9)">●&#160;</text><text class="terminal-2136281902-r6" x="158.6" y="239.6" textLength="134.2" clip-path="url(#terminal-2136281902-line-9)">singleTier&#160;</text><text class="terminal-2136281902-r3" x="292.8" y="239.6" textLength="158.6" clip-path="url(#terminal-2136281902-line-9)">800.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-2136281902-r6" x="451.4" y="239.6" textLength="658.8" clip-path="url(#terminal-2136281902-line-9)">Local&#160;NVMe&#160;Disk&#160;(eui.1920bddfcd824387000c2969bc9c6ff7)</text><text class="terminal-2136281902-r3" x="1464" y="239.6" textLength="12.2" clip-path="url(#terminal-2136281902-line-9)">
-</text><text class="terminal-2136281902-r4" x="0" y="264" textLength="61" clip-path="url(#terminal-2136281902-line-10)">&#160;&#160;└─&#160;</text><text class="terminal-2136281902-r5" x="61" y="264" textLength="48.8" clip-path="url(#terminal-2136281902-line-10)">&#160;&#160;&#160;</text><text class="terminal-2136281902-r3" x="109.8" y="264" textLength="268.4" clip-path="url(#terminal-2136281902-line-10)">esxi13.zcli-qa.zpod.io</text><text class="terminal-2136281902-r3" x="1464" y="264" textLength="12.2" clip-path="url(#terminal-2136281902-line-10)">
-</text><text class="terminal-2136281902-r4" x="0" y="288.4" textLength="97.6" clip-path="url(#terminal-2136281902-line-11)">&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-2136281902-r3" x="97.6" y="288.4" textLength="146.4" clip-path="url(#terminal-2136281902-line-11)">storage&#160;pool</text><text class="terminal-2136281902-r6" x="244" y="288.4" textLength="390.4" clip-path="url(#terminal-2136281902-line-11)">&#160;&#160;·&#160;&#160;840.00&#160;GiB&#160;usable&#160;·&#160;2&#160;disks</text><text class="terminal-2136281902-r3" x="1464" y="288.4" textLength="12.2" clip-path="url(#terminal-2136281902-line-11)">
-</text><text class="terminal-2136281902-r4" x="0" y="312.8" textLength="134.2" clip-path="url(#terminal-2136281902-line-12)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-2136281902-r7" x="134.2" y="312.8" textLength="24.4" clip-path="url(#terminal-2136281902-line-12)">●&#160;</text><text class="terminal-2136281902-r6" x="158.6" y="312.8" textLength="134.2" clip-path="url(#terminal-2136281902-line-12)">singleTier&#160;</text><text class="terminal-2136281902-r3" x="292.8" y="312.8" textLength="158.6" clip-path="url(#terminal-2136281902-line-12)">800.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-2136281902-r6" x="451.4" y="312.8" textLength="658.8" clip-path="url(#terminal-2136281902-line-12)">Local&#160;NVMe&#160;Disk&#160;(eui.25137ac286bca577000c296bc97b0429)</text><text class="terminal-2136281902-r3" x="1464" y="312.8" textLength="12.2" clip-path="url(#terminal-2136281902-line-12)">
-</text><text class="terminal-2136281902-r4" x="0" y="337.2" textLength="134.2" clip-path="url(#terminal-2136281902-line-13)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-2136281902-r7" x="134.2" y="337.2" textLength="24.4" clip-path="url(#terminal-2136281902-line-13)">●&#160;</text><text class="terminal-2136281902-r6" x="158.6" y="337.2" textLength="134.2" clip-path="url(#terminal-2136281902-line-13)">singleTier&#160;</text><text class="terminal-2136281902-r3" x="292.8" y="337.2" textLength="158.6" clip-path="url(#terminal-2136281902-line-13)">&#160;40.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-2136281902-r6" x="451.4" y="337.2" textLength="658.8" clip-path="url(#terminal-2136281902-line-13)">Local&#160;NVMe&#160;Disk&#160;(eui.2ab8a3f337503699000c2966a8d8bdd6)</text><text class="terminal-2136281902-r3" x="1464" y="337.2" textLength="12.2" clip-path="url(#terminal-2136281902-line-13)">
-</text><text class="terminal-2136281902-r3" x="1464" y="361.6" textLength="12.2" clip-path="url(#terminal-2136281902-line-14)">
-</text><text class="terminal-2136281902-r6" x="24.4" y="386" textLength="475.8" clip-path="url(#terminal-2136281902-line-15)">6&#160;disks&#160;in&#160;3&#160;pools&#160;·&#160;ESA&#160;·&#160;2.46&#160;TiB&#160;raw</text><text class="terminal-2136281902-r3" x="1464" y="386" textLength="12.2" clip-path="url(#terminal-2136281902-line-15)">
-</text><text class="terminal-2136281902-r3" x="1464" y="410.4" textLength="12.2" clip-path="url(#terminal-2136281902-line-16)">
+    <g class="terminal-241046456-matrix">
+    <text class="terminal-241046456-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-241046456-line-0)">$&#160;</text><text class="terminal-241046456-r2" x="24.4" y="20" textLength="414.8" clip-path="url(#terminal-241046456-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vsan&#160;disks</text><text class="terminal-241046456-r3" x="1464" y="20" textLength="12.2" clip-path="url(#terminal-241046456-line-0)">
+</text><text class="terminal-241046456-r3" x="1464" y="44.4" textLength="12.2" clip-path="url(#terminal-241046456-line-1)">
+</text><text class="terminal-241046456-r4" x="0" y="68.8" textLength="61" clip-path="url(#terminal-241046456-line-2)">&#160;&#160;├─&#160;</text><text class="terminal-241046456-r5" x="61" y="68.8" textLength="48.8" clip-path="url(#terminal-241046456-line-2)">&#160;&#160;&#160;</text><text class="terminal-241046456-r3" x="109.8" y="68.8" textLength="268.4" clip-path="url(#terminal-241046456-line-2)">esxi11.zcli-qa.zpod.io</text><text class="terminal-241046456-r3" x="1464" y="68.8" textLength="12.2" clip-path="url(#terminal-241046456-line-2)">
+</text><text class="terminal-241046456-r4" x="0" y="93.2" textLength="97.6" clip-path="url(#terminal-241046456-line-3)">&#160;&#160;│&#160;&#160;└─&#160;</text><text class="terminal-241046456-r3" x="97.6" y="93.2" textLength="146.4" clip-path="url(#terminal-241046456-line-3)">storage&#160;pool</text><text class="terminal-241046456-r6" x="244" y="93.2" textLength="390.4" clip-path="url(#terminal-241046456-line-3)">&#160;&#160;·&#160;&#160;840.00&#160;GiB&#160;usable&#160;·&#160;2&#160;disks</text><text class="terminal-241046456-r3" x="1464" y="93.2" textLength="12.2" clip-path="url(#terminal-241046456-line-3)">
+</text><text class="terminal-241046456-r4" x="0" y="117.6" textLength="134.2" clip-path="url(#terminal-241046456-line-4)">&#160;&#160;│&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-241046456-r7" x="134.2" y="117.6" textLength="24.4" clip-path="url(#terminal-241046456-line-4)">●&#160;</text><text class="terminal-241046456-r6" x="158.6" y="117.6" textLength="134.2" clip-path="url(#terminal-241046456-line-4)">singleTier&#160;</text><text class="terminal-241046456-r3" x="292.8" y="117.6" textLength="158.6" clip-path="url(#terminal-241046456-line-4)">&#160;40.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-241046456-r6" x="451.4" y="117.6" textLength="658.8" clip-path="url(#terminal-241046456-line-4)">Local&#160;NVMe&#160;Disk&#160;(eui.d650abdea8707296000c2969c18bd20f)</text><text class="terminal-241046456-r3" x="1464" y="117.6" textLength="12.2" clip-path="url(#terminal-241046456-line-4)">
+</text><text class="terminal-241046456-r4" x="0" y="142" textLength="134.2" clip-path="url(#terminal-241046456-line-5)">&#160;&#160;│&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-241046456-r7" x="134.2" y="142" textLength="24.4" clip-path="url(#terminal-241046456-line-5)">●&#160;</text><text class="terminal-241046456-r6" x="158.6" y="142" textLength="134.2" clip-path="url(#terminal-241046456-line-5)">singleTier&#160;</text><text class="terminal-241046456-r3" x="292.8" y="142" textLength="158.6" clip-path="url(#terminal-241046456-line-5)">800.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-241046456-r6" x="451.4" y="142" textLength="658.8" clip-path="url(#terminal-241046456-line-5)">Local&#160;NVMe&#160;Disk&#160;(eui.cc094b79e5002cd4000c2964ae31fdcb)</text><text class="terminal-241046456-r3" x="1464" y="142" textLength="12.2" clip-path="url(#terminal-241046456-line-5)">
+</text><text class="terminal-241046456-r4" x="0" y="166.4" textLength="61" clip-path="url(#terminal-241046456-line-6)">&#160;&#160;├─&#160;</text><text class="terminal-241046456-r5" x="61" y="166.4" textLength="48.8" clip-path="url(#terminal-241046456-line-6)">&#160;&#160;&#160;</text><text class="terminal-241046456-r3" x="109.8" y="166.4" textLength="268.4" clip-path="url(#terminal-241046456-line-6)">esxi12.zcli-qa.zpod.io</text><text class="terminal-241046456-r3" x="1464" y="166.4" textLength="12.2" clip-path="url(#terminal-241046456-line-6)">
+</text><text class="terminal-241046456-r4" x="0" y="190.8" textLength="97.6" clip-path="url(#terminal-241046456-line-7)">&#160;&#160;│&#160;&#160;└─&#160;</text><text class="terminal-241046456-r3" x="97.6" y="190.8" textLength="146.4" clip-path="url(#terminal-241046456-line-7)">storage&#160;pool</text><text class="terminal-241046456-r6" x="244" y="190.8" textLength="390.4" clip-path="url(#terminal-241046456-line-7)">&#160;&#160;·&#160;&#160;840.00&#160;GiB&#160;usable&#160;·&#160;2&#160;disks</text><text class="terminal-241046456-r3" x="1464" y="190.8" textLength="12.2" clip-path="url(#terminal-241046456-line-7)">
+</text><text class="terminal-241046456-r4" x="0" y="215.2" textLength="134.2" clip-path="url(#terminal-241046456-line-8)">&#160;&#160;│&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-241046456-r7" x="134.2" y="215.2" textLength="24.4" clip-path="url(#terminal-241046456-line-8)">●&#160;</text><text class="terminal-241046456-r6" x="158.6" y="215.2" textLength="134.2" clip-path="url(#terminal-241046456-line-8)">singleTier&#160;</text><text class="terminal-241046456-r3" x="292.8" y="215.2" textLength="158.6" clip-path="url(#terminal-241046456-line-8)">800.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-241046456-r6" x="451.4" y="215.2" textLength="658.8" clip-path="url(#terminal-241046456-line-8)">Local&#160;NVMe&#160;Disk&#160;(eui.db7889623d7a2b94000c29613f412425)</text><text class="terminal-241046456-r3" x="1464" y="215.2" textLength="12.2" clip-path="url(#terminal-241046456-line-8)">
+</text><text class="terminal-241046456-r4" x="0" y="239.6" textLength="134.2" clip-path="url(#terminal-241046456-line-9)">&#160;&#160;│&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-241046456-r7" x="134.2" y="239.6" textLength="24.4" clip-path="url(#terminal-241046456-line-9)">●&#160;</text><text class="terminal-241046456-r6" x="158.6" y="239.6" textLength="134.2" clip-path="url(#terminal-241046456-line-9)">singleTier&#160;</text><text class="terminal-241046456-r3" x="292.8" y="239.6" textLength="158.6" clip-path="url(#terminal-241046456-line-9)">&#160;40.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-241046456-r6" x="451.4" y="239.6" textLength="658.8" clip-path="url(#terminal-241046456-line-9)">Local&#160;NVMe&#160;Disk&#160;(eui.2e641cf3b11b0c0a000c296ab59cca6e)</text><text class="terminal-241046456-r3" x="1464" y="239.6" textLength="12.2" clip-path="url(#terminal-241046456-line-9)">
+</text><text class="terminal-241046456-r4" x="0" y="264" textLength="61" clip-path="url(#terminal-241046456-line-10)">&#160;&#160;└─&#160;</text><text class="terminal-241046456-r5" x="61" y="264" textLength="48.8" clip-path="url(#terminal-241046456-line-10)">&#160;&#160;&#160;</text><text class="terminal-241046456-r3" x="109.8" y="264" textLength="268.4" clip-path="url(#terminal-241046456-line-10)">esxi13.zcli-qa.zpod.io</text><text class="terminal-241046456-r3" x="1464" y="264" textLength="12.2" clip-path="url(#terminal-241046456-line-10)">
+</text><text class="terminal-241046456-r4" x="0" y="288.4" textLength="97.6" clip-path="url(#terminal-241046456-line-11)">&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-241046456-r3" x="97.6" y="288.4" textLength="146.4" clip-path="url(#terminal-241046456-line-11)">storage&#160;pool</text><text class="terminal-241046456-r6" x="244" y="288.4" textLength="390.4" clip-path="url(#terminal-241046456-line-11)">&#160;&#160;·&#160;&#160;840.00&#160;GiB&#160;usable&#160;·&#160;2&#160;disks</text><text class="terminal-241046456-r3" x="1464" y="288.4" textLength="12.2" clip-path="url(#terminal-241046456-line-11)">
+</text><text class="terminal-241046456-r4" x="0" y="312.8" textLength="134.2" clip-path="url(#terminal-241046456-line-12)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="terminal-241046456-r7" x="134.2" y="312.8" textLength="24.4" clip-path="url(#terminal-241046456-line-12)">●&#160;</text><text class="terminal-241046456-r6" x="158.6" y="312.8" textLength="134.2" clip-path="url(#terminal-241046456-line-12)">singleTier&#160;</text><text class="terminal-241046456-r3" x="292.8" y="312.8" textLength="158.6" clip-path="url(#terminal-241046456-line-12)">&#160;40.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-241046456-r6" x="451.4" y="312.8" textLength="658.8" clip-path="url(#terminal-241046456-line-12)">Local&#160;NVMe&#160;Disk&#160;(eui.7902588f2ae2061e000c2961ff7be6e3)</text><text class="terminal-241046456-r3" x="1464" y="312.8" textLength="12.2" clip-path="url(#terminal-241046456-line-12)">
+</text><text class="terminal-241046456-r4" x="0" y="337.2" textLength="134.2" clip-path="url(#terminal-241046456-line-13)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="terminal-241046456-r7" x="134.2" y="337.2" textLength="24.4" clip-path="url(#terminal-241046456-line-13)">●&#160;</text><text class="terminal-241046456-r6" x="158.6" y="337.2" textLength="134.2" clip-path="url(#terminal-241046456-line-13)">singleTier&#160;</text><text class="terminal-241046456-r3" x="292.8" y="337.2" textLength="158.6" clip-path="url(#terminal-241046456-line-13)">800.00&#160;GiB&#160;&#160;&#160;</text><text class="terminal-241046456-r6" x="451.4" y="337.2" textLength="658.8" clip-path="url(#terminal-241046456-line-13)">Local&#160;NVMe&#160;Disk&#160;(eui.dffe15d0f27e5be0000c2968877b17c3)</text><text class="terminal-241046456-r3" x="1464" y="337.2" textLength="12.2" clip-path="url(#terminal-241046456-line-13)">
+</text><text class="terminal-241046456-r3" x="1464" y="361.6" textLength="12.2" clip-path="url(#terminal-241046456-line-14)">
+</text><text class="terminal-241046456-r6" x="24.4" y="386" textLength="475.8" clip-path="url(#terminal-241046456-line-15)">6&#160;disks&#160;in&#160;3&#160;pools&#160;·&#160;ESA&#160;·&#160;2.46&#160;TiB&#160;raw</text><text class="terminal-241046456-r3" x="1464" y="386" textLength="12.2" clip-path="url(#terminal-241046456-line-15)">
+</text><text class="terminal-241046456-r3" x="1464" y="410.4" textLength="12.2" clip-path="url(#terminal-241046456-line-16)">
 </text>
     </g>
     </g>

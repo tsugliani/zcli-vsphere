@@ -1,10 +1,32 @@
 [
   {
+    "datastore_path": "[NFS-05] .vSphere-HA",
+    "folder": true,
+    "friendly_name": null,
+    "kind": "folder",
+    "modified": "2026-12-08T13:31:56+00:00",
+    "name": ".vSphere-HA",
+    "path": "NFS-05:/.vSphere-HA",
+    "size_bytes": 4096,
+    "storage_policy": null
+  },
+  {
+    "datastore_path": "[NFS-05] .vSphere-HA/FDM-3f71dc91-8e05-4b2a-bc3f-832650d374c9-9-7a2bfe7-vcsa",
+    "folder": true,
+    "friendly_name": null,
+    "kind": "folder",
+    "modified": "2026-12-08T13:32:02+00:00",
+    "name": "FDM-3f71dc91-8e05-4b2a-bc3f-832650d374c9-9-7a2bfe7-vcsa",
+    "path": "NFS-05:/.vSphere-HA/FDM-3f71dc91-8e05-4b2a-bc3f-832650d374c9-9-7a2bfe7-vcsa",
+    "size_bytes": 4096,
+    "storage_policy": null
+  },
+  {
     "datastore_path": "[NFS-05] ISOS",
     "folder": true,
     "friendly_name": null,
     "kind": "folder",
-    "modified": "2026-09-11T10:51:20+00:00",
+    "modified": "2026-12-08T13:27:37+00:00",
     "name": "ISOS",
     "path": "NFS-05:/ISOS",
     "size_bytes": 4096,
@@ -15,7 +37,7 @@
     "folder": false,
     "friendly_name": null,
     "kind": "iso",
-    "modified": "2026-09-11T10:51:18+00:00",
+    "modified": "2026-12-08T13:27:35+00:00",
     "name": "debian-13-trixie-mini.iso",
     "path": "NFS-05:/ISOS/debian-13-trixie-mini.iso",
     "size_bytes": 67108864,

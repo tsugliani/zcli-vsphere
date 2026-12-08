@@ -2,7 +2,7 @@
   {
     "current": "after upgrade",
     "depth": 3,
-    "moref": "vm-48",
+    "moref": "vm-66",
     "oldest_days": 31,
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-03",
     "snapshots": 3,

@@ -16,7 +16,7 @@ import json
 import pytest
 
 from tests.clirun import Mutated, demo_session, forbid_mutation, invoke
-from zcli_vsphere import config, guest
+from zcli_vsphere import config, guest, inventory
 
 pytestmark = pytest.mark.unit
 
@@ -404,7 +404,10 @@ def test_login_tests_the_account_saves_it_and_the_commands_stop_asking(monkeypat
     assert "saved" in out and "root@zbox-35" in out and "VMware1!" not in out
 
     cfg = config.load()
-    entry = config.guest_credential(cfg, guest.vcenter_uuid(session), "vm-44")
+    # Keyed by moref, which the recorded estate assigns: read it rather than spell it, so a
+    # lab rebuilt under the same names does not turn this into a test of last month's ids.
+    moref = inventory.resolve_one(session, VM, "vm")["moref"]
+    entry = config.guest_credential(cfg, guest.vcenter_uuid(session), moref)
     assert entry is not None and entry.user == "root" and entry.name == VM
     assert entry.password == "VMware1!", "no passphrase: stored as the environments are"
 
@@ -520,11 +523,11 @@ def test_guest_info_draws_the_tools_block_the_vm_page_draws(monkeypatch):
     assert "GUEST" in out and "TOOLS" in out
     assert "running" in out and "guestToolsRunning" not in out, "decoded, not the enum"
     assert "guest ops" in out and "available" in out
-    assert "addresses" in out and "10.60.108.35" in out.split("addresses", 1)[1]
+    assert "addresses" in out and "10.60.122.35" in out.split("addresses", 1)[1]
     assert out.count("family") == 1, "the shared block carries family; GUEST does not repeat it"
     # The JSON contract is untouched: the raw machine values, as recorded.
     data = payload(monkeypatch, ["vm", "guest", "info", VM])
-    assert data["tools_status"] == "guestToolsRunning" and data["ip"] == "10.60.108.35"
+    assert data["tools_status"] == "guestToolsRunning" and data["ip"] == "10.60.122.35"
 
 
 def test_ps_lists_heaviest_first_with_the_shares_and_sorts_on_request(monkeypatch):

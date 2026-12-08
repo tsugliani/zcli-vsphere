@@ -11,7 +11,7 @@
      "dasConfig": {
       "$type": "vim.cluster.DasConfigInfo",
       "fields": {
-       "admissionControlEnabled": false,
+       "admissionControlEnabled": true,
        "admissionControlPolicy": {
         "$type": "vim.cluster.FailoverResourcesAdmissionControlPolicy",
         "fields": {
@@ -57,7 +57,7 @@
        },
        "enabled": true,
        "failoverLevel": 1,
-       "hBDatastoreCandidatePolicy": "allFeasibleDs",
+       "hBDatastoreCandidatePolicy": "allFeasibleDsWithUserPreference",
        "heartbeatDatastore": {
         "$count": 0
        },
@@ -266,7 +266,7 @@
         "$type": "vim.vsan.cluster.ConfigInfo.HostDefaultInfo",
         "fields": {
          "autoClaimStorage": false,
-         "uuid": "52186018-3898-34af-ad4b-17241471b4be"
+         "uuid": "526d5754-6936-977d-86c7-4ac63eb5ce5a"
         }
        },
        "enabled": true,
@@ -280,8 +280,8 @@
         "clusterInfo": {
          "$type": "vim.vsan.host.ConfigInfo.ClusterInfo",
          "fields": {
-          "nodeUuid": "6aa12e66-e57f-c5dd-aadc-005056919e35",
-          "uuid": "52186018-3898-34af-ad4b-17241471b4be"
+          "nodeUuid": "6b16a413-800a-20f2-ff95-00505691173b",
+          "uuid": "526d5754-6936-977d-86c7-4ac63eb5ce5a"
          }
         },
         "enabled": true,
@@ -335,8 +335,8 @@
         "clusterInfo": {
          "$type": "vim.vsan.host.ConfigInfo.ClusterInfo",
          "fields": {
-          "nodeUuid": "6aa12e76-a4b2-0477-76c7-00505691d192",
-          "uuid": "52186018-3898-34af-ad4b-17241471b4be"
+          "nodeUuid": "6b16a412-1b42-4bea-d78b-005056917f5d",
+          "uuid": "526d5754-6936-977d-86c7-4ac63eb5ce5a"
          }
         },
         "enabled": true,
@@ -391,8 +391,8 @@
         "clusterInfo": {
          "$type": "vim.vsan.host.ConfigInfo.ClusterInfo",
          "fields": {
-          "nodeUuid": "6aa12e76-bdd3-30a2-dfd7-0050569165e6",
-          "uuid": "52186018-3898-34af-ad4b-17241471b4be"
+          "nodeUuid": "6b16a413-4b42-ec75-f28f-005056916358",
+          "uuid": "526d5754-6936-977d-86c7-4ac63eb5ce5a"
          }
         },
         "enabled": true,
@@ -449,9 +449,9 @@
  "datastores": {
   "datastore-15": {
    "hosts": [
-    "host-12",
     "host-27",
-    "host-26"
+    "host-26",
+    "host-12"
    ],
    "nas": {
     "access": "readWrite",
@@ -475,6 +475,26 @@
    "nas": null,
    "vms": [
     {
+     "name": "zbox-13.7",
+     "template": true
+    },
+    {
+     "name": "zbox-13.6",
+     "template": true
+    },
+    {
+     "name": "zbox-42",
+     "template": false
+    },
+    {
+     "name": "zbox-41",
+     "template": false
+    },
+    {
+     "name": "zbox-36",
+     "template": false
+    },
+    {
      "name": "zbox-snapshots",
      "template": false
     },
@@ -483,24 +503,8 @@
      "template": false
     },
     {
-     "name": "zbox-iso-demo",
-     "template": false
-    },
-    {
-     "name": "zbox-04",
-     "template": false
-    },
-    {
      "name": "zbox-03",
      "template": false
-    },
-    {
-     "name": "zbox-42",
-     "template": false
-    },
-    {
-     "name": "zbox-13.7",
-     "template": true
     },
     {
      "name": "vcsa",
@@ -515,11 +519,23 @@
      "template": false
     },
     {
-     "name": "vcf-services-runtime-template-9.1.1.0.25714471",
+     "name": "zbox-iso-demo",
+     "template": false
+    },
+    {
+     "name": "vcf-services-runtime-template-9.1.2.0.25927683",
      "template": true
     },
     {
-     "name": "zbox-duplicate",
+     "name": "vcfservicesruntime-j6bg5",
+     "template": false
+    },
+    {
+     "name": "zbox-13.8",
+     "template": true
+    },
+    {
+     "name": "vcfservicesruntime-brrzc",
      "template": false
     },
     {
@@ -527,15 +543,23 @@
      "template": false
     },
     {
-     "name": "vcfservicesruntime-5slfv",
+     "name": "vcfservicesruntime-pgfn7",
      "template": false
     },
     {
-     "name": "vcfservicesruntime-pmmzg",
+     "name": "cloudproxy",
      "template": false
     },
     {
-     "name": "vcfservicesruntime-2xr7b",
+     "name": "zbox-35",
+     "template": false
+    },
+    {
+     "name": "zbox-duplicate",
+     "template": false
+    },
+    {
+     "name": "zbox-04",
      "template": false
     },
     {
@@ -545,72 +569,10 @@
     {
      "name": "vcflicense",
      "template": false
-    },
-    {
-     "name": "zbox-41",
-     "template": false
-    },
-    {
-     "name": "zbox-35",
-     "template": false
-    },
-    {
-     "name": "cloudproxy",
-     "template": false
-    },
-    {
-     "name": "zbox-13.6",
-     "template": true
-    },
-    {
-     "name": "zbox-36",
-     "template": false
     }
    ]
   },
-  "datastore-61": {
-   "hosts": [
-    "host-12",
-    "host-26",
-    "host-27"
-   ],
-   "nas": {
-    "access": "readWrite",
-    "folder": "/FILER/STORAGE01/NFS-02",
-    "server": "zcore.zcli-qa.zpod.io",
-    "type": "NFS"
-   },
-   "vms": []
-  },
-  "datastore-62": {
-   "hosts": [
-    "host-26",
-    "host-27",
-    "host-12"
-   ],
-   "nas": {
-    "access": "readWrite",
-    "folder": "/FILER/STORAGE01/NFS-03",
-    "server": "zcore.zcli-qa.zpod.io",
-    "type": "NFS"
-   },
-   "vms": []
-  },
-  "datastore-63": {
-   "hosts": [
-    "host-26",
-    "host-12",
-    "host-27"
-   ],
-   "nas": {
-    "access": "readWrite",
-    "folder": "/FILER/STORAGE01/NFS-04",
-    "server": "zcore.zcli-qa.zpod.io",
-    "type": "NFS"
-   },
-   "vms": []
-  },
-  "datastore-64": {
+  "datastore-70": {
    "hosts": [
     "host-27",
     "host-26",
@@ -618,7 +580,49 @@
    ],
    "nas": {
     "access": "readWrite",
-    "folder": "/FILER/STORAGE01/NFS-05",
+    "folder": "/FILER/STORAGE02/NFS-02",
+    "server": "zcore.zcli-qa.zpod.io",
+    "type": "NFS"
+   },
+   "vms": []
+  },
+  "datastore-71": {
+   "hosts": [
+    "host-27",
+    "host-26",
+    "host-12"
+   ],
+   "nas": {
+    "access": "readWrite",
+    "folder": "/FILER/STORAGE03/NFS-03",
+    "server": "zcore.zcli-qa.zpod.io",
+    "type": "NFS"
+   },
+   "vms": []
+  },
+  "datastore-72": {
+   "hosts": [
+    "host-27",
+    "host-26",
+    "host-12"
+   ],
+   "nas": {
+    "access": "readWrite",
+    "folder": "/FILER/STORAGE04/NFS-04",
+    "server": "zcore.zcli-qa.zpod.io",
+    "type": "NFS"
+   },
+   "vms": []
+  },
+  "datastore-73": {
+   "hosts": [
+    "host-27",
+    "host-26",
+    "host-12"
+   ],
+   "nas": {
+    "access": "readWrite",
+    "folder": "/FILER/STORAGE05/NFS-05",
     "server": "zcore.zcli-qa.zpod.io",
     "type": "NFS"
    },
@@ -636,7 +640,7 @@
     "depth": 0,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-22T21:18:22+00:00",
+    "modified": "2026-12-07T13:43:59+00:00",
     "path": ".vSphere-HA",
     "size": 4096
    },
@@ -644,7 +648,7 @@
     "depth": 0,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-29T05:17:21+00:00",
+    "modified": "2026-12-08T12:21:04+00:00",
     "path": "zbox-policy-demo",
     "size": 4096
    },
@@ -652,15 +656,15 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-22T21:19:29+00:00",
-    "path": ".vSphere-HA/FDM-359f4732-7442-4894-a2e3-65c879edd0c6-9-d639ebf-vcsa",
+    "modified": "2026-12-08T13:31:56+00:00",
+    "path": ".vSphere-HA/FDM-3f71dc91-8e05-4b2a-bc3f-832650d374c9-9-7a2bfe7-vcsa",
     "size": 4096
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "disk",
-    "modified": "2026-09-28T10:12:22+00:00",
+    "modified": "2026-12-08T12:21:02+00:00",
     "path": "zbox-policy-demo/zbox-policy-demo_1.vmdk",
     "size": 0
    }
@@ -670,489 +674,489 @@
     "depth": 0,
     "friendly": ".vsan.stats",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815724+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35",
+    "modified": "2026-12-08T13:43:50.187912+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": ".vsan.trace",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815725+00:00",
-    "path": "3449a16a-b463-a96b-3c00-005056919e35",
+    "modified": "2026-12-08T13:43:50.187913+00:00",
+    "path": "38be166b-38d6-83f4-df87-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "catalog",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815722+00:00",
-    "path": "e458a16a-786b-fcdc-5390-005056919e35",
+    "modified": "2026-12-08T13:43:50.187911+00:00",
+    "path": "62c8166b-32d3-e9e2-d85b-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "cloudproxy",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815727+00:00",
-    "path": "f370a16a-7c39-fb5a-0b69-00505691d192",
+    "modified": "2026-12-08T13:43:50.187916+00:00",
+    "path": "02df166b-7617-7f2e-01c2-005056917f5d",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "fcd",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815727+00:00",
-    "path": "f658a16a-ecf2-4703-4776-005056919e35",
+    "modified": "2026-12-08T13:43:50.187915+00:00",
+    "path": "72c8166b-e846-746b-4624-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "nsx21",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815720+00:00",
-    "path": "4a47a16a-48b3-ef18-db41-00505691d192",
+    "modified": "2026-12-08T13:43:50.187909+00:00",
+    "path": "f0b8166b-1c6d-5aa1-fce5-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "sddcmgr",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815726+00:00",
-    "path": "573ca16a-e21f-b566-291b-005056919e35",
+    "modified": "2026-12-08T13:43:50.187914+00:00",
+    "path": "39b1166b-663e-bf59-3799-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
-    "friendly": "vcf-services-runtime-template-9.1.1.0.25714471",
+    "friendly": "vcf-services-runtime-template-9.1.2.0.25927683",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815718+00:00",
-    "path": "b650a16a-16c6-e153-3b0d-005056919e35",
+    "modified": "2026-12-08T13:43:50.187905+00:00",
+    "path": "f1c0166b-460b-d2d1-872e-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "vcflicense",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815723+00:00",
-    "path": "b078a16a-b258-5f3c-785c-00505691d192",
+    "modified": "2026-12-08T13:43:50.187911+00:00",
+    "path": "7ae6166b-7c59-5046-2a3e-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "vcfops",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815726+00:00",
-    "path": "1b6aa16a-d0be-a78b-c4a6-005056919e35",
+    "modified": "2026-12-08T13:43:50.187915+00:00",
+    "path": "d9d8166b-f699-8990-0646-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
-    "friendly": "vcfservicesruntime-2xr7b",
+    "friendly": "vcfservicesruntime-brrzc",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815721+00:00",
-    "path": "3257a16a-22d3-3762-895d-0050569165e6",
+    "modified": "2026-12-08T13:43:50.187907+00:00",
+    "path": "78c6166b-a869-8e78-fe7f-005056917f5d",
     "size": 4096
    },
    {
     "depth": 0,
-    "friendly": "vcfservicesruntime-5slfv",
+    "friendly": "vcfservicesruntime-j6bg5",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815714+00:00",
-    "path": "3157a16a-4def-efda-79af-00505691d192",
+    "modified": "2026-12-08T13:43:50.187914+00:00",
+    "path": "f7c6166b-6e26-6ed5-0e02-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
-    "friendly": "vcfservicesruntime-pmmzg",
+    "friendly": "vcfservicesruntime-pgfn7",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815714+00:00",
-    "path": "b056a16a-6883-f118-b787-0050569165e6",
+    "modified": "2026-12-08T13:43:50.187910+00:00",
+    "path": "f7c6166b-be45-87cf-be84-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "vcsa",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815716+00:00",
-    "path": "0a36a16a-6e86-575e-84a9-005056919e35",
+    "modified": "2026-12-08T13:43:50.187905+00:00",
+    "path": "61ab166b-e6fd-ae29-c1b1-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-03",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815728+00:00",
-    "path": "5bd7a36a-924f-cb2b-3131-005056919e35",
+    "modified": "2026-12-08T13:43:50.187917+00:00",
+    "path": "1af7176b-3e7b-b108-b0ae-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-04",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815715+00:00",
-    "path": "73d7a36a-6488-fb4b-0180-00505691d192",
+    "modified": "2026-12-08T13:43:50.187904+00:00",
+    "path": "35f7176b-b2c8-0d57-64ea-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-13.6",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815725+00:00",
-    "path": "1bd6a36a-c053-a489-0c05-00505691d192",
+    "modified": "2026-12-08T13:43:50.187913+00:00",
+    "path": "6506186b-c237-85f4-9d68-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-13.7",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815717+00:00",
-    "path": "ac75b66a-4207-f630-57ad-0050569165e6",
+    "modified": "2026-12-08T13:43:50.187906+00:00",
+    "path": "fb06186b-d5f0-3cfe-ca01-005056916358",
+    "size": 4096
+   },
+   {
+    "depth": 0,
+    "friendly": "zbox-13.8",
+    "kind": "folder",
+    "modified": "2026-12-08T13:43:50.187908+00:00",
+    "path": "e4f4176b-1e8b-7d02-932c-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-35",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815718+00:00",
-    "path": "edd6a36a-e345-9312-34f9-00505691d192",
+    "modified": "2026-12-08T13:43:50.187907+00:00",
+    "path": "9cf5176b-a0c4-225d-a641-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-36",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815722+00:00",
-    "path": "11d7a36a-9028-5284-bc19-0050569165e6",
+    "modified": "2026-12-08T13:43:50.187911+00:00",
+    "path": "cbf6176b-80f9-435b-efb4-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-41",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815720+00:00",
-    "path": "30d7a36a-d0ca-5154-c20f-005056919e35",
+    "modified": "2026-12-08T13:43:50.187909+00:00",
+    "path": "edf6176b-8169-ad64-5f4e-005056917f5d",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-42",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815719+00:00",
-    "path": "45d7a36a-e28f-f247-6c5d-0050569165e6",
+    "modified": "2026-12-08T13:43:50.187908+00:00",
+    "path": "02f7176b-8b95-450c-7b46-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-duplicate",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815721+00:00",
-    "path": "fb3bba6a-e063-bdba-d579-00505691d192",
+    "modified": "2026-12-08T13:43:50.187910+00:00",
+    "path": "09f6176b-b8d6-3bc8-ccde-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-duplicate_1",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815713+00:00",
-    "path": "0c3cba6a-56f5-1cbe-89c2-005056919e35",
+    "modified": "2026-12-08T13:43:50.187904+00:00",
+    "path": "19f6176b-f71c-80c0-64c5-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-iso-demo",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815716+00:00",
-    "path": "8bd7a36a-e859-bc96-f34e-00505691d192",
+    "modified": "2026-12-08T13:43:50.187906+00:00",
+    "path": "4ff7176b-52fa-432d-9b8e-005056916358",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-policy-demo",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815728+00:00",
-    "path": "843dba6a-eb4e-c8a6-7187-005056919e35",
+    "modified": "2026-12-08T13:43:50.187916+00:00",
+    "path": "2cf6176b-0eae-735d-4f82-00505691173b",
     "size": 4096
    },
    {
     "depth": 0,
     "friendly": "zbox-snapshots",
     "kind": "folder",
-    "modified": "2026-09-29T15:03:16.815724+00:00",
-    "path": "1488bb6a-afcd-ab24-1136-0050569165e6",
+    "modified": "2026-12-08T13:43:50.187913+00:00",
+    "path": "45f6176b-5fe8-bee5-b799-005056917f5d",
     "size": 4096
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-09T11:03:03+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/.sdd.sf",
+    "modified": "2026-12-07T13:16:56+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/.sdd.sf",
     "size": 69632
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-09T11:43:09+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/.vde.sf",
+    "modified": "2026-12-07T13:43:05+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/.vde.sf",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-29T00:00:19+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/highres_6aa12e66-e57f-c5dd-aadc-005056919e35",
+    "modified": "2026-12-08T00:00:32+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/highres_6b16a412-1b42-4bea-d78b-005056917f5d",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-29T00:00:20+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/highres_6aa12e76-a4b2-0477-76c7-00505691d192",
+    "modified": "2026-12-08T00:00:26+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/highres_6b16a413-4b42-ec75-f28f-005056916358",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-29T00:00:01+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/highres_6aa12e76-bdd3-30a2-dfd7-0050569165e6",
+    "modified": "2026-12-08T00:00:04+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/highres_6b16a413-800a-20f2-ff95-00505691173b",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-29T00:00:12+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/highrescluster",
+    "modified": "2026-12-07T13:17:45+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/highres_coc",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-09T11:03:55+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/iodiag",
+    "modified": "2026-12-07T13:17:46+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/highres_vec",
+    "size": 73728
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "folder",
+    "modified": "2026-12-08T00:00:19+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/highrescluster",
+    "size": 73728
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "folder",
+    "modified": "2026-12-07T13:17:46+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/iodiag",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:53+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/cocserver.db.tpl",
+    "modified": "2026-12-07T13:17:45+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/cocserver.db.tpl",
     "size": 159744
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:53+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/cocserver.db_345600_5176",
+    "modified": "2026-12-07T13:17:45+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/cocserver.db_345600_5198",
     "size": 159744
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:53+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/cocserverconfig.db",
+    "modified": "2026-12-07T13:17:45+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/cocserverconfig.db",
     "size": 24576
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:29+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/config.db",
+    "modified": "2026-12-07T13:17:23+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/config.db",
     "size": 53248
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:30+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/csdconfig.db",
+    "modified": "2026-12-07T13:17:23+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/csdconfig.db",
     "size": 16384
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:30+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/ioinsightconfig.db",
+    "modified": "2026-12-07T13:17:23+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/ioinsightconfig.db",
     "size": 40960
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:52+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/longRetentionStats.db.tpl",
+    "modified": "2026-12-07T13:17:44+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/longRetentionStats.db.tpl",
     "size": 16384
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-23T11:43:29+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/longRetentionStats.db_31536000_56",
+    "modified": "2026-12-07T13:43:46+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/longRetentionStats.db_31536000_56",
     "size": 16384
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-23T11:43:29+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/longRetentionStats.db_31536000_56-journal",
+    "modified": "2026-12-07T13:43:47+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/longRetentionStats.db_31536000_56-journal",
     "size": 12824
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:07+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/stats.db.lck",
+    "modified": "2026-12-07T13:17:02+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/stats.db.lck",
     "size": 0
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:18+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/stats.db.tpl",
+    "modified": "2026-12-07T13:17:12+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/stats.db.tpl",
     "size": 2199552
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-11T23:58:03+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/stats.db_345600_5176",
-    "size": 342503424
+    "modified": "2026-12-08T13:43:48+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/stats.db_345600_5198",
+    "size": 137687040
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-15T23:58:32+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/stats.db_345600_5177",
-    "size": 551231488
+    "modified": "2026-12-08T13:43:49+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/stats.db_345600_5198-journal",
+    "size": 2673080
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-19T23:58:30+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/stats.db_345600_5178",
-    "size": 551526400
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "file",
-    "modified": "2026-09-23T23:58:37+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/stats.db_345600_5179",
-    "size": 551927808
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "file",
-    "modified": "2026-09-27T23:58:28+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/stats.db_345600_5180",
-    "size": 553369600
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "file",
-    "modified": "2026-09-29T15:03:17+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/stats.db_345600_5181",
-    "size": 226201600
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "file",
-    "modified": "2026-09-29T15:03:17+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/stats.db_345600_5181-journal",
-    "size": 1884832
-   },
-   {
-    "depth": 1,
-    "friendly": null,
-    "kind": "file",
-    "modified": "2026-09-09T11:03:53+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/vecserver.db.tpl",
+    "modified": "2026-12-07T13:17:45+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/vecserver.db.tpl",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:54+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/vecserver.db_345600_5176",
+    "modified": "2026-12-07T13:17:45+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/vecserver.db_345600_5198",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-09-09T11:03:54+00:00",
-    "path": "e53ca16a-d0ed-bd93-0c27-005056919e35/vecserverconfig.db",
+    "modified": "2026-12-07T13:17:45+00:00",
+    "path": "c8b1166b-0ec5-7926-8721-00505691173b/vecserverconfig.db",
     "size": 24576
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-09T11:55:33+00:00",
-    "path": "3449a16a-b463-a96b-3c00-005056919e35/.sdd.sf",
+    "modified": "2026-12-07T14:10:00+00:00",
+    "path": "38be166b-38d6-83f4-df87-00505691173b/.sdd.sf",
     "size": 69632
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-09T11:55:51+00:00",
-    "path": "3449a16a-b463-a96b-3c00-005056919e35/.vde.sf",
+    "modified": "2026-12-07T14:10:51+00:00",
+    "path": "38be166b-38d6-83f4-df87-00505691173b/.vde.sf",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-09T11:55:41+00:00",
-    "path": "3449a16a-b463-a96b-3c00-005056919e35/.zdomdump",
+    "modified": "2026-12-07T14:10:02+00:00",
+    "path": "38be166b-38d6-83f4-df87-00505691173b/.zdomdump",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-29T10:08:28+00:00",
-    "path": "3449a16a-b463-a96b-3c00-005056919e35/6aa12e66-e57f-c5dd-aadc-005056919e35",
+    "modified": "2026-12-08T00:21:55+00:00",
+    "path": "38be166b-38d6-83f4-df87-00505691173b/6b16a412-1b42-4bea-d78b-005056917f5d",
     "size": 73728
    },
    {
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-29T11:00:26+00:00",
-    "path": "3449a16a-b463-a96b-3c00-005056919e35/6aa12e76-a4b2-0477-76c7-00505691d192",
+    "modified": "2026-12-08T00:14:08+00:00",
+    "path": "38be166b-38d6-83f4-df87-00505691173b/6b16a413-4b42-ec75-f28f-005056916358",
     "size": 73728
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "folder",
+    "modified": "2026-12-08T00:14:56+00:00",
+    "path": "38be166b-38d6-83f4-df87-00505691173b/6b16a413-800a-20f2-ff95-00505691173b",
+    "size": 73728
+   },
+   {
+    "depth": 1,
+    "friendly": null,
+    "kind": "folder",
+    "modified": "2026-12-07T14:53:23+00:00",
+    "path": "62c8166b-32d3-e9e2-d85b-00505691173b/.sdd.sf",
+    "size": 69632
    }
   ],
-  "datastore-61": [
+  "datastore-70": [
    {
     "depth": 0,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-22T21:00:07+00:00",
+    "modified": "2026-12-08T13:31:56+00:00",
     "path": ".vSphere-HA",
     "size": 4096
    },
@@ -1160,104 +1164,105 @@
     "depth": 1,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-29T09:43:13+00:00",
-    "path": ".vSphere-HA/FDM-359f4732-7442-4894-a2e3-65c879edd0c6-9-d639ebf-vcsa",
+    "modified": "2026-12-08T13:32:02+00:00",
+    "path": ".vSphere-HA/FDM-3f71dc91-8e05-4b2a-bc3f-832650d374c9-9-7a2bfe7-vcsa",
     "size": 4096
    }
   ],
-  "datastore-62": [],
-  "datastore-63": [
+  "datastore-71": [],
+  "datastore-72": [],
+  "datastore-73": [
    {
     "depth": 0,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-22T21:00:07+00:00",
+    "modified": "2026-12-08T13:31:56+00:00",
     "path": ".vSphere-HA",
     "size": 4096
    },
    {
-    "depth": 1,
-    "friendly": null,
-    "kind": "folder",
-    "modified": "2026-09-29T09:43:13+00:00",
-    "path": ".vSphere-HA/FDM-359f4732-7442-4894-a2e3-65c879edd0c6-9-d639ebf-vcsa",
-    "size": 4096
-   }
-  ],
-  "datastore-64": [
-   {
     "depth": 0,
     "friendly": null,
     "kind": "folder",
-    "modified": "2026-09-11T10:51:20+00:00",
+    "modified": "2026-12-08T13:27:37+00:00",
     "path": "ISOS",
     "size": 4096
    },
    {
     "depth": 1,
     "friendly": null,
+    "kind": "folder",
+    "modified": "2026-12-08T13:32:02+00:00",
+    "path": ".vSphere-HA/FDM-3f71dc91-8e05-4b2a-bc3f-832650d374c9-9-7a2bfe7-vcsa",
+    "size": 4096
+   },
+   {
+    "depth": 1,
+    "friendly": null,
     "kind": "iso",
-    "modified": "2026-09-11T10:51:18+00:00",
+    "modified": "2026-12-08T13:27:35+00:00",
     "path": "ISOS/debian-13-trixie-mini.iso",
     "size": 67108864
    }
   ]
  },
  "homes": {
-  "vm-18": "[mgmt-domain-cl01-ds-vsan01] 0a36a16a-6e86-575e-84a9-005056919e35/vcsa.vmx",
-  "vm-19": "[mgmt-domain-cl01-ds-vsan01] 573ca16a-e21f-b566-291b-005056919e35/sddcmgr.vmx",
-  "vm-28": "[mgmt-domain-cl01-ds-vsan01] 4a47a16a-48b3-ef18-db41-00505691d192/nsx21.vmx",
-  "vm-303": "[mgmt-domain-cl01-ds-vsan01] ac75b66a-4207-f630-57ad-0050569165e6/zbox-13.7.vmtx",
-  "vm-311": "[mgmt-domain-cl01-ds-vsan01] fb3bba6a-e063-bdba-d579-00505691d192/zbox-duplicate.vmx",
-  "vm-312": "[mgmt-domain-cl01-ds-vsan01] 0c3cba6a-56f5-1cbe-89c2-005056919e35/zbox-duplicate.vmx",
-  "vm-313": "[mgmt-domain-cl01-ds-vsan01] 843dba6a-eb4e-c8a6-7187-005056919e35/zbox-policy-demo.vmx",
-  "vm-32": "[mgmt-domain-cl01-ds-vsan01] b650a16a-16c6-e153-3b0d-005056919e35/vcf-services-runtime-template-9.1.1.0.25714471.vmtx",
-  "vm-328": "[mgmt-domain-cl01-ds-vsan01] 1488bb6a-afcd-ab24-1136-0050569165e6/zbox-snapshots.vmx",
-  "vm-34": "[mgmt-domain-cl01-ds-vsan01] b056a16a-6883-f118-b787-0050569165e6/vcfservicesruntime-pmmzg.vmx",
-  "vm-35": "[mgmt-domain-cl01-ds-vsan01] 3257a16a-22d3-3762-895d-0050569165e6/vcfservicesruntime-2xr7b.vmx",
-  "vm-36": "[mgmt-domain-cl01-ds-vsan01] 3157a16a-4def-efda-79af-00505691d192/vcfservicesruntime-5slfv.vmx",
-  "vm-37": "[mgmt-domain-cl01-ds-vsan01] 1b6aa16a-d0be-a78b-c4a6-005056919e35/vcfops.vmx",
-  "vm-38": "[mgmt-domain-cl01-ds-vsan01] f370a16a-7c39-fb5a-0b69-00505691d192/cloudproxy.vmx",
-  "vm-39": "[mgmt-domain-cl01-ds-vsan01] b078a16a-b258-5f3c-785c-00505691d192/vcflicense.vmx",
-  "vm-42": "[mgmt-domain-cl01-ds-vsan01] 1bd6a36a-c053-a489-0c05-00505691d192/zbox-13.6.vmtx",
-  "vm-44": "[mgmt-domain-cl01-ds-vsan01] edd6a36a-e345-9312-34f9-00505691d192/zbox-35.vmx",
-  "vm-45": "[mgmt-domain-cl01-ds-vsan01] 11d7a36a-9028-5284-bc19-0050569165e6/zbox-36.vmx",
-  "vm-46": "[mgmt-domain-cl01-ds-vsan01] 30d7a36a-d0ca-5154-c20f-005056919e35/zbox-41.vmx",
-  "vm-47": "[mgmt-domain-cl01-ds-vsan01] 45d7a36a-e28f-f247-6c5d-0050569165e6/zbox-42.vmx",
-  "vm-48": "[mgmt-domain-cl01-ds-vsan01] 5bd7a36a-924f-cb2b-3131-005056919e35/zbox-03.vmx",
-  "vm-49": "[mgmt-domain-cl01-ds-vsan01] 73d7a36a-6488-fb4b-0180-00505691d192/zbox-04.vmx",
-  "vm-50": "[mgmt-domain-cl01-ds-vsan01] 8bd7a36a-e859-bc96-f34e-00505691d192/zbox-iso-demo.vmx"
+  "vm-18": "[mgmt-domain-cl01-ds-vsan01] 61ab166b-e6fd-ae29-c1b1-00505691173b/vcsa.vmx",
+  "vm-19": "[mgmt-domain-cl01-ds-vsan01] 39b1166b-663e-bf59-3799-00505691173b/sddcmgr.vmx",
+  "vm-28": "[mgmt-domain-cl01-ds-vsan01] f0b8166b-1c6d-5aa1-fce5-005056916358/nsx21.vmx",
+  "vm-32": "[mgmt-domain-cl01-ds-vsan01] f1c0166b-460b-d2d1-872e-00505691173b/vcf-services-runtime-template-9.1.2.0.25927683.vmtx",
+  "vm-34": "[mgmt-domain-cl01-ds-vsan01] 78c6166b-a869-8e78-fe7f-005056917f5d/vcfservicesruntime-brrzc.vmx",
+  "vm-35": "[mgmt-domain-cl01-ds-vsan01] f7c6166b-be45-87cf-be84-005056916358/vcfservicesruntime-pgfn7.vmx",
+  "vm-36": "[mgmt-domain-cl01-ds-vsan01] f7c6166b-6e26-6ed5-0e02-005056916358/vcfservicesruntime-j6bg5.vmx",
+  "vm-37": "[mgmt-domain-cl01-ds-vsan01] d9d8166b-f699-8990-0646-005056916358/vcfops.vmx",
+  "vm-38": "[mgmt-domain-cl01-ds-vsan01] 02df166b-7617-7f2e-01c2-005056917f5d/cloudproxy.vmx",
+  "vm-39": "[mgmt-domain-cl01-ds-vsan01] 7ae6166b-7c59-5046-2a3e-005056916358/vcflicense.vmx",
+  "vm-41": "[mgmt-domain-cl01-ds-vsan01] e4f4176b-1e8b-7d02-932c-00505691173b/zbox-13.8.vmtx",
+  "vm-42": "[mgmt-domain-cl01-ds-vsan01] 9cf5176b-a0c4-225d-a641-00505691173b/zbox-35.vmx",
+  "vm-51": "[mgmt-domain-cl01-ds-vsan01] 09f6176b-b8d6-3bc8-ccde-00505691173b/zbox-duplicate.vmx",
+  "vm-53": "[mgmt-domain-cl01-ds-vsan01] 19f6176b-f71c-80c0-64c5-005056916358/zbox-duplicate.vmx",
+  "vm-54": "[mgmt-domain-cl01-ds-vsan01] 2cf6176b-0eae-735d-4f82-00505691173b/zbox-policy-demo.vmx",
+  "vm-59": "[mgmt-domain-cl01-ds-vsan01] 45f6176b-5fe8-bee5-b799-005056917f5d/zbox-snapshots.vmx",
+  "vm-63": "[mgmt-domain-cl01-ds-vsan01] cbf6176b-80f9-435b-efb4-005056916358/zbox-36.vmx",
+  "vm-64": "[mgmt-domain-cl01-ds-vsan01] edf6176b-8169-ad64-5f4e-005056917f5d/zbox-41.vmx",
+  "vm-65": "[mgmt-domain-cl01-ds-vsan01] 02f7176b-8b95-450c-7b46-005056916358/zbox-42.vmx",
+  "vm-66": "[mgmt-domain-cl01-ds-vsan01] 1af7176b-3e7b-b108-b0ae-005056916358/zbox-03.vmx",
+  "vm-67": "[mgmt-domain-cl01-ds-vsan01] 35f7176b-b2c8-0d57-64ea-00505691173b/zbox-04.vmx",
+  "vm-68": "[mgmt-domain-cl01-ds-vsan01] 4ff7176b-52fa-432d-9b8e-005056916358/zbox-iso-demo.vmx",
+  "vm-75": "[mgmt-domain-cl01-ds-vsan01] 6506186b-c237-85f4-9d68-00505691173b/zbox-13.6.vmtx",
+  "vm-76": "[mgmt-domain-cl01-ds-vsan01] fb06186b-d5f0-3cfe-ca01-005056916358/zbox-13.7.vmtx"
  },
  "macs": {
-  "vm-18": "00:0c:29:ac:5c:2a",
-  "vm-19": "00:50:56:b4:24:ff",
-  "vm-28": "00:50:56:b4:71:85",
-  "vm-303": "00:50:56:b4:86:91",
-  "vm-311": "00:50:56:b4:68:08",
-  "vm-312": "00:50:56:b4:3e:0a",
-  "vm-32": "00:50:56:b4:14:95",
-  "vm-328": "00:50:56:b4:16:3a",
-  "vm-34": "00:50:56:b4:23:14",
-  "vm-35": "00:50:56:b4:1b:ad",
-  "vm-36": "00:50:56:b4:a4:da",
-  "vm-37": "00:50:56:b4:ca:aa",
-  "vm-38": "00:50:56:b4:bf:71",
-  "vm-39": "00:50:56:b4:6a:48",
-  "vm-42": "00:50:56:b4:7f:42",
-  "vm-44": "00:50:56:b4:44:73",
-  "vm-45": "00:50:56:b4:7a:44",
-  "vm-46": "00:50:56:b4:3e:72",
-  "vm-47": "00:50:56:b4:4f:33",
-  "vm-48": "00:50:56:b4:4a:ee",
-  "vm-49": "00:50:56:b4:13:14",
-  "vm-50": "00:50:56:b4:67:8d"
+  "vm-18": "00:0c:29:25:72:6d",
+  "vm-19": "00:50:56:bb:0d:12",
+  "vm-28": "00:50:56:bb:8b:4b",
+  "vm-32": "00:50:56:bb:db:de",
+  "vm-34": "00:50:56:bb:e2:5a",
+  "vm-35": "00:50:56:bb:ea:d1",
+  "vm-36": "00:50:56:bb:9f:82",
+  "vm-37": "00:50:56:bb:c8:36",
+  "vm-38": "00:50:56:bb:41:4a",
+  "vm-39": "00:50:56:bb:1c:38",
+  "vm-41": "00:50:56:bb:9d:fd",
+  "vm-42": "00:50:56:bb:d3:fa",
+  "vm-51": "00:50:56:bb:2c:df",
+  "vm-53": "00:50:56:bb:d7:fb",
+  "vm-59": "00:50:56:bb:df:21",
+  "vm-63": "00:50:56:bb:4b:2e",
+  "vm-64": "00:50:56:bb:ee:23",
+  "vm-65": "00:50:56:bb:e9:7b",
+  "vm-66": "00:50:56:bb:d4:95",
+  "vm-67": "00:50:56:bb:3b:07",
+  "vm-68": "00:50:56:bb:6b:c8",
+  "vm-75": "00:50:56:bb:10:09",
+  "vm-76": "00:50:56:bb:a1:7f"
  },
  "meta": {
-  "api_version": "9.1.1.0",
-  "captured_at": "2026-09-29T15:03:28+00:00",
+  "api_version": "9.1.2.0",
+  "captured_at": "2026-12-08T13:44:05+00:00",
   "env": "zcli-qa",
   "host": "vcsa.zcli-qa.zpod.io",
-  "product": "VMware vCenter Server 9.1.1.0.25712839",
+  "product": "VMware vCenter Server 9.1.2.0.25946533",
   "recorded_by": "tools/record_estate.py",
   "user": "administrator@zcli-qa.zpod.io"
  },
@@ -1276,7 +1281,7 @@
      "$type": "vim.host.DnsConfig",
      "fields": {
       "address": [
-       "10.60.108.2"
+       "10.60.122.2"
       ],
       "dhcp": false,
       "domainName": "zcli-qa.zpod.io",
@@ -1289,7 +1294,7 @@
     "ipRouteConfig": {
      "$type": "vim.host.IpRouteConfig",
      "fields": {
-      "defaultGateway": "10.60.108.1"
+      "defaultGateway": "10.60.122.1"
      }
     },
     "ipV6Enabled": true,
@@ -1475,7 +1480,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk50",
-              "gateway": "fe80::250:56ff:fe66:15b8",
+              "gateway": "fe80::250:56ff:fe67:2f1",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -1490,7 +1495,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk50",
-              "gateway": "fe80::250:56ff:fe66:15b8",
+              "gateway": "fe80::250:56ff:fe67:2f1",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -1604,7 +1609,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk10",
-              "gateway": "fe80::250:56ff:fe67:90ed",
+              "gateway": "fe80::250:56ff:fe64:64d",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -1619,7 +1624,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk11",
-              "gateway": "fe80::250:56ff:fe6b:3540",
+              "gateway": "fe80::250:56ff:fe68:c082",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -1634,7 +1639,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk10",
-              "gateway": "fe80::250:56ff:fe67:90ed",
+              "gateway": "fe80::250:56ff:fe64:64d",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -1649,7 +1654,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk11",
-              "gateway": "fe80::250:56ff:fe6b:3540",
+              "gateway": "fe80::250:56ff:fe68:c082",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -1748,7 +1753,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk1",
-              "gateway": "fe80::250:56ff:fe69:fc1",
+              "gateway": "fe80::250:56ff:fe64:312d",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -1763,7 +1768,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk1",
-              "gateway": "fe80::250:56ff:fe69:fc1",
+              "gateway": "fe80::250:56ff:fe64:312d",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -1783,7 +1788,7 @@
         "$type": "vim.host.DnsConfig",
         "fields": {
          "address": [
-          "10.60.108.2"
+          "10.60.122.2"
          ],
          "dhcp": false,
          "domainName": "zcli-qa.zpod.io",
@@ -1796,7 +1801,7 @@
        "ipRouteConfig": {
         "$type": "vim.host.IpRouteConfig",
         "fields": {
-         "defaultGateway": "10.60.108.1"
+         "defaultGateway": "10.60.122.1"
         }
        },
        "ipV6Enabled": true,
@@ -1815,7 +1820,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk0",
-              "gateway": "10.60.108.1",
+              "gateway": "10.60.122.1",
               "network": "0.0.0.0",
               "prefixLength": 0
              }
@@ -1831,7 +1836,7 @@
              "fields": {
               "deviceName": "vmk0",
               "gateway": "0.0.0.0",
-              "network": "10.60.108.0",
+              "network": "10.60.122.0",
               "prefixLength": 26
              }
             }
@@ -1892,7 +1897,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk2",
-              "gateway": "fe80::250:56ff:fe6f:de71",
+              "gateway": "fe80::250:56ff:fe61:e4c7",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -1907,7 +1912,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk0",
-              "gateway": "fe80::250:aff:fe3c:6c0b",
+              "gateway": "fe80::250:aff:fe3c:7a0b",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -1922,7 +1927,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk2",
-              "gateway": "fe80::250:56ff:fe6f:de71",
+              "gateway": "fe80::250:56ff:fe61:e4c7",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -1937,7 +1942,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk0",
-              "gateway": "fe80::250:aff:fe3c:6c0b",
+              "gateway": "fe80::250:aff:fe3c:7a0b",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -1950,7 +1955,7 @@
       }
      }
     ],
-    "nsxTransportNodeId": "8a7dd71b-09ff-4908-ba4f-48291e9ed599",
+    "nsxTransportNodeId": "d187bdaa-6078-4f71-9984-d9888e8933ae",
     "opaqueNetwork": {
      "$count": 0
     },
@@ -1980,7 +1985,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:9e:35",
+         "sourceMac": "00:50:56:91:17:3b",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -2001,7 +2006,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:9e:35",
+       "mac": "00:50:56:91:17:3b",
        "pci": "0000:03:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -2065,7 +2070,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:76:53",
+         "sourceMac": "00:50:56:91:21:44",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -2086,7 +2091,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:76:53",
+       "mac": "00:50:56:91:21:44",
        "pci": "0000:0b:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -2150,7 +2155,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:74:c7",
+         "sourceMac": "00:50:56:91:bc:04",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -2171,7 +2176,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:74:c7",
+       "mac": "00:50:56:91:bc:04",
        "pci": "0000:13:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -2235,7 +2240,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:36:ae",
+         "sourceMac": "00:50:56:91:e8:3a",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -2256,7 +2261,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:36:ae",
+       "mac": "00:50:56:91:e8:3a",
        "pci": "0000:1b:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -2362,17 +2367,39 @@
          }
         }
        },
-       "key": "key-vim.host.PortGroup-lab-isolated",
+       "key": "key-vim.host.PortGroup-lab-priv-d097a7",
        "port": {
         "$count": 0
        },
        "spec": {
         "$type": "vim.host.PortGroup.Specification",
         "fields": {
-         "name": "lab-isolated",
+         "name": "lab-priv-d097a7",
          "policy": {
           "$type": "vim.host.NetworkPolicy",
-          "fields": {}
+          "fields": {
+           "nicTeaming": {
+            "$type": "vim.host.NetworkPolicy.NicTeamingPolicy",
+            "fields": {
+             "failureCriteria": {
+              "$type": "vim.host.NetworkPolicy.NicFailureCriteria",
+              "fields": {}
+             }
+            }
+           },
+           "offloadPolicy": {
+            "$type": "vim.host.NetOffloadCapabilities",
+            "fields": {}
+           },
+           "security": {
+            "$type": "vim.host.NetworkPolicy.SecurityPolicy",
+            "fields": {}
+           },
+           "shapingPolicy": {
+            "$type": "vim.host.NetworkPolicy.TrafficShapingPolicy",
+            "fields": {}
+           }
+          }
          },
          "vlanId": 0,
          "vswitchName": "vSwitch-lab"
@@ -2453,7 +2480,29 @@
          "name": "lab-dmz",
          "policy": {
           "$type": "vim.host.NetworkPolicy",
-          "fields": {}
+          "fields": {
+           "nicTeaming": {
+            "$type": "vim.host.NetworkPolicy.NicTeamingPolicy",
+            "fields": {
+             "failureCriteria": {
+              "$type": "vim.host.NetworkPolicy.NicFailureCriteria",
+              "fields": {}
+             }
+            }
+           },
+           "offloadPolicy": {
+            "$type": "vim.host.NetOffloadCapabilities",
+            "fields": {}
+           },
+           "security": {
+            "$type": "vim.host.NetworkPolicy.SecurityPolicy",
+            "fields": {}
+           },
+           "shapingPolicy": {
+            "$type": "vim.host.NetworkPolicy.TrafficShapingPolicy",
+            "fields": {}
+           }
+          }
          },
          "vlanId": 20,
          "vswitchName": "vSwitch-lab"
@@ -2524,17 +2573,39 @@
          }
         }
        },
-       "key": "key-vim.host.PortGroup-lab-priv-d097a7",
+       "key": "key-vim.host.PortGroup-lab-isolated",
        "port": {
         "$count": 0
        },
        "spec": {
         "$type": "vim.host.PortGroup.Specification",
         "fields": {
-         "name": "lab-priv-d097a7",
+         "name": "lab-isolated",
          "policy": {
           "$type": "vim.host.NetworkPolicy",
-          "fields": {}
+          "fields": {
+           "nicTeaming": {
+            "$type": "vim.host.NetworkPolicy.NicTeamingPolicy",
+            "fields": {
+             "failureCriteria": {
+              "$type": "vim.host.NetworkPolicy.NicFailureCriteria",
+              "fields": {}
+             }
+            }
+           },
+           "offloadPolicy": {
+            "$type": "vim.host.NetOffloadCapabilities",
+            "fields": {}
+           },
+           "security": {
+            "$type": "vim.host.NetworkPolicy.SecurityPolicy",
+            "fields": {}
+           },
+           "shapingPolicy": {
+            "$type": "vim.host.NetworkPolicy.TrafficShapingPolicy",
+            "fields": {}
+           }
+          }
          },
          "vlanId": 0,
          "vswitchName": "vSwitch-lab"
@@ -2551,7 +2622,7 @@
        "autoDeployOwned": false,
        "configNumPorts": 64,
        "dvsName": "mgmt-domain-cl01-vds01",
-       "dvsUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb",
+       "dvsUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6",
        "ensEnabled": true,
        "ensInfo": {
         "$type": "vim.host.HostProxySwitch.EnsInfo",
@@ -2602,7 +2673,7 @@
             {
              "$type": "vim.dvs.HostMember.PnicSpec",
              "fields": {
-              "connectionCookie": 1513505275,
+              "connectionCookie": 1735253574,
               "pnicDevice": "vmnic0",
               "uplinkPortKey": "17",
               "uplinkPortgroupKey": "dvportgroup-21"
@@ -2611,7 +2682,7 @@
             {
              "$type": "vim.dvs.HostMember.PnicSpec",
              "fields": {
-              "connectionCookie": 1451033005,
+              "connectionCookie": 1666137348,
               "pnicDevice": "vmnic1",
               "uplinkPortKey": "16",
               "uplinkPortgroupKey": "dvportgroup-21"
@@ -2628,7 +2699,7 @@
          "$type": "vim.dvs.HostMember.TransportZoneInfo",
          "fields": {
           "type": "overlay",
-          "uuid": "d8f474c3-4028-4b93-8c58-f7a4434b5aa0"
+          "uuid": "83fc1c6d-0e29-4624-b8bc-64abdc3b5187"
          }
         }
        ],
@@ -2662,7 +2733,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk0",
-         "gateway": "10.60.108.1",
+         "gateway": "10.60.122.1",
          "network": "0.0.0.0",
          "prefixLength": 0
         }
@@ -2672,7 +2743,7 @@
         "fields": {
          "deviceName": "vmk0",
          "gateway": "0.0.0.0",
-         "network": "10.60.108.0",
+         "network": "10.60.122.0",
          "prefixLength": 26
         }
        },
@@ -2709,7 +2780,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk2",
-         "gateway": "fe80::250:56ff:fe6f:de71",
+         "gateway": "fe80::250:56ff:fe61:e4c7",
          "network": "ff01::",
          "prefixLength": 32
         }
@@ -2718,7 +2789,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk0",
-         "gateway": "fe80::250:aff:fe3c:6c0b",
+         "gateway": "fe80::250:aff:fe3c:7a0b",
          "network": "ff01::",
          "prefixLength": 32
         }
@@ -2727,7 +2798,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk2",
-         "gateway": "fe80::250:56ff:fe6f:de71",
+         "gateway": "fe80::250:56ff:fe61:e4c7",
          "network": "ff02::",
          "prefixLength": 32
         }
@@ -2736,7 +2807,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk0",
-         "gateway": "fe80::250:aff:fe3c:6c0b",
+         "gateway": "fe80::250:aff:fe3c:7a0b",
          "network": "ff02::",
          "prefixLength": 32
         }
@@ -2758,10 +2829,10 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1462371919,
+           "connectionCookie": 1686391548,
            "portKey": "8",
            "portgroupKey": "dvportgroup-25",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
@@ -2779,7 +2850,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe6f:de71",
+                "ipAddress": "fe80::250:56ff:fe61:e4c7",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -2801,7 +2872,7 @@
            }
           }
          },
-         "mac": "00:50:56:6f:de:71",
+         "mac": "00:50:56:61:e4:c7",
          "mtu": 8000,
          "netStackInstanceKey": "defaultTcpipStack",
          "systemOwned": false,
@@ -2823,17 +2894,17 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1509539841,
+           "connectionCookie": 1732286399,
            "portKey": "26",
            "portgroupKey": "dvportgroup-22",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
           "$type": "vim.host.IpConfig",
           "fields": {
            "dhcp": false,
-           "ipAddress": "10.60.108.11",
+           "ipAddress": "10.60.122.11",
            "ipV6Config": {
             "$type": "vim.host.IpConfig.IpV6AddressConfiguration",
             "fields": {
@@ -2844,7 +2915,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:aff:fe3c:6c0b",
+                "ipAddress": "fe80::250:aff:fe3c:7a0b",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -2855,7 +2926,7 @@
            "subnetMask": "255.255.255.192"
           }
          },
-         "mac": "00:50:0a:3c:6c:0b",
+         "mac": "00:50:0a:3c:7a:0b",
          "mtu": 1500,
          "netStackInstanceKey": "defaultTcpipStack",
          "systemOwned": false,
@@ -2877,10 +2948,10 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1458347080,
+           "connectionCookie": 1682914718,
            "portKey": "0",
            "portgroupKey": "dvportgroup-24",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
@@ -2898,7 +2969,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe69:fc1",
+                "ipAddress": "fe80::250:56ff:fe64:312d",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -2909,7 +2980,7 @@
            "subnetMask": "255.255.255.0"
           }
          },
-         "mac": "00:50:56:69:0f:c1",
+         "mac": "00:50:56:64:31:2d",
          "mtu": 8000,
          "netStackInstanceKey": "vmotion",
          "systemOwned": false,
@@ -2931,16 +3002,16 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1788956352,
-           "portKey": "6e3a9871-7916-4169-ac3d-3dc42f81e38a",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "connectionCookie": 1796652867,
+           "portKey": "bbc279cb-e4ca-4588-843b-40e72dc945f4",
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
           "$type": "vim.host.IpConfig",
           "fields": {
            "dhcp": false,
-           "ipAddress": "172.16.30.13",
+           "ipAddress": "172.16.30.15",
            "ipV6Config": {
             "$type": "vim.host.IpConfig.IpV6AddressConfiguration",
             "fields": {
@@ -2951,7 +3022,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe67:90ed",
+                "ipAddress": "fe80::250:56ff:fe64:64d",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -2973,7 +3044,7 @@
            }
           }
          },
-         "mac": "00:50:56:67:90:ed",
+         "mac": "00:50:56:64:06:4d",
          "mtu": 8000,
          "netStackInstanceKey": "vxlan",
          "systemOwned": false,
@@ -2995,16 +3066,16 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1788956352,
-           "portKey": "c0e01103-ebe8-4da9-b716-2c0a64cb74a1",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "connectionCookie": 1796652868,
+           "portKey": "108e190c-30c5-4220-9ecc-9aab205e3ac5",
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
           "$type": "vim.host.IpConfig",
           "fields": {
            "dhcp": false,
-           "ipAddress": "172.16.30.14",
+           "ipAddress": "172.16.30.16",
            "ipV6Config": {
             "$type": "vim.host.IpConfig.IpV6AddressConfiguration",
             "fields": {
@@ -3015,7 +3086,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe6b:3540",
+                "ipAddress": "fe80::250:56ff:fe68:c082",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -3037,7 +3108,7 @@
            }
           }
          },
-         "mac": "00:50:56:6b:35:40",
+         "mac": "00:50:56:68:c0:82",
          "mtu": 8000,
          "netStackInstanceKey": "vxlan",
          "systemOwned": false,
@@ -3059,9 +3130,9 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1788956354,
-           "portKey": "636f574d-6845-49a1-869d-fbb7ccfaaaed",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "connectionCookie": 1796652869,
+           "portKey": "52100ae0-21a5-4cd2-b1ef-8360f720c106",
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
@@ -3079,7 +3150,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe66:15b8",
+                "ipAddress": "fe80::250:56ff:fe67:2f1",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -3090,7 +3161,7 @@
            "subnetMask": "255.255.0.0"
           }
          },
-         "mac": "00:50:56:66:15:b8",
+         "mac": "00:50:56:67:02:f1",
          "mtu": 1500,
          "netStackInstanceKey": "hyperbus",
          "systemOwned": false,
@@ -3113,14 +3184,13 @@
         "$count": 0
        },
        "portgroup": [
-        "key-vim.host.PortGroup-lab-isolated",
+        "key-vim.host.PortGroup-lab-priv-d097a7",
         "key-vim.host.PortGroup-lab-dmz",
-        "key-vim.host.PortGroup-lab-priv-d097a7"
+        "key-vim.host.PortGroup-lab-isolated"
        ],
        "spec": {
         "$type": "vim.host.VirtualSwitch.Specification",
         "fields": {
-         "mtu": 1500,
          "numPorts": 128,
          "policy": {
           "$type": "vim.host.NetworkPolicy",
@@ -3202,7 +3272,7 @@
      "$type": "vim.host.DnsConfig",
      "fields": {
       "address": [
-       "10.60.108.2"
+       "10.60.122.2"
       ],
       "dhcp": false,
       "domainName": "zcli-qa.zpod.io",
@@ -3215,7 +3285,7 @@
     "ipRouteConfig": {
      "$type": "vim.host.IpRouteConfig",
      "fields": {
-      "defaultGateway": "10.60.108.1"
+      "defaultGateway": "10.60.122.1"
      }
     },
     "ipV6Enabled": true,
@@ -3401,7 +3471,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk50",
-              "gateway": "fe80::250:56ff:fe6d:2598",
+              "gateway": "fe80::250:56ff:fe65:d161",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -3416,7 +3486,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk50",
-              "gateway": "fe80::250:56ff:fe6d:2598",
+              "gateway": "fe80::250:56ff:fe65:d161",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -3530,7 +3600,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk10",
-              "gateway": "fe80::250:56ff:fe6e:61b3",
+              "gateway": "fe80::250:56ff:fe65:3cae",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -3545,7 +3615,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk11",
-              "gateway": "fe80::250:56ff:fe62:225a",
+              "gateway": "fe80::250:56ff:fe69:85ed",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -3560,7 +3630,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk10",
-              "gateway": "fe80::250:56ff:fe6e:61b3",
+              "gateway": "fe80::250:56ff:fe65:3cae",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -3575,7 +3645,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk11",
-              "gateway": "fe80::250:56ff:fe62:225a",
+              "gateway": "fe80::250:56ff:fe69:85ed",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -3674,7 +3744,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk1",
-              "gateway": "fe80::250:56ff:fe6d:ec78",
+              "gateway": "fe80::250:56ff:fe63:f77c",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -3689,7 +3759,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk1",
-              "gateway": "fe80::250:56ff:fe6d:ec78",
+              "gateway": "fe80::250:56ff:fe63:f77c",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -3709,7 +3779,7 @@
         "$type": "vim.host.DnsConfig",
         "fields": {
          "address": [
-          "10.60.108.2"
+          "10.60.122.2"
          ],
          "dhcp": false,
          "domainName": "zcli-qa.zpod.io",
@@ -3722,7 +3792,7 @@
        "ipRouteConfig": {
         "$type": "vim.host.IpRouteConfig",
         "fields": {
-         "defaultGateway": "10.60.108.1"
+         "defaultGateway": "10.60.122.1"
         }
        },
        "ipV6Enabled": true,
@@ -3741,7 +3811,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk0",
-              "gateway": "10.60.108.1",
+              "gateway": "10.60.122.1",
               "network": "0.0.0.0",
               "prefixLength": 0
              }
@@ -3757,7 +3827,7 @@
              "fields": {
               "deviceName": "vmk0",
               "gateway": "0.0.0.0",
-              "network": "10.60.108.0",
+              "network": "10.60.122.0",
               "prefixLength": 26
              }
             }
@@ -3818,7 +3888,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk2",
-              "gateway": "fe80::250:56ff:fe6e:d402",
+              "gateway": "fe80::250:56ff:fe62:5bca",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -3833,7 +3903,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk0",
-              "gateway": "fe80::250:aff:fe3c:6c0c",
+              "gateway": "fe80::250:aff:fe3c:7a0c",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -3848,7 +3918,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk2",
-              "gateway": "fe80::250:56ff:fe6e:d402",
+              "gateway": "fe80::250:56ff:fe62:5bca",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -3863,7 +3933,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk0",
-              "gateway": "fe80::250:aff:fe3c:6c0c",
+              "gateway": "fe80::250:aff:fe3c:7a0c",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -3876,7 +3946,7 @@
       }
      }
     ],
-    "nsxTransportNodeId": "17a8a8fb-c553-4a6e-b0ff-4883387d5046",
+    "nsxTransportNodeId": "62a48dad-ab2a-4025-a983-40b7a617676e",
     "opaqueNetwork": {
      "$count": 0
     },
@@ -3906,7 +3976,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:d1:92",
+         "sourceMac": "00:50:56:91:7f:5d",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -3927,7 +3997,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:d1:92",
+       "mac": "00:50:56:91:7f:5d",
        "pci": "0000:03:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -3991,7 +4061,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:af:45",
+         "sourceMac": "00:50:56:91:47:fb",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -4012,7 +4082,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:af:45",
+       "mac": "00:50:56:91:47:fb",
        "pci": "0000:0b:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -4076,7 +4146,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:cc:18",
+         "sourceMac": "00:50:56:91:d2:34",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -4097,7 +4167,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:cc:18",
+       "mac": "00:50:56:91:d2:34",
        "pci": "0000:13:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -4161,7 +4231,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:1b:43",
+         "sourceMac": "00:50:56:91:b0:90",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -4182,7 +4252,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:1b:43",
+       "mac": "00:50:56:91:b0:90",
        "pci": "0000:1b:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -4477,7 +4547,7 @@
        "autoDeployOwned": false,
        "configNumPorts": 64,
        "dvsName": "mgmt-domain-cl01-vds01",
-       "dvsUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb",
+       "dvsUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6",
        "ensEnabled": true,
        "ensInfo": {
         "$type": "vim.host.HostProxySwitch.EnsInfo",
@@ -4528,7 +4598,7 @@
             {
              "$type": "vim.dvs.HostMember.PnicSpec",
              "fields": {
-              "connectionCookie": 1514147780,
+              "connectionCookie": 1735593664,
               "pnicDevice": "vmnic0",
               "uplinkPortKey": "19",
               "uplinkPortgroupKey": "dvportgroup-21"
@@ -4537,7 +4607,7 @@
             {
              "$type": "vim.dvs.HostMember.PnicSpec",
              "fields": {
-              "connectionCookie": 1453215530,
+              "connectionCookie": 1673225929,
               "pnicDevice": "vmnic1",
               "uplinkPortKey": "18",
               "uplinkPortgroupKey": "dvportgroup-21"
@@ -4554,7 +4624,7 @@
          "$type": "vim.dvs.HostMember.TransportZoneInfo",
          "fields": {
           "type": "overlay",
-          "uuid": "d8f474c3-4028-4b93-8c58-f7a4434b5aa0"
+          "uuid": "83fc1c6d-0e29-4624-b8bc-64abdc3b5187"
          }
         }
        ],
@@ -4588,7 +4658,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk0",
-         "gateway": "10.60.108.1",
+         "gateway": "10.60.122.1",
          "network": "0.0.0.0",
          "prefixLength": 0
         }
@@ -4598,7 +4668,7 @@
         "fields": {
          "deviceName": "vmk0",
          "gateway": "0.0.0.0",
-         "network": "10.60.108.0",
+         "network": "10.60.122.0",
          "prefixLength": 26
         }
        },
@@ -4635,7 +4705,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk2",
-         "gateway": "fe80::250:56ff:fe6e:d402",
+         "gateway": "fe80::250:56ff:fe62:5bca",
          "network": "ff01::",
          "prefixLength": 32
         }
@@ -4644,7 +4714,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk0",
-         "gateway": "fe80::250:aff:fe3c:6c0c",
+         "gateway": "fe80::250:aff:fe3c:7a0c",
          "network": "ff01::",
          "prefixLength": 32
         }
@@ -4653,7 +4723,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk2",
-         "gateway": "fe80::250:56ff:fe6e:d402",
+         "gateway": "fe80::250:56ff:fe62:5bca",
          "network": "ff02::",
          "prefixLength": 32
         }
@@ -4662,7 +4732,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk0",
-         "gateway": "fe80::250:aff:fe3c:6c0c",
+         "gateway": "fe80::250:aff:fe3c:7a0c",
          "network": "ff02::",
          "prefixLength": 32
         }
@@ -4684,10 +4754,10 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1474923316,
+           "connectionCookie": 1693771482,
            "portKey": "9",
            "portgroupKey": "dvportgroup-25",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
@@ -4705,7 +4775,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe6e:d402",
+                "ipAddress": "fe80::250:56ff:fe62:5bca",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -4727,7 +4797,7 @@
            }
           }
          },
-         "mac": "00:50:56:6e:d4:02",
+         "mac": "00:50:56:62:5b:ca",
          "mtu": 8000,
          "netStackInstanceKey": "defaultTcpipStack",
          "systemOwned": false,
@@ -4749,17 +4819,17 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1506025104,
+           "connectionCookie": 1728805136,
            "portKey": "24",
            "portgroupKey": "dvportgroup-22",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
           "$type": "vim.host.IpConfig",
           "fields": {
            "dhcp": false,
-           "ipAddress": "10.60.108.12",
+           "ipAddress": "10.60.122.12",
            "ipV6Config": {
             "$type": "vim.host.IpConfig.IpV6AddressConfiguration",
             "fields": {
@@ -4770,7 +4840,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:aff:fe3c:6c0c",
+                "ipAddress": "fe80::250:aff:fe3c:7a0c",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -4781,7 +4851,7 @@
            "subnetMask": "255.255.255.192"
           }
          },
-         "mac": "00:50:0a:3c:6c:0c",
+         "mac": "00:50:0a:3c:7a:0c",
          "mtu": 1500,
          "netStackInstanceKey": "defaultTcpipStack",
          "systemOwned": false,
@@ -4803,10 +4873,10 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1459605641,
+           "connectionCookie": 1684018726,
            "portKey": "1",
            "portgroupKey": "dvportgroup-24",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
@@ -4824,7 +4894,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe6d:ec78",
+                "ipAddress": "fe80::250:56ff:fe63:f77c",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -4835,7 +4905,7 @@
            "subnetMask": "255.255.255.0"
           }
          },
-         "mac": "00:50:56:6d:ec:78",
+         "mac": "00:50:56:63:f7:7c",
          "mtu": 8000,
          "netStackInstanceKey": "vmotion",
          "systemOwned": false,
@@ -4857,16 +4927,16 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1788956352,
-           "portKey": "b7ebd35a-b70a-402d-97b0-53e82f469fa3",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "connectionCookie": 1796652867,
+           "portKey": "7d445aee-c85f-4ea3-908d-c86b213e21fb",
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
           "$type": "vim.host.IpConfig",
           "fields": {
            "dhcp": false,
-           "ipAddress": "172.16.30.11",
+           "ipAddress": "172.16.30.12",
            "ipV6Config": {
             "$type": "vim.host.IpConfig.IpV6AddressConfiguration",
             "fields": {
@@ -4877,7 +4947,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe6e:61b3",
+                "ipAddress": "fe80::250:56ff:fe65:3cae",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -4899,7 +4969,7 @@
            }
           }
          },
-         "mac": "00:50:56:6e:61:b3",
+         "mac": "00:50:56:65:3c:ae",
          "mtu": 8000,
          "netStackInstanceKey": "vxlan",
          "systemOwned": false,
@@ -4921,16 +4991,16 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1788956353,
-           "portKey": "be7e5d18-28fb-441a-96d8-723b6a27098a",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "connectionCookie": 1796652867,
+           "portKey": "9b1dda9f-4719-4c79-9af2-be567546a94e",
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
           "$type": "vim.host.IpConfig",
           "fields": {
            "dhcp": false,
-           "ipAddress": "172.16.30.12",
+           "ipAddress": "172.16.30.14",
            "ipV6Config": {
             "$type": "vim.host.IpConfig.IpV6AddressConfiguration",
             "fields": {
@@ -4941,7 +5011,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe62:225a",
+                "ipAddress": "fe80::250:56ff:fe69:85ed",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -4963,7 +5033,7 @@
            }
           }
          },
-         "mac": "00:50:56:62:22:5a",
+         "mac": "00:50:56:69:85:ed",
          "mtu": 8000,
          "netStackInstanceKey": "vxlan",
          "systemOwned": false,
@@ -4985,9 +5055,9 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1788956355,
-           "portKey": "bdcf1ced-1384-4fd7-8ddf-510e4d387b13",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "connectionCookie": 1796652868,
+           "portKey": "e49ffd4c-b032-49d8-b594-9091c68b4ad6",
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
@@ -5005,7 +5075,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe6d:2598",
+                "ipAddress": "fe80::250:56ff:fe65:d161",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -5016,7 +5086,7 @@
            "subnetMask": "255.255.0.0"
           }
          },
-         "mac": "00:50:56:6d:25:98",
+         "mac": "00:50:56:65:d1:61",
          "mtu": 1500,
          "netStackInstanceKey": "hyperbus",
          "systemOwned": false,
@@ -5128,7 +5198,7 @@
      "$type": "vim.host.DnsConfig",
      "fields": {
       "address": [
-       "10.60.108.2"
+       "10.60.122.2"
       ],
       "dhcp": false,
       "domainName": "zcli-qa.zpod.io",
@@ -5141,7 +5211,7 @@
     "ipRouteConfig": {
      "$type": "vim.host.IpRouteConfig",
      "fields": {
-      "defaultGateway": "10.60.108.1"
+      "defaultGateway": "10.60.122.1"
      }
     },
     "ipV6Enabled": true,
@@ -5327,7 +5397,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk50",
-              "gateway": "fe80::250:56ff:fe62:1c93",
+              "gateway": "fe80::250:56ff:fe62:e89",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -5342,7 +5412,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk50",
-              "gateway": "fe80::250:56ff:fe62:1c93",
+              "gateway": "fe80::250:56ff:fe62:e89",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -5456,7 +5526,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk10",
-              "gateway": "fe80::250:56ff:fe6b:64d5",
+              "gateway": "fe80::250:56ff:fe62:e684",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -5471,7 +5541,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk11",
-              "gateway": "fe80::250:56ff:fe61:2683",
+              "gateway": "fe80::250:56ff:fe63:eb66",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -5486,7 +5556,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk10",
-              "gateway": "fe80::250:56ff:fe6b:64d5",
+              "gateway": "fe80::250:56ff:fe62:e684",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -5501,7 +5571,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk11",
-              "gateway": "fe80::250:56ff:fe61:2683",
+              "gateway": "fe80::250:56ff:fe63:eb66",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -5600,7 +5670,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk1",
-              "gateway": "fe80::250:56ff:fe69:41e8",
+              "gateway": "fe80::250:56ff:fe67:97ac",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -5615,7 +5685,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk1",
-              "gateway": "fe80::250:56ff:fe69:41e8",
+              "gateway": "fe80::250:56ff:fe67:97ac",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -5635,7 +5705,7 @@
         "$type": "vim.host.DnsConfig",
         "fields": {
          "address": [
-          "10.60.108.2"
+          "10.60.122.2"
          ],
          "dhcp": false,
          "domainName": "zcli-qa.zpod.io",
@@ -5648,7 +5718,7 @@
        "ipRouteConfig": {
         "$type": "vim.host.IpRouteConfig",
         "fields": {
-         "defaultGateway": "10.60.108.1"
+         "defaultGateway": "10.60.122.1"
         }
        },
        "ipV6Enabled": true,
@@ -5667,7 +5737,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk0",
-              "gateway": "10.60.108.1",
+              "gateway": "10.60.122.1",
               "network": "0.0.0.0",
               "prefixLength": 0
              }
@@ -5683,7 +5753,7 @@
              "fields": {
               "deviceName": "vmk0",
               "gateway": "0.0.0.0",
-              "network": "10.60.108.0",
+              "network": "10.60.122.0",
               "prefixLength": 26
              }
             }
@@ -5744,7 +5814,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk2",
-              "gateway": "fe80::250:56ff:fe6d:ba9a",
+              "gateway": "fe80::250:56ff:fe65:aefc",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -5759,7 +5829,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk0",
-              "gateway": "fe80::250:aff:fe3c:6c0d",
+              "gateway": "fe80::250:aff:fe3c:7a0d",
               "network": "ff01::",
               "prefixLength": 32
              }
@@ -5774,7 +5844,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk2",
-              "gateway": "fe80::250:56ff:fe6d:ba9a",
+              "gateway": "fe80::250:56ff:fe65:aefc",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -5789,7 +5859,7 @@
              "$type": "vim.host.IpRouteEntry",
              "fields": {
               "deviceName": "vmk0",
-              "gateway": "fe80::250:aff:fe3c:6c0d",
+              "gateway": "fe80::250:aff:fe3c:7a0d",
               "network": "ff02::",
               "prefixLength": 32
              }
@@ -5802,7 +5872,7 @@
       }
      }
     ],
-    "nsxTransportNodeId": "c6320e44-4c8e-4c6a-9b37-8bdb345be7e8",
+    "nsxTransportNodeId": "7c2d1ca2-fc5a-4006-a474-e1ab10358949",
     "opaqueNetwork": {
      "$count": 0
     },
@@ -5832,7 +5902,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:65:e6",
+         "sourceMac": "00:50:56:91:63:58",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -5853,7 +5923,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:65:e6",
+       "mac": "00:50:56:91:63:58",
        "pci": "0000:03:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -5917,7 +5987,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:bb:a7",
+         "sourceMac": "00:50:56:91:27:31",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -5938,7 +6008,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:bb:a7",
+       "mac": "00:50:56:91:27:31",
        "pci": "0000:0b:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -6002,7 +6072,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:f5:60",
+         "sourceMac": "00:50:56:91:2e:49",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -6023,7 +6093,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:f5:60",
+       "mac": "00:50:56:91:2e:49",
        "pci": "0000:13:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -6087,7 +6157,7 @@
          },
          "fcoeActive": false,
          "priorityClass": 3,
-         "sourceMac": "00:50:56:91:22:39",
+         "sourceMac": "00:50:56:91:5f:ed",
          "vlanRange": [
           {
            "$type": "vim.host.FcoeConfig.VlanRange",
@@ -6108,7 +6178,7 @@
          "speedMb": 10000
         }
        },
-       "mac": "00:50:56:91:22:39",
+       "mac": "00:50:56:91:5f:ed",
        "pci": "0000:1b:00.0",
        "perfNicOffloadSupported": false,
        "resourcePoolSchedulerAllowed": true,
@@ -6403,7 +6473,7 @@
        "autoDeployOwned": false,
        "configNumPorts": 64,
        "dvsName": "mgmt-domain-cl01-vds01",
-       "dvsUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb",
+       "dvsUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6",
        "ensEnabled": true,
        "ensInfo": {
         "$type": "vim.host.HostProxySwitch.EnsInfo",
@@ -6454,7 +6524,7 @@
             {
              "$type": "vim.dvs.HostMember.PnicSpec",
              "fields": {
-              "connectionCookie": 1514788606,
+              "connectionCookie": 1735957268,
               "pnicDevice": "vmnic0",
               "uplinkPortKey": "21",
               "uplinkPortgroupKey": "dvportgroup-21"
@@ -6463,7 +6533,7 @@
             {
              "$type": "vim.dvs.HostMember.PnicSpec",
              "fields": {
-              "connectionCookie": 1455441238,
+              "connectionCookie": 1675333123,
               "pnicDevice": "vmnic1",
               "uplinkPortKey": "20",
               "uplinkPortgroupKey": "dvportgroup-21"
@@ -6480,7 +6550,7 @@
          "$type": "vim.dvs.HostMember.TransportZoneInfo",
          "fields": {
           "type": "overlay",
-          "uuid": "d8f474c3-4028-4b93-8c58-f7a4434b5aa0"
+          "uuid": "83fc1c6d-0e29-4624-b8bc-64abdc3b5187"
          }
         }
        ],
@@ -6514,7 +6584,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk0",
-         "gateway": "10.60.108.1",
+         "gateway": "10.60.122.1",
          "network": "0.0.0.0",
          "prefixLength": 0
         }
@@ -6524,7 +6594,7 @@
         "fields": {
          "deviceName": "vmk0",
          "gateway": "0.0.0.0",
-         "network": "10.60.108.0",
+         "network": "10.60.122.0",
          "prefixLength": 26
         }
        },
@@ -6561,7 +6631,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk2",
-         "gateway": "fe80::250:56ff:fe6d:ba9a",
+         "gateway": "fe80::250:56ff:fe65:aefc",
          "network": "ff01::",
          "prefixLength": 32
         }
@@ -6570,7 +6640,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk0",
-         "gateway": "fe80::250:aff:fe3c:6c0d",
+         "gateway": "fe80::250:aff:fe3c:7a0d",
          "network": "ff01::",
          "prefixLength": 32
         }
@@ -6579,7 +6649,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk2",
-         "gateway": "fe80::250:56ff:fe6d:ba9a",
+         "gateway": "fe80::250:56ff:fe65:aefc",
          "network": "ff02::",
          "prefixLength": 32
         }
@@ -6588,7 +6658,7 @@
         "$type": "vim.host.IpRouteEntry",
         "fields": {
          "deviceName": "vmk0",
-         "gateway": "fe80::250:aff:fe3c:6c0d",
+         "gateway": "fe80::250:aff:fe3c:7a0d",
          "network": "ff02::",
          "prefixLength": 32
         }
@@ -6610,10 +6680,10 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1477501302,
+           "connectionCookie": 1701178873,
            "portKey": "10",
            "portgroupKey": "dvportgroup-25",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
@@ -6631,7 +6701,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe6d:ba9a",
+                "ipAddress": "fe80::250:56ff:fe65:aefc",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -6653,7 +6723,7 @@
            }
           }
          },
-         "mac": "00:50:56:6d:ba:9a",
+         "mac": "00:50:56:65:ae:fc",
          "mtu": 8000,
          "netStackInstanceKey": "defaultTcpipStack",
          "systemOwned": false,
@@ -6675,17 +6745,17 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1507660642,
+           "connectionCookie": 1730562058,
            "portKey": "25",
            "portgroupKey": "dvportgroup-22",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
           "$type": "vim.host.IpConfig",
           "fields": {
            "dhcp": false,
-           "ipAddress": "10.60.108.13",
+           "ipAddress": "10.60.122.13",
            "ipV6Config": {
             "$type": "vim.host.IpConfig.IpV6AddressConfiguration",
             "fields": {
@@ -6696,7 +6766,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:aff:fe3c:6c0d",
+                "ipAddress": "fe80::250:aff:fe3c:7a0d",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -6707,7 +6777,7 @@
            "subnetMask": "255.255.255.192"
           }
          },
-         "mac": "00:50:0a:3c:6c:0d",
+         "mac": "00:50:0a:3c:7a:0d",
          "mtu": 1500,
          "netStackInstanceKey": "defaultTcpipStack",
          "systemOwned": false,
@@ -6729,10 +6799,10 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1460832427,
+           "connectionCookie": 1685071772,
            "portKey": "2",
            "portgroupKey": "dvportgroup-24",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
@@ -6750,7 +6820,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe69:41e8",
+                "ipAddress": "fe80::250:56ff:fe67:97ac",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -6761,7 +6831,7 @@
            "subnetMask": "255.255.255.0"
           }
          },
-         "mac": "00:50:56:69:41:e8",
+         "mac": "00:50:56:67:97:ac",
          "mtu": 8000,
          "netStackInstanceKey": "vmotion",
          "systemOwned": false,
@@ -6783,16 +6853,16 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1788956352,
-           "portKey": "05ba6851-9ea0-47c3-a9da-a913fc5c1dbc",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "connectionCookie": 1796652866,
+           "portKey": "9f304c07-b496-4583-91de-2fdfd280ccbd",
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
           "$type": "vim.host.IpConfig",
           "fields": {
            "dhcp": false,
-           "ipAddress": "172.16.30.15",
+           "ipAddress": "172.16.30.11",
            "ipV6Config": {
             "$type": "vim.host.IpConfig.IpV6AddressConfiguration",
             "fields": {
@@ -6803,7 +6873,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe6b:64d5",
+                "ipAddress": "fe80::250:56ff:fe62:e684",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -6825,7 +6895,7 @@
            }
           }
          },
-         "mac": "00:50:56:6b:64:d5",
+         "mac": "00:50:56:62:e6:84",
          "mtu": 8000,
          "netStackInstanceKey": "vxlan",
          "systemOwned": false,
@@ -6847,16 +6917,16 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1788956352,
-           "portKey": "922222a5-3e49-4b33-9c6d-6cf0e840a198",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "connectionCookie": 1796652867,
+           "portKey": "821187c4-1ea2-4a08-b2f4-be251c034b57",
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
           "$type": "vim.host.IpConfig",
           "fields": {
            "dhcp": false,
-           "ipAddress": "172.16.30.16",
+           "ipAddress": "172.16.30.13",
            "ipV6Config": {
             "$type": "vim.host.IpConfig.IpV6AddressConfiguration",
             "fields": {
@@ -6867,7 +6937,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe61:2683",
+                "ipAddress": "fe80::250:56ff:fe63:eb66",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -6889,7 +6959,7 @@
            }
           }
          },
-         "mac": "00:50:56:61:26:83",
+         "mac": "00:50:56:63:eb:66",
          "mtu": 8000,
          "netStackInstanceKey": "vxlan",
          "systemOwned": false,
@@ -6911,9 +6981,9 @@
          "distributedVirtualPort": {
           "$type": "vim.dvs.PortConnection",
           "fields": {
-           "connectionCookie": 1788956353,
-           "portKey": "2dd87baa-1993-4a24-834f-2ef44f86a193",
-           "switchUuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb"
+           "connectionCookie": 1796652868,
+           "portKey": "d1f91535-611c-4a71-abd1-3281d565e924",
+           "switchUuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6"
           }
          },
          "ip": {
@@ -6931,7 +7001,7 @@
                "$type": "vim.host.IpConfig.IpV6Address",
                "fields": {
                 "dadState": "preferred",
-                "ipAddress": "fe80::250:56ff:fe62:1c93",
+                "ipAddress": "fe80::250:56ff:fe62:e89",
                 "origin": "other",
                 "prefixLength": 64
                }
@@ -6942,7 +7012,7 @@
            "subnetMask": "255.255.0.0"
           }
          },
-         "mac": "00:50:56:62:1c:93",
+         "mac": "00:50:56:62:0e:89",
          "mtu": 1500,
          "netStackInstanceKey": "hyperbus",
          "systemOwned": false,
@@ -7080,25 +7150,25 @@
        }
       },
       "clusterMaintenanceModeStatus": "notInMaintenanceMode",
-      "currentBalance": 73,
+      "currentBalance": 84,
       "currentEVCGraphicsModeKey": "",
       "currentFailoverLevel": 1,
       "dasData": {
        "$type": "vim.cluster.DasDataSummary",
        "fields": {
-        "clusterConfigVersion": 43,
-        "compatListVersion": 98,
-        "hostListVersion": 64
+        "clusterConfigVersion": 7,
+        "compatListVersion": 16,
+        "hostListVersion": 5
        }
       },
       "drsScore": 98,
       "effectiveCpu": 126654,
-      "effectiveMemory": 250345,
+      "effectiveMemory": 250483,
       "numCpuCores": 48,
       "numCpuThreads": 48,
       "numEffectiveHosts": 3,
       "numHosts": 3,
-      "numVmotions": 35,
+      "numVmotions": 6,
       "numVmsPerDrsScoreBucket": [
        0,
        0,
@@ -7113,21 +7183,21 @@
       "usageSummary": {
        "$type": "vim.cluster.UsageSummary",
        "fields": {
-        "cpuDemandMhz": 22181,
-        "cpuEntitledMhz": 23652,
+        "cpuDemandMhz": 24395,
+        "cpuEntitledMhz": 21333,
         "cpuReservationMhz": 14000,
-        "memDemandMB": 53928,
-        "memEntitledMB": 95663,
-        "memReservationMB": 42964,
+        "memDemandMB": 53262,
+        "memEntitledMB": 89142,
+        "memReservationMB": 42942,
         "poweredOffCpuReservationMhz": 0,
         "poweredOffMemReservationMB": 0,
-        "poweredOffVmCount": 8,
+        "poweredOffVmCount": 9,
         "reservedTier0MemMB": 0,
-        "statsGenNumber": 29034,
+        "statsGenNumber": 1467,
         "tier0MemCapacityMB": 0,
         "totalCpuCapacityMhz": 126654,
-        "totalMemCapacityMB": 250345,
-        "totalVmCount": 23,
+        "totalMemCapacityMB": 250483,
+        "totalVmCount": 24,
         "unreservedTier0MemMB": 0
        }
       },
@@ -7170,7 +7240,7 @@
          "accessMode": "readWrite",
          "accessible": true,
          "mounted": true,
-         "path": "/vmfs/volumes/vsan:52186018389834af-ad4b17241471b4be"
+         "path": "/vmfs/volumes/vsan:526d57546936977d-86c74ac63eb5ce5a"
         }
        }
       }
@@ -7187,7 +7257,7 @@
          "accessMode": "readWrite",
          "accessible": true,
          "mounted": true,
-         "path": "/vmfs/volumes/vsan:52186018389834af-ad4b17241471b4be"
+         "path": "/vmfs/volumes/vsan:526d57546936977d-86c74ac63eb5ce5a"
         }
        }
       }
@@ -7204,7 +7274,7 @@
          "accessMode": "readWrite",
          "accessible": true,
          "mounted": true,
-         "path": "/vmfs/volumes/vsan:52186018389834af-ad4b17241471b4be"
+         "path": "/vmfs/volumes/vsan:526d57546936977d-86c74ac63eb5ce5a"
         }
        }
       }
@@ -7221,39 +7291,19 @@
     "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
     "summary.accessible": true,
     "summary.capacity": 2705395286016,
-    "summary.freeSpace": 762644903568,
+    "summary.freeSpace": 878699666496,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "vsan",
-    "summary.uncommitted": 6761948852864,
+    "summary.uncommitted": 6945285336064,
     "tag": "ds",
     "vm": {
-     "$count": 23
+     "$count": 24
     }
    },
    {
     "_cluster": "",
     "host": [
-     {
-      "$type": "vim.Datastore.HostMount",
-      "fields": {
-       "key": {
-        "$ref": "host-12"
-       },
-       "mountInfo": {
-        "$type": "vim.host.MountInfo",
-        "fields": {
-         "accessMode": "readWrite",
-         "accessible": true,
-         "mounted": true,
-         "numTcpConnections": 1,
-         "path": "/vmfs/volumes/3859ac58-d00c094f",
-         "vmknicActive": false,
-         "vmknicName": "None"
-        }
-       }
-      }
-     },
      {
       "$type": "vim.Datastore.HostMount",
       "fields": {
@@ -7279,6 +7329,26 @@
       "fields": {
        "key": {
         "$ref": "host-26"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/3859ac58-d00c094f",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-12"
        },
        "mountInfo": {
         "$type": "vim.host.MountInfo",
@@ -7305,8 +7375,8 @@
     },
     "path": "/mgmt-domain-dc01/datastore/NFS-01",
     "summary.accessible": true,
-    "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1081029697536,
+    "summary.capacity": 105087164416,
+    "summary.freeSpace": 105084973056,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
@@ -7323,7 +7393,7 @@
       "$type": "vim.Datastore.HostMount",
       "fields": {
        "key": {
-        "$ref": "host-12"
+        "$ref": "host-27"
        },
        "mountInfo": {
         "$type": "vim.host.MountInfo",
@@ -7332,7 +7402,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/87c756fd-de4652f9",
+         "path": "/vmfs/volumes/ff8c7458-0dc97371",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7352,7 +7422,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/87c756fd-de4652f9",
+         "path": "/vmfs/volumes/ff8c7458-0dc97371",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7363,7 +7433,7 @@
       "$type": "vim.Datastore.HostMount",
       "fields": {
        "key": {
-        "$ref": "host-27"
+        "$ref": "host-12"
        },
        "mountInfo": {
         "$type": "vim.host.MountInfo",
@@ -7372,7 +7442,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/87c756fd-de4652f9",
+         "path": "/vmfs/volumes/ff8c7458-0dc97371",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7380,22 +7450,21 @@
       }
      }
     ],
-    "moref": "datastore-61",
+    "moref": "datastore-70",
     "name": "NFS-02",
     "obj": {
-     "$ref": "datastore-61"
+     "$ref": "datastore-70"
     },
     "parent": {
-     "$ref": "group-p315"
+     "$ref": "group-p74"
     },
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-02",
     "summary.accessible": true,
-    "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1081029697536,
+    "summary.capacity": 20955348992,
+    "summary.freeSpace": 20953223168,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 0,
     "tag": "ds",
     "vm": {
      "$count": 0
@@ -7408,7 +7477,7 @@
       "$type": "vim.Datastore.HostMount",
       "fields": {
        "key": {
-        "$ref": "host-26"
+        "$ref": "host-27"
        },
        "mountInfo": {
         "$type": "vim.host.MountInfo",
@@ -7417,7 +7486,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/26725270-39e84fd9",
+         "path": "/vmfs/volumes/69c87200-658dd6a7",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7428,7 +7497,7 @@
       "$type": "vim.Datastore.HostMount",
       "fields": {
        "key": {
-        "$ref": "host-27"
+        "$ref": "host-26"
        },
        "mountInfo": {
         "$type": "vim.host.MountInfo",
@@ -7437,7 +7506,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/26725270-39e84fd9",
+         "path": "/vmfs/volumes/69c87200-658dd6a7",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7457,7 +7526,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/26725270-39e84fd9",
+         "path": "/vmfs/volumes/69c87200-658dd6a7",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7465,22 +7534,21 @@
       }
      }
     ],
-    "moref": "datastore-62",
+    "moref": "datastore-71",
     "name": "NFS-03",
     "obj": {
-     "$ref": "datastore-62"
+     "$ref": "datastore-71"
     },
     "parent": {
-     "$ref": "group-p315"
+     "$ref": "group-p74"
     },
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-03",
     "summary.accessible": true,
-    "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1081029697536,
+    "summary.capacity": 20955348992,
+    "summary.freeSpace": 20953223168,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 0,
     "tag": "ds",
     "vm": {
      "$count": 0
@@ -7493,6 +7561,26 @@
       "$type": "vim.Datastore.HostMount",
       "fields": {
        "key": {
+        "$ref": "host-27"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/34f5d29d-0a5cf678",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
         "$ref": "host-26"
        },
        "mountInfo": {
@@ -7502,7 +7590,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/b2032d35-d9b81c65",
+         "path": "/vmfs/volumes/34f5d29d-0a5cf678",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7522,27 +7610,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/b2032d35-d9b81c65",
-         "vmknicActive": false,
-         "vmknicName": "None"
-        }
-       }
-      }
-     },
-     {
-      "$type": "vim.Datastore.HostMount",
-      "fields": {
-       "key": {
-        "$ref": "host-27"
-       },
-       "mountInfo": {
-        "$type": "vim.host.MountInfo",
-        "fields": {
-         "accessMode": "readWrite",
-         "accessible": true,
-         "mounted": true,
-         "numTcpConnections": 1,
-         "path": "/vmfs/volumes/b2032d35-d9b81c65",
+         "path": "/vmfs/volumes/34f5d29d-0a5cf678",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7550,22 +7618,21 @@
       }
      }
     ],
-    "moref": "datastore-63",
+    "moref": "datastore-72",
     "name": "NFS-04",
     "obj": {
-     "$ref": "datastore-63"
+     "$ref": "datastore-72"
     },
     "parent": {
      "$ref": "group-s6"
     },
     "path": "/mgmt-domain-dc01/datastore/NFS-04",
     "summary.accessible": true,
-    "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1081029697536,
+    "summary.capacity": 20955348992,
+    "summary.freeSpace": 20953223168,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 0,
     "tag": "ds",
     "vm": {
      "$count": 0
@@ -7587,7 +7654,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/36c78efc-762ccf1a",
+         "path": "/vmfs/volumes/d0eeaf40-e8dce704",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7607,7 +7674,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/36c78efc-762ccf1a",
+         "path": "/vmfs/volumes/d0eeaf40-e8dce704",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7627,7 +7694,7 @@
          "accessible": true,
          "mounted": true,
          "numTcpConnections": 1,
-         "path": "/vmfs/volumes/36c78efc-762ccf1a",
+         "path": "/vmfs/volumes/d0eeaf40-e8dce704",
          "vmknicActive": false,
          "vmknicName": "None"
         }
@@ -7635,22 +7702,21 @@
       }
      }
     ],
-    "moref": "datastore-64",
+    "moref": "datastore-73",
     "name": "NFS-05",
     "obj": {
-     "$ref": "datastore-64"
+     "$ref": "datastore-73"
     },
     "parent": {
      "$ref": "group-s6"
     },
     "path": "/mgmt-domain-dc01/datastore/NFS-05",
     "summary.accessible": true,
-    "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1081029697536,
+    "summary.capacity": 20955348992,
+    "summary.freeSpace": 20953223168,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 0,
     "tag": "ds",
     "vm": {
      "$count": 1
@@ -7692,10 +7758,10 @@
     "childEntity": {
      "$count": 1
     },
-    "moref": "group-v309",
+    "moref": "group-v50",
     "name": "dup-a",
     "obj": {
-     "$ref": "group-v309"
+     "$ref": "group-v50"
     },
     "parent": {
      "$ref": "group-v4"
@@ -7707,10 +7773,10 @@
     "childEntity": {
      "$count": 1
     },
-    "moref": "group-v310",
+    "moref": "group-v52",
     "name": "dup-b",
     "obj": {
-     "$ref": "group-v310"
+     "$ref": "group-v52"
     },
     "parent": {
      "$ref": "group-v4"
@@ -7737,10 +7803,10 @@
     "childEntity": {
      "$count": 0
     },
-    "moref": "group-v319",
+    "moref": "group-v49",
     "name": "lab-staging",
     "obj": {
-     "$ref": "group-v319"
+     "$ref": "group-v49"
     },
     "parent": {
      "$ref": "group-v4"
@@ -7825,12 +7891,12 @@
    },
    {
     "childEntity": {
-     "$count": 9
+     "$count": 10
     },
-    "moref": "group-v41",
+    "moref": "group-v40",
     "name": "zcli-templates",
     "obj": {
-     "$ref": "group-v41"
+     "$ref": "group-v40"
     },
     "parent": {
      "$ref": "group-v4"
@@ -7841,8 +7907,8 @@
   ],
   "h": [
    {
-    "config.product.build": "25714478",
-    "config.product.version": "9.1.1",
+    "config.product.build": "25946735",
+    "config.product.version": "9.1.2",
     "datastore": {
      "$count": 6
     },
@@ -7859,7 +7925,7 @@
     },
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io",
     "runtime.bootTime": {
-     "$date": "2026-09-09T10:01:01+00:00"
+     "$date": "2026-12-07T12:18:19+00:00"
     },
     "runtime.connectionState": "connected",
     "runtime.dasHostState.state": "connectedToMaster",
@@ -7872,17 +7938,17 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 4424,
-    "summary.quickStats.overallMemoryUsage": 91198,
-    "summary.quickStats.uptime": 1746085,
+    "summary.quickStats.overallCpuUsage": 3729,
+    "summary.quickStats.overallMemoryUsage": 90623,
+    "summary.quickStats.uptime": 91444,
     "tag": "h",
     "vm": {
      "$count": 8
     }
    },
    {
-    "config.product.build": "25714478",
-    "config.product.version": "9.1.1",
+    "config.product.build": "25946735",
+    "config.product.version": "9.1.2",
     "datastore": {
      "$count": 6
     },
@@ -7899,7 +7965,7 @@
     },
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi12.zcli-qa.zpod.io",
     "runtime.bootTime": {
-     "$date": "2026-09-09T10:01:16+00:00"
+     "$date": "2026-12-07T12:18:18+00:00"
     },
     "runtime.connectionState": "connected",
     "runtime.dasHostState.state": "connectedToMaster",
@@ -7912,17 +7978,17 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 12396,
-    "summary.quickStats.overallMemoryUsage": 92770,
-    "summary.quickStats.uptime": 1746058,
+    "summary.quickStats.overallCpuUsage": 10156,
+    "summary.quickStats.overallMemoryUsage": 90792,
+    "summary.quickStats.uptime": 91444,
     "tag": "h",
     "vm": {
-     "$count": 7
+     "$count": 6
     }
    },
    {
-    "config.product.build": "25714478",
-    "config.product.version": "9.1.1",
+    "config.product.build": "25946735",
+    "config.product.version": "9.1.2",
     "datastore": {
      "$count": 6
     },
@@ -7939,7 +8005,7 @@
     },
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi13.zcli-qa.zpod.io",
     "runtime.bootTime": {
-     "$date": "2026-09-09T10:01:18+00:00"
+     "$date": "2026-12-07T12:18:19+00:00"
     },
     "runtime.connectionState": "connected",
     "runtime.dasHostState.state": "master",
@@ -7952,12 +8018,12 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 13711,
-    "summary.quickStats.overallMemoryUsage": 90341,
-    "summary.quickStats.uptime": 1746057,
+    "summary.quickStats.overallCpuUsage": 11139,
+    "summary.quickStats.overallMemoryUsage": 88555,
+    "summary.quickStats.uptime": 91464,
     "tag": "h",
     "vm": {
-     "$count": 8
+     "$count": 10
     }
    }
   ],
@@ -8037,7 +8103,7 @@
     "summary.accessible": true,
     "tag": "pg",
     "vm": {
-     "$count": 22
+     "$count": 23
     }
    },
    {
@@ -8093,7 +8159,7 @@
     }
    },
    {
-    "_key": "dvportgroup-316",
+    "_key": "dvportgroup-56",
     "_kind": "dvpg",
     "_ports": "8",
     "_switch": "mgmt-domain-cl01-vds01",
@@ -8103,10 +8169,10 @@
     "host": {
      "$count": 3
     },
-    "moref": "dvportgroup-316",
+    "moref": "dvportgroup-56",
     "name": "VLAN42",
     "obj": {
-     "$ref": "dvportgroup-316"
+     "$ref": "dvportgroup-56"
     },
     "parent": {
      "$ref": "group-n7"
@@ -8119,7 +8185,7 @@
     }
    },
    {
-    "_key": "dvportgroup-317",
+    "_key": "dvportgroup-57",
     "_kind": "dvpg",
     "_ports": "8",
     "_switch": "mgmt-domain-cl01-vds01",
@@ -8129,10 +8195,10 @@
     "host": {
      "$count": 3
     },
-    "moref": "dvportgroup-317",
+    "moref": "dvportgroup-57",
     "name": "VLAN43",
     "obj": {
-     "$ref": "dvportgroup-317"
+     "$ref": "dvportgroup-57"
     },
     "parent": {
      "$ref": "group-n7"
@@ -8145,7 +8211,7 @@
     }
    },
    {
-    "_key": "dvportgroup-318",
+    "_key": "dvportgroup-58",
     "_kind": "dvpg",
     "_ports": "8",
     "_switch": "mgmt-domain-cl01-vds01",
@@ -8155,10 +8221,10 @@
     "host": {
      "$count": 3
     },
-    "moref": "dvportgroup-318",
+    "moref": "dvportgroup-58",
     "name": "VLAN44",
     "obj": {
-     "$ref": "dvportgroup-318"
+     "$ref": "dvportgroup-58"
     },
     "parent": {
      "$ref": "group-n7"
@@ -8178,10 +8244,10 @@
     "host": {
      "$count": 3
     },
-    "moref": "network-305",
+    "moref": "network-45",
     "name": "lab-dmz",
     "obj": {
-     "$ref": "network-305"
+     "$ref": "network-45"
     },
     "parent": {
      "$ref": "group-n7"
@@ -8201,10 +8267,10 @@
     "host": {
      "$count": 3
     },
-    "moref": "network-304",
+    "moref": "network-44",
     "name": "lab-isolated",
     "obj": {
-     "$ref": "network-304"
+     "$ref": "network-44"
     },
     "parent": {
      "$ref": "group-n7"
@@ -8224,10 +8290,10 @@
     "host": {
      "$count": 1
     },
-    "moref": "network-308",
+    "moref": "network-48",
     "name": "lab-priv-278419",
     "obj": {
-     "$ref": "network-308"
+     "$ref": "network-48"
     },
     "parent": {
      "$ref": "group-n7"
@@ -8247,10 +8313,10 @@
     "host": {
      "$count": 1
     },
-    "moref": "network-306",
+    "moref": "network-46",
     "name": "lab-priv-d097a7",
     "obj": {
-     "$ref": "network-306"
+     "$ref": "network-46"
     },
     "parent": {
      "$ref": "group-n7"
@@ -8270,10 +8336,10 @@
     "host": {
      "$count": 1
     },
-    "moref": "network-307",
+    "moref": "network-47",
     "name": "lab-priv-d2c968",
     "obj": {
-     "$ref": "network-307"
+     "$ref": "network-47"
     },
     "parent": {
      "$ref": "group-n7"
@@ -8292,10 +8358,10 @@
     "childEntity": {
      "$count": 2
     },
-    "moref": "group-p315",
+    "moref": "group-p74",
     "name": "sddc-ds-cluster",
     "obj": {
-     "$ref": "group-p315"
+     "$ref": "group-p74"
     },
     "parent": {
      "$ref": "group-s6"
@@ -8317,8 +8383,8 @@
       }
      }
     },
-    "summary.capacity": 2162198159360,
-    "summary.freeSpace": 2162059395072,
+    "summary.capacity": 41910697984,
+    "summary.freeSpace": 41906446336,
     "tag": "pod"
    }
   ],
@@ -8343,8 +8409,8 @@
      "$type": "vim.ResourceAllocationInfo",
      "fields": {
       "expandableReservation": true,
-      "limit": 249962,
-      "reservation": 249962,
+      "limit": 250087,
+      "reservation": 250087,
       "shares": {
        "$type": "vim.SharesInfo",
        "fields": {
@@ -8373,22 +8439,22 @@
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
       "maxUsage": 126654,
-      "overallUsage": 21643,
-      "reservationUsed": 14000,
+      "overallUsage": 21890,
+      "reservationUsed": 56218,
       "reservationUsedForVm": 6000,
-      "unreservedForPool": 112654,
-      "unreservedForVm": 112654
+      "unreservedForPool": 70436,
+      "unreservedForVm": 70436
      }
     },
     "runtime.memory": {
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
-      "maxUsage": 262103105536,
-      "overallUsage": 176077930496,
-      "reservationUsed": 45051019264,
-      "reservationUsedForVm": 27871150080,
-      "unreservedForPool": 217052086272,
-      "unreservedForVm": 217052086272
+      "maxUsage": 262235226112,
+      "overallUsage": 171685445632,
+      "reservationUsed": 143209267200,
+      "reservationUsedForVm": 27848081408,
+      "unreservedForPool": 119025958912,
+      "unreservedForVm": 119025958912
      }
     },
     "runtime.overallStatus": "green",
@@ -8398,18 +8464,18 @@
      "fields": {
       "balloonedMemory": 0,
       "compressedMemory": 0,
-      "consumedOverheadMemory": 1046,
-      "distributedCpuEntitlement": 20745,
-      "distributedMemoryEntitlement": 95663,
-      "guestMemoryUsage": 47930,
-      "hostMemoryUsage": 167921,
-      "overallCpuDemand": 22540,
-      "overallCpuUsage": 21643,
-      "overheadMemory": 1703,
-      "privateMemory": 166882,
-      "sharedMemory": 14,
+      "consumedOverheadMemory": 1023,
+      "distributedCpuEntitlement": 20900,
+      "distributedMemoryEntitlement": 89142,
+      "guestMemoryUsage": 36103,
+      "hostMemoryUsage": 163732,
+      "overallCpuDemand": 22942,
+      "overallCpuUsage": 21890,
+      "overheadMemory": 1712,
+      "privateMemory": 162717,
+      "sharedMemory": 10,
       "staticCpuEntitlement": 126654,
-      "staticMemoryEntitlement": 188696,
+      "staticMemoryEntitlement": 188674,
       "swappedMemory": 0
      }
     },
@@ -8449,10 +8515,10 @@
       }
      }
     },
-    "moref": "resgroup-314",
+    "moref": "resgroup-55",
     "name": "zpod-workloads",
     "obj": {
-     "$ref": "resgroup-314"
+     "$ref": "resgroup-55"
     },
     "owner": {
      "$ref": "domain-c9"
@@ -8523,10 +8589,10 @@
     "config.hardware.memoryMB": 24576,
     "config.hardware.numCPU": 6,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5034d419-c433-ba0f-7033-aea22a8cb133",
+    "config.instanceUuid": "503be921-da1d-50a0-e9cb-4c2d40fa5316",
     "config.memoryHotAddEnabled": false,
     "config.template": true,
-    "config.uuid": "42343187-a2de-5941-899b-00b0a922c2a1",
+    "config.uuid": "423b0fab-dfa3-be3b-57c6-fed59533b12b",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -8549,14 +8615,14 @@
     "guest.toolsVersion": "2147483647",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
     "moref": "vm-32",
-    "name": "vcf-services-runtime-template-9.1.1.0.25714471",
+    "name": "vcf-services-runtime-template-9.1.2.0.25927683",
     "obj": {
      "$ref": "vm-32"
     },
     "parent": {
      "$ref": "group-v31"
     },
-    "path": "/mgmt-domain-dc01/vm/vcf-templates/vcf-services-runtime-template-9.1.1.0.25714471",
+    "path": "/mgmt-domain-dc01/vm/vcf-templates/vcf-services-runtime-template-9.1.2.0.25927683",
     "runtime.host": {
      "$ref": "host-12"
     },
@@ -8564,8 +8630,8 @@
     "summary.quickStats.guestMemoryUsage": 0,
     "summary.quickStats.hostMemoryUsage": 0,
     "summary.quickStats.overallCpuUsage": 0,
-    "summary.storage.committed": 16919403776,
-    "summary.storage.uncommitted": 116112859904,
+    "summary.storage.committed": 17608152832,
+    "summary.storage.uncommitted": 115424110848,
     "tag": "tpl"
    },
    {
@@ -8576,10 +8642,10 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "503483b0-6179-bb4f-71eb-fcf7a1e79470",
+    "config.instanceUuid": "503b77ed-ebd5-8a82-73d3-8e7e7dfca6b0",
     "config.memoryHotAddEnabled": false,
     "config.template": true,
-    "config.uuid": "4234b552-cb29-9f47-0882-fa1219a6983b",
+    "config.uuid": "423b6257-9bec-a3c9-3ce7-a57c99c8d38f",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -8601,17 +8667,17 @@
     "guest.toolsRunningStatus": "guestToolsNotRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-42",
+    "moref": "vm-75",
     "name": "zbox-13.6",
     "obj": {
-     "$ref": "vm-42"
+     "$ref": "vm-75"
     },
     "parent": {
-     "$ref": "group-v41"
+     "$ref": "group-v40"
     },
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",
     "runtime.host": {
-     "$ref": "host-26"
+     "$ref": "host-12"
     },
     "runtime.powerState": "poweredOff",
     "summary.quickStats.guestMemoryUsage": 0,
@@ -8629,10 +8695,10 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "503441f0-a827-bfe2-4f03-36a3621c38d8",
+    "config.instanceUuid": "503b97c6-4dee-acfb-06e1-c53aa72011ce",
     "config.memoryHotAddEnabled": false,
     "config.template": true,
-    "config.uuid": "423462b8-bfdc-2d9d-5079-4f2c31e61e87",
+    "config.uuid": "423b8788-8cea-d1f1-b969-7714ec4f36a2",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -8654,17 +8720,70 @@
     "guest.toolsRunningStatus": "guestToolsNotRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-303",
+    "moref": "vm-76",
     "name": "zbox-13.7",
     "obj": {
-     "$ref": "vm-303"
+     "$ref": "vm-76"
     },
     "parent": {
-     "$ref": "group-v41"
+     "$ref": "group-v40"
     },
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.7",
     "runtime.host": {
      "$ref": "host-27"
+    },
+    "runtime.powerState": "poweredOff",
+    "summary.quickStats.guestMemoryUsage": 0,
+    "summary.quickStats.hostMemoryUsage": 0,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.storage.committed": 84290043904,
+    "summary.storage.uncommitted": 6286901248,
+    "tag": "tpl"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "503bec94-9dd5-483f-9c20-41188a9a70db",
+    "config.memoryHotAddEnabled": false,
+    "config.template": true,
+    "config.uuid": "423b2bdf-7f6d-2404-c504-b3120ae95c4a",
+    "config.vAppConfig.product": [
+     {
+      "$type": "vim.vApp.ProductInfo",
+      "fields": {
+       "appUrl": "",
+       "classId": "",
+       "fullVersion": "",
+       "instanceId": "",
+       "key": 0,
+       "name": "zBox Appliance",
+       "productUrl": "https://github.com/zPodFactory/packer-zbox",
+       "vendor": "Timo Sugliani",
+       "vendorUrl": "https://github.com/zPodFactory",
+       "version": "13.8"
+      }
+     }
+    ],
+    "config.version": "vmx-14",
+    "guest.toolsRunningStatus": "guestToolsNotRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-41",
+    "name": "zbox-13.8",
+    "obj": {
+     "$ref": "vm-41"
+    },
+    "parent": {
+     "$ref": "group-v40"
+    },
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.8",
+    "runtime.host": {
+     "$ref": "host-12"
     },
     "runtime.powerState": "poweredOff",
     "summary.quickStats.guestMemoryUsage": 0,
@@ -8687,7 +8806,7 @@
      "$ref": "resgroup-10"
     },
     "parentFolder": {
-     "$ref": "group-v41"
+     "$ref": "group-v40"
     },
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab",
     "resourcePool": {
@@ -8700,19 +8819,19 @@
       "overallUsage": 60,
       "reservationUsed": 0,
       "reservationUsedForVm": 0,
-      "unreservedForPool": 112654,
-      "unreservedForVm": 112654
+      "unreservedForPool": 70436,
+      "unreservedForVm": 70436
      }
     },
     "runtime.memory": {
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
-      "maxUsage": 262103105536,
-      "overallUsage": 3856662528,
+      "maxUsage": 262235226112,
+      "overallUsage": 1790967808,
       "reservationUsed": 175112192,
       "reservationUsedForVm": 175112192,
-      "unreservedForPool": 217052086272,
-      "unreservedForVm": 217052086272
+      "unreservedForPool": 119025958912,
+      "unreservedForVm": 119025958912
      }
     },
     "summary.config.cpuAllocation": {
@@ -8752,7 +8871,7 @@
       "$type": "vim.vApp.EntityConfigInfo",
       "fields": {
        "key": {
-        "$ref": "vm-48"
+        "$ref": "vm-66"
        },
        "startAction": "powerOn",
        "startDelay": 120,
@@ -8767,7 +8886,7 @@
       "$type": "vim.vApp.EntityConfigInfo",
       "fields": {
        "key": {
-        "$ref": "vm-49"
+        "$ref": "vm-67"
        },
        "startAction": "powerOn",
        "startDelay": 120,
@@ -8828,18 +8947,18 @@
      "uplink1",
      "uplink2"
     ],
-    "_uuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb",
+    "_uuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6",
     "_version": "9.1.0",
     "config": {
      "$type": "vim.dvs.VmwareDistributedVirtualSwitch.ConfigInfo",
      "fields": {
-      "configVersion": "45",
+      "configVersion": "25",
       "contact": {
        "$type": "vim.DistributedVirtualSwitch.ContactInfo",
        "fields": {}
       },
       "createTime": {
-       "$date": "2026-09-09T11:40:45+00:00"
+       "$date": "2026-12-07T13:40:46+00:00"
       },
       "defaultPortConfig": {
        "$type": "vim.dvs.VmwareDistributedVirtualSwitch.VmwarePortConfigPolicy",
@@ -9184,7 +9303,7 @@
               {
                "$type": "vim.dvs.HostMember.PnicSpec",
                "fields": {
-                "connectionCookie": 1513505275,
+                "connectionCookie": 1735253574,
                 "pnicDevice": "vmnic0",
                 "uplinkPortKey": "17",
                 "uplinkPortgroupKey": "dvportgroup-21"
@@ -9193,7 +9312,7 @@
               {
                "$type": "vim.dvs.HostMember.PnicSpec",
                "fields": {
-                "connectionCookie": 1451033005,
+                "connectionCookie": 1666137348,
                 "pnicDevice": "vmnic1",
                 "uplinkPortKey": "16",
                 "uplinkPortgroupKey": "dvportgroup-21"
@@ -9220,7 +9339,7 @@
              "$type": "vim.dvs.HostMember.TransportZoneInfo",
              "fields": {
               "type": "overlay",
-              "uuid": "d8f474c3-4028-4b93-8c58-f7a4434b5aa0"
+              "uuid": "83fc1c6d-0e29-4624-b8bc-64abdc3b5187"
              }
             }
            ],
@@ -9261,7 +9380,7 @@
               {
                "$type": "vim.dvs.HostMember.PnicSpec",
                "fields": {
-                "connectionCookie": 1514147780,
+                "connectionCookie": 1735593664,
                 "pnicDevice": "vmnic0",
                 "uplinkPortKey": "19",
                 "uplinkPortgroupKey": "dvportgroup-21"
@@ -9270,7 +9389,7 @@
               {
                "$type": "vim.dvs.HostMember.PnicSpec",
                "fields": {
-                "connectionCookie": 1453215530,
+                "connectionCookie": 1673225929,
                 "pnicDevice": "vmnic1",
                 "uplinkPortKey": "18",
                 "uplinkPortgroupKey": "dvportgroup-21"
@@ -9297,7 +9416,7 @@
              "$type": "vim.dvs.HostMember.TransportZoneInfo",
              "fields": {
               "type": "overlay",
-              "uuid": "d8f474c3-4028-4b93-8c58-f7a4434b5aa0"
+              "uuid": "83fc1c6d-0e29-4624-b8bc-64abdc3b5187"
              }
             }
            ],
@@ -9338,7 +9457,7 @@
               {
                "$type": "vim.dvs.HostMember.PnicSpec",
                "fields": {
-                "connectionCookie": 1514788606,
+                "connectionCookie": 1735957268,
                 "pnicDevice": "vmnic0",
                 "uplinkPortKey": "21",
                 "uplinkPortgroupKey": "dvportgroup-21"
@@ -9347,7 +9466,7 @@
               {
                "$type": "vim.dvs.HostMember.PnicSpec",
                "fields": {
-                "connectionCookie": 1455441238,
+                "connectionCookie": 1675333123,
                 "pnicDevice": "vmnic1",
                 "uplinkPortKey": "20",
                 "uplinkPortgroupKey": "dvportgroup-21"
@@ -9374,7 +9493,7 @@
              "$type": "vim.dvs.HostMember.TransportZoneInfo",
              "fields": {
               "type": "overlay",
-              "uuid": "d8f474c3-4028-4b93-8c58-f7a4434b5aa0"
+              "uuid": "83fc1c6d-0e29-4624-b8bc-64abdc3b5187"
              }
             }
            ],
@@ -9726,13 +9845,13 @@
       "uplinkPortgroup": {
        "$count": 1
       },
-      "uuid": "50 34 1d 99 0e 72 19 23-e3 5c 4f 63 15 b5 c6 bb",
+      "uuid": "50 3b 48 57 e8 74 07 0d-ae 3e 18 98 8f a8 db e6",
       "vendorSpecificConfig": [
        {
         "$type": "vim.dvs.KeyedOpaqueBlob",
         "fields": {
          "key": "com.vmware.vrdma.uuid",
-         "opaqueData": "52 91 0a 18 2b 60 33 a8-5e a1 cc c6 01 21 e7 a8"
+         "opaqueData": "52 ba 74 30 68 85 49 7a-84 cc 20 98 8d 7f a7 b2"
         }
        }
       ],
@@ -9762,31 +9881,31 @@
   ],
   "vm": [
    {
-    "config.annotation": "VMware Cloud Foundation Operations Cloud Proxy Version 9.1.1.0 running on Photon OS",
+    "config.annotation": "VMware Cloud Foundation Operations Cloud Proxy Version 9.1.2.0 running on Photon OS",
     "config.cpuHotAddEnabled": false,
     "config.firmware": "bios",
     "config.guestFullName": "Other 3.x or later Linux (64-bit)",
     "config.hardware.memoryMB": 16384,
     "config.hardware.numCPU": 4,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5034b922-3c46-a9cb-1428-2119428379e5",
+    "config.instanceUuid": "503bfa60-aa7c-4722-f4ba-39383537ff81",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "4234cb6b-e070-3a54-1ffd-24dacf719031",
+    "config.uuid": "423b107c-30cb-c8e8-4f97-7854424b80c7",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
       "fields": {
        "appUrl": "https://${vami.ip0.VMware_Aria_Operations_Cloud_Proxy}/",
        "classId": "",
-       "fullVersion": "9.1.1.0 Build 25679891",
+       "fullVersion": "9.1.2.0 Build 25946719",
        "instanceId": "",
        "key": 0,
        "name": "VMware Cloud Foundation Operations Cloud Proxy",
        "productUrl": "",
        "vendor": "Broadcom Inc.",
        "vendorUrl": "http://www.broadcom.com",
-       "version": "9.1.1.0"
+       "version": "9.1.2.0"
       }
      },
      {
@@ -9822,7 +9941,7 @@
     ],
     "config.version": "vmx-11",
     "guest.hostName": "cloudproxy.zcli-qa.zpod.io",
-    "guest.ipAddress": "10.60.108.4",
+    "guest.ipAddress": "10.60.122.4",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "13312",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
@@ -9839,18 +9958,18 @@
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-09T14:50:57+00:00"
+     "$date": "2026-12-07T16:34:43+00:00"
     },
     "runtime.host": {
-     "$ref": "host-26"
+     "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 1966,
     "summary.quickStats.hostMemoryUsage": 16461,
-    "summary.quickStats.overallCpuUsage": 835,
+    "summary.quickStats.overallCpuUsage": 649,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 19450429440,
-    "summary.storage.uncommitted": 281268482176,
+    "summary.storage.committed": 17708166272,
+    "summary.storage.uncommitted": 282991596416,
     "tag": "vm"
    },
    {
@@ -9861,24 +9980,24 @@
     "config.hardware.memoryMB": 24576,
     "config.hardware.numCPU": 6,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "50340fa2-9db0-77f0-2326-fd807e020a8b",
+    "config.instanceUuid": "503bea68-6c38-9983-04be-ff32a650b001",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "4234c439-b5fb-4785-f7cb-1480ec274ed6",
+    "config.uuid": "423b6253-92b2-4f0e-d122-ccd5c625de76",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
       "fields": {
        "appUrl": "http://${vami.ip0.nsx-unified-appliance}/",
        "classId": "",
-       "fullVersion": "9.1.1.0.25691516",
+       "fullVersion": "9.1.2.0.25929671",
        "instanceId": "",
        "key": 0,
        "name": "nsx-unified-appliance",
        "productUrl": "",
        "vendor": "VMware, Inc",
        "vendorUrl": "",
-       "version": "9.1.1.0"
+       "version": "9.1.2.0"
       }
      },
      {
@@ -9914,7 +10033,7 @@
     ],
     "config.version": "vmx-13",
     "guest.hostName": "nsx21",
-    "guest.ipAddress": "10.60.108.21",
+    "guest.ipAddress": "10.60.122.21",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "12421",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
@@ -9931,18 +10050,18 @@
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-09T12:00:17+00:00"
+     "$date": "2026-12-07T13:57:39+00:00"
     },
     "runtime.host": {
-     "$ref": "host-27"
+     "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 10321,
+    "summary.quickStats.guestMemoryUsage": 10076,
     "summary.quickStats.hostMemoryUsage": 24688,
-    "summary.quickStats.overallCpuUsage": 6278,
+    "summary.quickStats.overallCpuUsage": 3989,
     "summary.runtime.maxCpuUsage": 18558,
-    "summary.storage.committed": 28732262912,
-    "summary.storage.uncommitted": 293502423808,
+    "summary.storage.committed": 20959705472,
+    "summary.storage.uncommitted": 301216286336,
     "tag": "vm"
    },
    {
@@ -9953,24 +10072,24 @@
     "config.hardware.memoryMB": 16384,
     "config.hardware.numCPU": 4,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5034d735-c73d-9fb6-d097-447ef195887c",
+    "config.instanceUuid": "503b1a91-b2ac-d094-1954-e13604185ae7",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "423437bb-57d7-5937-2dad-aefdfeb0a909",
+    "config.uuid": "423b21fc-6223-c7fa-4782-f094c5643a9a",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
       "fields": {
        "appUrl": "",
        "classId": "",
-       "fullVersion": "9.1.1.0_Build_25713928",
+       "fullVersion": "9.1.2.0_Build_25936686",
        "instanceId": "",
        "key": 0,
        "name": "VMware VCF SDDC Manager Appliance",
        "productUrl": "",
        "vendor": "VMware Inc.",
        "vendorUrl": "",
-       "version": "9.1.1.0"
+       "version": "9.1.2.0"
       }
      },
      {
@@ -10006,7 +10125,7 @@
     ],
     "config.version": "vmx-13",
     "guest.hostName": "sddcmgr.zcli-qa.zpod.io",
-    "guest.ipAddress": "10.60.108.5",
+    "guest.ipAddress": "10.60.122.5",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "13312",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
@@ -10023,18 +10142,18 @@
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-09T11:06:17+00:00"
+     "$date": "2026-12-07T13:17:49+00:00"
     },
     "runtime.host": {
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 1638,
-    "summary.quickStats.hostMemoryUsage": 16452,
-    "summary.quickStats.overallCpuUsage": 309,
+    "summary.quickStats.guestMemoryUsage": 2457,
+    "summary.quickStats.hostMemoryUsage": 16451,
+    "summary.quickStats.overallCpuUsage": 340,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 146614861184,
-    "summary.storage.uncommitted": 852075403264,
+    "summary.storage.committed": 93068116480,
+    "summary.storage.uncommitted": 905568573952,
     "tag": "vm"
    },
    {
@@ -10045,24 +10164,24 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "50341423-8f33-2670-6c97-f4f2a3bf27b3",
+    "config.instanceUuid": "503b7a9b-8aca-77bb-ea3d-5f7345af3849",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "42347b27-bda2-bc00-ea15-9a0a2c1a7b47",
+    "config.uuid": "423b2ef5-f647-7ea0-099e-74c03211625e",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
       "fields": {
        "appUrl": "",
        "classId": "",
-       "fullVersion": "9.1.1.0_Build_25679819",
+       "fullVersion": "9.1.2.0_Build_25946723",
        "instanceId": "",
        "key": 0,
        "name": "VCF License Server Appliance",
        "productUrl": "",
        "vendor": "Broadcom Inc.",
        "vendorUrl": "",
-       "version": "9.1.1.0"
+       "version": "9.1.2.0"
       }
      },
      {
@@ -10083,7 +10202,7 @@
     ],
     "config.version": "vmx-14",
     "guest.hostName": "vcflicense.zcli-qa.zpod.io",
-    "guest.ipAddress": "10.60.108.8",
+    "guest.ipAddress": "169.254.249.50",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "13312",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
@@ -10100,46 +10219,46 @@
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-09T15:19:20+00:00"
+     "$date": "2026-12-07T17:02:48+00:00"
     },
     "runtime.host": {
      "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 450,
-    "summary.quickStats.hostMemoryUsage": 4115,
-    "summary.quickStats.overallCpuUsage": 123,
+    "summary.quickStats.guestMemoryUsage": 409,
+    "summary.quickStats.hostMemoryUsage": 4088,
+    "summary.quickStats.overallCpuUsage": 185,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 3419893888,
-    "summary.storage.uncommitted": 13858305664,
+    "summary.storage.committed": 1862869248,
+    "summary.storage.uncommitted": 15369096960,
     "tag": "vm"
    },
    {
-    "config.annotation": "VMware Cloud Foundation Operations\n\nVersion 9.1.1.0.25679751 running on Photon OS 5.0",
+    "config.annotation": "VMware Cloud Foundation Operations\n\nVersion 9.1.2.0.25946717 running on Photon OS 5.0",
     "config.cpuHotAddEnabled": false,
     "config.firmware": "bios",
     "config.guestFullName": "Other 3.x or later Linux (64-bit)",
     "config.hardware.memoryMB": 16384,
     "config.hardware.numCPU": 4,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "50343d4d-73d9-cb3b-7a33-c1f03f3dd0f3",
+    "config.instanceUuid": "503b99af-10d0-c414-02cc-3f8073c58df9",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "423479f4-1761-69d9-f1b7-dbb292bffa0d",
+    "config.uuid": "423b958b-1b01-2e42-2d7c-d16696d33232",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
       "fields": {
        "appUrl": "",
        "classId": "",
-       "fullVersion": "9.1.1.0.25679751 Build 25679773",
+       "fullVersion": "9.1.2.0.25946717 Build 25946718",
        "instanceId": "",
        "key": 0,
        "name": "VMware Cloud Foundation Operations Appliance",
        "productUrl": "",
        "vendor": "Broadcom Inc.",
        "vendorUrl": "http://www.broadcom.com",
-       "version": "9.1.1.0.25679751"
+       "version": "9.1.2.0.25946717"
       }
      },
      {
@@ -10175,7 +10294,7 @@
     ],
     "config.version": "vmx-11",
     "guest.hostName": "vcfops.zcli-qa.zpod.io",
-    "guest.ipAddress": "10.60.108.3",
+    "guest.ipAddress": "10.60.122.3",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "13312",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
@@ -10192,108 +10311,18 @@
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-09T14:21:29+00:00"
+     "$date": "2026-12-07T16:07:43+00:00"
     },
     "runtime.host": {
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 4096,
-    "summary.quickStats.hostMemoryUsage": 16461,
-    "summary.quickStats.overallCpuUsage": 927,
+    "summary.quickStats.guestMemoryUsage": 4423,
+    "summary.quickStats.hostMemoryUsage": 16463,
+    "summary.quickStats.overallCpuUsage": 866,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 30851564800,
-    "summary.storage.uncommitted": 280643818752,
-    "tag": "vm"
-   },
-   {
-    "config.annotation": "",
-    "config.cpuHotAddEnabled": false,
-    "config.firmware": "efi",
-    "config.guestFullName": "VMware Photon OS (64-bit)",
-    "config.hardware.memoryMB": 24576,
-    "config.hardware.numCPU": 12,
-    "config.hardware.numCoresPerSocket": 12,
-    "config.instanceUuid": "a5e1b17e-dc8e-4af4-8e7d-554ee21d0869",
-    "config.memoryHotAddEnabled": false,
-    "config.template": false,
-    "config.uuid": "4234c589-64da-35c2-4d75-a12bc3de73f6",
-    "config.version": "vmx-21",
-    "guest.hostName": "vcfservicesruntime-2xr7b",
-    "guest.ipAddress": "10.60.108.40",
-    "guest.toolsRunningStatus": "guestToolsRunning",
-    "guest.toolsVersion": "13312",
-    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-35",
-    "name": "vcfservicesruntime-2xr7b",
-    "obj": {
-     "$ref": "vm-35"
-    },
-    "parent": {
-     "$ref": "group-v30"
-    },
-    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-2xr7b",
-    "resourcePool": {
-     "$ref": "resgroup-10"
-    },
-    "runtime.bootTime": {
-     "$date": "2026-09-09T12:56:53+00:00"
-    },
-    "runtime.host": {
-     "$ref": "host-27"
-    },
-    "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 7372,
-    "summary.quickStats.hostMemoryUsage": 24686,
-    "summary.quickStats.overallCpuUsage": 4608,
-    "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 97520833792,
-    "summary.storage.uncommitted": 567237721472,
-    "tag": "vm"
-   },
-   {
-    "config.annotation": "",
-    "config.cpuHotAddEnabled": false,
-    "config.firmware": "efi",
-    "config.guestFullName": "VMware Photon OS (64-bit)",
-    "config.hardware.memoryMB": 24576,
-    "config.hardware.numCPU": 12,
-    "config.hardware.numCoresPerSocket": 12,
-    "config.instanceUuid": "b17ba8ec-9089-4887-b06e-a334867971a0",
-    "config.memoryHotAddEnabled": false,
-    "config.template": false,
-    "config.uuid": "42349e46-4a29-9d5f-c62d-29ff00667574",
-    "config.version": "vmx-21",
-    "guest.hostName": "vcfservicesruntime-5slfv",
-    "guest.ipAddress": "10.60.108.39",
-    "guest.toolsRunningStatus": "guestToolsRunning",
-    "guest.toolsVersion": "13312",
-    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-36",
-    "name": "vcfservicesruntime-5slfv",
-    "obj": {
-     "$ref": "vm-36"
-    },
-    "parent": {
-     "$ref": "group-v30"
-    },
-    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-5slfv",
-    "resourcePool": {
-     "$ref": "resgroup-10"
-    },
-    "runtime.bootTime": {
-     "$date": "2026-09-09T12:56:56+00:00"
-    },
-    "runtime.host": {
-     "$ref": "host-26"
-    },
-    "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 8110,
-    "summary.quickStats.hostMemoryUsage": 24681,
-    "summary.quickStats.overallCpuUsage": 4175,
-    "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 79152989952,
-    "summary.storage.uncommitted": 1934225013120,
+    "summary.storage.committed": 24595649664,
+    "summary.storage.uncommitted": 286841576320,
     "tag": "vm"
    },
    {
@@ -10304,41 +10333,131 @@
     "config.hardware.memoryMB": 10240,
     "config.hardware.numCPU": 4,
     "config.hardware.numCoresPerSocket": 4,
-    "config.instanceUuid": "0121ce71-2b3c-4d02-a577-82ac198f1aec",
+    "config.instanceUuid": "c547535f-56e9-4b62-84e5-3991d3dcd58d",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "4234ac0c-ae84-3a51-ff48-06382334f643",
+    "config.uuid": "423ba56f-0b42-61b0-e8ee-4c20600c9b47",
     "config.version": "vmx-21",
-    "guest.hostName": "vcfservicesruntime-pmmzg",
-    "guest.ipAddress": "10.60.108.38",
+    "guest.hostName": "vcfservicesruntime-brrzc",
+    "guest.ipAddress": "10.60.122.38",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "13312",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
     "moref": "vm-34",
-    "name": "vcfservicesruntime-pmmzg",
+    "name": "vcfservicesruntime-brrzc",
     "obj": {
      "$ref": "vm-34"
     },
     "parent": {
      "$ref": "group-v30"
     },
-    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-pmmzg",
+    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-brrzc",
     "resourcePool": {
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-09T12:54:29+00:00"
+     "$date": "2026-12-07T14:46:37+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-27"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 4096,
+    "summary.quickStats.hostMemoryUsage": 10211,
+    "summary.quickStats.overallCpuUsage": 3773,
+    "summary.runtime.maxCpuUsage": 12372,
+    "summary.storage.committed": 24115205760,
+    "summary.storage.uncommitted": 94048524672,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "efi",
+    "config.guestFullName": "VMware Photon OS (64-bit)",
+    "config.hardware.memoryMB": 24576,
+    "config.hardware.numCPU": 12,
+    "config.hardware.numCoresPerSocket": 12,
+    "config.instanceUuid": "c216c5dc-84ae-4f70-8b74-5d65209fd7dc",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "423b5823-7c48-571c-98e1-8f635fc44716",
+    "config.version": "vmx-21",
+    "guest.hostName": "vcfservicesruntime-j6bg5",
+    "guest.ipAddress": "10.60.122.40",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "13312",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-36",
+    "name": "vcfservicesruntime-j6bg5",
+    "obj": {
+     "$ref": "vm-36"
+    },
+    "parent": {
+     "$ref": "group-v30"
+    },
+    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-j6bg5",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-12-07T14:48:51+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-27"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 3932,
+    "summary.quickStats.hostMemoryUsage": 24678,
+    "summary.quickStats.overallCpuUsage": 5474,
+    "summary.runtime.maxCpuUsage": 37116,
+    "summary.storage.committed": 42420149248,
+    "summary.storage.uncommitted": 1391077295104,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "efi",
+    "config.guestFullName": "VMware Photon OS (64-bit)",
+    "config.hardware.memoryMB": 24576,
+    "config.hardware.numCPU": 12,
+    "config.hardware.numCoresPerSocket": 12,
+    "config.instanceUuid": "70040b39-8c0f-4f26-81d6-cc0e38a9e1f9",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "423be879-38a7-11ab-181a-b2f1d88497a3",
+    "config.version": "vmx-21",
+    "guest.hostName": "vcfservicesruntime-pgfn7",
+    "guest.ipAddress": "10.60.122.39",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "13312",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-35",
+    "name": "vcfservicesruntime-pgfn7",
+    "obj": {
+     "$ref": "vm-35"
+    },
+    "parent": {
+     "$ref": "group-v30"
+    },
+    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-pgfn7",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-12-07T14:48:52+00:00"
     },
     "runtime.host": {
      "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 6246,
-    "summary.quickStats.hostMemoryUsage": 10288,
-    "summary.quickStats.overallCpuUsage": 2598,
-    "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 33839806080,
-    "summary.storage.uncommitted": 84384759296,
+    "summary.quickStats.guestMemoryUsage": 4669,
+    "summary.quickStats.hostMemoryUsage": 24676,
+    "summary.quickStats.overallCpuUsage": 5227,
+    "summary.runtime.maxCpuUsage": 37116,
+    "summary.storage.committed": 59285113600,
+    "summary.storage.uncommitted": 1183086281984,
     "tag": "vm"
    },
    {
@@ -10349,13 +10468,13 @@
     "config.hardware.memoryMB": 21504,
     "config.hardware.numCPU": 4,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "52b0dcc3-d8f4-d6b5-11fa-6b20f0fbdb78",
+    "config.instanceUuid": "52cba1ce-15ba-6802-db0a-4fdf0a0eab43",
     "config.memoryHotAddEnabled": true,
     "config.template": false,
-    "config.uuid": "564d4197-f2a4-ebef-ceee-fc7463ac5c2a",
+    "config.uuid": "564d7a7e-64dd-3dcb-df2f-4d478225726d",
     "config.version": "vmx-17",
     "guest.hostName": "vcsa.zcli-qa.zpod.io",
-    "guest.ipAddress": "10.60.108.10",
+    "guest.ipAddress": "10.60.122.10",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "13312",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
@@ -10372,18 +10491,18 @@
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-09T10:41:10+00:00"
+     "$date": "2026-12-07T12:56:37+00:00"
     },
     "runtime.host": {
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 7526,
-    "summary.quickStats.hostMemoryUsage": 21596,
-    "summary.quickStats.overallCpuUsage": 1670,
+    "summary.quickStats.guestMemoryUsage": 3870,
+    "summary.quickStats.hostMemoryUsage": 21598,
+    "summary.quickStats.overallCpuUsage": 1175,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 57906336640,
-    "summary.storage.uncommitted": 2213751095168,
+    "summary.storage.committed": 36526998656,
+    "summary.storage.uncommitted": 2234685289472,
     "tag": "vm"
    },
    {
@@ -10394,10 +10513,10 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "50340579-f052-7350-ea9a-17803760702a",
+    "config.instanceUuid": "503b9141-544c-0b5c-396c-ebce4010c561",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "4234f6e1-67eb-753a-8cf9-daba77bf6330",
+    "config.uuid": "423bbaa4-fc4c-b44b-0239-492d63217b42",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -10411,38 +10530,38 @@
        "productUrl": "https://github.com/zPodFactory/packer-zbox",
        "vendor": "Timo Sugliani",
        "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
+       "version": "13.8"
       }
      }
     ],
     "config.version": "vmx-14",
     "guest.hostName": "zbox-03",
-    "guest.ipAddress": "10.60.108.58",
+    "guest.ipAddress": "10.60.122.58",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-48",
+    "moref": "vm-66",
     "name": "zbox-03",
     "obj": {
-     "$ref": "vm-48"
+     "$ref": "vm-66"
     },
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-03",
     "resourcePool": {
      "$ref": "resgroup-v43"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-11T10:26:56+00:00"
+     "$date": "2026-12-08T12:25:17+00:00"
     },
     "runtime.host": {
-     "$ref": "host-26"
+     "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 1822,
+    "summary.quickStats.hostMemoryUsage": 778,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 84403491200,
-    "summary.storage.uncommitted": 4292059136,
+    "summary.storage.committed": 84291354624,
+    "summary.storage.uncommitted": 4293656576,
     "tag": "vm"
    },
    {
@@ -10453,10 +10572,10 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "503421ef-bc00-2238-d82b-8fb7d535b370",
+    "config.instanceUuid": "503b2a8d-edcc-6fea-91a7-23b7a3399c15",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "42346654-a240-efa6-9cd4-cf36d88c8053",
+    "config.uuid": "423b2e2b-f35a-5827-d8ad-b98b4529c6d4",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -10470,38 +10589,38 @@
        "productUrl": "https://github.com/zPodFactory/packer-zbox",
        "vendor": "Timo Sugliani",
        "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
+       "version": "13.8"
       }
      }
     ],
     "config.version": "vmx-14",
     "guest.hostName": "zbox-04",
-    "guest.ipAddress": "10.60.108.51",
+    "guest.ipAddress": "10.60.122.51",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-49",
+    "moref": "vm-67",
     "name": "zbox-04",
     "obj": {
-     "$ref": "vm-49"
+     "$ref": "vm-67"
     },
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-04",
     "resourcePool": {
      "$ref": "resgroup-v43"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-11T10:27:20+00:00"
+     "$date": "2026-12-08T12:25:43+00:00"
     },
     "runtime.host": {
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 1856,
+    "summary.quickStats.hostMemoryUsage": 930,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 84402695424,
-    "summary.storage.uncommitted": 4292059136,
+    "summary.storage.committed": 84291354624,
+    "summary.storage.uncommitted": 4293656576,
     "tag": "vm"
    },
    {
@@ -10512,10 +10631,10 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 2,
-    "config.instanceUuid": "5034524b-c1aa-3b05-1244-96b739902376",
+    "config.instanceUuid": "503bb1e2-f9bf-0fb4-e420-15ae1eb611b0",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "42348399-e95f-9322-6374-786b34646191",
+    "config.uuid": "423bde32-edca-09d5-b2d2-195f740f57af",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -10529,41 +10648,41 @@
        "productUrl": "https://github.com/zPodFactory/packer-zbox",
        "vendor": "Timo Sugliani",
        "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
+       "version": "13.8"
       }
      }
     ],
     "config.version": "vmx-22",
     "guest.hostName": "zbox-35",
-    "guest.ipAddress": "10.60.108.35",
+    "guest.ipAddress": "10.60.122.35",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-44",
+    "moref": "vm-42",
     "name": "zbox-35",
     "obj": {
-     "$ref": "vm-44"
+     "$ref": "vm-42"
     },
     "parent": {
-     "$ref": "group-v41"
+     "$ref": "group-v40"
     },
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
     "resourcePool": {
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-11T10:25:18+00:00"
+     "$date": "2026-12-08T12:19:40+00:00"
     },
     "runtime.host": {
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 1798,
+    "summary.quickStats.hostMemoryUsage": 790,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 84493873024,
-    "summary.storage.uncommitted": 4292055040,
+    "summary.storage.committed": 84291354624,
+    "summary.storage.uncommitted": 4293656576,
     "tag": "vm"
    },
    {
@@ -10574,10 +10693,10 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "50344a81-e881-8ea7-f528-fde191bf3935",
+    "config.instanceUuid": "503ba6df-ae57-3432-2c9d-106e1f49b98b",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "42341de8-3950-3d2d-039a-7b92f8815b65",
+    "config.uuid": "423b9fa4-7bce-0774-e91d-8cb791a00f22",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -10591,7 +10710,7 @@
        "productUrl": "https://github.com/zPodFactory/packer-zbox",
        "vendor": "Timo Sugliani",
        "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
+       "version": "13.8"
       }
      }
     ],
@@ -10599,13 +10718,13 @@
     "guest.toolsRunningStatus": "guestToolsNotRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-45",
+    "moref": "vm-63",
     "name": "zbox-36",
     "obj": {
-     "$ref": "vm-45"
+     "$ref": "vm-63"
     },
     "parent": {
-     "$ref": "group-v41"
+     "$ref": "group-v40"
     },
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
     "resourcePool": {
@@ -10630,10 +10749,10 @@
     "config.hardware.memoryMB": 2048,
     "config.hardware.numCPU": 1,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5034a661-a9a9-a038-90d1-c6a86ba92666",
+    "config.instanceUuid": "503b29ad-a814-dded-a729-0c2d16755fcc",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "42347a11-d4fc-856c-ebbb-af9c37dc61b3",
+    "config.uuid": "423b5df9-edc2-9d32-153e-b337cd6864aa",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -10647,7 +10766,7 @@
        "productUrl": "https://github.com/zPodFactory/packer-zbox",
        "vendor": "Timo Sugliani",
        "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
+       "version": "13.8"
       }
      }
     ],
@@ -10655,130 +10774,17 @@
     "guest.toolsRunningStatus": "guestToolsNotRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-46",
+    "moref": "vm-64",
     "name": "zbox-41",
     "obj": {
-     "$ref": "vm-46"
+     "$ref": "vm-64"
     },
     "parent": {
-     "$ref": "group-v41"
+     "$ref": "group-v40"
     },
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-41",
     "resourcePool": {
-     "$ref": "resgroup-314"
-    },
-    "runtime.host": {
-     "$ref": "host-12"
-    },
-    "runtime.powerState": "poweredOff",
-    "summary.quickStats.guestMemoryUsage": 0,
-    "summary.quickStats.hostMemoryUsage": 0,
-    "summary.quickStats.overallCpuUsage": 0,
-    "summary.storage.committed": 84290043904,
-    "summary.storage.uncommitted": 6286901248,
-    "tag": "vm"
-   },
-   {
-    "config.annotation": "",
-    "config.cpuHotAddEnabled": false,
-    "config.firmware": "bios",
-    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
-    "config.hardware.memoryMB": 2048,
-    "config.hardware.numCPU": 1,
-    "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5034eeb6-4c5c-3ff0-2cd1-7f5a9720fb0f",
-    "config.memoryHotAddEnabled": false,
-    "config.template": false,
-    "config.uuid": "4234354d-ea2e-adbe-8717-6ba237d82c87",
-    "config.vAppConfig.product": [
-     {
-      "$type": "vim.vApp.ProductInfo",
-      "fields": {
-       "appUrl": "",
-       "classId": "",
-       "fullVersion": "",
-       "instanceId": "",
-       "key": 0,
-       "name": "zBox Appliance",
-       "productUrl": "https://github.com/zPodFactory/packer-zbox",
-       "vendor": "Timo Sugliani",
-       "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
-      }
-     }
-    ],
-    "config.version": "vmx-14",
-    "guest.hostName": "zbox-42",
-    "guest.toolsRunningStatus": "guestToolsNotRunning",
-    "guest.toolsVersion": "12448",
-    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-47",
-    "name": "zbox-42",
-    "obj": {
-     "$ref": "vm-47"
-    },
-    "parent": {
-     "$ref": "group-v41"
-    },
-    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-42",
-    "resourcePool": {
-     "$ref": "resgroup-314"
-    },
-    "runtime.host": {
-     "$ref": "host-12"
-    },
-    "runtime.powerState": "poweredOff",
-    "summary.quickStats.guestMemoryUsage": 0,
-    "summary.quickStats.hostMemoryUsage": 0,
-    "summary.quickStats.overallCpuUsage": 0,
-    "summary.storage.committed": 84312504064,
-    "summary.storage.uncommitted": 2784391168,
-    "tag": "vm"
-   },
-   {
-    "config.annotation": "",
-    "config.cpuHotAddEnabled": false,
-    "config.firmware": "bios",
-    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
-    "config.hardware.memoryMB": 4096,
-    "config.hardware.numCPU": 2,
-    "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5034c01a-1318-f084-da21-5eb2e1a82c4a",
-    "config.memoryHotAddEnabled": false,
-    "config.template": false,
-    "config.uuid": "42349064-40f2-8d0c-9d35-ba4ddfe7bd36",
-    "config.vAppConfig.product": [
-     {
-      "$type": "vim.vApp.ProductInfo",
-      "fields": {
-       "appUrl": "",
-       "classId": "",
-       "fullVersion": "",
-       "instanceId": "",
-       "key": 0,
-       "name": "zBox Appliance",
-       "productUrl": "https://github.com/zPodFactory/packer-zbox",
-       "vendor": "Timo Sugliani",
-       "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
-      }
-     }
-    ],
-    "config.version": "vmx-14",
-    "guest.toolsRunningStatus": "guestToolsNotRunning",
-    "guest.toolsVersion": "12448",
-    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-311",
-    "name": "zbox-duplicate",
-    "obj": {
-     "$ref": "vm-311"
-    },
-    "parent": {
-     "$ref": "group-v309"
-    },
-    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
-    "resourcePool": {
-     "$ref": "resgroup-10"
+     "$ref": "resgroup-55"
     },
     "runtime.host": {
      "$ref": "host-26"
@@ -10796,13 +10802,13 @@
     "config.cpuHotAddEnabled": false,
     "config.firmware": "bios",
     "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
-    "config.hardware.memoryMB": 4096,
-    "config.hardware.numCPU": 2,
+    "config.hardware.memoryMB": 2048,
+    "config.hardware.numCPU": 1,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5034cb41-054d-2990-d011-e57cd8ae32f2",
+    "config.instanceUuid": "503bea7c-3852-e943-de2e-0d6477db67cf",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "42340b96-84af-cfc1-e36e-4ee6f54f75ce",
+    "config.uuid": "423b3c1d-346d-5702-6fe9-bfbcdf38f81d",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -10816,7 +10822,7 @@
        "productUrl": "https://github.com/zPodFactory/packer-zbox",
        "vendor": "Timo Sugliani",
        "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
+       "version": "13.8"
       }
      }
     ],
@@ -10824,26 +10830,26 @@
     "guest.toolsRunningStatus": "guestToolsNotRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-312",
-    "name": "zbox-duplicate",
+    "moref": "vm-65",
+    "name": "zbox-42",
     "obj": {
-     "$ref": "vm-312"
+     "$ref": "vm-65"
     },
     "parent": {
-     "$ref": "group-v310"
+     "$ref": "group-v40"
     },
-    "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-42",
     "resourcePool": {
-     "$ref": "resgroup-10"
+     "$ref": "resgroup-55"
     },
     "runtime.host": {
-     "$ref": "host-12"
+     "$ref": "host-27"
     },
     "runtime.powerState": "poweredOff",
     "summary.quickStats.guestMemoryUsage": 0,
     "summary.quickStats.hostMemoryUsage": 0,
     "summary.quickStats.overallCpuUsage": 0,
-    "summary.storage.committed": 97980252160,
+    "summary.storage.committed": 84290043904,
     "summary.storage.uncommitted": 6286901248,
     "tag": "vm"
    },
@@ -10855,10 +10861,10 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5034ffde-bd33-8ce2-a910-c7be4b9c7ad0",
+    "config.instanceUuid": "503bdf0d-d684-b5fb-c9c3-73d5ddf08915",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "42349525-b7fe-1144-8021-3e7f9b1ca0a4",
+    "config.uuid": "423b2dda-8f3e-d17f-cfc5-a045340b7eff",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -10872,39 +10878,153 @@
        "productUrl": "https://github.com/zPodFactory/packer-zbox",
        "vendor": "Timo Sugliani",
        "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
+       "version": "13.8"
       }
      }
     ],
     "config.version": "vmx-14",
     "guest.toolsRunningStatus": "guestToolsNotRunning",
-    "guest.toolsVersion": "0",
-    "guest.toolsVersionStatus2": "guestToolsNotInstalled",
-    "moref": "vm-50",
-    "name": "zbox-iso-demo",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-53",
+    "name": "zbox-duplicate",
     "obj": {
-     "$ref": "vm-50"
+     "$ref": "vm-53"
     },
     "parent": {
-     "$ref": "group-v41"
+     "$ref": "group-v52"
+    },
+    "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.host": {
+     "$ref": "host-27"
+    },
+    "runtime.powerState": "poweredOff",
+    "summary.quickStats.guestMemoryUsage": 0,
+    "summary.quickStats.hostMemoryUsage": 0,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.storage.committed": 84290043904,
+    "summary.storage.uncommitted": 6286901248,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "503b5392-685f-c207-f9ad-84838bbafb32",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "423ba094-8721-c4ff-8dd2-1e20405dffc9",
+    "config.vAppConfig.product": [
+     {
+      "$type": "vim.vApp.ProductInfo",
+      "fields": {
+       "appUrl": "",
+       "classId": "",
+       "fullVersion": "",
+       "instanceId": "",
+       "key": 0,
+       "name": "zBox Appliance",
+       "productUrl": "https://github.com/zPodFactory/packer-zbox",
+       "vendor": "Timo Sugliani",
+       "vendorUrl": "https://github.com/zPodFactory",
+       "version": "13.8"
+      }
+     }
+    ],
+    "config.version": "vmx-14",
+    "guest.toolsRunningStatus": "guestToolsNotRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-51",
+    "name": "zbox-duplicate",
+    "obj": {
+     "$ref": "vm-51"
+    },
+    "parent": {
+     "$ref": "group-v50"
+    },
+    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.host": {
+     "$ref": "host-12"
+    },
+    "runtime.powerState": "poweredOff",
+    "summary.quickStats.guestMemoryUsage": 0,
+    "summary.quickStats.hostMemoryUsage": 0,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.storage.committed": 84290043904,
+    "summary.storage.uncommitted": 6286901248,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "503b506a-04c4-f1fe-871c-9724ab0d1421",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "423bf73c-a187-80cb-1b61-7c18de6b4b89",
+    "config.vAppConfig.product": [
+     {
+      "$type": "vim.vApp.ProductInfo",
+      "fields": {
+       "appUrl": "",
+       "classId": "",
+       "fullVersion": "",
+       "instanceId": "",
+       "key": 0,
+       "name": "zBox Appliance",
+       "productUrl": "https://github.com/zPodFactory/packer-zbox",
+       "vendor": "Timo Sugliani",
+       "vendorUrl": "https://github.com/zPodFactory",
+       "version": "13.8"
+      }
+     }
+    ],
+    "config.version": "vmx-14",
+    "guest.hostName": "zbox-iso-demo",
+    "guest.ipAddress": "10.60.122.60",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-68",
+    "name": "zbox-iso-demo",
+    "obj": {
+     "$ref": "vm-68"
+    },
+    "parent": {
+     "$ref": "group-v40"
     },
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
     "resourcePool": {
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-28T10:18:54+00:00"
+     "$date": "2026-12-08T12:26:10+00:00"
     },
     "runtime.host": {
-     "$ref": "host-27"
+     "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 1836,
-    "summary.quickStats.overallCpuUsage": 0,
+    "summary.quickStats.hostMemoryUsage": 927,
+    "summary.quickStats.overallCpuUsage": 61,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 84389786624,
-    "summary.storage.uncommitted": 4292055040,
+    "summary.storage.committed": 84291354624,
+    "summary.storage.uncommitted": 4293656576,
     "tag": "vm"
    },
    {
@@ -10915,18 +11035,18 @@
     "config.hardware.memoryMB": 512,
     "config.hardware.numCPU": 1,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "5034b90a-cff3-8290-682e-52310e155fbb",
+    "config.instanceUuid": "503bd339-038b-ee77-ec62-304404ca0e6b",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "4234dca8-5796-1fb5-45b3-3e15f3f7c8f2",
+    "config.uuid": "423ba1e3-5441-2ece-3b9c-ad5c16a6fb1b",
     "config.version": "vmx-22",
     "guest.toolsRunningStatus": "guestToolsNotRunning",
     "guest.toolsVersion": "0",
     "guest.toolsVersionStatus2": "guestToolsNotInstalled",
-    "moref": "vm-313",
+    "moref": "vm-54",
     "name": "zbox-policy-demo",
     "obj": {
-     "$ref": "vm-313"
+     "$ref": "vm-54"
     },
     "parent": {
      "$ref": "group-v4"
@@ -10936,17 +11056,17 @@
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-28T10:12:24+00:00"
+     "$date": "2026-12-08T12:21:04+00:00"
     },
     "runtime.host": {
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 5,
-    "summary.quickStats.hostMemoryUsage": 29,
+    "summary.quickStats.hostMemoryUsage": 27,
     "summary.quickStats.overallCpuUsage": 0,
     "summary.runtime.maxCpuUsage": 3093,
-    "summary.storage.committed": 54649290,
+    "summary.storage.committed": 3932618,
     "summary.storage.uncommitted": 17714118656,
     "tag": "vm"
    },
@@ -10958,10 +11078,10 @@
     "config.hardware.memoryMB": 4096,
     "config.hardware.numCPU": 2,
     "config.hardware.numCoresPerSocket": 1,
-    "config.instanceUuid": "50344fba-73d3-0879-d15b-705fe3b701a2",
+    "config.instanceUuid": "503b9d8a-eca7-b88c-ff17-396cbcdc6ccb",
     "config.memoryHotAddEnabled": false,
     "config.template": false,
-    "config.uuid": "4234be20-d356-0b01-01d0-065f201712bb",
+    "config.uuid": "423bbaad-7b7e-523b-f818-2ea139a966c5",
     "config.vAppConfig.product": [
      {
       "$type": "vim.vApp.ProductInfo",
@@ -10975,41 +11095,41 @@
        "productUrl": "https://github.com/zPodFactory/packer-zbox",
        "vendor": "Timo Sugliani",
        "vendorUrl": "https://github.com/zPodFactory",
-       "version": "13.6"
+       "version": "13.8"
       }
      }
     ],
     "config.version": "vmx-14",
     "guest.hostName": "zbox",
-    "guest.ipAddress": "10.60.108.59",
+    "guest.ipAddress": "10.60.122.56",
     "guest.toolsRunningStatus": "guestToolsRunning",
     "guest.toolsVersion": "12448",
     "guest.toolsVersionStatus2": "guestToolsUnmanaged",
-    "moref": "vm-328",
+    "moref": "vm-59",
     "name": "zbox-snapshots",
     "obj": {
-     "$ref": "vm-328"
+     "$ref": "vm-59"
     },
     "parent": {
-     "$ref": "group-v41"
+     "$ref": "group-v40"
     },
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-snapshots",
     "resourcePool": {
      "$ref": "resgroup-10"
     },
     "runtime.bootTime": {
-     "$date": "2026-09-29T09:43:03+00:00"
+     "$date": "2026-12-08T12:21:44+00:00"
     },
     "runtime.host": {
-     "$ref": "host-12"
+     "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 1152,
-    "summary.quickStats.overallCpuUsage": 30,
+    "summary.quickStats.hostMemoryUsage": 966,
+    "summary.quickStats.overallCpuUsage": 61,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 60458395891,
-    "summary.storage.uncommitted": 57687581696,
+    "summary.storage.committed": 60432853235,
+    "summary.storage.uncommitted": 57979506176,
     "tag": "vm"
    }
   ]
@@ -11203,7 +11323,7 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "OSData.configuredLocation",
-      "value": "/vmfs/volumes/6a9989c6-d66d50d9-4b4d-000c2995d881"
+      "value": "/vmfs/volumes/6b062671-01d929bc-9dff-000c2992053d"
      }
     },
     {
@@ -11224,14 +11344,14 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "ScratchConfig.ConfiguredScratchLocation",
-      "value": "/vmfs/volumes/6a9989c6-d66d50d9-4b4d-000c2995d881"
+      "value": "/vmfs/volumes/6b062671-01d929bc-9dff-000c2992053d"
      }
     },
     {
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "ScratchConfig.CurrentScratchLocation",
-      "value": "/vmfs/volumes/6a9989c6-d66d50d9-4b4d-000c2995d881"
+      "value": "/vmfs/volumes/6b062671-01d929bc-9dff-000c2992053d"
      }
     },
     {
@@ -12566,7 +12686,7 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "OSData.configuredLocation",
-      "value": "/vmfs/volumes/6a9989c6-d66d50d9-4b4d-000c2995d881"
+      "value": "/vmfs/volumes/6b062671-01d929bc-9dff-000c2992053d"
      }
     },
     {
@@ -12587,14 +12707,14 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "ScratchConfig.ConfiguredScratchLocation",
-      "value": "/vmfs/volumes/6a9989c6-d66d50d9-4b4d-000c2995d881"
+      "value": "/vmfs/volumes/6b062671-01d929bc-9dff-000c2992053d"
      }
     },
     {
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "ScratchConfig.CurrentScratchLocation",
-      "value": "/vmfs/volumes/6a9989c6-d66d50d9-4b4d-000c2995d881"
+      "value": "/vmfs/volumes/6b062671-01d929bc-9dff-000c2992053d"
      }
     },
     {
@@ -13929,7 +14049,7 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "OSData.configuredLocation",
-      "value": "/vmfs/volumes/6a9989c6-d66d50d9-4b4d-000c2995d881"
+      "value": "/vmfs/volumes/6b062671-01d929bc-9dff-000c2992053d"
      }
     },
     {
@@ -13950,14 +14070,14 @@
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "ScratchConfig.ConfiguredScratchLocation",
-      "value": "/vmfs/volumes/6a9989c6-d66d50d9-4b4d-000c2995d881"
+      "value": "/vmfs/volumes/6b062671-01d929bc-9dff-000c2992053d"
      }
     },
     {
      "$type": "vim.option.OptionValue",
      "fields": {
       "key": "ScratchConfig.CurrentScratchLocation",
-      "value": "/vmfs/volumes/6a9989c6-d66d50d9-4b4d-000c2995d881"
+      "value": "/vmfs/volumes/6b062671-01d929bc-9dff-000c2992053d"
      }
     },
     {
@@ -14112,13 +14232,6 @@
      "fields": {
       "key": "Syslog.global.vsanBacking",
       "value": false
-     }
-    },
-    {
-     "$type": "vim.option.OptionValue",
-     "fields": {
-      "key": "UserVars.HostClientCEIPOptIn",
-      "value": 2
      }
     },
     {
@@ -15024,23 +15137,6 @@
        }
       },
       "summary": "Allow the logging and audit record storage directories to be placed on a VSAN. WARNING! Enabling this parameter may cause ESXi to hang."
-     }
-    },
-    {
-     "$type": "vim.option.OptionDef",
-     "fields": {
-      "key": "UserVars.HostClientCEIPOptIn",
-      "label": "Host Client CEIP opt-in state",
-      "optionType": {
-       "$type": "vim.option.LongOption",
-       "fields": {
-        "defaultValue": 0,
-        "max": 2,
-        "min": 0,
-        "valueIsReadonly": false
-       }
-      },
-      "summary": "Whether or not to opt-in for the Customer Experience Improvement Program in Host Client, 0 for ask, 1 for yes, 2 for no"
      }
     },
     {

@@ -47,13 +47,22 @@ if it is stale.
 - **The lab is built from `zbox-13.8`.** `tools/lab_setup.py`, zcli-qa's template in
   `tests/lab.toml`, the machine the hardware-upgrade capture stages and the template the
   export captures plan an OVA of all name it now, and so do the pages that state those
-  export commands. It
-  deploys at vmx-14 like 13.6, so the upgrade the capture shows is still a real one, and it
-  adds one property, `guestinfo.zboxtui`, which the OVA answers `false` for itself.
+  export commands. It deploys at vmx-14 like 13.6, so the upgrade the capture shows is
+  still a real one, and it adds one property, `guestinfo.zboxtui`, which the OVA answers
+  `false` for itself.
 - **`lab_setup.py` powers its boxes on.** `vm on` asks before it starts anything, the tool
   runs it with no terminal to answer, and the question aborted without failing — so every
   rebuild left every box that is meant to be running powered off, and said nothing. It
   passes `-y` now.
+- **`lab_setup.py` fills the resource pool on a fresh lab.** It made `zpod-workloads` and
+  moved zbox-41 and zbox-42 into it before either existed, so a first run left the pool
+  empty and its page with no configured memory; the pool is made after the boxes now. Its
+  closing note prints the three commands that give a new lab NFS-02 … NFS-05 — zPodFactory
+  creates the exports now, a small disk each.
+- **The estate, the pictures and the `--json` recordings are of the rebuilt zcli-qa.** Every
+  CLI capture was re-taken there and the TUI snapshots re-drawn from the new estate; the
+  recordings moved in value only, no key and no type. `index-refresh` keeps its previous
+  picture: two of the capture configuration's environments no longer answer.
 
 ## [0.3.23] — 2026-12-07
 

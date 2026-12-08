@@ -1,17 +1,17 @@
 [
   {
     "capacity_bytes": 2705395286016,
-    "free_bytes": 762644903568,
+    "free_bytes": 878699666496,
     "moref": "datastore-16",
     "name": "mgmt-domain-cl01-ds-vsan01",
     "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
     "type": "ds",
-    "used_percent": 71.8,
-    "vms": 21
+    "used_percent": 67.5,
+    "vms": 22
   },
   {
-    "capacity_bytes": 1081099079680,
-    "free_bytes": 1081029697536,
+    "capacity_bytes": 105087164416,
+    "free_bytes": 105084973056,
     "moref": "datastore-15",
     "name": "NFS-01",
     "path": "/mgmt-domain-dc01/datastore/NFS-01",
@@ -20,9 +20,9 @@
     "vms": 0
   },
   {
-    "capacity_bytes": 1081099079680,
-    "free_bytes": 1081029697536,
-    "moref": "datastore-61",
+    "capacity_bytes": 20955348992,
+    "free_bytes": 20953223168,
+    "moref": "datastore-70",
     "name": "NFS-02",
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-02",
     "type": "ds",
@@ -30,9 +30,9 @@
     "vms": 2
   },
   {
-    "capacity_bytes": 1081099079680,
-    "free_bytes": 1081029697536,
-    "moref": "datastore-62",
+    "capacity_bytes": 20955348992,
+    "free_bytes": 20953223168,
+    "moref": "datastore-71",
     "name": "NFS-03",
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-03",
     "type": "ds",
@@ -40,9 +40,9 @@
     "vms": 0
   },
   {
-    "capacity_bytes": 1081099079680,
-    "free_bytes": 1081029697536,
-    "moref": "datastore-63",
+    "capacity_bytes": 20955348992,
+    "free_bytes": 20953223168,
+    "moref": "datastore-72",
     "name": "NFS-04",
     "path": "/mgmt-domain-dc01/datastore/NFS-04",
     "type": "ds",
@@ -50,13 +50,13 @@
     "vms": 2
   },
   {
-    "capacity_bytes": 1081099079680,
-    "free_bytes": 1081029697536,
-    "moref": "datastore-64",
+    "capacity_bytes": 20955348992,
+    "free_bytes": 20953223168,
+    "moref": "datastore-73",
     "name": "NFS-05",
     "path": "/mgmt-domain-dc01/datastore/NFS-05",
     "type": "ds",
     "used_percent": 0.0,
-    "vms": 3
+    "vms": 4
   }
 ]

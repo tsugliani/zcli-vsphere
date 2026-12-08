@@ -14,18 +14,18 @@
     },
     "virtual-machines": [
       {
-        "ip_address": "10.60.108.58",
+        "ip_address": "10.60.122.58",
         "memory_mb": 4096,
-        "moref": "vm-48",
+        "moref": "vm-66",
         "name": "zbox-03",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-03",
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.51",
+        "ip_address": "10.60.122.51",
         "memory_mb": 4096,
-        "moref": "vm-49",
+        "moref": "vm-67",
         "name": "zbox-04",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-04",

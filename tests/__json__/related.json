@@ -1,6 +1,6 @@
 {
   "object": {
-    "moref": "vm-44",
+    "moref": "vm-42",
     "name": "zbox-35",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
     "type": "vm"
@@ -37,7 +37,7 @@
       "type": "rp"
     },
     {
-      "moref": "group-v41",
+      "moref": "group-v40",
       "name": "zcli-templates",
       "path": "/mgmt-domain-dc01/vm/zcli-templates",
       "type": "f"

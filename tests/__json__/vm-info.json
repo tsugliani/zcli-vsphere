@@ -1,10 +1,10 @@
 {
   "annotation": "",
   "guest_full_name": "Debian GNU/Linux 10 (64-bit)",
-  "instanceUuid": "5034524b-c1aa-3b05-1244-96b739902376",
-  "ip_address": "10.60.108.35",
+  "instanceUuid": "503bb1e2-f9bf-0fb4-e420-15ae1eb611b0",
+  "ip_address": "10.60.122.35",
   "memory_mb": 4096,
-  "moref": "vm-44",
+  "moref": "vm-42",
   "name": "zbox-35",
   "num_cpu": 2,
   "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
@@ -32,13 +32,13 @@
       "guest_os": "Debian GNU/Linux 10 (64-bit)",
       "hardware_version": "vmx-22",
       "hostname": "zbox-35",
-      "ip": "10.60.108.35",
+      "ip": "10.60.122.35",
       "iso": null,
       "power": "poweredOn",
       "template": false
     },
     "ids": {
-      "moref": "vm-44",
+      "moref": "vm-42",
       "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35"
     },
     "network": [
@@ -46,7 +46,7 @@
         "backing": "std",
         "connected": true,
         "label": "nic0",
-        "mac": "00:50:56:b4:44:73",
+        "mac": "00:50:56:bb:d3:fa",
         "network": "mgmt-domain-cl01-vds01-pg-vm-mgmt"
       }
     ],
@@ -88,15 +88,15 @@
       "memory": {
         "active_memory_mb": 40,
         "active_percent": 1.0,
-        "consumed_memory_mb": 1798,
-        "consumed_percent": 43.9,
+        "consumed_memory_mb": 790,
+        "consumed_percent": 19.3,
         "total_memory_mb": 4096
       }
     },
     "vmware-tools": {
       "addresses": [
         {
-          "address": "10.60.108.35",
+          "address": "10.60.122.35",
           "on": null
         }
       ],
@@ -109,5 +109,5 @@
   },
   "tools": "guestToolsRunning",
   "type": "vm",
-  "uuid": "42348399-e95f-9322-6374-786b34646191"
+  "uuid": "423bde32-edca-09d5-b2d2-195f740f57af"
 }

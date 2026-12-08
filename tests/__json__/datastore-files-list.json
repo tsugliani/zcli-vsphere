@@ -1,10 +1,21 @@
 [
   {
+    "datastore_path": "[NFS-05] .vSphere-HA",
+    "folder": true,
+    "friendly_name": null,
+    "kind": "folder",
+    "modified": "2026-12-08T13:31:56+00:00",
+    "name": ".vSphere-HA",
+    "path": "NFS-05:/.vSphere-HA",
+    "size_bytes": 4096,
+    "storage_policy": null
+  },
+  {
     "datastore_path": "[NFS-05] ISOS",
     "folder": true,
     "friendly_name": null,
     "kind": "folder",
-    "modified": "2026-09-11T10:51:20+00:00",
+    "modified": "2026-12-08T13:27:37+00:00",
     "name": "ISOS",
     "path": "NFS-05:/ISOS",
     "size_bytes": 4096,

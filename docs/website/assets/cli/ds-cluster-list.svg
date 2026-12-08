@@ -19,47 +19,47 @@
         font-weight: 700;
     }
 
-    .terminal-3322647612-matrix {
+    .terminal-750425174-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-3322647612-title {
+    .terminal-750425174-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-3322647612-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-3322647612-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-3322647612-r3 { fill: #ced6e0 }
-.terminal-3322647612-r4 { fill: #737e8c }
-.terminal-3322647612-r5 { fill: #61bc8d }
-.terminal-3322647612-r6 { fill: #6ea9dc }
+    .terminal-750425174-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-750425174-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-750425174-r3 { fill: #ced6e0 }
+.terminal-750425174-r4 { fill: #737e8c }
+.terminal-750425174-r5 { fill: #61bc8d }
+.terminal-750425174-r6 { fill: #6ea9dc }
     </style>
 
     <defs>
-    <clipPath id="terminal-3322647612-clip-terminal">
+    <clipPath id="terminal-750425174-clip-terminal">
       <rect x="0" y="0" width="1463.0" height="169.79999999999998" />
     </clipPath>
-    <clipPath id="terminal-3322647612-line-0">
+    <clipPath id="terminal-750425174-line-0">
     <rect x="0" y="1.5" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3322647612-line-1">
+<clipPath id="terminal-750425174-line-1">
     <rect x="0" y="25.9" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3322647612-line-2">
+<clipPath id="terminal-750425174-line-2">
     <rect x="0" y="50.3" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3322647612-line-3">
+<clipPath id="terminal-750425174-line-3">
     <rect x="0" y="74.7" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3322647612-line-4">
+<clipPath id="terminal-750425174-line-4">
     <rect x="0" y="99.1" width="1464" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3322647612-line-5">
+<clipPath id="terminal-750425174-line-5">
     <rect x="0" y="123.5" width="1464" height="24.65"/>
             </clipPath>
     </defs>
@@ -71,16 +71,16 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-3322647612-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-750425174-clip-terminal)">
     
-    <g class="terminal-3322647612-matrix">
-    <text class="terminal-3322647612-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3322647612-line-0)">$&#160;</text><text class="terminal-3322647612-r2" x="24.4" y="20" textLength="561.2" clip-path="url(#terminal-3322647612-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;datastore&#160;cluster&#160;list</text><text class="terminal-3322647612-r3" x="1464" y="20" textLength="12.2" clip-path="url(#terminal-3322647612-line-0)">
-</text><text class="terminal-3322647612-r3" x="1464" y="44.4" textLength="12.2" clip-path="url(#terminal-3322647612-line-1)">
-</text><text class="terminal-3322647612-r4" x="24.4" y="68.8" textLength="183" clip-path="url(#terminal-3322647612-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3322647612-r4" x="231.8" y="68.8" textLength="134.2" clip-path="url(#terminal-3322647612-line-2)">&#160;DATASTORES</text><text class="terminal-3322647612-r4" x="390.4" y="68.8" textLength="134.2" clip-path="url(#terminal-3322647612-line-2)">&#160;&#160;&#160;CAPACITY</text><text class="terminal-3322647612-r4" x="549" y="68.8" textLength="134.2" clip-path="url(#terminal-3322647612-line-2)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;FREE</text><text class="terminal-3322647612-r4" x="707.6" y="68.8" textLength="73.2" clip-path="url(#terminal-3322647612-line-2)">&#160;&#160;USED</text><text class="terminal-3322647612-r3" x="1464" y="68.8" textLength="12.2" clip-path="url(#terminal-3322647612-line-2)">
-</text><text class="terminal-3322647612-r3" x="24.4" y="93.2" textLength="183" clip-path="url(#terminal-3322647612-line-3)">sddc-ds-cluster</text><text class="terminal-3322647612-r3" x="231.8" y="93.2" textLength="134.2" clip-path="url(#terminal-3322647612-line-3)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;2</text><text class="terminal-3322647612-r3" x="390.4" y="93.2" textLength="134.2" clip-path="url(#terminal-3322647612-line-3)">&#160;&#160;&#160;&#160;&#160;2.0&#160;TB</text><text class="terminal-3322647612-r5" x="549" y="93.2" textLength="134.2" clip-path="url(#terminal-3322647612-line-3)">&#160;&#160;&#160;&#160;&#160;2.0&#160;TB</text><text class="terminal-3322647612-r3" x="707.6" y="93.2" textLength="73.2" clip-path="url(#terminal-3322647612-line-3)">&#160;&#160;&#160;&#160;0%</text><text class="terminal-3322647612-r3" x="1464" y="93.2" textLength="12.2" clip-path="url(#terminal-3322647612-line-3)">
-</text><text class="terminal-3322647612-r3" x="1464" y="117.6" textLength="12.2" clip-path="url(#terminal-3322647612-line-4)">
-</text><text class="terminal-3322647612-r6" x="24.4" y="142" textLength="48.8" clip-path="url(#terminal-3322647612-line-5)">&#160;&#160;&#160;</text><text class="terminal-3322647612-r4" x="73.2" y="142" textLength="231.8" clip-path="url(#terminal-3322647612-line-5)">1&#160;datastore&#160;cluster</text><text class="terminal-3322647612-r3" x="1464" y="142" textLength="12.2" clip-path="url(#terminal-3322647612-line-5)">
-</text><text class="terminal-3322647612-r3" x="1464" y="166.4" textLength="12.2" clip-path="url(#terminal-3322647612-line-6)">
+    <g class="terminal-750425174-matrix">
+    <text class="terminal-750425174-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-750425174-line-0)">$&#160;</text><text class="terminal-750425174-r2" x="24.4" y="20" textLength="561.2" clip-path="url(#terminal-750425174-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;datastore&#160;cluster&#160;list</text><text class="terminal-750425174-r3" x="1464" y="20" textLength="12.2" clip-path="url(#terminal-750425174-line-0)">
+</text><text class="terminal-750425174-r3" x="1464" y="44.4" textLength="12.2" clip-path="url(#terminal-750425174-line-1)">
+</text><text class="terminal-750425174-r4" x="24.4" y="68.8" textLength="183" clip-path="url(#terminal-750425174-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-750425174-r4" x="231.8" y="68.8" textLength="134.2" clip-path="url(#terminal-750425174-line-2)">&#160;DATASTORES</text><text class="terminal-750425174-r4" x="390.4" y="68.8" textLength="134.2" clip-path="url(#terminal-750425174-line-2)">&#160;&#160;&#160;CAPACITY</text><text class="terminal-750425174-r4" x="549" y="68.8" textLength="134.2" clip-path="url(#terminal-750425174-line-2)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;FREE</text><text class="terminal-750425174-r4" x="707.6" y="68.8" textLength="73.2" clip-path="url(#terminal-750425174-line-2)">&#160;&#160;USED</text><text class="terminal-750425174-r3" x="1464" y="68.8" textLength="12.2" clip-path="url(#terminal-750425174-line-2)">
+</text><text class="terminal-750425174-r3" x="24.4" y="93.2" textLength="183" clip-path="url(#terminal-750425174-line-3)">sddc-ds-cluster</text><text class="terminal-750425174-r3" x="231.8" y="93.2" textLength="134.2" clip-path="url(#terminal-750425174-line-3)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;2</text><text class="terminal-750425174-r3" x="390.4" y="93.2" textLength="134.2" clip-path="url(#terminal-750425174-line-3)">&#160;&#160;&#160;&#160;39.0&#160;GB</text><text class="terminal-750425174-r5" x="549" y="93.2" textLength="134.2" clip-path="url(#terminal-750425174-line-3)">&#160;&#160;&#160;&#160;39.0&#160;GB</text><text class="terminal-750425174-r3" x="707.6" y="93.2" textLength="73.2" clip-path="url(#terminal-750425174-line-3)">&#160;&#160;&#160;&#160;0%</text><text class="terminal-750425174-r3" x="1464" y="93.2" textLength="12.2" clip-path="url(#terminal-750425174-line-3)">
+</text><text class="terminal-750425174-r3" x="1464" y="117.6" textLength="12.2" clip-path="url(#terminal-750425174-line-4)">
+</text><text class="terminal-750425174-r6" x="24.4" y="142" textLength="48.8" clip-path="url(#terminal-750425174-line-5)">&#160;&#160;&#160;</text><text class="terminal-750425174-r4" x="73.2" y="142" textLength="231.8" clip-path="url(#terminal-750425174-line-5)">1&#160;datastore&#160;cluster</text><text class="terminal-750425174-r3" x="1464" y="142" textLength="12.2" clip-path="url(#terminal-750425174-line-5)">
+</text><text class="terminal-750425174-r3" x="1464" y="166.4" textLength="12.2" clip-path="url(#terminal-750425174-line-6)">
 </text>
     </g>
     </g>

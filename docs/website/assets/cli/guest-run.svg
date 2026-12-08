@@ -19,29 +19,29 @@
         font-weight: 700;
     }
 
-    .terminal-1434810163-matrix {
+    .terminal-1447458619-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-1434810163-title {
+    .terminal-1447458619-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-1434810163-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-1434810163-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-1434810163-r3 { fill: #ced6e0 }
+    .terminal-1447458619-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-1447458619-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-1447458619-r3 { fill: #ced6e0 }
     </style>
 
     <defs>
-    <clipPath id="terminal-1434810163-clip-terminal">
+    <clipPath id="terminal-1447458619-clip-terminal">
       <rect x="0" y="0" width="1463.0" height="47.8" />
     </clipPath>
-    <clipPath id="terminal-1434810163-line-0">
+    <clipPath id="terminal-1447458619-line-0">
     <rect x="0" y="1.5" width="1464" height="24.65"/>
             </clipPath>
     </defs>
@@ -53,11 +53,11 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-1434810163-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-1447458619-clip-terminal)">
     
-    <g class="terminal-1434810163-matrix">
-    <text class="terminal-1434810163-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1434810163-line-0)">$&#160;</text><text class="terminal-1434810163-r2" x="24.4" y="20" textLength="732" clip-path="url(#terminal-1434810163-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;guest&#160;run&#160;zbox-35&#160;&#x27;uname&#160;-srm&#x27;&#160;-y</text><text class="terminal-1434810163-r3" x="1464" y="20" textLength="12.2" clip-path="url(#terminal-1434810163-line-0)">
-</text><text class="terminal-1434810163-r3" x="0" y="44.4" textLength="402.6" clip-path="url(#terminal-1434810163-line-1)">Linux&#160;6.12.101+deb13-amd64&#160;x86_64</text><text class="terminal-1434810163-r3" x="1464" y="44.4" textLength="12.2" clip-path="url(#terminal-1434810163-line-1)">
+    <g class="terminal-1447458619-matrix">
+    <text class="terminal-1447458619-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1447458619-line-0)">$&#160;</text><text class="terminal-1447458619-r2" x="24.4" y="20" textLength="732" clip-path="url(#terminal-1447458619-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;guest&#160;run&#160;zbox-35&#160;&#x27;uname&#160;-srm&#x27;&#160;-y</text><text class="terminal-1447458619-r3" x="1464" y="20" textLength="12.2" clip-path="url(#terminal-1447458619-line-0)">
+</text><text class="terminal-1447458619-r3" x="0" y="44.4" textLength="402.6" clip-path="url(#terminal-1447458619-line-1)">Linux&#160;6.12.118+deb13-amd64&#160;x86_64</text><text class="terminal-1447458619-r3" x="1464" y="44.4" textLength="12.2" clip-path="url(#terminal-1447458619-line-1)">
 </text>
     </g>
     </g>

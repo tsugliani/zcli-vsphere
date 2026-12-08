@@ -46,17 +46,17 @@
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    enabled                 </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">yes</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    host monitoring         </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">enabled</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    vm monitoring           </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">guest heartbeats</span>
-<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    admission control       disabled</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    admission control       </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">enabled</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    policy                  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">failover resources  reserve 33% cpu / 33% memory, computed from 1 host failure</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    isolation response      </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">power off</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    restart priority        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">medium</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    storage all-paths-down  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">restart conservative</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    storage device lost     </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">restart aggressive</span>
-<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    heartbeat datastores    </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">any the cluster can reach</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    heartbeat datastores    </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">the chosen ones first, then any</span>
 
 <span style="color: var(--c-5fb6b6); font-weight: bold">  HEARTBEAT DATASTORES</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    NFS-02  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">3 hosts</span>
-<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    NFS-04  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">3 hosts</span>
+<span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    NFS-05  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">3 hosts</span>
 
 <span style="color: var(--c-5fb6b6); font-weight: bold">  ADVANCED OPTIONS</span>
 <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">    das.ignoreInsufficientHbDatastore  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">true</span>
@@ -89,10 +89,10 @@
       <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa cluster list --tree</span>
 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">NAME                           HOSTS          CPU        MEM  DRS    HA           EVC           VMS  UPTIME  </span>         
-  mgmt-domain-cl01                   3      148 GHz   384.0 GB  <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">full </span>  <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">on         </span>  —              23                   
-     ├─ esxi11.zcli-qa.zpod.io               49 GHz   128.0 GB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">     </span>  <span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">- secondary</span>                  8  28 days          
-     ├─ esxi12.zcli-qa.zpod.io               49 GHz   128.0 GB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">     </span>  <span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">- secondary</span>                  8  28 days          
-     └─ esxi13.zcli-qa.zpod.io               49 GHz   128.0 GB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">     </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">* primary  </span>                  7  28 days          
+  mgmt-domain-cl01                   3      148 GHz   384.0 GB  <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">full </span>  <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">on         </span>  —              24                   
+     ├─ esxi11.zcli-qa.zpod.io               49 GHz   128.0 GB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">     </span>  <span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">- secondary</span>                  8  1 day            
+     ├─ esxi12.zcli-qa.zpod.io               49 GHz   128.0 GB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">     </span>  <span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">- secondary</span>                  6  1 day            
+     └─ esxi13.zcli-qa.zpod.io               49 GHz   128.0 GB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">     </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">* primary  </span>                 10  1 day            
                                                                                                                         
   <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">1 cluster</span>                                                                                                         
                                                                                                                         

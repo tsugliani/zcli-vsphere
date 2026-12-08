@@ -30,7 +30,7 @@
     "switch": "mgmt-domain-cl01-vds01",
     "type": "pg",
     "vlan": null,
-    "vms": 23
+    "vms": 24
   },
   {
     "hosts": 3,
@@ -56,7 +56,7 @@
   },
   {
     "hosts": 3,
-    "moref": "dvportgroup-316",
+    "moref": "dvportgroup-56",
     "name": "VLAN42",
     "path": "/mgmt-domain-dc01/network/VLAN42",
     "ports": 8,
@@ -67,7 +67,7 @@
   },
   {
     "hosts": 3,
-    "moref": "dvportgroup-317",
+    "moref": "dvportgroup-57",
     "name": "VLAN43",
     "path": "/mgmt-domain-dc01/network/VLAN43",
     "ports": 8,
@@ -78,7 +78,7 @@
   },
   {
     "hosts": 3,
-    "moref": "dvportgroup-318",
+    "moref": "dvportgroup-58",
     "name": "VLAN44",
     "path": "/mgmt-domain-dc01/network/VLAN44",
     "ports": 8,
@@ -89,7 +89,7 @@
   },
   {
     "hosts": 3,
-    "moref": "network-305",
+    "moref": "network-45",
     "name": "lab-dmz",
     "path": "/mgmt-domain-dc01/network/lab-dmz",
     "ports": null,
@@ -100,7 +100,7 @@
   },
   {
     "hosts": 3,
-    "moref": "network-304",
+    "moref": "network-44",
     "name": "lab-isolated",
     "path": "/mgmt-domain-dc01/network/lab-isolated",
     "ports": null,
@@ -111,7 +111,7 @@
   },
   {
     "hosts": 1,
-    "moref": "network-308",
+    "moref": "network-48",
     "name": "lab-priv-278419",
     "path": "/mgmt-domain-dc01/network/lab-priv-278419",
     "ports": null,
@@ -122,7 +122,7 @@
   },
   {
     "hosts": 1,
-    "moref": "network-306",
+    "moref": "network-46",
     "name": "lab-priv-d097a7",
     "path": "/mgmt-domain-dc01/network/lab-priv-d097a7",
     "ports": null,
@@ -133,7 +133,7 @@
   },
   {
     "hosts": 1,
-    "moref": "network-307",
+    "moref": "network-47",
     "name": "lab-priv-d2c968",
     "path": "/mgmt-domain-dc01/network/lab-priv-d2c968",
     "ports": null,

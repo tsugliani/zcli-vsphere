@@ -19,6 +19,8 @@ same ones an operator would type — so this doubles as a worked example of the 
 
 * the ``zbox-13.8`` template, synced to the target — run ``template sync zbox-13.8`` first,
   or this does it for you if the template is in the catalog;
+* ``NFS-02`` … ``NFS-05`` mounted on every host — zPodFactory makes the exports, and the
+  closing note prints the three commands; the datastore cluster and the ISO need them;
 * for ``zbox-iso-demo``'s CD-ROM, an ISO on the files datastore (``tests/lab.toml``'s
   ``iso``): without it the box is still built, just with an empty drive;
 * for ``zbox-policy-demo``'s mixed-policy disks, the two storage policies named below —
@@ -842,8 +844,6 @@ def main() -> None:
         ensure_duplicates(run)
     if not args.only or args.only == POLICY_DEMO:
         ensure_policy_demo(run)
-    if not args.only or args.only == POOL_NAME:
-        ensure_pool(run)
     if not args.only or args.only == DSCLUSTER_NAME:
         ensure_dscluster(run)
     if not args.only or args.only == VDS_NAME:
@@ -868,9 +868,19 @@ def main() -> None:
     # The vApp members are deployed to the folder, then moved in — no longer by hand.
     ensure_vapp_members(run, [vm.name for vm in wanted if vm.vapp])
 
+    # After the boxes, not before: the pool's members are two of them, and on a fresh lab a
+    # pool made first was made empty — its page then had no configured memory to show.
+    if not args.only or args.only == POOL_NAME:
+        ensure_pool(run)
+
     print()
-    print("standing objects ensured. Left to do by hand, because the CLI has no command:")
-    print("  · mount the file datastores (NFS-02/05) on the hosts — see tests/lab.toml")
+    print("standing objects ensured. Left to do by hand on a new lab, before this runs — the")
+    print("filer is zPodFactory's, not vCenter's: NFS-02 … NFS-05, a small disk each on zcore,")
+    print("exported to the lab subnet and mounted on every host. For each nn:")
+    print("  · zcli zpod storage add <zpod> --size 20")
+    print(f"  · zcli zpod nfs add <zpod> STORAGEnn NFS-nn --clients {subnet}.0/26")
+    print(f"  · zcli-vsphere -e {args.env} datastore add NFS-nn --server zcore.{domain} "
+          "--folder /FILER/STORAGEnn/NFS-nn -y")
 
 
 if __name__ == "__main__":

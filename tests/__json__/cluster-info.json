@@ -23,9 +23,9 @@
       "vm_overrides": 0
     },
     "high-availability": {
-      "admission_control": false,
+      "admission_control": true,
       "enabled": true,
-      "heartbeat_datastores": "allFeasibleDs",
+      "heartbeat_datastores": "allFeasibleDsWithUserPreference",
       "host_monitoring": "enabled",
       "isolation_response": "powerOff",
       "restart_priority": "medium",
@@ -41,44 +41,44 @@
         "memory_size_bytes": 137433645056,
         "moref": "host-12",
         "name": "esxi11.zcli-qa.zpod.io",
-        "overall_cpu_usage_mhz": 4424,
-        "overall_memory_usage_mb": 91198
+        "overall_cpu_usage_mhz": 3729,
+        "overall_memory_usage_mb": 90623
       },
       {
         "cpu_capacity_mhz": 49488,
         "memory_size_bytes": 137433645056,
         "moref": "host-26",
         "name": "esxi12.zcli-qa.zpod.io",
-        "overall_cpu_usage_mhz": 12396,
-        "overall_memory_usage_mb": 92770
+        "overall_cpu_usage_mhz": 10156,
+        "overall_memory_usage_mb": 90792
       },
       {
         "cpu_capacity_mhz": 49488,
         "memory_size_bytes": 137433645056,
         "moref": "host-27",
         "name": "esxi13.zcli-qa.zpod.io",
-        "overall_cpu_usage_mhz": 13711,
-        "overall_memory_usage_mb": 90341
+        "overall_cpu_usage_mhz": 11139,
+        "overall_memory_usage_mb": 88555
       }
     ],
     "utilisation": {
       "cpu": {
-        "cpu_usage_percent": 20.6,
+        "cpu_usage_percent": 16.9,
         "total_cpu_mhz": 148464,
-        "used_cpu_mhz": 30531
+        "used_cpu_mhz": 25024
       },
       "memory": {
         "active_memory_mb": 0,
         "active_percent": 0.0,
-        "consumed_memory_mb": 274309,
-        "consumed_percent": 69.8,
+        "consumed_memory_mb": 269970,
+        "consumed_percent": 68.7,
         "total_memory_mb": 393201
       },
       "network_kbps": 0.0
     },
     "virtual-machines": [
       {
-        "ip_address": "10.60.108.4",
+        "ip_address": "10.60.122.4",
         "memory_mb": 16384,
         "moref": "vm-38",
         "name": "cloudproxy",
@@ -87,7 +87,7 @@
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.21",
+        "ip_address": "10.60.122.21",
         "memory_mb": 24576,
         "moref": "vm-28",
         "name": "nsx21",
@@ -96,7 +96,7 @@
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.5",
+        "ip_address": "10.60.122.5",
         "memory_mb": 16384,
         "moref": "vm-19",
         "name": "sddcmgr",
@@ -105,7 +105,7 @@
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.8",
+        "ip_address": "169.254.249.50",
         "memory_mb": 4096,
         "moref": "vm-39",
         "name": "vcflicense",
@@ -114,7 +114,7 @@
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.3",
+        "ip_address": "10.60.122.3",
         "memory_mb": 16384,
         "moref": "vm-37",
         "name": "vcfops",
@@ -123,34 +123,34 @@
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.40",
-        "memory_mb": 24576,
-        "moref": "vm-35",
-        "name": "vcfservicesruntime-2xr7b",
-        "num_cpu": 12,
-        "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-2xr7b",
-        "power_state": "poweredOn"
-      },
-      {
-        "ip_address": "10.60.108.39",
-        "memory_mb": 24576,
-        "moref": "vm-36",
-        "name": "vcfservicesruntime-5slfv",
-        "num_cpu": 12,
-        "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-5slfv",
-        "power_state": "poweredOn"
-      },
-      {
-        "ip_address": "10.60.108.38",
+        "ip_address": "10.60.122.38",
         "memory_mb": 10240,
         "moref": "vm-34",
-        "name": "vcfservicesruntime-pmmzg",
+        "name": "vcfservicesruntime-brrzc",
         "num_cpu": 4,
-        "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-pmmzg",
+        "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-brrzc",
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.10",
+        "ip_address": "10.60.122.40",
+        "memory_mb": 24576,
+        "moref": "vm-36",
+        "name": "vcfservicesruntime-j6bg5",
+        "num_cpu": 12,
+        "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-j6bg5",
+        "power_state": "poweredOn"
+      },
+      {
+        "ip_address": "10.60.122.39",
+        "memory_mb": 24576,
+        "moref": "vm-35",
+        "name": "vcfservicesruntime-pgfn7",
+        "num_cpu": 12,
+        "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-pgfn7",
+        "power_state": "poweredOn"
+      },
+      {
+        "ip_address": "10.60.122.10",
         "memory_mb": 21504,
         "moref": "vm-18",
         "name": "vcsa",
@@ -159,27 +159,27 @@
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.58",
+        "ip_address": "10.60.122.58",
         "memory_mb": 4096,
-        "moref": "vm-48",
+        "moref": "vm-66",
         "name": "zbox-03",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-03",
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.51",
+        "ip_address": "10.60.122.51",
         "memory_mb": 4096,
-        "moref": "vm-49",
+        "moref": "vm-67",
         "name": "zbox-04",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-04",
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.35",
+        "ip_address": "10.60.122.35",
         "memory_mb": 4096,
-        "moref": "vm-44",
+        "moref": "vm-42",
         "name": "zbox-35",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
@@ -188,7 +188,7 @@
       {
         "ip_address": null,
         "memory_mb": 4096,
-        "moref": "vm-45",
+        "moref": "vm-63",
         "name": "zbox-36",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
@@ -197,7 +197,7 @@
       {
         "ip_address": null,
         "memory_mb": 2048,
-        "moref": "vm-46",
+        "moref": "vm-64",
         "name": "zbox-41",
         "num_cpu": 1,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-41",
@@ -206,7 +206,7 @@
       {
         "ip_address": null,
         "memory_mb": 2048,
-        "moref": "vm-47",
+        "moref": "vm-65",
         "name": "zbox-42",
         "num_cpu": 1,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-42",
@@ -215,16 +215,7 @@
       {
         "ip_address": null,
         "memory_mb": 4096,
-        "moref": "vm-311",
-        "name": "zbox-duplicate",
-        "num_cpu": 2,
-        "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
-        "power_state": "poweredOff"
-      },
-      {
-        "ip_address": null,
-        "memory_mb": 4096,
-        "moref": "vm-312",
+        "moref": "vm-53",
         "name": "zbox-duplicate",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
@@ -233,7 +224,16 @@
       {
         "ip_address": null,
         "memory_mb": 4096,
-        "moref": "vm-50",
+        "moref": "vm-51",
+        "name": "zbox-duplicate",
+        "num_cpu": 2,
+        "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
+        "power_state": "poweredOff"
+      },
+      {
+        "ip_address": "10.60.122.60",
+        "memory_mb": 4096,
+        "moref": "vm-68",
         "name": "zbox-iso-demo",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
@@ -242,16 +242,16 @@
       {
         "ip_address": null,
         "memory_mb": 512,
-        "moref": "vm-313",
+        "moref": "vm-54",
         "name": "zbox-policy-demo",
         "num_cpu": 1,
         "path": "/mgmt-domain-dc01/vm/zbox-policy-demo",
         "power_state": "poweredOn"
       },
       {
-        "ip_address": "10.60.108.59",
+        "ip_address": "10.60.122.56",
         "memory_mb": 4096,
-        "moref": "vm-328",
+        "moref": "vm-59",
         "name": "zbox-snapshots",
         "num_cpu": 2,
         "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-snapshots",
