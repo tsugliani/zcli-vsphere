@@ -124,8 +124,8 @@ dvportgroup = "VM Network"
 std_portgroup_switch = "vSwitch0"
 
 [env.cloud.template]
-name = "zbox-13.6"
-url  = "https://cloud.tsugliani.fr/ova/zbox-13.6.ova"
+name = "zbox-13.8"
+url  = "https://cloud.tsugliani.fr/ova/zbox-13.8.ova"
 product = "zBox Appliance"
 disk_gb = 50
 properties = [
@@ -146,14 +146,14 @@ properties = [
 # accepts `False` for a boolean property.
 defaults = ["guestinfo.zboxtui"]
 
-# 10.60.60.0/26 (usable .1–.62), so .60 is near the top and clear of the appliances at
-# .10 (vcsa) .20 (nsx) .40 (vcd). A multi-VM deploy varies it: zbox-{n} → 10.60.60.{58+n}.
+# 10.60.214.0/26 (usable .1–.62), so .60 is near the top and clear of the appliances at
+# .10 (vcsa) .20 (nsx) .40 (vcd). A multi-VM deploy varies it: zbox-{n} → 10.60.214.{58+n}.
 [env.cloud.template.props]
 "guestinfo.hostname"  = "zcli-vsphere-test"
-"guestinfo.ipaddress" = "10.60.60.60"
+"guestinfo.ipaddress" = "10.60.214.60"
 "guestinfo.netprefix" = "26"
-"guestinfo.gateway"   = "10.60.60.1"
-"guestinfo.dns"       = "10.60.60.2"
+"guestinfo.gateway"   = "10.60.214.1"
+"guestinfo.dns"       = "10.60.214.2"
 "guestinfo.domain"    = "cloud.zpod.io"
 
 [env.cloud.limits]
