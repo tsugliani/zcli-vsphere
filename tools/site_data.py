@@ -494,7 +494,7 @@ RELEASES: tuple[Release, ...] = (
                 <code>import.spec</code> prints, edited and fed back with
                 <code>--spec</code>.""",
                 cli="vm-export-no-images",
-                command="zcli-vsphere vm export zbox-13.6 -o zbox-13.6.ova "
+                command="zcli-vsphere vm export zbox-13.8 -o zbox-13.8.ova "
                         "--no-images --dry-run",
             ),
             Case(
@@ -844,7 +844,7 @@ RELEASES: tuple[Release, ...] = (
                 cli="vm-export-plan",
                 tui="template_catalog_pair",
                 keys="Ctrl+T",
-                command="zcli-vsphere --dry-run vm export zbox-13.6 -o zbox-13.6.ova",
+                command="zcli-vsphere --dry-run vm export zbox-13.8 -o zbox-13.8.ova",
                 note="The live suite's own teardown had a hole that destroyed two templates "
                      "in this lab — it skipped its ownership check whenever an object would "
                      "not give its name. No name, no destroy, and the name is now recorded "
@@ -875,7 +875,7 @@ RELEASES: tuple[Release, ...] = (
                 for the source&#x27;s own copy of it.""",
                 cli="vm-export-no-images",
                 tui="template_manager",
-                command="zcli-vsphere vm export zbox-13.6 -o zbox-13.6.ova --no-images",
+                command="zcli-vsphere vm export zbox-13.8 -o zbox-13.8.ova --no-images",
                 note="`vm export` takes a template as well as a VM now — a golden image is "
                      "usually what somebody wants an OVA of, and it answered *no object "
                      "named latest* while the template sat in the same folder.",
@@ -898,7 +898,7 @@ RELEASES: tuple[Release, ...] = (
                 cli="vm-export-plan",
                 tui="template_catalog_pair",
                 keys="Ctrl+T",
-                command="zcli-vsphere --dry-run vm export zbox-13.6 -o zbox-13.6.ova",
+                command="zcli-vsphere --dry-run vm export zbox-13.8 -o zbox-13.8.ova",
                 note="Coverage moved with it: `vapp export` and `vm net set` are proven "
                      "against a real vCenter for the first time, and both found a bug on "
                      "their first run.",
@@ -3756,7 +3756,7 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
                 is transferred, and a powered-on VM is refused here rather than after a
                 lease is open and a gigabyte has moved.""",
                 cli="vm-export-plan",
-                command="zcli-vsphere --dry-run vm export zbox-13.6 -o zbox-13.6.ova",
+                command="zcli-vsphere --dry-run vm export zbox-13.8 -o zbox-13.8.ova",
                 note="OVF export needs everything powered off; `--shutdown` does it for you "
                      "and `--restore-power` puts it back.",
             ),
@@ -3776,7 +3776,7 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
                 what the archive carries — because an export that quietly drops a drive&#x27;s
                 contents is a surprise in the other direction.""",
                 cli="vm-export-no-images",
-                command="zcli-vsphere --dry-run vm export zbox-13.6 -o zbox-13.6.ova --no-images",
+                command="zcli-vsphere --dry-run vm export zbox-13.8 -o zbox-13.8.ova --no-images",
                 note="No short flag on purpose: `-i` reads as `--moref` elsewhere, and a "
                      "letter that means two things is worse than a word.",
             ),
@@ -3811,7 +3811,7 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
                 title="And back into the catalogue",
                 prose="""The export ends by printing the line to run next, and that line
                 takes the path as typed — <code>template add golden --url
-                zbox-13.6.ova</code> — and the catalogue stores it as an absolute
+                zbox-13.8.ova</code> — and the catalogue stores it as an absolute
                 <code>file://</code> URI, because an entry is read from wherever the next
                 command happens to run. From there it is the ordinary catalogue, the one
                 below: sync it into this vCenter, or into four of them, and deploy with the

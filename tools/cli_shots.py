@@ -429,8 +429,8 @@ SHOTS: list[tuple] = [
     # carry, and the same with whatever is mounted in a drive left behind. A template
     # because `vm export` takes one — a golden image is what people want an OVA of — and
     # because it is the same object every time this runs.
-    ("vm-export-plan", ["vm", "export", "zbox-13.6", "-o", "zbox-13.6.ova", "--dry-run"]),
-    ("vm-export-no-images", ["vm", "export", "zbox-13.6", "-o", "zbox-13.6.ova",
+    ("vm-export-plan", ["vm", "export", "zbox-13.8", "-o", "zbox-13.8.ova", "--dry-run"]),
+    ("vm-export-no-images", ["vm", "export", "zbox-13.8", "-o", "zbox-13.8.ova",
                              "--no-images", "--dry-run"]),
     # What the tool is set to, from the capture configuration rather than anybody's own —
     # which is also what makes this one safe to publish where `config path` is not: the

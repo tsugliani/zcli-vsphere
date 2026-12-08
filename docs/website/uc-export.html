@@ -38,12 +38,12 @@
                 lease is open and a gigabyte has moved.</div>
       
       <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
-      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run vm export zbox-13.6 -o zbox-13.6.ova</span>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run vm export zbox-13.8 -o zbox-13.8.ova</span>
 
-  <span style="font-weight: bold">would export zbox-13.6</span>                                                                                                
+  <span style="font-weight: bold">would export zbox-13.8</span>                                                                                                
                                                                                                                         
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">format          </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">ova</span>
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">output          </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-13.6.ova</span>
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">output          </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-13.8.ova</span>
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mounted images  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">packed</span>
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">shutdown first  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—</span>
                                                                                                                         
@@ -68,12 +68,12 @@
                 contents is a surprise in the other direction.</div>
       
       <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
-      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run vm export zbox-13.6 -o zbox-13.6.ova --no-images</span>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run vm export zbox-13.8 -o zbox-13.8.ova --no-images</span>
 
-  <span style="font-weight: bold">would export zbox-13.6</span>                                                                                                
+  <span style="font-weight: bold">would export zbox-13.8</span>                                                                                                
                                                                                                                         
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">format          </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">ova</span>
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">output          </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-13.6.ova</span>
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">output          </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zbox-13.8.ova</span>
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mounted images  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">left out</span>
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">shutdown first  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—</span>
                                                                                                                         
@@ -124,7 +124,7 @@
       <h3>And back into the catalogue</h3>
       <div class="prose">The export ends by printing the line to run next, and that line
                 takes the path as typed — <code>template add golden --url
-                zbox-13.6.ova</code> — and the catalogue stores it as an absolute
+                zbox-13.8.ova</code> — and the catalogue stores it as an absolute
                 <code>file://</code> URI, because an entry is read from wherever the next
                 command happens to run. From there it is the ordinary catalogue, the one
                 below: sync it into this vCenter, or into four of them, and deploy with the

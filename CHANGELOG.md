@@ -45,7 +45,9 @@ if it is stale.
 ### Testing
 
 - **The lab is built from `zbox-13.8`.** `tools/lab_setup.py`, zcli-qa's template in
-  `tests/lab.toml` and the machine the hardware-upgrade capture stages all name it now. It
+  `tests/lab.toml`, the machine the hardware-upgrade capture stages and the template the
+  export captures plan an OVA of all name it now, and so do the pages that state those
+  export commands. It
   deploys at vmx-14 like 13.6, so the upgrade the capture shows is still a real one, and it
   adds one property, `guestinfo.zboxtui`, which the OVA answers `false` for itself.
 - **`lab_setup.py` powers its boxes on.** `vm on` asks before it starts anything, the tool
