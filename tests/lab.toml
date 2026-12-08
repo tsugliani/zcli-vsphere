@@ -110,8 +110,8 @@ expect_api_version = "8.0.3.0"
 
 [env.cloud.target]
 datacenter = "Datacenter"             # yes, literally named that
-cluster    = "Cluster"                # 3 hosts, DRS on, HA on
-hosts      = ["esxi11.cloud.zpod.io", "esxi12.cloud.zpod.io", "esxi13.cloud.zpod.io"]
+cluster    = "Cluster"                # 2 hosts, DRS on, HA on
+hosts      = ["esxi11.cloud.zpod.io", "esxi12.cloud.zpod.io"]
 datastore  = "NFS-01"                 # the only one: 1006.9 GB total
 files_datastore = "NFS-01"            # the only one, so the file tests share it
 
