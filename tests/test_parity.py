@@ -166,7 +166,7 @@ def test_the_website_carries_no_colour_of_its_own():
     sys.path.insert(0, str(root / "tools"))
     from shots import is_a_theme_picture
 
-    pages = sorted((root / "docs" / "website").glob("*.html"))
+    pages = sorted((root / "site" / "website").glob("*.html"))
     # Thirty-odd, not ninety: the site is six sections deep rather than eleven topics with
     # a page per subsection. The floor is here to catch a build that did not run at all.
     assert len(pages) > 25, f"only {len(pages)} pages — was the site built?"
@@ -192,7 +192,7 @@ def test_the_website_carries_no_colour_of_its_own():
                 "black — it needs a style attribute beside it")
 
     # And the stylesheet defines both halves of every variable the pages read.
-    css = (root / "docs" / "website" / "assets" / "site.css").read_text()
+    css = (root / "site" / "website" / "assets" / "site.css").read_text()
     used = set(re.findall(r"var\((--c-[0-9a-f]{6})\)", "".join(
         page.read_text() for page in pages[:8])))
     # Both tables, read from their own blocks: the stylesheet carries two `:root` rules
@@ -230,7 +230,7 @@ def test_the_published_pages_state_the_real_test_counts():
     from testcount import counts
 
     now = counts()
-    page = (root / "docs" / "screens.html").read_text()
+    page = (root / "site" / "screens.html").read_text()
     # The row the book renders for each tier, matched as a row rather than as a number
     # loose in a megabyte of HTML — `772` appears in a build number, a moref and a
     # timestamp, and matching those is how this test passed with the page falsified.
@@ -246,7 +246,7 @@ def test_the_published_pages_state_the_real_test_counts():
             f"{number} — rebuild it with `uv run python tools/gallery.py`")
 
     # The website states it in its nav rail, on every page.
-    site = (root / "docs" / "index.html").read_text()
+    site = (root / "site" / "index.html").read_text()
     stated = re.search(r"([0-9]+) unit tests", site)
     assert stated, "the built website does not state a unit-test count"
     assert int(stated.group(1)) == now["unit"], (
@@ -840,7 +840,7 @@ def test_every_picture_the_readme_points_at_exists():
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    referenced = re.findall(r'src="(docs/img/[^"]+)"', (root / "README.md").read_text())
+    referenced = re.findall(r'src="(site/img/[^"]+)"', (root / "README.md").read_text())
 
     assert referenced, "the README no longer embeds any screenshots"
     missing = [name for name in referenced if not (root / name).exists()]
@@ -853,12 +853,12 @@ def test_every_readme_picture_is_the_picture_its_source_shows_today():
 
     Holds: AGENTS.md §The five release-time rules
 
-    `tools/readme_shots.py` copies eight snapshots and seven CLI captures into `docs/img/`,
+    `tools/readme_shots.py` copies eight snapshots and seven CLI captures into `site/img/`,
     and the check above asks whether the files are *there* — which they are, forever, once
     written. Nothing asked whether they still match what the tests render. Three of the
     fifteen did not: `palette`, `mount` and `logs` had missed a regeneration and were
     showing GitHub the old panel colour while every other picture of the same app had
-    moved on. The drift report could not say so either, because `docs/img/` was excluded
+    moved on. The drift report could not say so either, because `site/img/` was excluded
     from it as a mere copy of the rest.
 
     Existing is the weaker half of the question. This asks the other half.
@@ -1239,10 +1239,10 @@ def test_the_keys_page_lists_exactly_what_the_app_binds():
 
     from tools.keymap import EXCEPTIONS
 
-    committed = (root / "docs" / "website" / "keys.html").read_text()
+    committed = (root / "site" / "website" / "keys.html").read_text()
     tables = keys_tables()
     assert tables in committed, (
-        "docs/website/keys.html no longer shows what the app binds — "
+        "site/website/keys.html no longer shows what the app binds — "
         "run: uv run python tools/build_site.py")
 
     # And the derivation is not an empty promise: the door to the operations pane and
@@ -1306,7 +1306,7 @@ def test_no_captured_command_contradicts_itself():
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    shots = sorted((root / "docs/website/assets/cli").glob("*.svg"))
+    shots = sorted((root / "site/website/assets/cli").glob("*.svg"))
     assert shots, "no CLI captures to check"
 
     contradictions = []
@@ -1386,7 +1386,7 @@ def test_a_page_shows_the_command_it_says_it_shows():
     sys.path.insert(0, str(root / "tools"))
     from site_data import PAGES
 
-    shots = root / "docs/website/assets/cli"
+    shots = root / "site/website/assets/cli"
     wrong = []
     for page in PAGES:
         for case in page.cases:
@@ -1494,7 +1494,7 @@ def test_the_text_capture_and_the_picture_are_of_the_same_command():
     from capture_size import CLI_WIDTH
 
     root = Path(__file__).resolve().parent.parent
-    shots = root / "docs/website/assets/cli"
+    shots = root / "site/website/assets/cli"
     pairs = [(path, shots / f"{path.stem}.svg") for path in sorted(shots.glob("*.html"))]
     assert pairs, "no text captures to check"
 
@@ -1591,7 +1591,7 @@ def test_every_release_highlight_has_its_pictures():
 
     root = Path(__file__).resolve().parent.parent
     snaps = root / "tests/__snapshots__/test_tui_snapshot"
-    shots = root / "docs/website/assets/cli"
+    shots = root / "site/website/assets/cli"
 
     gaps = []
     for release in _site_releases():
@@ -1617,7 +1617,7 @@ def test_the_website_states_the_version_it_was_built_from():
     from zcli_vsphere import __version__
 
     root = Path(__file__).resolve().parent.parent
-    stylesheet = (root / "docs/website/assets/site.css").read_text()
+    stylesheet = (root / "site/website/assets/site.css").read_text()
     assert f"content:'v{__version__}'" in stylesheet, (
         f"the site does not carry v{__version__} — rebuild it with tools/build_site.py")
 
@@ -1626,7 +1626,7 @@ def test_the_website_states_the_version_it_was_built_from():
     # rewrote ninety files with a two-line change each and hid the change actually made.
     # Reported three times. The nav's link to that release's changelog page is a different
     # thing — it is a page that did not exist before, and a link to it is content.
-    pages = sorted((root / "docs/website").glob("*.html"))
+    pages = sorted((root / "site/website").glob("*.html"))
     carrying = [page.name for page in pages
                 if f"<em>v{__version__}</em>" in page.read_text()]
     assert not carrying, (
@@ -1634,7 +1634,7 @@ def test_the_website_states_the_version_it_was_built_from():
         f"stylesheet: {carrying}")
 
     # The bundle is one file and carries everything inline, which is the point of it.
-    bundle = (root / "docs/index.html").read_text()
+    bundle = (root / "site/index.html").read_text()
     assert f"content:'v{__version__}'" in bundle
 
 
@@ -1651,7 +1651,7 @@ def test_the_rail_is_one_asset_rather_than_ninety_copies():
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    site = root / "docs/website"
+    site = root / "site/website"
     asset = site / "assets/nav.js"
 
     assert asset.exists(), "no shared rail — rebuild with tools/build_site.py"
@@ -1663,7 +1663,7 @@ def test_the_rail_is_one_asset_rather_than_ninety_copies():
         f"these pages still write the rail into their markup: {carrying[:5]}")
     assert all('<body data-page="' in page.read_text() for page in pages), (
         "a page with no slug on its body cannot mark its own rail entry")
-    assert 'class="topic' in (root / "docs/index.html").read_text(), (
+    assert 'class="topic' in (root / "site/index.html").read_text(), (
         "the one-file bundle carries its own rail, because it cannot ask for a second file")
 
 
@@ -1681,7 +1681,7 @@ def test_the_site_holds_one_copy_of_its_search_index():
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    site = root / "docs/website"
+    site = root / "site/website"
     asset = site / "assets/search-index.js"
 
     assert asset.exists(), "no shared search index — rebuild with tools/build_site.py"
@@ -1700,7 +1700,7 @@ def test_the_site_holds_one_copy_of_its_search_index():
                 < text.index('src="assets/site.js"')), (
             f"{page.name} loads the index after the code that reads it")
 
-    bundle = (root / "docs/index.html").read_text()
+    bundle = (root / "site/index.html").read_text()
     assert "window.__zcliIndex=[" in bundle, "the one-file bundle cannot fetch an asset"
     # The tag, not the name: the changelog page is part of the site and says the name.
     assert 'src="assets/search-index.js"' not in bundle
@@ -1982,7 +1982,7 @@ def test_a_capture_opened_on_its_own_can_draw_itself():
     from pathlib import Path
 
     captures = sorted((Path(__file__).resolve().parent.parent
-                       / "docs/website/assets/tui").glob("*.svg"))
+                       / "site/website/assets/tui").glob("*.svg"))
     assert captures, "no standalone captures to check"
 
     for svg_path in captures:
@@ -2020,7 +2020,7 @@ def test_every_command_appears_on_its_chapter_page():
     from tests.commands import leaf_commands
 
     chapter_for = {group: slug for slug, _ucs, groups in CHAPTERS for group in groups}
-    pages = {slug: (root / "docs" / "website" / f"{slug}.html").read_text()
+    pages = {slug: (root / "site" / "website" / f"{slug}.html").read_text()
              for slug, _ucs, _groups in CHAPTERS}
 
     missing = []
@@ -2096,7 +2096,7 @@ def test_no_page_links_to_a_page_the_site_does_not_have():
     import re
     from pathlib import Path
 
-    site = Path(__file__).resolve().parent.parent / "docs" / "website"
+    site = Path(__file__).resolve().parent.parent / "site" / "website"
     if not site.exists():                       # a checkout that has not built the site
         return
     have = {path.name for path in site.glob("*.html")}
@@ -2419,6 +2419,6 @@ def test_every_picture_is_a_terminal_between_120_and_160_columns():
     assert not outside, "captures outside the 120–160 window:\n  " + "\n  ".join(outside)
 
     # And the page draws every picture as it is: no inline width on any inlined terminal.
-    rescaled = [page.name for page in sorted((root / "docs/website").glob("*.html"))
+    rescaled = [page.name for page in sorted((root / "site/website").glob("*.html"))
                 if re.search(r'<svg\b[^>]*style="width:', page.read_text())]
     assert not rescaled, f"pages that rescale a picture: {rescaled}"

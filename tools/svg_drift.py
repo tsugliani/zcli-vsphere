@@ -3,7 +3,7 @@
 
 The pictures are generated and committed — the TUI snapshots the snapshot suite exports,
 the CLI captures `tools/cli_shots.py` takes against a real vCenter, and the copies of both
-that `tools/readme_shots.py` writes into `docs/img/` for the README — and the website, the
+that `tools/readme_shots.py` writes into `site/img/` for the README — and the website, the
 README and the build book read them. That makes them easy to change by accident. A column
 widens, a label moves, a table gains a row, and the run that regenerates them rewrites
 forty files nobody looked at.
@@ -69,7 +69,7 @@ class Surface:
     derived: bool = False
 
 
-# One per set of committed pictures, and one section of the report each. `docs/img/` was
+# One per set of committed pictures, and one section of the report each. `site/img/` was
 # left out of the first version of this, on the argument that it only echoes the other two:
 # it is a copy of a subset of both, made by `tools/readme_shots.py`. The argument holds only
 # while the copy is recopied. Three of the fifteen had missed a regeneration and were
@@ -87,14 +87,14 @@ SURFACES = (
     Surface(
         key="cli",
         label="CLI",
-        directory="docs/website/assets/cli",
+        directory="site/website/assets/cli",
         refresh="uv run python tools/cli_shots.py <env>",
         note="captured by running the real command with --svg against a real vCenter",
     ),
     Surface(
         key="readme",
         label="README",
-        directory="docs/img",
+        directory="site/img",
         refresh="uv run python tools/readme_shots.py",
         note="copies of the two above, for the README — GitHub renders markdown, so a "
              "screenshot has to be a file an <img> can point at, and a copy can be left "
@@ -102,6 +102,11 @@ SURFACES = (
         derived=True,
     ),
 )
+
+
+# Where a surface used to live. The website moved from `docs/` to `site/` after 0.3.23,
+# and every release up to that one is compared against through the old path.
+FORMERLY = (("site/", "docs/"),)
 
 
 # ── git ──────────────────────────────────────────────────────────────────────────────
@@ -172,6 +177,12 @@ def _pictures_at(ref: str, directory: str) -> dict[str, str]:
         listing = _git("ls-tree", "-r", "-z", ref, "--", directory)
     except subprocess.CalledProcessError:
         return {}
+    if not listing:
+        # A release tagged before a surface moved has its pictures under the old name, and
+        # finding none there would report every picture as new.
+        for now, then in FORMERLY:
+            if directory.startswith(now):
+                return _pictures_at(ref, then + directory.removeprefix(now))
 
     # sha → *names*, plural: two captures with identical content are one blob, and keying
     # a single name off the sha loses the other one — which then reads as a picture that

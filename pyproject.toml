@@ -41,7 +41,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/tsugliani/zcli-vsphere"
-Documentation = "https://github.com/tsugliani/zcli-vsphere/tree/main/docs"
+Documentation = "https://github.com/tsugliani/zcli-vsphere/tree/main/site"
 Issues = "https://github.com/tsugliani/zcli-vsphere/issues"
 
 [project.scripts]
@@ -89,12 +89,13 @@ path = "zcli_vsphere/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["zcli_vsphere"]
 
-# The source distribution carries the source, not the published artifacts. `docs/` is a
+# The source distribution carries the source, not the published artifacts. `site/` is a
 # generated website and a generated build book — ten megabytes of inlined SVG that nobody
 # installing this needs and that is a click away on GitHub. Tests and tools stay: an sdist
 # somebody can run the suite from is worth its size.
 [tool.hatch.build.targets.sdist]
 exclude = [
+  "site",
   "docs",
   "uv.lock",
   ".github",

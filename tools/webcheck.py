@@ -41,8 +41,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = ROOT / "docs" / "website"
-BUNDLE = ROOT / "docs" / "index.html"
+SITE = ROOT / "site" / "website"
+BUNDLE = ROOT / "site" / "index.html"
 WIDTHS = (1440, 1024, 390)
 
 CHROME = next(

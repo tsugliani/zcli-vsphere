@@ -6,15 +6,15 @@ four features and wrong at forty: a reader looking for "how do I find a VM by MA
 know it was two thirds of the way down, and every screenshot on the page loaded whether it
 was wanted or not.
 
-So it is a set of pages now, written into `docs/website/`, each with its own nav entry —
+So it is a set of pages now, written into `site/website/`, each with its own nav entry —
 and every use case carries *both* surfaces as two tabs over the same question. Pictures
 come from where they always did: the TUI's from the snapshot suite, so a screen cannot
 appear unless a test renders it, and the CLI's from `tools/cli_shots.py`.
 
 Two builds from the same content:
 
-* `docs/website/` — real files, one per section, for reading in a repository or serving.
-* `docs/index.html` — the same thing in one file with hash routing, because a published
+* `site/website/` — real files, one per section, for reading in a repository or serving.
+* `site/index.html` — the same thing in one file with hash routing, because a published
   artifact is a single document and relative links to sibling pages would not resolve.
 
 Named `build_site` rather than `site` because `site` is a standard-library module, and
@@ -51,8 +51,8 @@ from site_data import (  # noqa: E402
 from testcount import counts  # noqa: E402
 
 FONT = ROOT / "tools" / "assets" / "mono-nf.woff2"
-OUT = ROOT / "docs" / "website"
-BUNDLE = ROOT / "docs" / "index.html"
+OUT = ROOT / "site" / "website"
+BUNDLE = ROOT / "site" / "index.html"
 
 # The screencasts are asciinema recordings, written by `tools/screencasts.py` beside the
 # CLI captures, and replayed by asciinema-player — vendored, because the published bundle
@@ -125,7 +125,7 @@ def case_html(page: Page, case: Case) -> str:
     if tabs:
         # The TUI capture is inlined, because that is what lets it follow the reader's
         # light or dark theme — an SVG inside an `<img>` is its own document and the page's
-        # variables do not reach it — and because `docs/index.html` is one file, where a
+        # variables do not reach it — and because `site/index.html` is one file, where a
         # link to a sibling would not resolve. Inlining costs the one thing a reader
         # reasonably expects of a picture, which is to be able to open it on its own, so
         # the file is written beside the page and named here.
@@ -1681,7 +1681,7 @@ def build() -> None:
     (assets / "search-index.js").write_text(f"window.__zcliIndex={search_index()};")
 
     # The TUI captures as files as well as inline, so `open` has something to open. Copied
-    # rather than linked into the snapshot directory: `docs/website/` is what gets served,
+    # rather than linked into the snapshot directory: `site/website/` is what gets served,
     # and a page that reaches up into `tests/` is a page that works here and nowhere else.
     tui_assets = assets / "tui"
     tui_assets.mkdir(exist_ok=True)

@@ -3,7 +3,7 @@
 One renderer for both output modes and both surfaces, so a column added to a descriptor
 appears everywhere and formatting cannot drift between the CLI and the TUI.
 
-The visual target is docs/index.html: two-space gutters, muted uppercase headers, no
+The visual target is site/index.html: two-space gutters, muted uppercase headers, no
 grid lines, a summary line under the table. Rich's defaults add a leading pad column and
 heavier borders, so those are switched off explicitly rather than accepted.
 """

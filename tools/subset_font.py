@@ -98,7 +98,7 @@ def _glyphs_in_captures() -> set[int]:
 
     points: set[int] = set()
     for directory in ("tests/__snapshots__/test_tui_snapshot",
-                      "docs/website/assets/cli"):
+                      "site/website/assets/cli"):
         for path in sorted((ROOT / directory).glob("*.svg")):
             for run in re.findall(r"<text[^>]*>(.*?)</text>", path.read_text(), re.S):
                 # Rich writes `&#160;` for the spaces it positions; the entities it emits

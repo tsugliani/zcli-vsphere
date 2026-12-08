@@ -25,7 +25,7 @@ first frame if anything in that config sits outside the lab domains.
     uv run python tools/screencasts.py cli-overview # one of them
     uv run python tools/screencasts.py --list
 
-The casts land in `docs/website/assets/casts/` and `tools/build_site.py` embeds them; a
+The casts land in `site/website/assets/casts/` and `tools/build_site.py` embeds them; a
 test fails if a page names one that was never recorded, or if one names an estate that is
 not a lab.
 """
@@ -50,7 +50,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs" / "website" / "assets" / "casts"
+OUT = ROOT / "site" / "website" / "assets" / "casts"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from capture_size import TUI as SIZE  # noqa: E402

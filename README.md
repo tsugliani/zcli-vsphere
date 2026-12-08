@@ -22,7 +22,7 @@ uvx zcli-vsphere tui      # the TUI, on your default vCenter
 uvx zcli-vsphere vm list  # or any command, headless
 ```
 
-<img src="docs/img/explorer.svg" alt="The explorer: one tree, four hierarchies, live detail beside it" width="100%">
+<img src="site/img/explorer.svg" alt="The explorer: one tree, four hierarchies, live detail beside it" width="100%">
 
 **Nothing in the TUI that you cannot script.** Every action the TUI offers has a command behind it, and a test fails
 the build if one appears without — so anything you learn to do interactively goes into a runbook unchanged.
@@ -67,8 +67,8 @@ without a command behind it.
 <th width="50%">CLI — headless, pipeable, scriptable</th>
 </tr>
 <tr>
-<td><img src="docs/img/explorer-vms.svg" alt="The explorer on VMs and Folders" width="100%"></td>
-<td><img src="docs/img/cli-ls.svg" alt="ls / — the inventory root, one level at a time" width="100%"></td>
+<td><img src="site/img/explorer-vms.svg" alt="The explorer on VMs and Folders" width="100%"></td>
+<td><img src="site/img/cli-ls.svg" alt="ls / — the inventory root, one level at a time" width="100%"></td>
 </tr>
 <tr>
 <td colspan="2"><b>Walking the inventory.</b> <code>1</code> opens the explorer — vSphere's own four hierarchies, because
@@ -77,8 +77,8 @@ it opens instantly on a large vCenter. <code>ls</code> walks the same tree by pa
 type markers.</td>
 </tr>
 <tr>
-<td><img src="docs/img/vm-detail.svg" alt="A VM's detail page, beside what can be done to it" width="100%"></td>
-<td><img src="docs/img/cli-vm-info.svg" alt="vm info — three sections of the same page" width="100%"></td>
+<td><img src="site/img/vm-detail.svg" alt="A VM's detail page, beside what can be done to it" width="100%"></td>
+<td><img src="site/img/cli-vm-info.svg" alt="vm info — three sections of the same page" width="100%"></td>
 </tr>
 <tr>
 <td colspan="2"><b>Everything about one object.</b> <code>Enter</code> opens the page, <code>x</code> lists what can be
@@ -87,8 +87,8 @@ takes <code>-s "identity, utilisation"</code> — and <code>--section ?</code> s
 compares each page against its <code>info</code> command and fails when the page knows something the CLI does not.</td>
 </tr>
 <tr>
-<td><img src="docs/img/palette.svg" alt="Ctrl+K searching every object type at once" width="100%"></td>
-<td><img src="docs/img/cli-find.svg" alt="find — grouped by type" width="100%"></td>
+<td><img src="site/img/palette.svg" alt="Ctrl+K searching every object type at once" width="100%"></td>
+<td><img src="site/img/cli-find.svg" alt="find — grouped by type" width="100%"></td>
 </tr>
 <tr>
 <td colspan="2"><b>Finding it.</b> <code>Ctrl+K</code> searches VMs, hosts, clusters, vApps, networks, datastores and
@@ -97,8 +97,8 @@ last three octets of a MAC as readily as a name. Both search names, addresses an
 path, which would match everything under a folder.</td>
 </tr>
 <tr>
-<td><img src="docs/img/vcenter.svg" alt="The vCenter page, with newer builds on its own release line" width="100%"></td>
-<td><img src="docs/img/cli-env-version.svg" alt="env version — a tree per environment" width="100%"></td>
+<td><img src="site/img/vcenter.svg" alt="The vCenter page, with newer builds on its own release line" width="100%"></td>
+<td><img src="site/img/cli-env-version.svg" alt="env version — a tree per environment" width="100%"></td>
 </tr>
 <tr>
 <td colspan="2"><b>What is behind.</b> Every host and vCenter against <em>its own</em> release line — a 7.0 host is
@@ -106,8 +106,8 @@ offered 7.0 U3w and never 8.0. <code>env version</code> draws it as a tree per e
 draws two. Information only: there is no <code>--apply</code>, and there will not be one.</td>
 </tr>
 <tr>
-<td><img src="docs/img/mount.svg" alt="The mount pane, with what each host answered" width="100%"></td>
-<td><img src="docs/img/cli-ds-mount-plan.svg" alt="ds add --dry-run — the whole plan, nothing done" width="100%"></td>
+<td><img src="site/img/mount.svg" alt="The mount pane, with what each host answered" width="100%"></td>
+<td><img src="site/img/cli-ds-mount-plan.svg" alt="ds add --dry-run — the whole plan, nothing done" width="100%"></td>
 </tr>
 <tr>
 <td colspan="2"><b>Mounting NFS on the hosts that lack it.</b> <code>x</code> then <code>m</code> lists the hosts that
@@ -171,8 +171,8 @@ rule with no exceptions: **flag → environment variable → stored config**.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/templates.svg" alt="The OVA catalogue with two versions of an appliance" width="100%"></td>
-<td width="50%"><img src="docs/img/logs.svg" alt="The log viewer over the same redacted stream the file gets" width="100%"></td>
+<td width="50%"><img src="site/img/templates.svg" alt="The OVA catalogue with two versions of an appliance" width="100%"></td>
+<td width="50%"><img src="site/img/logs.svg" alt="The log viewer over the same redacted stream the file gets" width="100%"></td>
 </tr>
 <tr>
 <td><b>An OVA catalogue that outlives your vCenters.</b> Properties are read from the descriptor over a ranged GET —
@@ -183,8 +183,8 @@ about 2 MB, not the gigabyte behind it — and pre-answered once, then reused on
 you have already hit does not need reproducing under <code>-v</code>.</td>
 </tr>
 <tr>
-<td><img src="docs/img/cli-vm-list.svg" alt="vm list" width="100%"></td>
-<td><img src="docs/img/cli-ds-list.svg" alt="ds list — usage as bars" width="100%"></td>
+<td><img src="site/img/cli-vm-list.svg" alt="vm list" width="100%"></td>
+<td><img src="site/img/cli-ds-list.svg" alt="ds list — usage as bars" width="100%"></td>
 </tr>
 <tr>
 <td><b>Lists that draw.</b> Power state as a mark rather than a word, memory as consumed <i>and</i> active because the
@@ -632,7 +632,7 @@ both spellings invites you to wonder how they differ.
 
 <!-- /commands -->
 
-Full flags, output samples and TUI screens: **[docs/index.html](docs/index.html)**.
+Full flags, output samples and TUI screens: **[site/index.html](site/index.html)**.
 
 ### Global options
 
@@ -849,7 +849,7 @@ ZCLI_NO_SVG_DRIFT=1 uv run pytest                # for the run that wants quiet
 - One tag category, for REST attach/detach.
 
 Coverage is tracked as a per-feature CRUD matrix in the
-[testing section of the docs](docs/index.html#testing) — every command group has a row, and no feature is done
+[testing section of the docs](site/index.html#testing) — every command group has a row, and no feature is done
 until a test drives its command line — against the recorded estate at the unit tier, or
 against a lab at the live one.
 
@@ -896,7 +896,7 @@ zcli-vsphere/
 │   ├── importer.py       # CreateImportSpec → HttpNfcLease → MarkAsTemplate
 │   └── render.py         # rows → Rich table or --json
 ├── tests/
-└── docs/index.html       # the specification / documentation site
+└── site/index.html       # the specification / documentation site
 ```
 
 `pyproject.toml` is authoritative for dependencies; the PEP 723 block in `zcli-vsphere.py` duplicates it out of
@@ -955,7 +955,7 @@ you reach for while something is broken.
 - **All list views go through one batched property collector.** Every plain attribute access on a pyvmomi managed
   object is a SOAP round trip, so nothing reads attributes directly.
 
-Full rationale: **[docs/index.html#open](docs/index.html#open)**.
+Full rationale: **[site/index.html#open](site/index.html#open)**.
 
 ---
 

@@ -76,7 +76,7 @@ def test_every_surface_that_ships_a_picture_still_points_at_pictures():
     it reports "unchanged" forever after. So the directories are asserted to hold SVGs.
 
     The set is named rather than counted because dropping one is the failure that hides:
-    `docs/img/` sat outside this tool for two releases on the argument that it only copies
+    `site/img/` sat outside this tool for two releases on the argument that it only copies
     the other two, and three of its copies went stale unnoticed.
     """
     svg_drift = _tool("svg_drift")
@@ -159,7 +159,7 @@ def test_a_capture_can_be_read_back_as_text():
     against a real committed capture rather than a hand-made one."""
     svg_drift = _tool("svg_drift")
 
-    capture = ROOT / "docs/website/assets/cli/vm-list.svg"
+    capture = ROOT / "site/website/assets/cli/vm-list.svg"
     lines = svg_drift.svg_to_lines(capture.read_text())
 
     assert lines, "a committed capture read back as no text at all"
@@ -173,7 +173,7 @@ def test_two_captures_on_one_page_do_not_share_class_names():
     drawn in the first one's colours."""
     svg_drift = _tool("svg_drift")
 
-    capture = (ROOT / "docs/website/assets/cli/vm-list.svg").read_text()
+    capture = (ROOT / "site/website/assets/cli/vm-list.svg").read_text()
     before = svg_drift._inline(capture, "b1")
     after = svg_drift._inline(capture, "a1")
 
@@ -420,7 +420,7 @@ def test_the_release_gallery_shows_what_that_release_changed():
 
 
 def test_a_release_gallery_never_shows_the_same_picture_twice():
-    """`docs/img/` holds copies of pictures the gallery already shows.
+    """`site/img/` holds copies of pictures the gallery already shows.
 
     It joined the drift report so that a copy left behind by a regeneration is caught —
     three had been. The gallery is the other kind of page: a reader looking at what a
@@ -437,7 +437,7 @@ def test_a_release_gallery_never_shows_the_same_picture_twice():
 
     svg_drift = _tool("svg_drift")
     derived = [surface for surface in svg_drift.SURFACES if surface.derived]
-    assert derived, ("no surface is marked derived — `docs/img/` is a copy of the other "
+    assert derived, ("no surface is marked derived — `site/img/` is a copy of the other "
                      "two and the gallery would show every one of its pictures twice")
 
     for tag in svg_drift.release_tags():
@@ -479,14 +479,14 @@ def test_the_design_files_are_all_there_and_linked():
     something else. That has happened three times. These files are the answer, and a
     broken link between them is the answer going unread.
     """
-    # `design/`, not `docs/`: `docs/` in this repository is generated output that nobody
+    # `design/`, not `site/`: `site/` in this repository is generated output that nobody
     # may hand-edit, and it is excluded from the sdist. The spec is source.
     design = ROOT / "design"
     shared, tui, cli = (design / "README.md", design / "tui.md", design / "cli.md")
     for path in (shared, tui, cli):
         assert path.exists(), f"design/{path.name} is gone"
-    assert not list((ROOT / "docs").glob("DESIGN*")), (
-        "a design file is back under docs/, where nothing is meant to be hand-written")
+    assert not list((ROOT / "site").glob("DESIGN*")), (
+        "a design file is back under site/, where nothing is meant to be hand-written")
 
     body = shared.read_text()
     assert "tui.md" in body and "cli.md" in body, (

@@ -1,7 +1,7 @@
 """The screencasts: recorded, of a lab, at the one capture size, and only where a page names them.
 
 The website's pictures have a rule — a screen cannot appear unless something produced it —
-and the recordings under `docs/website/assets/casts/` are held to the same one, in the same
+and the recordings under `site/website/assets/casts/` are held to the same one, in the same
 shape. `tools/screencasts.py` records them against the capture-only configuration; the
 tests here fail when a page names a recording nobody made, when a recording sits there that
 no page shows, when one was taken at a size the rest of the captures were not, or when one
@@ -23,7 +23,7 @@ pytestmark = pytest.mark.unit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-CASTS = ROOT / "docs" / "website" / "assets" / "casts"
+CASTS = ROOT / "site" / "website" / "assets" / "casts"
 
 
 def _named() -> dict[str, tuple[str, str]]:

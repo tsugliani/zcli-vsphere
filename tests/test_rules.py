@@ -1,7 +1,7 @@
 """Both directions of "a rule is a tool wired into something that always runs".
 
 `tools/rules.py` walks the two sides — guards named in the documents, `Holds:` lines in
-the suite — and writes the ledger to `docs/rules.html`. These tests are what keep either
+the suite — and writes the ledger to `site/rules.html`. These tests are what keep either
 side from lying: a document naming a test that does not exist is a rule that stopped
 being held and kept claiming it was; a `Holds:` line naming a section that does not
 exist is a guard pointing at prose somebody deleted.
@@ -50,6 +50,6 @@ def test_the_rule_ledger_is_current():
     """
     from tools.rules import OUT, guard_tests, page, written_guards
 
-    assert OUT.exists(), "docs/rules.html is missing — run `uv run python tools/rules.py`"
+    assert OUT.exists(), "site/rules.html is missing — run `uv run python tools/rules.py`"
     assert OUT.read_text() == page(guard_tests(), written_guards()), (
         "the rule ledger is stale — run `uv run python tools/rules.py`")

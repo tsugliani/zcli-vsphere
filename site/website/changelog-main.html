@@ -1499,7 +1499,15 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Testing</h3>
+      <div class="relbody"><h3>Documentation</h3>
+<ul>
+<li><strong>The website is in <code>site/</code>.</strong> The generated pages, the one-file bundle, the build book,
+the rule ledger, the design guide and the README's images moved out of <code>docs/</code>, which is
+scratch again and is ignored. It is still committed: the CLI captures in it are recorded
+against a lab, and nothing else can make them. The drift report reads a release tagged
+before the move through the old path, so the comparison with 0.3.23 is unchanged.</li>
+</ul>
+<h3>Testing</h3>
 <ul>
 <li><strong>The lab is built from <code>zbox-13.8</code>.</strong> <code>tools/lab_setup.py</code>, zcli-qa's template in
 <code>tests/lab.toml</code>, the machine the hardware-upgrade capture stages and the template the

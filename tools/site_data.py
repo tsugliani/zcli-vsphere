@@ -18,7 +18,7 @@ question asked in a way you can put in a script.
 
 Shots: `tui=` names a snapshot from `tests/__snapshots__/test_tui_snapshot`, so a screen
 cannot appear here unless a test renders it. `cli=` names a capture from
-`docs/website/assets/cli`, written by `tools/cli_shots.py` against a real vCenter.
+`site/website/assets/cli`, written by `tools/cli_shots.py` against a real vCenter.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ class Cast:
 
     A case is two pictures of one question. A cast is one surface *in motion* — the key,
     the pane that answers, the next key — which is the thing a picture cannot carry.
-    `file` names a recording in `docs/website/assets/casts`, so a cast cannot appear here
+    `file` names a recording in `site/website/assets/casts`, so a cast cannot appear here
     unless something recorded it.
     """
 

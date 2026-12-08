@@ -8,7 +8,7 @@ put together.
 
 Original header follows.
 
-Build docs/index.html — what zcli-vsphere is, section by section.
+Build site/index.html — what zcli-vsphere is, section by section.
 
 Every screenshot is a real SVG export of the real TUI running against the fixture
 inventory in ``zcli_vsphere.demo``, which is shaped after a service-provider vCenter:
@@ -29,7 +29,7 @@ from spec_content import CAPABILITIES, SECTIONS  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SNAPS = ROOT / "tests" / "__snapshots__" / "test_tui_snapshot"
 FONT = Path(__file__).with_name("assets") / "mono-nf.woff2"
-OUT = ROOT / "docs" / "index.html"
+OUT = ROOT / "site" / "index.html"
 
 
 def font_face() -> str:

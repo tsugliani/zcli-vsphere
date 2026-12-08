@@ -10,7 +10,7 @@ goes — `G-nn` for the foundations, `C-nn` for the CLI catalogue, `T-nn` for th
 with a sidebar, a filter, and an identifier you can click to copy. Nothing is written twice:
 the files remain the source, and this is a view of them. Change a rule there and rerun.
 
-    uv run python tools/design_guide.py            # writes docs/design.html
+    uv run python tools/design_guide.py            # writes site/design.html
     uv run python tools/design_guide.py --out X    # somewhere else
 
 **A rule is a thing you could disagree with.** That is what gets a number: a bullet in a
@@ -363,7 +363,7 @@ def embedded(kind: str, name: str, index: int) -> str:
     The `@font-face` blocks go too: they fetch Fira Code from a CDN, which is a request this
     page cannot make and does not need — the fallback is the reader's own monospace.
     """
-    path = (ROOT / "docs/website/assets/cli" / f"{name}.svg" if kind == "cli"
+    path = (ROOT / "site/website/assets/cli" / f"{name}.svg" if kind == "cli"
             else ROOT / "tests/__snapshots__/test_tui_snapshot" / f"test_{name}.svg")
     if not path.exists():
         return ""
@@ -647,7 +647,7 @@ find.addEventListener("input", () => {{
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--out", type=Path, default=ROOT / "docs" / "design.html")
+    parser.add_argument("--out", type=Path, default=ROOT / "site" / "design.html")
     args = parser.parse_args(argv)
 
     page = build()

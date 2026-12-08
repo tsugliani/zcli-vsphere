@@ -5,7 +5,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Entries say what changed for the person using the tool. The *reasoning* behind each — the
 symptom, the wrong diagnosis, the fix that was rejected — lives in the build book, which is
-generated from the same repository: [docs/screens.html](docs/screens.html).
+generated from the same repository: [site/screens.html](site/screens.html).
 
 **Cutting a release.** Every change lands under `[Unreleased]` as it is made. When enough
 has accumulated to be worth a version, that heading becomes the new one — **bump the patch
@@ -41,6 +41,14 @@ and `tools/gallery.py` rebuild the website and the build book. A test fails for 
 if it is stale.
 
 ## [Unreleased]
+
+### Documentation
+
+- **The website is in `site/`.** The generated pages, the one-file bundle, the build book,
+  the rule ledger, the design guide and the README's images moved out of `docs/`, which is
+  scratch again and is ignored. It is still committed: the CLI captures in it are recorded
+  against a lab, and nothing else can make them. The drift report reads a release tagged
+  before the move through the old path, so the comparison with 0.3.23 is unchanged.
 
 ### Testing
 

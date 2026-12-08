@@ -1,4 +1,4 @@
-"""A fake session with the fixture inventory from docs/index.html.
+"""A fake session with the fixture inventory from site/index.html.
 
 Snapshot tests must not need a vCenter, and the TUI's styling must be checkable against
 the documented mockups. Both wants are met by a session stand-in that serves the exact

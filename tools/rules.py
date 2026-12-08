@@ -16,7 +16,7 @@ disagreeing homes. This walks both sides and writes the ledger:
 guard test with no `Holds:` line is listed as *held but unwritten* — a report rather than
 a failure, because a guard may legitimately precede its prose.
 
-    uv run python tools/rules.py            # writes docs/rules.html
+    uv run python tools/rules.py            # writes site/rules.html
     uv run python tools/rules.py --check    # says whether it is current
 """
 
@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs" / "rules.html"
+OUT = ROOT / "site" / "rules.html"
 
 # The documents a rule may be written in. `Holds:` targets are validated against these.
 DOCUMENTS = ("AGENTS.md", "CLAUDE.md", "design/README.md", "design/cli.md",

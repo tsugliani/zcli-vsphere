@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the screenshots the README embeds into ``docs/img/``.
+"""Copy the screenshots the README embeds into ``site/img/``.
 
 The README cannot inline an SVG the way the website does — GitHub renders markdown, so a
 screenshot has to be a file an ``<img>`` can point at. These are the same SVG exports the
@@ -17,8 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SNAPS = ROOT / "tests/__snapshots__/test_tui_snapshot"
-CLI_SHOTS = ROOT / "docs/website/assets/cli"
-OUT = ROOT / "docs/img"
+CLI_SHOTS = ROOT / "site/website/assets/cli"
+OUT = ROOT / "site/img"
 
 # (snapshot name, file name) — the panes that say the most about what this is, in the order
 # the README tells the story. Five of them are half of a pair: the CLI capture answering the

@@ -15,7 +15,7 @@ from theme_map import tokenise
 
 ROOT = Path(__file__).resolve().parent.parent
 SNAPS = ROOT / "tests" / "__snapshots__" / "test_tui_snapshot"
-CLI_SHOTS = ROOT / "docs" / "website" / "assets" / "cli"
+CLI_SHOTS = ROOT / "site" / "website" / "assets" / "cli"
 
 # Rich's export geometry: a column is 12.2 px and the picture carries a 9 px margin either
 # side, so a 120-column terminal exports 1482 px wide. The exporter keeps both numbers as

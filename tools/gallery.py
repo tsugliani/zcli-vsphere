@@ -645,7 +645,7 @@ TEMPLATE = """<title>zcli-vsphere — build book</title>
 
 
 if __name__ == "__main__":
-    target = ROOT / "docs/screens.html"
+    target = ROOT / "site/screens.html"
     target.write_text(build())
     size = target.stat().st_size
     print(f"wrote {target} ({size / 1024:.0f} KB)")

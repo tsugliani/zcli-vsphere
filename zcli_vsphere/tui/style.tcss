@@ -66,7 +66,7 @@
 
 /* Textual styling for zcli-vsphere.
  *
- * The target is docs/index.html, which is dense: one-cell borders, no widget padding,
+ * The target is site/index.html, which is dense: one-cell borders, no widget padding,
  * a single header line and a single footer line. Textual's defaults are roomier than
  * that on purpose, so almost every rule here is switching padding off rather than on.
  *

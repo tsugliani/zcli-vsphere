@@ -6,7 +6,9 @@
 .venv
 .claude
 
-# Generated websites and build book — ten megabytes of inlined SVG nobody installing needs.
+# Generated websites and build book — ten megabytes of inlined SVG nobody installing needs —
+# and the scratch notes beside them.
+site
 docs
 
 # Not needed to build or run the tool.

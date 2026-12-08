@@ -25,7 +25,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-OUT = ROOT / "docs" / "website" / "assets" / "cli"
+OUT = ROOT / "site" / "website" / "assets" / "cli"
 FIXTURE = ROOT / "tests" / "fixtures" / "vsan-osa.json"
 
 

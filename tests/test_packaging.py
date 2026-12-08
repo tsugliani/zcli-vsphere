@@ -149,7 +149,7 @@ def test_every_glyph_the_app_draws_is_in_the_embedded_font():
     from tools.subset_font import NOT_IN_ANY_NERD_FONT
 
     drawn: set[int] = set()
-    for directory in ("tests/__snapshots__/test_tui_snapshot", "docs/website/assets/cli"):
+    for directory in ("tests/__snapshots__/test_tui_snapshot", "site/website/assets/cli"):
         for path in sorted((root / directory).glob("*.svg")):
             for run in re.findall(r"<text[^>]*>(.*?)</text>", path.read_text(), re.S):
                 drawn.update(ord(ch) for ch in run
@@ -225,7 +225,7 @@ def test_the_package_needs_nothing_but_pip():
     mechanism.
 
     What this pins is the part that would break a PyPI upload: the entry point, and an
-    sdist that does not carry the generated website. `docs/` is ten megabytes of inlined
+    sdist that does not carry the generated website. `site/` is ten megabytes of inlined
     SVG that nobody installing this needs.
     """
     import tomllib
@@ -240,7 +240,7 @@ def test_the_package_needs_nothing_but_pip():
     assert "uv" not in data["project"].get("dependencies", []), "a dependency on the runner"
 
     excluded = data["tool"]["hatch"]["build"]["targets"]["sdist"]["exclude"]
-    assert "docs" in excluded, "the sdist would carry the generated website"
+    assert "site" in excluded, "the sdist would carry the generated website"
 
     # And the readme the upload renders from is the one in the repository.
     assert data["project"]["readme"] == "README.md"

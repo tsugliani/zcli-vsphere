@@ -20,7 +20,7 @@ htmlcov/
 *.vmdk
 *.mf
 *.png
-!docs/**/*.png
+!site/**/*.png
 
 # Local dev config created while testing against a real vCenter
 .devconfig/
@@ -37,3 +37,7 @@ snapshot_report.html
 # release — ten megabytes of inlined captures, regenerated on every run
 svg_drift_report.html
 perf-probe-*.json
+
+# Scratch: planning notes and run transcripts, never committed. The website is in site/.
+docs/
+runs/

@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs" / "website" / "assets" / "cli"
+OUT = ROOT / "site" / "website" / "assets" / "cli"
 
 # Only these estates may appear in a picture. They are nested, temporary labs built to
 # validate this tool; anything else is somebody's actual infrastructure.
@@ -978,7 +978,7 @@ def stage(env: str, argv: list[str]) -> tuple[bool, str]:
 
     Deliberately not `capture`: these are the commands `is_read_only` exists to refuse, and
     they are allowed here because they are not pictures — they build the machine a picture
-    needs and then remove it. Nothing they do is written to `docs/`.
+    needs and then remove it. Nothing they do is written to `site/`.
     """
     result = subprocess.run(
         ["uv", "run", "zcli-vsphere", "-e", env, *argv],
