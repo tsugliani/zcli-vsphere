@@ -123,26 +123,59 @@ def members(session, vapp) -> list[Entity]:
     return out
 
 
+# How long a vApp power call waits out the operation before it. Seen on vCenter 8.0.3:
+# `PowerOnVApp_Task` reports success and the vApp still refuses the next power call with
+# `VAppTaskInProgress` for about two seconds, so `vapp on && vapp suspend` failed where a
+# person typing the two never would. Long enough for that tail; short enough that a vApp
+# genuinely busy with somebody else's operation still says so.
+SETTLE = 30.0
+
+
+def _vapp_task(start) -> None:
+    """Run one vApp power call, waiting out `VAppTaskInProgress` and nothing else.
+
+    Every other fault — and this one, once `SETTLE` is spent — is raised as it was. The
+    attempts that may be retried are quiet, so a call that succeeds on its second try does
+    not leave an ERROR line behind it.
+    """
+    deadline = time.monotonic() + SETTLE
+    while True:
+        handle = None
+        try:
+            handle = start()
+            task(handle, quiet=True)
+            return
+        except (TaskFailed, vim.fault.VAppTaskInProgress) as exc:
+            fault = handle.info.error if handle is not None else exc
+            if (isinstance(fault, vim.fault.VAppTaskInProgress)
+                    and time.monotonic() < deadline):
+                log.debug("vApp busy with its previous operation; trying again")
+                time.sleep(1.0)
+                continue
+            log.error(f"vApp power call failed: {getattr(fault, 'msg', '') or exc}")
+            raise
+
+
 def power_on(vapp) -> str:
     """``PowerOnVApp_Task`` — vCenter honours the start order and delays."""
-    task(vapp.PowerOnVApp_Task())
+    _vapp_task(vapp.PowerOnVApp_Task)
     return "poweredOn"
 
 
 def shutdown(vapp) -> str:
     """Graceful, ordered stop: reverse group order, honouring each member's stop action."""
-    task(vapp.PowerOffVApp_Task(force=False))
+    _vapp_task(lambda: vapp.PowerOffVApp_Task(force=False))
     return "poweredOff"
 
 
 def power_off(vapp) -> str:
     """Immediate stop. Ignores stop order and stop actions — hence the confirmation."""
-    task(vapp.PowerOffVApp_Task(force=True))
+    _vapp_task(lambda: vapp.PowerOffVApp_Task(force=True))
     return "poweredOff"
 
 
 def suspend(vapp) -> str:
-    task(vapp.SuspendVApp_Task())
+    _vapp_task(vapp.SuspendVApp_Task)
     return "suspended"
 
 
@@ -652,7 +685,8 @@ def export(
                     "CreateDescriptor failed",
                     detail="; ".join(getattr(e, "msg", str(e)) for e in descriptor.error),
                 )
-            ovf_bytes = _empty_drives(descriptor.ovfDescriptor, skipped_images).encode()
+            ovf_bytes = _empty_drives(_network_names(descriptor.ovfDescriptor, entity),
+                                      skipped_images).encode()
             digest = hashlib.sha256(ovf_bytes).hexdigest()
             _write(f"{name}.ovf", ovf_bytes, destination, tar)
             written.insert(0, (f"{name}.ovf", len(ovf_bytes), digest))
@@ -713,6 +747,34 @@ def _empty_drives(xml: str, skipped: int) -> str:
         return xml
     return (xml.replace("vmware.cdrom.iso", "vmware.cdrom.remotepassthrough")
                .replace("vmware.floppy.image", "vmware.floppy.remotedevice"))
+
+
+def _network_names(xml: str, entity) -> str:
+    """Name the networks the way a person — and an import — would: by name, not moref.
+
+    vCenter 8 writes a distributed portgroup into the descriptor by its managed-object id,
+    so an export from it declared `dvportgroup-21`, a name no import can map without being
+    told, and `template sync` stopped on "no network chosen for 'dvportgroup-21'". vCenter
+    9.1 writes the portgroup's name; this makes 8 do the same.
+
+    Only a moref whose name is unique among the entity's networks is replaced: two
+    portgroups called `VM Network` on two switches would otherwise become one network
+    declared twice, which is a broken descriptor rather than an unhelpful one.
+    """
+    import re
+    from collections import Counter
+    from xml.sax.saxutils import escape
+
+    networks = [(getattr(n, "_moId", ""), getattr(n, "name", ""))
+                for n in (getattr(entity, "network", None) or [])]
+    taken = Counter(name for _moref, name in networks)
+    for moref, name in networks:
+        if not moref or not name or moref == name or taken[name] > 1:
+            continue
+        # Bounded on both sides, so `dvportgroup-2` does not rewrite `dvportgroup-21`.
+        xml = re.sub(rf"(?<![\w-]){re.escape(moref)}(?![\w-])",
+                     lambda _m, n=name: escape(n, {'"': "&quot;"}), xml)
+    return xml
 
 
 def _parallel_fetch(plan, fetch_one, workers, cancel, lease) -> dict:

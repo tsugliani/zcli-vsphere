@@ -42,6 +42,26 @@ if it is stale.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The release-notes link of an ESXi 9.1 build opens the release notes.** It was a 404:
+  every 9.x link was built the 9.0 way, and Broadcom's 9.1 pages are named after the
+  four-part version, with each patch on a page of its own under its update's patch
+  releases. Updates and patches each get their own shape now, 9.0.1's odd folder name
+  included. A `.0` GA, which has no ESX page, falls back to the build history rather than
+  linking to nothing.
+- **An OVA exported from vCenter 8 names its network.** vCenter 8 writes a distributed
+  portgroup into the descriptor as `dvportgroup-21`, so `template sync` and `vm deploy`
+  stopped on "no network chosen" for a name no vCenter has. `vm export` and `vapp export`
+  write the portgroup's name, as vCenter 9.1 already did. Two portgroups sharing a name
+  are left as they were, rather than declared as one network twice.
+- **`vapp on && vapp suspend` works on vCenter 8.** The power-on returned and vCenter
+  refused the next call with "a vApp operation is in progress" for about two seconds
+  after it. The vApp power verbs wait that out, for up to 30 seconds, and only that: any
+  other refusal is reported at once, as before.
+- **`alarm ack` names the entity once.** Its confirmation ended "… on esxi13 … on esxi13":
+  the sentence already says where, and the command added it again as a note.
+
 ### Documentation
 
 - **The website is in `site/`.** The generated pages, the one-file bundle, the build book,
@@ -74,8 +94,17 @@ if it is stale.
   named by the name it was created under, a tag or category by reading it back.
 - **The estate, the pictures and the `--json` recordings are of the rebuilt zcli-qa.** Every
   CLI capture was re-taken there and the TUI snapshots re-drawn from the new estate; the
-  recordings moved in value only, no key and no type. `index-refresh` keeps its previous
-  picture: two of the capture configuration's environments no longer answer.
+  recordings moved in value only, no key and no type. The capture configuration names the
+  two labs that answer, cloud and zcli-qa, and nothing else, so the five captures that
+  list every environment — `env list`, `doctor`, `index refresh --all-envs` and the two
+  `--all-envs find` — were re-taken with two. The TUI screencast keeps its previous
+  recording: zcli-qa has two vSAN alarms whose host names the alarm pane cuts short, and
+  the screencast test refuses a name it cannot tell is a lab's.
+- **cloud runs the guest and the NFS cycling tests.** It has a second, empty NFS
+  datastore — NFS-02, a 20 GiB zPodFactory export on both hosts — and names zbox-04 as its
+  standing guest, so the six tests it skipped for want of either now run on vCenter 8
+  too. A new live test fetches one ESXi release-notes page of every shape the link is
+  built in, not only the newest three in the feed.
 
 ## [0.3.23] — 2026-12-07
 

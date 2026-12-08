@@ -680,7 +680,7 @@
     </section>
 <section class="gallery">
       <h3>CLI
-        <span class="galcount">82 captures — 79 more moved</span></h3>
+        <span class="galcount">83 captures — 80 more moved</span></h3>
       <div class="galgrid"><figure class="galshot">
         <figcaption><span class="galtag changed">changed</span>
           <code>index</code></figcaption>
@@ -1499,7 +1499,27 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Documentation</h3>
+      <div class="relbody"><h3>Fixed</h3>
+<ul>
+<li><strong>The release-notes link of an ESXi 9.1 build opens the release notes.</strong> It was a 404:
+every 9.x link was built the 9.0 way, and Broadcom's 9.1 pages are named after the
+four-part version, with each patch on a page of its own under its update's patch
+releases. Updates and patches each get their own shape now, 9.0.1's odd folder name
+included. A <code>.0</code> GA, which has no ESX page, falls back to the build history rather than
+linking to nothing.</li>
+<li><strong>An OVA exported from vCenter 8 names its network.</strong> vCenter 8 writes a distributed
+portgroup into the descriptor as <code>dvportgroup-21</code>, so <code>template sync</code> and <code>vm deploy</code>
+stopped on &quot;no network chosen&quot; for a name no vCenter has. <code>vm export</code> and <code>vapp export</code>
+write the portgroup's name, as vCenter 9.1 already did. Two portgroups sharing a name
+are left as they were, rather than declared as one network twice.</li>
+<li><strong><code>vapp on &amp;&amp; vapp suspend</code> works on vCenter 8.</strong> The power-on returned and vCenter
+refused the next call with &quot;a vApp operation is in progress&quot; for about two seconds
+after it. The vApp power verbs wait that out, for up to 30 seconds, and only that: any
+other refusal is reported at once, as before.</li>
+<li><strong><code>alarm ack</code> names the entity once.</strong> Its confirmation ended &quot;… on esxi13 … on esxi13&quot;:
+the sentence already says where, and the command added it again as a note.</li>
+</ul>
+<h3>Documentation</h3>
 <ul>
 <li><strong>The website is in <code>site/</code>.</strong> The generated pages, the one-file bundle, the build book,
 the rule ledger, the design guide and the README's images moved out of <code>docs/</code>, which is
@@ -1530,8 +1550,17 @@ and two tags behind, and the stale sweep never looks at those. A host-side objec
 named by the name it was created under, a tag or category by reading it back.</li>
 <li><strong>The estate, the pictures and the <code>--json</code> recordings are of the rebuilt zcli-qa.</strong> Every
 CLI capture was re-taken there and the TUI snapshots re-drawn from the new estate; the
-recordings moved in value only, no key and no type. <code>index-refresh</code> keeps its previous
-picture: two of the capture configuration's environments no longer answer.</li>
+recordings moved in value only, no key and no type. The capture configuration names the
+two labs that answer, cloud and zcli-qa, and nothing else, so the five captures that
+list every environment — <code>env list</code>, <code>doctor</code>, <code>index refresh --all-envs</code> and the two
+<code>--all-envs find</code> — were re-taken with two. The TUI screencast keeps its previous
+recording: zcli-qa has two vSAN alarms whose host names the alarm pane cuts short, and
+the screencast test refuses a name it cannot tell is a lab's.</li>
+<li><strong>cloud runs the guest and the NFS cycling tests.</strong> It has a second, empty NFS
+datastore — NFS-02, a 20 GiB zPodFactory export on both hosts — and names zbox-04 as its
+standing guest, so the six tests it skipped for want of either now run on vCenter 8
+too. A new live test fetches one ESXi release-notes page of every shape the link is
+built in, not only the newest three in the feed.</li>
 </ul>
 </div>
     </details></div></main>

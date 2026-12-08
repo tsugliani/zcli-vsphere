@@ -475,6 +475,44 @@ def test_an_export_can_leave_a_mounted_image_behind(tmp_path, monkeypatch):
         "source's own copy of it")
 
 
+def test_an_export_names_its_networks_by_name_not_by_moref():
+    """Found on vCenter 8.0.3, which writes a distributed portgroup into the descriptor as
+    `dvportgroup-21`: the OVA `vm export` made there could not be synced or deployed without
+    `--network "dvportgroup-21=…"`, because nothing on any vCenter is called that. 9.1 writes
+    the name. The export now does, from either.
+    """
+    from types import SimpleNamespace
+
+    from zcli_vsphere import vapps
+
+    # The four places the moref appears in a real 8.0.3 descriptor, verbatim.
+    descriptor = (
+        '<NetworkSection><Network ovf:name="dvportgroup-21">'
+        "<Description>The dvportgroup-21 network</Description></Network>"
+        '<Network ovf:name="dvportgroup-2"/></NetworkSection>'
+        "<rasd:Connection>dvportgroup-21</rasd:Connection>"
+        "<rasd:Description>VmxNet3 ethernet adapter on &quot;dvportgroup-21&quot;"
+        "</rasd:Description>"
+    )
+    entity = SimpleNamespace(network=[
+        SimpleNamespace(_moId="dvportgroup-21", name='Lab & "Mgmt"'),
+        # Same name on two switches: left as the moref rather than declared twice.
+        SimpleNamespace(_moId="dvportgroup-2", name="VM Network"),
+        SimpleNamespace(_moId="dvportgroup-9", name="VM Network"),
+    ])
+    named = vapps._network_names(descriptor, entity)
+
+    assert "dvportgroup-21" not in named, named
+    assert '<Network ovf:name="Lab &amp; &quot;Mgmt&quot;">' in named, (
+        "escaped for the attribute it lands in")
+    assert "<rasd:Connection>Lab &amp; &quot;Mgmt&quot;</rasd:Connection>" in named
+    assert '<Network ovf:name="dvportgroup-2"/>' in named, (
+        "a name two portgroups share would make one network out of two")
+    # A standard portgroup is already written by name, and an entity with no networks at
+    # all — the unit fakes elsewhere — passes through untouched.
+    assert vapps._network_names(descriptor, SimpleNamespace()) == descriptor
+
+
 def test_import_spec_prints_the_placement_skeleton_govc_style(tmp_path, monkeypatch):
     """`vm import-spec <ova>` reads the OVA and prints a JSON skeleton — the entity name,
     the disk provisioning, a slot per declared network, and every configurable property

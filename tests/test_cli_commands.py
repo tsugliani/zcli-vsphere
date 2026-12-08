@@ -1470,8 +1470,24 @@ def test_the_esxi_notes_url_is_derived_only_where_the_pattern_is_known():
     nine = lifecycle.esxi_notes("ESX 9.0.2.0")
     assert nine.endswith("esx-9-0-2-0000.html") and "/vcf/" in nine, nine
 
-    # And the shapes with no known page say so rather than producing a 404 to click.
-    for unknown in ("ESXi 7.0 for ARM Fling v1.14", "ESXi 6.5 October 2022", "ESXi 9.0"):
+    # 9.1 renamed its update pages and gave every patch its own — the one 9.0 pattern sent
+    # both 9.1.1 releases in the feed to a 404. 9.0.1's folder is Broadcom's odd one out.
+    for name, tail in (
+        ("ESX 9.0.1.0", "/9-0/release-notes/vmware-cloud-foundation-9-0-1-0-release-notes/"
+                        "esx-9-0-1-0000.html"),
+        ("ESXi 9.1.1.0", "/9-1/release-notes/vmware-cloud-foundation-9-1-1-0-release-notes/"
+                         "esx-9-1-1-0-release-notes.html"),
+        ("ESXi 9.1.1.0100", "/9-1/release-notes/patch-releases-9-1-1-x/vsphere/esx/"
+                            "esx-9-1-1-0100-release-notes.html"),
+        ("ESXi 9.0.0.0100", "/9-0/release-notes/patch-releases-9-0-0-x/vsphere/esx/"
+                            "esx-9-0-0-0100-release-notes.html"),
+    ):
+        assert lifecycle.esxi_notes(name).endswith(tail), (name, lifecycle.esxi_notes(name))
+
+    # And the shapes with no known page say so rather than producing a 404 to click — a
+    # `.0` GA included: neither 9.0.0 nor 9.1.0 has an ESX page.
+    for unknown in ("ESXi 7.0 for ARM Fling v1.14", "ESXi 6.5 October 2022", "ESXi 9.0",
+                    "ESXi 9.1.0.0"):
         assert lifecycle.esxi_notes(unknown) == "", unknown
 
     fallback = lifecycle.parse("esxi", {"data": {"esxiReleases": {"1": {
@@ -6657,6 +6673,54 @@ def test_vapp_rm_with_keep_vms_still_moves_them_out_and_touches_no_flag(monkeypa
     assert updated == [], "nothing was marked to go with the container"
 
 
+def test_a_vapp_power_call_waits_out_the_operation_before_it(monkeypatch):
+    """Found on vCenter 8.0.3: `vapp on` returns, and `vapp suspend` straight after it was
+    refused with `VAppTaskInProgress` — the power-on's tail, about two seconds of it. The
+    call now waits that out. Only that fault: anything else is the answer, first time.
+    """
+    from types import SimpleNamespace as N
+
+    import pytest
+    from pyVmomi import vim
+
+    from zcli_vsphere import vapps
+    from zcli_vsphere.errors import TaskFailed
+
+    busy, other = vim.fault.VAppTaskInProgress(), vim.fault.InvalidState()
+
+    def handle(fault):
+        return N(info=N(error=fault))
+
+    def fake_task(h, **kw):
+        assert kw.get("quiet"), "a call that may be retried does not log ERROR first"
+        if h.info.error is not None:
+            raise TaskFailed("failed")
+
+    monkeypatch.setattr(vapps, "task", fake_task)
+    monkeypatch.setattr(vapps.time, "sleep", lambda _s: None)
+
+    calls: list = []
+    outcomes = iter([busy, busy, None])
+    vapp = N(SuspendVApp_Task=lambda: calls.append(1) or handle(next(outcomes)))
+    assert vapps.suspend(vapp) == "suspended"
+    assert len(calls) == 3, "two refusals waited out, then the call that worked"
+
+    calls.clear()
+    vapp = N(SuspendVApp_Task=lambda: calls.append(1) or handle(other))
+    with pytest.raises(TaskFailed):
+        vapps.suspend(vapp)
+    assert len(calls) == 1, "a fault that is not the previous operation's is not retried"
+
+    # And it gives up: a vApp busy with somebody else's long operation still says so.
+    clock = iter(range(0, 1000, 10))
+    monkeypatch.setattr(vapps.time, "monotonic", lambda: next(clock))
+    calls.clear()
+    vapp = N(SuspendVApp_Task=lambda: calls.append(1) or handle(busy))
+    with pytest.raises(TaskFailed):
+        vapps.suspend(vapp)
+    assert 1 < len(calls) < 10, len(calls)
+
+
 # ── --cluster, on the listings a cluster can answer ──────────────────────────
 
 
@@ -7564,3 +7628,27 @@ def test_the_tools_block_carries_the_dns_name_as_vcenter_does():
 
     source = inspect.getsource(pageview.vm_blocks)
     assert '"hostname"' not in source
+
+
+def test_alarm_ack_names_the_entity_once(monkeypatch):
+    """Seen on zcli-qa: `✓ acknowledged High pNic error rate … on esxi13…   on esxi13…`.
+    The message `ops.acknowledge_alarm` returns ends with the entity — the TUI confirms with
+    the same sentence — and the command added it again as a note."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere.cli import alarm_cmds
+    from zcli_vsphere.metrics import Alarm
+
+    alarm = Alarm(name="High pNic error rate detected", severity="critical",
+                  entity="esxi13.zcli-qa.zpod.io", entity_type="HostSystem", key="265.27",
+                  alarm_ref=object(), entity_ref=object())
+    acked: list = []
+    monkeypatch.setattr(alarm_cmds, "_one_alarm", lambda state, ref: alarm)
+    session = N(si=N(content=N(alarmManager=N(
+        AcknowledgeAlarm=lambda alarm, entity: acked.append((alarm, entity))))))
+
+    result, out = invoke(monkeypatch, ["alarm", "ack", "265.27"], session=session)
+
+    assert result.exit_code == 0, out
+    assert acked == [(alarm.alarm_ref, alarm.entity_ref)]
+    assert out.count("esxi13.zcli-qa.zpod.io") == 1, out

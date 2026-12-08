@@ -52,9 +52,32 @@ ESXI_BUILD_HISTORY = "https://www.virten.net/vmware/esxi-release-build-number-hi
 ESXI_NOTES_VSPHERE = ("https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/"
                       "{major}-{minor}/release-notes/esxi-update-and-patch-release-notes/"
                       "vsphere-esxi-{major}{minor}u{update}-release-notes.html")
-ESXI_NOTES_VCF = ("https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/"
-                  "{major}-{minor}/release-notes/vmware-cloud-foundation-{version}"
-                  "-release-notes/esx-{version}-0000.html")
+
+# Under VCF there are three shapes, not one, and the single 9.0 pattern this used to have
+# sent every 9.1 host to a 404 (VCF 9.1, December 2026). Each was fetched and returned 200:
+# 9.0.1, 9.0.2, 9.1.1 and 9.1.2 for the updates; 9.0.0.0100, 9.1.0.0100, 9.1.0.0200 and
+# 9.1.1.0100 for the patches.
+#
+# - A 9.0 update is a page in that update's notes, named for the three-part version with a
+#   `-0000` tail — except that 9.0.1's folder alone carries a fourth `-0`. Broadcom's
+#   naming, not a pattern: it is written down below rather than derived.
+# - A 9.1 update names both the folder and the page for the four-part version.
+# - A patch (9.1.1.0100) has a page of its own under its update's patch releases, the same
+#   in 9.0 and 9.1. It used to map to its update's page, which is right for 8.0's security
+#   builds and wrong here: 9.x documents each patch separately.
+#
+# A `.0` GA — 9.0.0, 9.1.0 — has no ESX page at all, so it falls back like anything else
+# unknown. Broadcom's context-help resolver (`/bin/gethidpage`) would hide all of this,
+# but it answers 200 for a version that does not exist, which makes it unverifiable.
+_ESXI_NOTES_VCF = ("https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/"
+                   "{major}-{minor}/release-notes/")
+ESXI_NOTES_VCF_90 = (_ESXI_NOTES_VCF + "vmware-cloud-foundation-{folder}-release-notes/"
+                     "esx-{version}-0000.html")
+ESXI_NOTES_VCF = (_ESXI_NOTES_VCF + "vmware-cloud-foundation-{version}-0-release-notes/"
+                  "esx-{version}-0-release-notes.html")
+ESXI_NOTES_VCF_PATCH = (_ESXI_NOTES_VCF + "patch-releases-{version}-x/vsphere/esx/"
+                        "esx-{version}-{patch}-release-notes.html")
+ESXI_NOTES_VCF_90_FOLDER = {"9-0-1": "9-0-1-0"}
 
 # The public depot `esxcli software profile update` pulls from.
 ESXI_DEPOT = "https://hostupdate.vmware.com/software/VUM/PRODUCTION/main/vmw-depot-index.xml"
@@ -218,8 +241,10 @@ def esxi_notes(name: str) -> str:
 
     A security-only build maps to its update's page on purpose rather than by accident:
     the 8.0 U3j notes list both 25429389 and 25410958, because VMware documents the pair
-    together. Anything this does not recognise — the ARM flings, 6.5, a bare `ESXi 9.0` —
-    returns empty and the caller falls back rather than inventing an address.
+    together. 9.x does not: a patch there has a page of its own (see `ESXI_NOTES_VCF`).
+    Anything this does not recognise — the ARM flings, 6.5, a bare `ESXi 9.0`, a `.0` GA
+    with no ESX page — returns empty and the caller falls back rather than inventing an
+    address.
     """
     import re
 
@@ -228,10 +253,20 @@ def esxi_notes(name: str) -> str:
         return ""
     major, minor = match.group(1), match.group(2)
     if major == "9":
-        full = re.search(r"(\d+)\.(\d+)\.(\d+)", name)
+        full = re.search(r"(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?", name)
         if not full:
             return ""
-        version = "-".join(full.groups())
+        version = "-".join(full.groups()[:3])
+        patch = full.group(4) or "0"
+        if int(patch):
+            return ESXI_NOTES_VCF_PATCH.format(major=major, minor=minor, version=version,
+                                               patch=patch)
+        if not int(full.group(3)):
+            return ""
+        if minor == "0":
+            return ESXI_NOTES_VCF_90.format(
+                major=major, minor=minor, version=version,
+                folder=ESXI_NOTES_VCF_90_FOLDER.get(version, version))
         return ESXI_NOTES_VCF.format(major=major, minor=minor, version=version)
     update = re.search(r"Update\s+(\w+)", name or "")
     if not update:

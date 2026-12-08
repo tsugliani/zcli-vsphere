@@ -656,6 +656,28 @@ def test_the_release_notes_urls_actually_resolve():
     assert not broken, f"release notes urls that do not resolve: {broken}"
 
 
+def test_every_esxi_9_notes_shape_resolves():
+    """The newest three in the feed cover whatever shape is newest, and that is how 9.1's
+    move went unnoticed until a 9.1 build topped the feed. One release per shape the
+    derivation knows, fetched, so a page that moves under an older release fails here too.
+    """
+    import httpx
+
+    from zcli_vsphere import lifecycle
+
+    shapes = ("ESX 9.0.1.0", "ESX 9.0.2.0", "ESXi 9.0.0.0100",       # 9.0 updates, 9.0 patch
+              "ESXi 9.1.1.0", "ESXi 9.1.1.0100")                     # 9.1 update, 9.1 patch
+    checked = []
+    for name in shapes:
+        url = lifecycle.esxi_notes(name)
+        assert url, name
+        response = httpx.get(url, timeout=30, follow_redirects=True,
+                             headers={"user-agent": "Mozilla/5.0"})
+        checked.append((name, response.status_code, url))
+    broken = [row for row in checked if row[1] != 200]
+    assert not broken, f"derived esxi notes that do not resolve: {broken}"
+
+
 def test_the_host_page_lists_its_storage_in_adapter_order(live_session):
     """Asked for after seeing it on a real host: sort the devices by vmhba, like the
     adapters. This needs a host with real storage — the demo fixture carries no host

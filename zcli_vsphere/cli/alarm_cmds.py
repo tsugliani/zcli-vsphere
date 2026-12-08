@@ -139,7 +139,9 @@ def alarm_ack(ctx: typer.Context, ref: str = typer.Argument(..., help="Alarm key
         _plan(state, "acknowledge", [alarm])
         return
     message = ops.acknowledge_alarm(state.session(), alarm)
-    _report(f"{theme.OK} {message}", f"on {alarm.entity}")
+    # The sentence already says where — it is the one the alarm pane confirms with — and a
+    # note naming the entity again printed it twice.
+    _report(f"{theme.OK} {message}")
 
 
 def _plan(state, verb: str, alarms: list) -> None:

@@ -112,8 +112,19 @@ expect_api_version = "8.0.3.0"
 datacenter = "Datacenter"             # yes, literally named that
 cluster    = "Cluster"                # 2 hosts, DRS on, HA on
 hosts      = ["esxi11.cloud.zpod.io", "esxi12.cloud.zpod.io"]
-datastore  = "NFS-01"                 # the only one: 1006.9 GB total
-files_datastore = "NFS-01"            # the only one, so the file tests share it
+datastore  = "NFS-01"                 # 1006.9 GB, where everything lives
+files_datastore = "NFS-01"            # the file tests share it
+# NFS-02 is a 20 GiB export on its own zcore disk, mounted on both hosts and left empty:
+# the mutating suite unmounts it from one host and mounts it back. Made with
+#   zcli zpod storage add cloud --size 20
+#   zcli zpod nfs add cloud STORAGE02 NFS-02 --clients 10.60.214.0/26
+#   zcli-vsphere -e cloud datastore add NFS-02 --server zcore.cloud.zpod.io \
+#       --folder /FILER/STORAGE02/NFS-02 -y
+# A standing guest with Tools running, for the `vm guest` commands, as on zcli-qa. The
+# login is the one `tools/lab_setup.py` sets on every zbox through the OVF.
+guest_vm       = "zbox-04"
+guest_user     = "root"
+guest_password = "VMware1!"
 
 [env.cloud.network]
 # Named "VM Network" even though it is a DVPG, which is exactly the sort of thing that
