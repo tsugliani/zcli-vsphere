@@ -60,8 +60,8 @@ dvportgroup = "mgmt-domain-cl01-vds01-pg-vm-mgmt"
 std_portgroup_switch = ""
 
 [env.zcli-qa.template]
-name = "zbox-13.6"
-url  = "https://cloud.tsugliani.fr/ova/zbox-13.6.ova"
+name = "zbox-13.8"
+url  = "https://cloud.tsugliani.fr/ova/zbox-13.8.ova"
 product = "zBox Appliance"
 disk_gb = 50
 properties = [

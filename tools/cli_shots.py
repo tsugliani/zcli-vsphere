@@ -95,7 +95,7 @@ from zcli_vsphere import config  # noqa: E402
 # stale the moment `zbox-03` had been upgraded, and the website carried a hardware-upgrade
 # picture from a previous generation until somebody noticed.
 #
-# So the machine is made for the picture. `zbox-13.6` deploys at vmx-14 and lands powered
+# So the machine is made for the picture. `zbox-13.8` deploys at vmx-14 and lands powered
 # off, which is exactly the state the shot needs; the upgrade in the picture is a real one;
 # and the VM is destroyed before the run ends. Nothing in the lab is left changed, and the
 # next refresh takes the same picture rather than a photograph of a refusal.
@@ -147,7 +147,7 @@ STAGED: dict[str, dict[str, list[list[str]]]] = {
         # `rm` first, so a run that died before its teardown does not leave a machine that
         # is already upgraded — which would make this shot fail exactly the way it fails
         # when it is pointed at a VM that stays.
-        "make": [["vm", "rm", STAGED_VM, "-y"], ["vm", "deploy", "--template", "zbox-13.6",
+        "make": [["vm", "rm", STAGED_VM, "-y"], ["vm", "deploy", "--template", "zbox-13.8",
                                                  "--name", STAGED_VM]],
         "drop": [["vm", "rm", STAGED_VM, "-y"]],
     },

@@ -17,7 +17,7 @@ same ones an operator would type — so this doubles as a worked example of the 
 
 **Prerequisites the tool cannot make itself, checked and reported rather than assumed:**
 
-* the ``zbox-13.6`` template, synced to the target — run ``template sync zbox-13.6`` first,
+* the ``zbox-13.8`` template, synced to the target — run ``template sync zbox-13.8`` first,
   or this does it for you if the template is in the catalog;
 * for ``zbox-iso-demo``'s CD-ROM, an ISO on the files datastore (``tests/lab.toml``'s
   ``iso``): without it the box is still built, just with an empty drive;
@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # The template every zbox is a clone of. The network answers are composed per env, from
 # the subnet and domain this run discovers — so the tool is right on whatever lab it is
 # pointed at, not just the one the addresses were written against.
-TEMPLATE = "zbox-13.6"
+TEMPLATE = "zbox-13.8"
 NETPREFIX = "26"
 ROOT_PASSWORD = "VMware1!"
 # Where most of them live. `zcli-templates` is the folder the deploy creates on first use.
@@ -689,7 +689,7 @@ def ensure_snapshots(run: Runner) -> None:
         print(f"  deployed {SNAPSHOT_VM}")
     run.run("vm", "snapshot", "create", SNAPSHOT_VM, "base install",
             "--description", "the OVA, first boot")
-    run.run("vm", "on", SNAPSHOT_VM, check=False)
+    run.run("vm", "on", SNAPSHOT_VM, "-y", check=False)
     run.run("vm", "snapshot", "create", SNAPSHOT_VM, "before upgrade", "--memory",
             "--description", "before the 9.1 upgrade")
     run.run("vm", "snapshot", "create", SNAPSHOT_VM, "after upgrade",
@@ -784,7 +784,7 @@ def ensure_vm(run: Runner, vm: Vm, subnet: str, domain: str) -> None:
         # Non-fatal: a box that will not power on because the lab is short on memory is a
         # capacity problem, not a reason to abandon the rest of the rebuild. The object is
         # there; it can be started when there is room.
-        out = run.run("vm", "on", vm.name, check=False)
+        out = run.run("vm", "on", vm.name, "-y", check=False)
         if "task failed" in out.lower() or "✗" in out:
             print(f"  ! could not power on {vm.name} (lab capacity?) — it is built, "
                   "start it when there is room")
