@@ -371,7 +371,8 @@ def main(argv: list[str] | None = None) -> int:
     where.write_text(json.dumps(estate, indent=1, sort_keys=True) + "\n")
 
     total = sum(len(rows) for rows in estate["rows"].values())
-    print(f"wrote {where.relative_to(ROOT)} · {total} rows", file=sys.stderr)
+    shown = where.relative_to(ROOT) if where.is_relative_to(ROOT) else where
+    print(f"wrote {shown} · {total} rows", file=sys.stderr)
     return 0
 
 

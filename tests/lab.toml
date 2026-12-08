@@ -27,7 +27,7 @@ user     = "administrator@zcli-qa.zpod.io"
 password = "b!wfoldmr!sFzi8x"
 port     = 443
 insecure = true                       # nested lab, self-signed
-expect_api_version = "9.1.1.0"
+expect_api_version = "9.1.2.0"
 
 [env.zcli-qa.target]
 datacenter = "mgmt-domain-dc01"
@@ -82,17 +82,17 @@ properties = [
 # accepts `False` for a boolean property.
 defaults = ["guestinfo.zboxtui"]
 
-# The routed subnet on the native VLAN is 10.60.108.0/26 — the only one a deployed guest
+# The routed subnet on the native VLAN is 10.60.122.0/26 — the only one a deployed guest
 # can be reached on. .44 is free and clear of the appliances at .3–.10, nsx at .21, the VCF
 # runtime VMs at .38–.40, the standing zboxes (.35, .51, .58, .60), and the DHCP pool the
 # fall-back test leases from at .50–.60. It also sits outside .28–.37, which the OVA-import
 # network test claims for its own static, so the two never collide under `-n auto`.
 [env.zcli-qa.template.props]
 "guestinfo.hostname"  = "zcli-vsphere-test"
-"guestinfo.ipaddress" = "10.60.108.44"
+"guestinfo.ipaddress" = "10.60.122.44"
 "guestinfo.netprefix" = "26"
-"guestinfo.gateway"   = "10.60.108.1"
-"guestinfo.dns"       = "10.60.108.2"
+"guestinfo.gateway"   = "10.60.122.1"
+"guestinfo.dns"       = "10.60.122.2"
 "guestinfo.domain"    = "zcli-qa.zpod.io"
 
 [env.zcli-qa.limits]
