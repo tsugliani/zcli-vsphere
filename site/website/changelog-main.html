@@ -1505,7 +1505,8 @@
 all along, and nothing was ever uploaded. A <code>pypi</code> job in <code>release.yml</code>, after the
 release note, builds the wheel and sdist, publishes them with trusted publishing — a
 GitHub publisher on pypi.org, so no token is stored — and attaches them to the GitHub
-release. A manual run of the workflow still only rewrites notes.</li>
+release. A manual run of the workflow still only rewrites notes. The release procedure
+at the top of this file says so.</li>
 <li><strong>What goes to PyPI is checked first, because it stays there.</strong> <code>tools/check_dist.py</code>
 runs between the build and the upload and refuses a version that is not the tag's, an
 sdist carrying a file that must stay home, and a README with a link that resolves only

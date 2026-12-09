@@ -30,8 +30,13 @@ Two things then happen at the tag, and both are automatic rather than remembered
 last release; anything in it is something a reader will notice, and the two or three worth
 showing are the highlights above. **At the tag**, pushing `vX.Y.Z` runs
 `.github/workflows/release.yml`, which publishes this file's section for that version as
-the body of the GitHub release. Nothing is written twice: the release note is this file,
-read. `tests/test_release.py` fails if a tag exists that has no section here.
+the body of the GitHub release, and then the package to PyPI — built, checked by
+`tools/check_dist.py`, uploaded with trusted publishing and attached to the release — so
+`uvx zcli-vsphere` gets the version the note describes. A version PyPI has taken can never
+be uploaded again: a mistake found after the tag is the next patch, not a re-tag. Nothing
+is written twice: the release note is this file, read. `tests/test_release.py` fails if a
+tag exists that has no section here. The website needs no step of its own — pushing the
+release commit to `main` redeploys it, release page included.
 
 The version bump also invalidates two generated files, and both are regenerated before the
 tag: `uv run python tools/agent_skill.py` rewrites the agent skill from the command tree —
@@ -48,7 +53,8 @@ if it is stale.
   all along, and nothing was ever uploaded. A `pypi` job in `release.yml`, after the
   release note, builds the wheel and sdist, publishes them with trusted publishing — a
   GitHub publisher on pypi.org, so no token is stored — and attaches them to the GitHub
-  release. A manual run of the workflow still only rewrites notes.
+  release. A manual run of the workflow still only rewrites notes. The release procedure
+  at the top of this file says so.
 - **What goes to PyPI is checked first, because it stays there.** `tools/check_dist.py`
   runs between the build and the upload and refuses a version that is not the tag's, an
   sdist carrying a file that must stay home, and a README with a link that resolves only
