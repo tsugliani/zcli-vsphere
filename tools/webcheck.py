@@ -325,7 +325,12 @@ def check() -> list[str]:
                     if "0, 0, 0" in str(after.get(part)):
                         problems.append(f"{where}: a capture's {part} went black — a "
                                         "presentation attribute cannot read a variable")
-                if _lightness(after.get("body")) < _lightness(before.get("body")):
+                # The page opens in whichever theme the browser prefers — a headless
+                # Chromium reports `light` — so which side of the click is the light one
+                # comes from the theme the switch landed on, not from an assumption.
+                dark, light = ((after, before) if paint.get("switched") == "dark"
+                               else (before, after))
+                if _lightness(light.get("body")) < _lightness(dark.get("body")):
                     problems.append(f"{where}: the light theme is darker than the dark one")
 
             hits = (state.get("search") or {})

@@ -51,6 +51,7 @@ from site_data import (  # noqa: E402
 from testcount import counts  # noqa: E402
 
 FONT = ROOT / "tools" / "assets" / "mono-nf.woff2"
+CONSOLE_SHOT = ROOT / "tools" / "assets" / "console-iso-mounted.png"
 OUT = ROOT / "site" / "website"
 BUNDLE = ROOT / "site" / "index.html"
 
@@ -231,8 +232,38 @@ def _changelog_file() -> list[tuple[str, str, str]]:
         date = head.split("—", 1)[1].strip() if "—" in head else ""
         if not body.strip():
             continue          # an empty [Unreleased] is not news
-        out.append((version, date, md.render(body)))
+        out.append((version, date, _repo_links(md.render(body))))
     return out
+
+
+REPO_BLOB = "https://github.com/tsugliani/zcli-vsphere/blob/main/"
+OLD_SITE = re.compile(r"https://tsugliani\.github\.io/zcli-vsphere/(?:website/)?")
+
+
+def _repo_links(html: str) -> str:
+    """Point a changelog link at a file in the repository at that file on GitHub.
+
+    `[design/tui.md](design/tui.md)` is right in `CHANGELOG.md`, where it is read beside
+    the file, and wrong on a release page, which sits in `site/website/` with no
+    `design/` beside it: the link 404'd. Only a target that exists in the repository is
+    rewritten, so a link to a page of the site or to anything absolute is left alone.
+
+    The one absolute link rewritten is the site's own address from when it was served
+    from `docs/` — `…github.io/zcli-vsphere/website/uc-export.html`, in the 0.3.8 and
+    0.3.9 entries. Pages now serves `site/website/` at its root, so that path is gone;
+    a page the site carries becomes a relative link, which holds on any host.
+    """
+    def point(match: re.Match) -> str:
+        target = match.group(1)
+        if (own := OLD_SITE.match(target)) and (OUT / target[own.end():].split("#", 1)[0]).is_file():
+            return f'href="{target[own.end():]}"'
+        path = target.split("#", 1)[0]
+        if (not path or re.match(r"[a-z][a-z0-9+.-]*:|/", target)
+                or not (ROOT / path).exists()):
+            return match.group(0)
+        return f'href="{REPO_BLOB}{target}"'
+
+    return re.sub(r'href="([^"]+)"', point, html)
 
 
 # ── what's new: an index, and a page per release ─────────────────────────────────────
@@ -1679,13 +1710,20 @@ def build() -> None:
     (assets / "asciinema-player.css").write_text(player_css())
     # One copy for the whole site, rather than one per page. See `shell`.
     (assets / "search-index.js").write_text(f"window.__zcliIndex={search_index()};")
+    # The one photograph: `vm screenshot` of a lab console, on the ISO page. Taken by hand,
+    # so it is a source and lives beside the font; the page used to reach `../img/` for
+    # it, which is outside what Pages serves.
+    (assets / CONSOLE_SHOT.name).write_bytes(CONSOLE_SHOT.read_bytes())
 
     # The TUI captures as files as well as inline, so `open` has something to open. Copied
     # rather than linked into the snapshot directory: `site/website/` is what gets served,
     # and a page that reaches up into `tests/` is a page that works here and nowhere else.
     tui_assets = assets / "tui"
     tui_assets.mkdir(exist_ok=True)
+    # The release pages' highlights too: they render with the same `open` link, and with
+    # only the pages' cases copied, sixteen of them opened a 404.
     wanted = {case.tui for page in PAGES for case in page.cases if case.tui}
+    wanted |= {case.tui for release in RELEASES for case in release.highlights if case.tui}
     for stem in sorted(wanted):
         # `shots.tui` looks up `test_<name>.svg`; a case names the pane, not the test.
         source = SNAPS / f"test_{stem}.svg"
@@ -1713,6 +1751,13 @@ def build() -> None:
         # template regenerates twenty-odd old release pages that nobody changed, which is
         # noise in every unrelated diff. `changelog-main` and the changelog index stay live.
         if _is_frozen_changelog(page) and (OUT / name).exists():
+            # Frozen, except for links into the repository (`design/tui.md`): they resolve
+            # beside `CHANGELOG.md` and nowhere on the site, so they were never right. The
+            # rewrite touches those and nothing else; the page stays the one it shipped as.
+            frozen = (OUT / name).read_text()
+            if (relinked := _repo_links(frozen)) != frozen:
+                (OUT / name).write_text(relinked)
+                print(f"relinked {OUT / name}")
             continue
         (OUT / name).write_text(
             shell(page.title, "", page_html(page), standalone=False, slug=page.slug))

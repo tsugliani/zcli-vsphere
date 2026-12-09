@@ -69,6 +69,18 @@ if it is stale.
   scratch again and is ignored. It is still committed: the CLI captures in it are recorded
   against a lab, and nothing else can make them. The drift report reads a release tagged
   before the move through the old path, so the comparison with 0.3.23 is unchanged.
+- **Every link from the website to itself opens something.** Twenty-one did not. The release
+  pages' `open` on a highlight's TUI picture named a file the build never copied beside
+  them — it copied the pictures of the other pages' cases only — and two changelog links
+  to `design/tui.md` and `design/cli.md` resolve beside `CHANGELOG.md` but not on the
+  site; they point at the files on GitHub now. The 0.3.8 and 0.3.9 pages linked to
+  `uc-export.html` and `uc-snapshot.html` by the site's old address, under `website/`,
+  which Pages no longer serves; those are relative now, and hold on any host. On the
+  released pages that link is the one line rewritten. The ISO page's console picture
+  was `../img/console-iso-mounted.png`, outside what Pages serves; the picture moves to
+  `tools/assets/`, beside the font, and the build copies it into the site. A test checks
+  every relative `href` and `src` on every page lands inside the site, and that none
+  uses the site's own address.
 
 ### Testing
 
@@ -105,6 +117,11 @@ if it is stale.
   standing guest, so the six tests it skipped for want of either now run on vCenter 8
   too. A new live test fetches one ESXi release-notes page of every shape the link is
   built in, not only the newest three in the feed.
+- **`tools/webcheck.py` reads the theme switch the right way round in any browser.** A
+  page opens in the theme the browser prefers, and a headless Chromium prefers light: the
+  check assumed every page opened dark, and reported "the light theme is darker than the
+  dark one" on every page at every width, of a site that was right. Which side of the
+  click is the light one now comes from the theme the switch landed on.
 
 ## [0.3.23] — 2026-12-07
 

@@ -3605,7 +3605,7 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
         <p class="aside">The picture below is that PNG, taken from the lab this page is
         captured against. The ISO was built locally, uploaded with the command above, and
         mounted by a guest that has never been logged into any other way.</p>
-        <img class="console" src="../img/console-iso-mounted.png"
+        <img class="console" src="assets/console-iso-mounted.png"
              alt="The VM's console: root logged in, the ISO mounted at /mnt, and its three files listed">
         <p><strong>What it saved.</strong> The file browser, the drag, the wizard, and the
         console window somebody has to keep open — replaced by four commands a script can

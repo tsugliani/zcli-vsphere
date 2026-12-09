@@ -2110,6 +2110,44 @@ def test_no_page_links_to_a_page_the_site_does_not_have():
     assert not broken, "these links point at pages that do not exist: " + repr(sorted(broken))
 
 
+def test_every_relative_link_on_the_website_resolves():
+    """The page check above looks at `*.html` only, and two kinds of link got past it:
+    the release pages' `open` on a highlight's TUI capture, which was never copied beside
+    them (sixteen of them), and `design/tui.md` / `design/cli.md` from `CHANGELOG.md`,
+    which resolve in the repository and not in `site/website/`. Served from Pages, every
+    one of them was a 404. Anything relative has to be a file the site carries. A link to
+    the site by its own address is the third kind: two pointed under `website/`, where
+    the site lived while Pages served `docs/`, and the address changes with the host.
+
+    `src` counts as much as `href`, and *inside* the site is the test, not *exists*: the
+    ISO page's console picture was `../img/…`, which exists in the repository, beside
+    `site/website/`, and is not in what Pages serves.
+    """
+    import re
+    from pathlib import Path
+
+    site = Path(__file__).resolve().parent.parent / "site" / "website"
+    if not site.exists():                       # a checkout that has not built the site
+        return
+    absolute = re.compile(r"[a-z][a-z0-9+.-]*:|#|/")
+
+    own = re.compile(r"https?://tsugliani\.github\.io/zcli-vsphere/")   # the site itself
+
+    broken = set()
+    for page in sorted(site.glob("*.html")):
+        for target in set(re.findall(r'(?:href|src)="([^"]+)"', page.read_text())):
+            path = target.split("#", 1)[0].split("?", 1)[0]
+            if own.match(target):               # its own address, which moves with the host
+                broken.add(f"{page.name} → {target}")
+                continue
+            if absolute.match(target) or not path:
+                continue
+            resolved = (site / path).resolve()
+            if not resolved.is_relative_to(site) or not resolved.exists():
+                broken.add(f"{page.name} → {target}")
+    assert not broken, "these links resolve to nothing: " + repr(sorted(broken))
+
+
 def test_the_design_guide_page_numbers_every_rule_once():
     """`design/` is four files and near two thousand lines — the right shape to read beside
     the code, the wrong one to *point at*. The generated page gives every rule an identifier
