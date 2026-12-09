@@ -97,6 +97,30 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.24",
+        date="2026-12-09",
+        headline="The first release on PyPI: `uvx zcli-vsphere tui` now works anywhere uv does, "
+                 "and `uv tool install zcli-vsphere` keeps it on PATH. The website has its own "
+                 "address, zcli-vsphere.tsugliani.fr. Also fixed: the release-notes link of an "
+                 "ESXi 9.1 build, an OVA exported from vCenter 8 naming its network by a moref, "
+                 "`vapp on && vapp suspend` failing on vCenter 8, and `alarm ack` naming the "
+                 "entity twice.",
+        highlights=(
+            Case(
+                slug="rel-0324-notes",
+                title="Release notes that open, on every ESXi 9 build",
+                prose="""Broadcom files ESXi 9 release notes under three shapes of address —
+                one for 9.0, one for an update, one for a patch — and the link was built in
+                the newest shape only, so a 9.1 build's <em>notes</em> opened a 404. Each
+                shape is built for the builds that use it now, and a live test fetches one
+                page of every shape rather than trusting the newest three in the feed.""",
+                tui="release_pane",
+                cli="updates",
+                command="zcli-vsphere env version",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.23",
         date="2026-12-07",
         headline="A small one. `vm hw set --nested-hv` exposes hardware assisted virtualization "

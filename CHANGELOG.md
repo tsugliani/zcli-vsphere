@@ -47,6 +47,8 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.24] — 2026-12-09
+
 ### Added
 
 - **A pushed tag publishes the package to PyPI.** The README has said `uvx zcli-vsphere`
