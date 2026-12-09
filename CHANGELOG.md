@@ -69,6 +69,12 @@ if it is stale.
   scratch again and is ignored. It is still committed: the CLI captures in it are recorded
   against a lab, and nothing else can make them. The drift report reads a release tagged
   before the move through the old path, so the comparison with 0.3.23 is unchanged.
+- **The website has an address: <https://zcli-vsphere.tsugliani.fr/>.** A new workflow,
+  `.github/workflows/pages.yml`, publishes `site/website/` as committed whenever a push to
+  `main` changes it — branch publishing serves only the root or `docs/` — and skips while
+  the repository is private, where Pages needs a paid plan. The package's `Documentation`
+  link and the README point at it, and so do the 0.3.8 and 0.3.9 entries, which linked to
+  the address the site had while Pages served `docs/`.
 - **Every link from the website to itself opens something.** Twenty-one did not. The release
   pages' `open` on a highlight's TUI picture named a file the build never copied beside
   them — it copied the pictures of the other pages' cases only — and two changelog links
@@ -1168,7 +1174,7 @@ if it is stale.
     asks. `--children` is a separate instruction and lists every node in the subtree;
     `--dry-run` prints the plan and stops.
   - The website has a page for it: [A snapshot before you change
-    something](https://tsugliani.github.io/zcli-vsphere/website/uc-snapshot.html).
+    something](https://zcli-vsphere.tsugliani.fr/uc-snapshot.html).
 
 ### Fixed
 
@@ -1220,7 +1226,7 @@ if it is stale.
 ### Added
 
 - **The website has a page for the export loop**: [A VM out to an OVA, and back
-  again](https://tsugliani.github.io/zcli-vsphere/website/uc-export.html) — what an export
+  again](https://zcli-vsphere.tsugliani.fr/uc-export.html) — what an export
   carries, what `--no-images` leaves behind and why emptying the drive is the half that is
   not obvious, and the catalogue on the other side. Both plans are captured from the lab.
 - **`vm export --no-images` leaves out what is mounted in a drive, and nothing else** —

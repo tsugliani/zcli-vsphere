@@ -10,6 +10,11 @@
 </p>
 
 <p align="center">
+  <b><a href="https://zcli-vsphere.tsugliani.fr/">zcli-vsphere.tsugliani.fr</a></b> — the
+  website: what it does, task by task, with every screen
+</p>
+
+<p align="center">
   <a href="https://github.com/tsugliani/zcli-vsphere/actions"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/tsugliani/zcli-vsphere/ci.yml?branch=main&label=ci&style=flat-square"></a>
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">

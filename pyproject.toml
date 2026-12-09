@@ -41,7 +41,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/tsugliani/zcli-vsphere"
-Documentation = "https://github.com/tsugliani/zcli-vsphere/tree/main/site"
+Documentation = "https://zcli-vsphere.tsugliani.fr/"
 Issues = "https://github.com/tsugliani/zcli-vsphere/issues"
 
 [project.scripts]

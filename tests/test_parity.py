@@ -2131,7 +2131,8 @@ def test_every_relative_link_on_the_website_resolves():
         return
     absolute = re.compile(r"[a-z][a-z0-9+.-]*:|#|/")
 
-    own = re.compile(r"https?://tsugliani\.github\.io/zcli-vsphere/")   # the site itself
+    own = re.compile(r"https?://(?:zcli-vsphere\.tsugliani\.fr|"       # the site itself
+                     r"tsugliani\.github\.io/zcli-vsphere)/")
 
     broken = set()
     for page in sorted(site.glob("*.html")):

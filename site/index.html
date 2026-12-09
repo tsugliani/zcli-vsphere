@@ -34178,6 +34178,12 @@ the rule ledger, the design guide and the README's images moved out of <code>doc
 scratch again and is ignored. It is still committed: the CLI captures in it are recorded
 against a lab, and nothing else can make them. The drift report reads a release tagged
 before the move through the old path, so the comparison with 0.3.23 is unchanged.</li>
+<li><strong>The website has an address: <a href="index.html">https://zcli-vsphere.tsugliani.fr/</a>.</strong> A new workflow,
+<code>.github/workflows/pages.yml</code>, publishes <code>site/website/</code> as committed whenever a push to
+<code>main</code> changes it — branch publishing serves only the root or <code>docs/</code> — and skips while
+the repository is private, where Pages needs a paid plan. The package's <code>Documentation</code>
+link and the README point at it, and so do the 0.3.8 and 0.3.9 entries, which linked to
+the address the site had while Pages served <code>docs/</code>.</li>
 <li><strong>Every link from the website to itself opens something.</strong> Twenty-one did not. The release
 pages' <code>open</code> on a highlight's TUI picture named a file the build never copied beside
 them — it copied the pictures of the other pages' cases only — and two changelog links

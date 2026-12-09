@@ -1,0 +1,47 @@
+name: pages
+
+# Publishes the website, https://zcli-vsphere.tsugliani.fr/.
+#
+# It builds nothing. `site/website/` is generated and committed — `tools/build_site.py`
+# writes it and the parity tests fail when it is stale — so what is served is the folder
+# exactly as the repository has it, the same pages a reader of the repository sees.
+#
+# From a workflow rather than from a branch, because branch publishing serves only the
+# repository root or `docs/`, and the site is in `site/website/` (`docs/` is scratch here).
+# Settings → Pages → Source is "GitHub Actions"; the custom domain is set on that page too,
+# and an Actions deploy has no CNAME file to keep in step with it.
+on:
+  push:
+    branches: [main]
+    paths: ["site/website/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write             # to deploy
+  id-token: write          # to prove the deploy comes from this workflow
+
+# One deploy at a time. A push that lands mid-deploy waits for it rather than cutting it
+# off halfway; of several waiting, only the newest runs.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: publish site/website
+    # Pages from a private repository needs a paid plan. Until the repository is public
+    # this skips, rather than failing on every push that touches the site.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/website
+      - id: deployment
+        uses: actions/deploy-pages@v5

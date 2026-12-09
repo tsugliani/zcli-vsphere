@@ -237,7 +237,11 @@ def _changelog_file() -> list[tuple[str, str, str]]:
 
 
 REPO_BLOB = "https://github.com/tsugliani/zcli-vsphere/blob/main/"
-OLD_SITE = re.compile(r"https://tsugliani\.github\.io/zcli-vsphere/(?:website/)?")
+SITE_URL = "https://zcli-vsphere.tsugliani.fr/"
+# The site's own address, now and from when Pages served `docs/` with the site under
+# `website/`. A page links to another relatively, so neither ever appears on one.
+OWN_SITE = re.compile(re.escape(SITE_URL)
+                      + r"|https://tsugliani\.github\.io/zcli-vsphere/(?:website/)?")
 
 
 def _repo_links(html: str) -> str:
@@ -248,15 +252,18 @@ def _repo_links(html: str) -> str:
     `design/` beside it: the link 404'd. Only a target that exists in the repository is
     rewritten, so a link to a page of the site or to anything absolute is left alone.
 
-    The one absolute link rewritten is the site's own address from when it was served
-    from `docs/` — `…github.io/zcli-vsphere/website/uc-export.html`, in the 0.3.8 and
-    0.3.9 entries. Pages now serves `site/website/` at its root, so that path is gone;
-    a page the site carries becomes a relative link, which holds on any host.
+    The one absolute link rewritten is the site's own address (`SITE_URL`), which
+    `CHANGELOG.md` has to use — on GitHub and in a release note, a relative
+    `uc-export.html` is nothing. On the site it becomes a relative link to the page,
+    which holds on any host: the 0.3.8 and 0.3.9 pages were frozen with the address from
+    when Pages served `docs/`, under a `website/` that no longer exists.
     """
     def point(match: re.Match) -> str:
         target = match.group(1)
-        if (own := OLD_SITE.match(target)) and (OUT / target[own.end():].split("#", 1)[0]).is_file():
-            return f'href="{target[own.end():]}"'
+        if own := OWN_SITE.match(target):
+            page = target[own.end():] or "index.html"
+            if (OUT / page.split("#", 1)[0]).is_file():
+                return f'href="{page}"'
         path = target.split("#", 1)[0]
         if (not path or re.match(r"[a-z][a-z0-9+.-]*:|/", target)
                 or not (ROOT / path).exists()):
