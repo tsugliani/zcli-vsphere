@@ -21,6 +21,7 @@ htmlcov/
 *.mf
 *.png
 !site/**/*.png
+!tools/assets/*.png
 
 # Local dev config created while testing against a real vCenter
 .devconfig/

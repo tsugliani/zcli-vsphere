@@ -51,7 +51,9 @@ def test_console_script_target_is_importable():
 
 def test_version_is_single_sourced():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert project["project"]["dynamic"] == ["version"]
+    # The readme is dynamic too, but only so a hook can rewrite its links: still one file.
+    assert "version" in project["project"]["dynamic"]
+    assert "version" not in project["project"]
     assert project["tool"]["hatch"]["version"]["path"] == "zcli_vsphere/__init__.py"
 
 
@@ -86,6 +88,13 @@ def test_the_built_wheel_installs_and_runs(tmp_path):
     assert built.returncode == 0, built.stderr
     wheels = list(dist.glob("*.whl"))
     assert wheels, f"no wheel produced: {built.stdout}"
+
+    # The check the release job runs before `uv publish`, on the real build: no lab
+    # credentials in the sdist, no relative link in the README PyPI shows.
+    from zcli_vsphere import __version__
+    checked = run(sys.executable, str(root / "tools/check_dist.py"), str(dist),
+                  "--version", __version__)
+    assert checked.returncode == 0, checked.stderr
 
     assert run("uv", "venv", str(venv)).returncode == 0
     env = {**os.environ, "VIRTUAL_ENV": str(venv)}
@@ -239,12 +248,80 @@ def test_the_package_needs_nothing_but_pip():
         "the console script is how anybody who pip-installed this runs it")
     assert "uv" not in data["project"].get("dependencies", []), "a dependency on the runner"
 
-    excluded = data["tool"]["hatch"]["build"]["targets"]["sdist"]["exclude"]
-    assert "site" in excluded, "the sdist would carry the generated website"
+    sdist = data["tool"]["hatch"]["build"]["targets"]["sdist"]
+    assert not any(path.split("/")[0] in ("site", "docs", "runs", ".claude")
+                   for path in sdist["only-include"]), (
+        "the sdist would carry the generated website, scratch, or local settings")
+    for secret in ("tests/lab.toml", "tools/lab_setup.py"):
+        assert secret in sdist["exclude"], f"the sdist would publish {secret}'s credentials"
 
-    # And the readme the upload renders from is the one in the repository.
-    assert data["project"]["readme"] == "README.md"
+    # And the readme the upload renders from is the one in the repository, through the
+    # hook that makes its links absolute.
+    assert "readme" in data["project"]["dynamic"]
+    hook = data["tool"]["hatch"]["metadata"]["hooks"]["fancy-pypi-readme"]
+    assert [fragment["path"] for fragment in hook["fragments"]] == ["README.md"]
     assert (root / "README.md").exists()
+
+
+def _check_dist():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import check_dist
+
+    return check_dist
+
+
+def test_the_readme_pypi_shows_has_no_relative_link():
+    """PyPI has no repository to resolve `site/img/explorer.svg` against: every picture in
+    the README was a broken image there and every link a 404, twenty-five of them. The
+    hook in `pyproject.toml` rewrites them at build time; this applies its substitutions
+    the way it does and checks with the release check's own pattern, without a build."""
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    readme = (ROOT / "README.md").read_text()
+    for sub in data["tool"]["hatch"]["metadata"]["hooks"]["fancy-pypi-readme"]["substitutions"]:
+        readme = re.sub(sub["pattern"], sub["replacement"], readme)
+
+    left = sorted(set(_check_dist().RELATIVE.findall(readme)))
+    assert not left, f"still relative on PyPI: {left}"
+    assert "https://raw.githubusercontent.com/tsugliani/zcli-vsphere/main/site/img/" in readme
+
+
+def test_the_release_check_refuses_what_must_stay_home(tmp_path):
+    """`tools/check_dist.py` is the last look before PyPI, where a version cannot be
+    uploaded twice. The first sdist built carried `tests/lab.toml`, `tools/lab_setup.py`
+    and `.claude/settings.local.json`; this is that sdist, in miniature."""
+    import io
+    import tarfile
+    import zipfile
+
+    def build(sdist_files, readme, version="1.0"):
+        dist = tmp_path / version
+        dist.mkdir()
+        with tarfile.open(dist / f"zcli_vsphere-{version}.tar.gz", "w:gz") as tar:
+            for name in sdist_files:
+                info = tarfile.TarInfo(f"zcli_vsphere-{version}/{name}")
+                tar.addfile(info, io.BytesIO(b""))
+        with zipfile.ZipFile(dist / f"zcli_vsphere-{version}-py3-none-any.whl", "w") as whl:
+            whl.writestr(f"zcli_vsphere-{version}.dist-info/METADATA",
+                         f"Metadata-Version: 2.4\nName: zcli-vsphere\n\n{readme}")
+        return dist
+
+    check = _check_dist().check
+    clean = build(["zcli_vsphere/__init__.py", "tests/test_cli.py"],
+                  '<img src="https://example.org/a.svg"> [x](https://example.org) [y](#z)')
+    assert check(clean, "1.0") == []
+    assert check(clean, "1.1"), "a tag naming another version went through"
+
+    leaky = build(["tests/lab.toml", "tools/lab_setup.py", ".claude/settings.local.json",
+                   "tests/live.local.toml", "site/img/a.png", "zcli_vsphere/cli.py"],
+                  '<img src="site/img/a.svg"> [d](design/README.md)', version="2.0")
+    problems = "\n".join(check(leaky, "2.0"))
+    for name in ("tests/lab.toml", "tools/lab_setup.py", ".claude/settings.local.json",
+                 "tests/live.local.toml", "site/img/a.png", 'src="site/img/a.svg"',
+                 "](design/README.md)"):
+        assert name in problems, f"{name} was not refused"
+    assert "zcli_vsphere/cli.py" not in problems
 
 
 def test_the_lab_setup_spec_is_coherent():
@@ -254,6 +331,8 @@ def test_the_lab_setup_spec_is_coherent():
     naming the vApp the run creates."""
     import sys
 
+    if not (ROOT / "tools/lab_setup.py").exists():
+        pytest.skip("the sdist leaves tools/lab_setup.py out: it holds the lab's credentials")
     sys.path.insert(0, str(ROOT / "tools"))
     import lab_setup
 

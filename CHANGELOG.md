@@ -42,6 +42,24 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **A pushed tag publishes the package to PyPI.** The README has said `uvx zcli-vsphere`
+  all along, and nothing was ever uploaded. A `pypi` job in `release.yml`, after the
+  release note, builds the wheel and sdist, publishes them with trusted publishing — a
+  GitHub publisher on pypi.org, so no token is stored — and attaches them to the GitHub
+  release. A manual run of the workflow still only rewrites notes.
+- **What goes to PyPI is checked first, because it stays there.** `tools/check_dist.py`
+  runs between the build and the upload and refuses a version that is not the tag's, an
+  sdist carrying a file that must stay home, and a README with a link that resolves only
+  on GitHub. The first sdist ever built had `tests/lab.toml` and `tools/lab_setup.py` in
+  it, with both labs' vCenter credentials, and `.claude/settings.local.json`, hidden from
+  git by a global gitignore hatch does not read. The sdist is now a list of what goes in,
+  with the two lab files left out; the tests that read them skip without them.
+- **The README on PyPI has its pictures and links.** All twenty-five were relative, which
+  PyPI cannot resolve. `hatch-fancy-pypi-readme` points pictures at the raw file on GitHub
+  and links at the file's page there, at build time; `README.md` is unchanged.
+
 ### Fixed
 
 - **The release-notes link of an ESXi 9.1 build opens the release notes.** It was a 404:
@@ -128,6 +146,9 @@ if it is stale.
   check assumed every page opened dark, and reported "the light theme is darker than the
   dark one" on every page at every width, of a site that was right. Which side of the
   click is the light one now comes from the theme the switch landed on.
+- **CI can start again.** `ci.yml` asked for `astral-sh/setup-uv@v10`, a tag that action
+  never publishes — it tags releases only — so the next run would have failed before its
+  first step. Pinned to `v10.4.2`, as the release job is.
 
 ## [0.3.23] — 2026-12-07
 

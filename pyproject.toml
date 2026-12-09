@@ -1,12 +1,13 @@
 [build-system]
-requires = ["hatchling"]
+# hatch-fancy-pypi-readme: the README PyPI shows, with its relative links made absolute
+# (see the hook below). Build-time only; nothing installed depends on it.
+requires = ["hatchling", "hatch-fancy-pypi-readme"]
 build-backend = "hatchling.build"
 
 [project]
 name = "zcli-vsphere"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "An opinionated CLI and TUI for everyday vSphere operations"
-readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
 authors = [{ name = "Timo Sugliani" }]
@@ -93,13 +94,54 @@ packages = ["zcli_vsphere"]
 # generated website and a generated build book — ten megabytes of inlined SVG that nobody
 # installing this needs and that is a click away on GitHub. Tests and tools stay: an sdist
 # somebody can run the suite from is worth its size.
+#
+# Named in, rather than everything-but: an sdist is published to PyPI for good, and an
+# exclude list let in whatever this machine's *global* gitignore hid from git but hatch
+# never reads — `.claude/settings.local.json` was in the first one built. The two lab
+# files are left out because they hold the labs' credentials; the tests that read them
+# skip without them. `tools/check_dist.py` checks the built sdist again before upload.
 [tool.hatch.build.targets.sdist]
-exclude = [
-  "site",
-  "docs",
-  "uv.lock",
-  ".github",
+only-include = [
+  "zcli_vsphere",
+  "zcli-vsphere.py",
+  "tests",
+  "tools",
+  "design",
+  "README.md",
+  "CHANGELOG.md",
+  "LICENSE",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "SKILL.md",
+  "Dockerfile",
+  ".dockerignore",
 ]
+exclude = [
+  "tests/lab.toml",
+  "tools/lab_setup.py",
+]
+
+# The README PyPI renders. Its links are relative — right on GitHub, where they resolve
+# beside the file, and dead on PyPI, which has no repository to resolve them against.
+# Pictures go to the raw file, which GitHub serves as an image; links go to the file's
+# page on GitHub, which is what the same link opens there. The README itself is unchanged.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'src="(?![a-z][a-z0-9+.-]*:|#|/)([^"]+)"'
+replacement = 'src="https://raw.githubusercontent.com/tsugliani/zcli-vsphere/main/\1"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'href="(?![a-z][a-z0-9+.-]*:|#|/)([^"]+)"'
+replacement = 'href="https://github.com/tsugliani/zcli-vsphere/blob/main/\1"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?![a-z][a-z0-9+.-]*:|#|/)([^)\s]+)\)'
+replacement = '](https://github.com/tsugliani/zcli-vsphere/blob/main/\1)'
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -61,7 +61,10 @@ def _labs() -> dict:
     before, and the second one existed only to say "yes, really". Being described here is
     now the whole permission — see the header of tests/lab.toml.
     """
-    return tomllib.loads((HERE / "lab.toml").read_text())
+    # Not in the sdist, which is published: it holds the labs' credentials. Without it
+    # there are no labs, and the live tiers skip.
+    path = HERE / "lab.toml"
+    return tomllib.loads(path.read_text()) if path.exists() else {}
 
 
 def lab_names() -> list[str]:

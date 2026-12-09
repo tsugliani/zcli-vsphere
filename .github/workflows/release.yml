@@ -8,6 +8,9 @@ name: release
 # Here rather than only as a local command, because the rule is "every tag gets its notes"
 # and a rule that depends on somebody remembering a second command is a rule that holds
 # until the first hurried release.
+#
+# The same tag publishes the package (the `pypi` job), so `uvx zcli-vsphere` gets what the
+# release note describes. A manual run only rewrites notes; it never re-publishes a version.
 on:
   push:
     tags: ["v*"]
@@ -51,3 +54,38 @@ jobs:
           else
             python3 tools/release_notes.py --all --publish
           fi
+
+  pypi:
+    name: build, check, publish to PyPI, attach to the release
+    needs: notes
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Trusted publishing: pypi.org has a GitHub publisher for this repository, this
+    # workflow and this environment, and takes a short-lived token GitHub signs for the
+    # job in place of a password. Nothing is stored here to leak or to rotate.
+    environment: pypi
+    permissions:
+      contents: write        # attaching the wheel and sdist to the release
+      id-token: write        # the token trusted publishing exchanges
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned to the release: setup-uv publishes no floating major tag (see ci.yml).
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv build
+      # PyPI never takes a version twice, so this is the last look: one wheel and one sdist
+      # of the tag's version, no lab credentials in the sdist, and no relative link left
+      # in the README the project page renders.
+      - name: check what would be uploaded
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 tools/check_dist.py dist --version "${TAG#v}"
+          uvx twine check --strict dist/*
+      - name: publish to PyPI
+        run: uv publish --trusted-publishing always
+      - name: attach the distributions to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" dist/* --clobber

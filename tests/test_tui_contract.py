@@ -4422,6 +4422,8 @@ def test_no_config_key_in_the_live_files_is_unread():
 
     unread = []
     for name in ("lab.toml",):
+        if not (here / name).exists():          # the sdist leaves the credentials out
+            continue
         config = tomllib.loads((here / name).read_text())
         for where, key in leaves(config):
             # Every lab hangs under `env.<name>.`; the paths above are written without it.

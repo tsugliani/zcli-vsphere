@@ -52,6 +52,9 @@ jobs:
       # Node 24 runtimes, which the hosted runners have; checkout v7 refusing a fork's PR
       # under `pull_request_target`, which nothing here uses; setup-uv v10 disabling the
       # cache on the default `auto`, which `enable-cache: true` is not.
+      # setup-uv is the exception to "the majors": it publishes no floating `v10` tag, so
+      # `@v10` resolves to nothing and the job fails before its first step. Pinned to the
+      # release instead, as zPodFactory's workflows already are.
       - uses: actions/checkout@v7
         with:
           # The tags, not the history. `tools/release_notes.py` builds each release note's
@@ -61,7 +64,7 @@ jobs:
           # run that had tags was the one triggered by pushing the tag itself.
           fetch-tags: true
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - name: lint
@@ -88,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       # Building and importing are not the same as installing and running. This is the
       # one check that exercises what a user actually gets from PyPI: a wheel, into a
       # clean environment, with nothing from this checkout on the path.

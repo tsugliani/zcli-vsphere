@@ -140,7 +140,9 @@ any of them; if your change makes one fail, the change is what needs looking at.
 2. **Every tag gets its changelog section published on GitHub.**
    `tools/release_notes.py`, run from `.github/workflows/release.yml` when a `v*` tag is
    pushed. The notes are *read from* `CHANGELOG.md`, never written twice. Publishing can
-   never create a tag it cannot find.
+   never create a tag it cannot find. The same tag publishes the package to PyPI, after
+   `tools/check_dist.py` has refused anything that must stay home — `tests/lab.toml` and
+   `tools/lab_setup.py` hold the labs' credentials and are kept out of the sdist.
 3. **`--json` is recorded and compared against the last release.** `tools/json_shots.py`
    writes what every read-only command prints for the estate in this repository, and
    `tools/json_drift.py` — reported beside the screenshots on every run — says what changed

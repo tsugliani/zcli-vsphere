@@ -19,7 +19,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-2369%20unit%20%C2%B7%20114%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-2371%20unit%20%C2%B7%20114%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -918,15 +918,16 @@ uv run python tools/svg_drift.py --open      # what changed on screen since the 
 uv run python tools/agent_skill.py           # the agent skill, from the command tree
 uv run python tools/build_site.py && uv run python tools/gallery.py
 uv run pytest && uv run ruff check .
-git tag -a v0.3.0 -m "0.3.0 — …" && git push --tags   # publishes the release note
-uv build
-uv publish
+git tag -a v0.3.0 -m "0.3.0 — …" && git push --tags   # publishes the note and the package
 ```
 
 Pushing the tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which
 publishes that version's `CHANGELOG.md` section as the body of the GitHub release — the
-Releases tab used to list tags with nothing under them. To do it by hand, or to fix a note
-after the fact:
+Releases tab used to list tags with nothing under them — and then the package to PyPI,
+with trusted publishing, so no token is stored anywhere. Before the upload,
+`tools/check_dist.py` refuses an sdist carrying the labs' credentials and a README with a
+link that only resolves on GitHub; PyPI never takes the same version twice. To do the note
+by hand, or to fix one after the fact:
 
 ```sh
 uv run python tools/release_notes.py 0.3.0            # print what would be published
