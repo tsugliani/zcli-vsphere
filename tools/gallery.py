@@ -270,7 +270,7 @@ SCREENS = [
 # the artifact CSP blocks external font requests. Subsetting to the ~157 glyphs these
 # screenshots actually use turns a 2.2 MB font into 8 KB of base64 that travels with the
 # page and needs nothing installed.
-FONT = Path(__file__).with_name("assets") / "mono-nf.woff2"
+FONT = Path(__file__).resolve().parent.parent / "zcli_vsphere" / "assets" / "mono-nf.woff2"
 FONT_FAMILY = "zcli-mono"
 
 
@@ -300,7 +300,9 @@ def namespaced(svg: str, prefix: str) -> str:
 def extract(path: Path, prefix: str) -> str:
     text = path.read_text()
     start = text.index("<svg")
-    return namespaced(text[start:], prefix)
+    from zcli_vsphere.block_cells import paint
+
+    return namespaced(paint(text[start:]), prefix)
 
 
 def issues_html() -> str:

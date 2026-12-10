@@ -49,17 +49,25 @@ def sdist_problems(path: Path) -> list[str]:
             if any(fnmatch.fnmatch(name, pattern) for pattern in NEVER)]
 
 
+# Files the package reads at run time that are not Python, so nothing imports them and a
+# build that drops one still passes every test run from a checkout. `--svg` embeds the font;
+# without it every export fails, and a published version cannot be replaced.
+CARRIED = ("zcli_vsphere/assets/mono-nf.woff2", "zcli_vsphere/assets/FONT-LICENSE.txt")
+
+
 def wheel_problems(path: Path) -> list[str]:
     with zipfile.ZipFile(path) as wheel:
-        meta = next((name for name in wheel.namelist()
-                     if name.endswith(".dist-info/METADATA")), None)
+        names = set(wheel.namelist())
+        meta = next((name for name in names if name.endswith(".dist-info/METADATA")), None)
         if meta is None:
             return [f"{path.name} has no METADATA"]
         readme = Parser().parsestr(wheel.read(meta).decode()).get_payload() or ""
+    missing = [f"{path.name} lacks {name}, which the package reads at run time"
+               for name in CARRIED if name not in names]
     if not readme.strip():
-        return [f"{path.name} has no README for PyPI to show"]
-    return [f"{path.name}: the README PyPI shows has a relative {link} — it resolves on "
-            f"GitHub only" for link in sorted(set(RELATIVE.findall(readme)))]
+        return [*missing, f"{path.name} has no README for PyPI to show"]
+    return [*missing, *(f"{path.name}: the README PyPI shows has a relative {link} — it "
+                        f"resolves on GitHub only" for link in sorted(set(RELATIVE.findall(readme))))]
 
 
 def check(dist: Path, version: str | None = None) -> list[str]:

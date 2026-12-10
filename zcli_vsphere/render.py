@@ -186,10 +186,20 @@ def write_svg(command: str) -> str | None:
     # with Rich's reds and greens, so a picture of a command sitting beside a picture of
     # the TUI read as two different programs — which is exactly what a tool arguing that
     # its two surfaces are one thing must not do.
+    #
+    # And bars as a terminal paints them: Rich leaves `█` and `░` to the font, which draws
+    # a shade as a grid of dots and leaves a hairline between two full blocks, so every
+    # usage bar came out stippled. See `block_cells`.
+    #
+    # And the icon font inside the picture: every object's icon is a Nerd Font codepoint
+    # Fira Code does not have, so opened anywhere without one installed, a VM was a box.
+    # See `svg_font`.
     from . import theme as _theme
+    from .block_cells import paint
+    from .svg_font import embed
 
     pathlib.Path(_svg_path).write_text(
-        out.export_svg(title="", theme=_theme.svg_theme()))
+        embed(paint(out.export_svg(title="", theme=_theme.svg_theme()))))
     return _svg_path
 
 

@@ -19,7 +19,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-2371%20unit%20%C2%B7%20114%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-2379%20unit%20%C2%B7%20114%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -990,6 +990,11 @@ Also standing on: [pyVmomi](https://github.com/vmware/pyvmomi), [Textual](https:
 [Rich](https://rich.readthedocs.io), [Typer](https://typer.tiangolo.com), and `govc`'s noun-then-verb naming, which
 this borrows deliberately so anyone who knows [govmomi](https://github.com/vmware/govmomi) can guess the command.
 
+The pictures draw with [Maple Mono](https://github.com/subframe7536/maple-font), every object's icon is a
+[Font Awesome](https://fontawesome.com) icon by way of [Nerd Fonts](https://www.nerdfonts.com), and the website's
+recordings play in [asciinema-player](https://github.com/asciinema/asciinema-player) — each under its own licence, see
+[License](#license).
+
 ---
 
 ## Disclaimer
@@ -1003,4 +1008,18 @@ it somewhere that does not matter before anything that does.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+zcli-vsphere is MIT: see [LICENSE](LICENSE). That covers the project's own code. The third-party pieces it carries
+keep their own licences:
+
+| What | Where | Licence |
+| --- | --- | --- |
+| **The icon font**, a 9 KB subset of [Maple Mono NF](https://github.com/subframe7536/maple-font). The one third-party file in the package: `--svg` writes it into every picture it makes, so the icons draw without a Nerd Font installed. The README's and the website's pictures carry it too. | `zcli_vsphere/assets/mono-nf.woff2` | SIL Open Font License 1.1, in [FONT-LICENSE.txt](zcli_vsphere/assets/FONT-LICENSE.txt) |
+| **The object icons inside that font**: [Font Awesome](https://fontawesome.com) Free icons, by way of [Nerd Fonts](https://www.nerdfonts.com). | the same file | CC BY 4.0, see [fontawesome.com/license/free](https://fontawesome.com/license/free) |
+| **[asciinema-player](https://github.com/asciinema/asciinema-player)**, which replays the website's recordings. In the repository and the source archive, not in the package. | `tools/assets/asciinema-player/` | Apache 2.0, in [its LICENSE](tools/assets/asciinema-player/LICENSE) |
+
+None of these licences reaches the rest of the project. The font's allows it to be bundled "with any software",
+and "does not apply to any document created using the Font Software": a picture `--svg` makes is yours. The font
+also carries its copyright and licence inside it, so a picture that travels on its own still names them.
+
+The libraries pip installs alongside — [pyVmomi](https://github.com/vmware/pyvmomi), Textual, Rich, Typer and the rest
+of the dependencies in `pyproject.toml` — are separate packages under their own licences. None is copied into this one.

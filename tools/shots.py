@@ -13,6 +13,9 @@ from pathlib import Path
 from capture_size import CLI_WIDTH
 from theme_map import tokenise
 
+from zcli_vsphere.block_cells import paint
+from zcli_vsphere.svg_font import strip
+
 ROOT = Path(__file__).resolve().parent.parent
 SNAPS = ROOT / "tests" / "__snapshots__" / "test_tui_snapshot"
 CLI_SHOTS = ROOT / "site" / "website" / "assets" / "cli"
@@ -50,12 +53,17 @@ def clean(text: str, prefix: str, *, themable: bool = True) -> str:
     capture be drawn in either of the site's themes. Off for a capture that is *of* a
     theme — the two light-theme screenshots are pictures of the light palette, and a
     picture of a palette has to keep its own colours whatever the page around it is doing.
+
+    Bars are painted as the terminal paints them first, rather than left to the font's
+    stippled `░` — see `zcli_vsphere/block_cells.py`.
     """
-    body = text[text.index("<svg"):text.index("</svg>") + 6]
+    # The page carries the icon font once; a CLI capture carries its own copy for when it
+    # is opened alone, and a hundred of those on one page is a megabyte of the same font.
+    body = strip(paint(text[text.index("<svg"):text.index("</svg>") + 6]))
     body = re.sub(r"\bterminal-", f"{prefix}-terminal-", body)
     body = body.replace('font-family: "Fira Code";', "font-family: 'zmono', monospace;")
-    body = body.replace("font-family: Fira Code, monospace;",
-                        "font-family: 'zmono', monospace;")
+    body = re.sub(r"font-family: Fira Code,(?: 'zmono',)? monospace;",
+                  "font-family: 'zmono', monospace;", body)
     # Both exporters frame their picture in Rich's grey, which is nobody's terminal and
     # certainly not this one's. The frame becomes the same colour the app paints its body,
     # so a TUI capture and a CLI capture on one page are two pictures of one program.

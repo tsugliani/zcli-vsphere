@@ -367,7 +367,10 @@ def embedded(kind: str, name: str, index: int) -> str:
             else ROOT / "tests/__snapshots__/test_tui_snapshot" / f"test_{name}.svg")
     if not path.exists():
         return ""
-    svg = path.read_text()
+    from zcli_vsphere.block_cells import paint
+
+    # Bars as a terminal paints them, not as the font's stippled `░`.
+    svg = paint(path.read_text())
     svg = re.sub(r"@font-face\s*\{[^}]*\}", "", svg)
     svg = svg.replace("terminal-", f"s{index}-")
     return re.sub(r'<svg class="rich-terminal"',

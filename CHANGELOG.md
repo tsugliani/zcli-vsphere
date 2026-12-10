@@ -47,6 +47,48 @@ if it is stale.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A bar in an `--svg` picture is solid, as it is in a terminal.** Every usage bar came
+  out stippled: Rich's SVG export leaves `░` and `█` to the font, which draws `░` as a grid
+  of dots and leaves a hairline between two `█`. A terminal paints those cells itself, and
+  so does the screencast's player, `░` as the bar's colour at a quarter. The colours were
+  truecolor all along; the shapes were the font's. `--svg` now turns each run of block
+  characters into one rectangle in the run's own class (`zcli_vsphere/block_cells.py`).
+  The website does the same on the way in — every page that inlines a capture, every TUI
+  capture opened on its own, every README picture, and the released changelog pages,
+  whose only other rewrite is their repository links. The CLI captures recorded before
+  this were painted in place, which is what re-recording them would have done; the drift
+  report shows them as changed once, because a bar is a rectangle there now, not text.
+- **A bar in the text beside a capture is solid too.** A chapter page shows each CLI
+  capture twice, as a picture and as text you can copy, and only the picture had been
+  painted: eleven pages — `datastore list` on "Finding things" among them — the one-file
+  bundle and eight release pages still drew those bars with the font's dotted `░` and
+  seamed `█`, and so did the sample output some pages write out by hand. Each run of block characters in that text is now wrapped in a span the
+  stylesheet paints in the run's own colour, `░` at a quarter of it. The characters stay,
+  so copying the text still gives `███░░░`.
+- **An `--svg` picture draws its icons wherever it is opened.** Every object's icon is a Nerd
+  Font character — a VM is U+F108 — that Fira Code, which Rich's export asks for, does not
+  have, so anywhere without a Nerd Font installed each one was a box: ten of the fifteen
+  README pictures on GitHub and PyPI, thirty-five CLI captures opened from their address,
+  and anybody's own `--svg`. The website looked right only because its pages carry the
+  font. `--svg` now embeds the same 9 KB subset (`zcli_vsphere/svg_font.py`) after Fira
+  Code in the family list, so text keeps its typeface and the icons come from the subset;
+  the README pictures carry it too, and the 111 recorded CLI captures were given it in
+  place. A page strips the copy when it inlines a capture, because the page has its own.
+  The font moved from `tools/assets/` into the package so the wheel ships it, with its
+  licence beside it (`zcli_vsphere/assets/FONT-LICENSE.txt`: Maple Mono, SIL OFL 1.1; the
+  icons are Font Awesome's, CC BY 4.0), and `tools/check_dist.py` refuses a wheel without
+  either. One limit: GitHub serves a raw file with `font-src 'none'`, so a picture opened
+  with "Raw" still shows boxes; shown as an image, as the README shows it, it draws them.
+- **What zcli-vsphere uses but does not own is named, with its licence.** The project is
+  MIT and stays MIT. The README's License section now lists the third-party pieces that
+  keep their own licences — the 9 KB icon font, the one such file in the package (Maple
+  Mono NF, SIL OFL 1.1; its icons are Font Awesome's, CC BY 4.0), and asciinema-player,
+  which plays the website's recordings (Apache 2.0) — and the website's About page says
+  the same. The font now carries its copyright and licence inside it as well, so a picture
+  `--svg` writes names them wherever it goes; the subset used to have them stripped.
+
 ## [0.3.24] — 2026-12-09
 
 ### Added

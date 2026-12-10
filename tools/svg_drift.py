@@ -49,7 +49,7 @@ REPORT = ROOT / "svg_drift_report.html"
 # Textual writes `font-family: Fira Code` into every export and Fira Code has no icons, so
 # a type marker renders as a box for anybody without a patched font — which is most people,
 # and was everybody reading this report. `tools/subset_font.py` builds it.
-FONT = ROOT / "tools" / "assets" / "mono-nf.woff2"
+FONT = ROOT / "zcli_vsphere" / "assets" / "mono-nf.woff2"
 
 
 @dataclass(frozen=True)
