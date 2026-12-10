@@ -27,8 +27,10 @@ from rich.progress import Progress, TextColumn
 from rich.text import Text
 
 from zcli_vsphere import theme
+from zcli_vsphere.block_cells import paint
 from zcli_vsphere.cli.vapp_cmds import _NestBar
 from zcli_vsphere.objects import human_bytes
+from zcli_vsphere.svg_font import embed
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "site" / "website" / "assets" / "cli"
@@ -112,8 +114,9 @@ def main() -> None:
 
     # `clear=False`: the picture and the text are two exports of the same recorded frame,
     # and `export_svg` clears the record buffer by default, which left the HTML empty.
+    # Written the way `--svg` writes: bars as rectangles, the icon font inside.
     (OUT / f"{NAME}.svg").write_text(
-        out.export_svg(title="", theme=theme.svg_theme(), clear=False))
+        embed(paint(out.export_svg(title="", theme=theme.svg_theme(), clear=False))))
 
     body = out.export_html(inline_styles=True, code_format='<pre class="term">{code}</pre>')
     body = body.replace("<code>", "").replace("</code>", "").strip()

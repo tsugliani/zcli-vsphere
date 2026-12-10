@@ -2594,6 +2594,18 @@ $ zcli tui</pre>
               credited.</strong> The update check reads two release feeds maintained there
               as a community effort — the only machine-readable index of VMware build
               numbers there is, and the reason that feature can exist at all.</li>
+            <li><strong>zcli-vsphere is MIT; what it borrows keeps its own licence.</strong>
+              Every picture on this site, in the README and in an <code>--svg</code> carries a
+              9 KB subset of <a href="https://github.com/subframe7536/maple-font"
+              rel="noopener">Maple Mono NF</a>, under the SIL Open Font License 1.1, whose
+              object icons are <a href="https://fontawesome.com" rel="noopener">Font
+              Awesome</a>'s by way of <a href="https://www.nerdfonts.com" rel="noopener">Nerd
+              Fonts</a>, under CC BY 4.0; <a href="https://github.com/tsugliani/zcli-vsphere/blob/main/zcli_vsphere/assets/FONT-LICENSE.txt"
+              rel="noopener">its licence</a> ships beside it. The recordings here play in
+              <a href="https://github.com/asciinema/asciinema-player"
+              rel="noopener">asciinema-player</a>, under Apache 2.0. The full list is in the
+              <a href="https://github.com/tsugliani/zcli-vsphere#license"
+              rel="noopener">README's License section</a>.</li>
             <li><strong>VMware, vSphere, vCenter and ESXi</strong> are trademarks of
               Broadcom. This project is not affiliated with or endorsed by them.</li>
           </ul></div>

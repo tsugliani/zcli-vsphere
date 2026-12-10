@@ -10,6 +10,10 @@ dynamic = ["version", "readme"]
 description = "An opinionated CLI and TUI for everyday vSphere operations"
 requires-python = ">=3.13"
 license = "MIT"
+# The project is MIT. One file in the wheel is third-party and keeps its own licence: the
+# 9 KB icon font `--svg` embeds (Maple Mono NF, OFL 1.1; its icons Font Awesome's, CC BY 4.0).
+# That licence ships beside it, and the README's License section says so.
+license-files = ["LICENSE", "zcli_vsphere/assets/FONT-LICENSE.txt"]
 authors = [{ name = "Timo Sugliani" }]
 keywords = ["vsphere", "vmware", "vcenter", "esxi", "cli", "tui", "pyvmomi", "ova", "ovf"]
 classifiers = [

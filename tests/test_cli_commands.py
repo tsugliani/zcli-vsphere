@@ -7652,3 +7652,53 @@ def test_alarm_ack_names_the_entity_once(monkeypatch):
     assert result.exit_code == 0, out
     assert acked == [(alarm.alarm_ref, alarm.entity_ref)]
     assert out.count("esxi13.zcli-qa.zpod.io") == 1, out
+
+
+def test_svg_paints_a_bar_rather_than_leaving_it_to_the_font(tmp_path):
+    """`--svg` draws `█` and `░` as rectangles, the way a terminal does.
+
+    Left to the font, `░` is a grid of dots and two `█` side by side have a hairline
+    between them, so every usage bar in an exported picture came out stippled while the
+    terminal it was taken from showed it solid.
+    """
+    import re
+
+    from rich.text import Text
+
+    from zcli_vsphere import render, theme
+
+    out = tmp_path / "bar.svg"
+    render.record_svg(str(out))
+    render.console().print(Text(theme.bar_pct(24, 20), style=theme.gradient(24)))
+    render.write_svg("cluster info mgmt-domain-cl01")
+
+    body = out.read_text()
+    drawn = "".join(re.findall(r"<text\b[^>]*>([^<]*)</text>", body))
+    assert "24%" in drawn, "the figure beside the bar is gone"
+    assert not re.search("[█░]", drawn), "a bar was left to the font's glyphs"
+    assert 'fill-opacity="0.25"' in body, "the empty part of the bar is not a shade"
+
+
+def test_svg_carries_the_icon_font(tmp_path):
+    """`--svg` embeds the font its icons come from.
+
+    Every object's icon is a Nerd Font codepoint that Fira Code — what Rich's export asks
+    for — does not have, so a picture opened anywhere without a Nerd Font installed drew a
+    box for every VM and host. The font goes inside the picture, after Fira Code, so the
+    text keeps its typeface and the icons have somewhere to come from.
+    """
+    from rich.text import Text
+
+    from zcli_vsphere import render, theme
+    from zcli_vsphere.objects import TYPES
+
+    out = tmp_path / "icons.svg"
+    render.record_svg(str(out))
+    render.console().print(Text(f"{TYPES['vm'].icon}  zbox-01", style=theme.INK))
+    render.write_svg("vm list")
+
+    body = out.read_text()
+    assert "src:url(data:font/woff2;base64," in body, "the picture does not carry its font"
+    assert "font-family: Fira Code, 'zmono', monospace;" in body, (
+        "the embedded font is not in the family list, so nothing draws with it")
+    assert body.count("data:font/woff2") == 1

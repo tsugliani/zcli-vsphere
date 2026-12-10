@@ -12,8 +12,10 @@ the same ``terminal-r1`` class names. As separate files they cannot.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
+
+from zcli_vsphere.block_cells import paint
+from zcli_vsphere.svg_font import embed
 
 ROOT = Path(__file__).resolve().parent.parent
 SNAPS = ROOT / "tests/__snapshots__/test_tui_snapshot"
@@ -50,15 +52,15 @@ CLI = [
 
 
 def _readable(text: str) -> str:
-    """Textual and Rich both write Fira Code into every export, and Fira Code is not on
-    GitHub's servers or on most readers' machines. The fallback chain is what actually
-    renders, so name fonts a reader is likely to have before it."""
-    return re.sub(
-        r'font-family: ?"?Fira Code"?,? ?(monospace)?;',
-        'font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, '
-        '"DejaVu Sans Mono", monospace;',
-        text,
-    )
+    """A capture as GitHub and PyPI can draw it: bars painted, icon font inside.
+
+    Both show a README picture as an image, which can load nothing from anywhere — not
+    Fira Code from its CDN, and not an icon from a font the reader has not installed. This
+    used to name a chain of system fonts, which drew the text and left every object icon
+    a box. The picture now carries the subset the website uses (`zcli_vsphere/svg_font.py`)
+    and its bars as rectangles (`zcli_vsphere/block_cells.py`).
+    """
+    return embed(paint(text))
 
 
 def main() -> None:

@@ -135,7 +135,7 @@ def test_every_glyph_the_app_draws_is_in_the_embedded_font():
     from zcli_vsphere.objects import TYPES
 
     root = Path(__file__).resolve().parent.parent
-    embedded = set(TTFont(root / "tools/assets/mono-nf.woff2").getBestCmap())
+    embedded = set(TTFont(root / "zcli_vsphere/assets/mono-nf.woff2").getBestCmap())
 
     missing = {
         spec.tag: f"U+{ord(spec.icon):04X}"
@@ -169,6 +169,48 @@ def test_every_glyph_the_app_draws_is_in_the_embedded_font():
         "glyphs the captures draw that the embedded font has no answer for: "
         f"{[f'U+{point:04X} {chr(point)!r}' for point in absent]} — "
         "run tools/subset_font.py, then rebuild the pages")
+
+
+def test_the_embedded_font_carries_its_own_licence():
+    """The font's licence asks that every copy of it contain its copyright and licence.
+
+    The project is MIT; this 9 KB subset of Maple Mono NF is the one third-party file in
+    the package, and it travels inside every picture `--svg` writes, the README's and the
+    website's — far from the FONT-LICENSE.txt that sits beside it in the package. It used
+    to lose both with the rest of its name table. They are in its own name fields now, in
+    that file's words, and every copy a committed picture or page carries is that copy.
+
+    Regenerate with:  uv run --with fonttools --with brotli python tools/subset_font.py
+    """
+    import base64
+    import io
+    import re
+
+    from fontTools.ttLib import TTFont
+
+    from tools.subset_font import NOTICE
+
+    root = Path(__file__).resolve().parent.parent
+    shipped = (root / "zcli_vsphere/assets/mono-nf.woff2").read_bytes()
+    names = TTFont(io.BytesIO(shipped))["name"]
+    assert {key: names.getDebugName(key) for key in NOTICE} == NOTICE, (
+        "the embedded font has lost its copyright or licence — run tools/subset_font.py")
+
+    licence = (root / "zcli_vsphere/assets/FONT-LICENSE.txt").read_text()
+    copyright_line = NOTICE[0].split(" Icons:")[0].removesuffix(".")
+    assert copyright_line in licence, "the font and FONT-LICENSE.txt name different authors"
+    assert "SIL Open Font License, Version 1.1" in licence and "CC BY 4.0" in licence
+
+    face = re.compile(r"font-family:'zmono';src:url\(data:font/woff2;base64,([A-Za-z0-9+/=]+)\)")
+    stale = sorted(
+        str(path.relative_to(root))
+        for pattern in ("*.svg", "*.html", "*.css")
+        for path in (root / "site").rglob(pattern)
+        if any(base64.b64decode(match) != shipped
+               for match in face.findall(path.read_text(errors="replace"))))
+    assert not stale, (
+        f"{len(stale)} picture(s) or page(s) carry an older copy of the font, e.g. "
+        f"{stale[:3]} — rebuild them (AGENTS.md §1)")
 
 
 def test_the_python_versions_are_claimed_in_one_voice():
@@ -295,7 +337,7 @@ def test_the_release_check_refuses_what_must_stay_home(tmp_path):
     import tarfile
     import zipfile
 
-    def build(sdist_files, readme, version="1.0"):
+    def build(sdist_files, readme, version="1.0", carried=True):
         dist = tmp_path / version
         dist.mkdir()
         with tarfile.open(dist / f"zcli_vsphere-{version}.tar.gz", "w:gz") as tar:
@@ -305,6 +347,8 @@ def test_the_release_check_refuses_what_must_stay_home(tmp_path):
         with zipfile.ZipFile(dist / f"zcli_vsphere-{version}-py3-none-any.whl", "w") as whl:
             whl.writestr(f"zcli_vsphere-{version}.dist-info/METADATA",
                          f"Metadata-Version: 2.4\nName: zcli-vsphere\n\n{readme}")
+            for name in _check_dist().CARRIED if carried else ():
+                whl.writestr(name, b"")
         return dist
 
     check = _check_dist().check
@@ -322,6 +366,12 @@ def test_the_release_check_refuses_what_must_stay_home(tmp_path):
                  "](design/README.md)"):
         assert name in problems, f"{name} was not refused"
     assert "zcli_vsphere/cli.py" not in problems
+
+    # And a wheel without the font `--svg` embeds: every export would fail, and no test run
+    # from a checkout — where the file is on disk — would notice.
+    fontless = build(["zcli_vsphere/__init__.py"], "fine", version="3.0", carried=False)
+    problems = "\n".join(check(fontless, "3.0"))
+    assert "zcli_vsphere/assets/mono-nf.woff2" in problems, "a wheel without the font went through"
 
 
 def test_the_lab_setup_spec_is_coherent():

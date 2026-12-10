@@ -50,7 +50,10 @@ from site_data import (  # noqa: E402
 )
 from testcount import counts  # noqa: E402
 
-FONT = ROOT / "tools" / "assets" / "mono-nf.woff2"
+from zcli_vsphere.block_cells import paint_text, text_css  # noqa: E402
+
+# In the package, not here: `--svg` embeds it too, and the tools do not ship.
+FONT = ROOT / "zcli_vsphere" / "assets" / "mono-nf.woff2"
 CONSOLE_SHOT = ROOT / "tools" / "assets" / "console-iso-mounted.png"
 OUT = ROOT / "site" / "website"
 BUNDLE = ROOT / "site" / "index.html"
@@ -1590,6 +1593,9 @@ def font_face() -> str:
 def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = "",
           slug: str = "") -> str:
     """One page. `standalone` writes the CSS and JS inline, for the bundle."""
+    # A bar in text — a capture's copyable twin, or output written into the prose — is
+    # painted by the stylesheet, as a picture's is by its rectangles (`text_css`).
+    body = paint_text(body)
     # The bundle is one file, so the link that opens a capture on its own has nothing to
     # resolve against — a published artifact has no `assets/` beside it. Hidden there
     # rather than built differently: one markup path, and the reader of the bundle still
@@ -1597,7 +1603,8 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
     # `.castfile` is hidden in the bundle for the same reason `.asimg` is: nothing beside
     # the one file for it to point at. The player's stylesheet travels with the page there
     # and is linked beside `site.css` otherwise.
-    head = (f"<style>{font_face()}{CSS}{capture_colours()}{counts_css()}{version_css()}"
+    head = (f"<style>{font_face()}{CSS}{text_css()}{capture_colours()}{counts_css()}"
+            f"{version_css()}"
             f".asimg,.castfile{{display:none;}}</style><style>{player_css()}</style>"
             if standalone else '<link rel="stylesheet" href="assets/site.css">'
             '<link rel="stylesheet" href="assets/asciinema-player.css">')
@@ -1653,10 +1660,12 @@ def standalone(svg: str) -> str:
     as captured: there is no stylesheet here to define a variable, so the picture keeps the
     palette it was taken in.
     """
-    embedded = ("@font-face{font-family:'zmono';"
-                f"src:url(data:font/woff2;base64,{base64.b64encode(FONT.read_bytes()).decode()})"
-                " format('woff2');font-style:normal;font-weight:400;}")
-    svg = re.sub(r"@font-face\s*\{[^}]*\}", "", svg)
+    from zcli_vsphere.svg_font import face
+
+    embedded = face()
+    from zcli_vsphere.block_cells import paint
+
+    svg = paint(re.sub(r"@font-face\s*\{[^}]*\}", "", svg))
     svg = svg.replace('font-family: "Fira Code";', "font-family: 'zmono', monospace;")
     svg = svg.replace("font-family: Fira Code, monospace;", "font-family: 'zmono', monospace;")
     return svg.replace("<style>", f"<style>{embedded}", 1)
@@ -1708,7 +1717,7 @@ def build() -> None:
         for hexval in set(re.findall(r"var\(--c-([0-9a-f]{6})\)", page.read_text())))
     colours = variables_css(captured, historical + frozen_refs)
     (assets / "site.css").write_text(
-        font_face() + CSS + colours + counts_css() + version_css())
+        font_face() + CSS + text_css() + colours + counts_css() + version_css())
     (assets / "nav.js").write_text(nav_js())
     (assets / "site.js").write_text(JS)
     # The player, beside the recordings it replays. Its palettes are stripped on the way
@@ -1737,6 +1746,12 @@ def build() -> None:
         if source.exists():
             (tui_assets / f"{stem}.svg").write_text(standalone(source.read_text()))
     print(f"wrote {len(wanted)} TUI captures to {tui_assets}")
+    # And a capture no page opens any more goes, for the reason stale pages go below: one
+    # was left from a retired chapter, still served, still carrying a font two versions old.
+    for leftover in sorted(tui_assets.glob("*.svg")):
+        if leftover.stem not in wanted:
+            leftover.unlink()
+            print(f"removed {leftover}")
 
     # Pages that used to exist and no longer do are removed rather than left behind. The
     # site is generated output, and a stale `find-lenses.html` sitting beside the current
@@ -1759,10 +1774,16 @@ def build() -> None:
         # noise in every unrelated diff. `changelog-main` and the changelog index stay live.
         if _is_frozen_changelog(page) and (OUT / name).exists():
             # Frozen, except for links into the repository (`design/tui.md`): they resolve
-            # beside `CHANGELOG.md` and nowhere on the site, so they were never right. The
-            # rewrite touches those and nothing else; the page stays the one it shipped as.
+            # beside `CHANGELOG.md` and nowhere on the site, so they were never right. And
+            # except for bars, which every release page before 0.3.25 shipped stippled —
+            # Rich left `░` to the font, which draws it as dots. Both rewrites touch those
+            # and nothing else; the page stays the one it shipped as, the same pictures
+            # with the same figures, drawn the way the terminal drew them. The same goes
+            # for the text beside a picture, whose bars the font drew as well.
+            from zcli_vsphere.block_cells import paint, paint_text
+
             frozen = (OUT / name).read_text()
-            if (relinked := _repo_links(frozen)) != frozen:
+            if (relinked := paint_text(paint(_repo_links(frozen)))) != frozen:
                 (OUT / name).write_text(relinked)
                 print(f"relinked {OUT / name}")
             continue

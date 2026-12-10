@@ -2461,3 +2461,158 @@ def test_every_picture_is_a_terminal_between_120_and_160_columns():
     rescaled = [page.name for page in sorted((root / "site/website").glob("*.html"))
                 if re.search(r'<svg\b[^>]*style="width:', page.read_text())]
     assert not rescaled, f"pages that rescale a picture: {rescaled}"
+
+
+def test_a_bar_in_a_capture_is_painted_the_way_a_terminal_paints_it():
+    """`░` and `█` become rectangles in their run's own class, not glyphs from the font.
+
+    The font draws `░` as a grid of dots and leaves a hairline between two `█`, so every
+    usage bar on the website came out stippled while the screencast beside it — whose
+    player paints those cells itself, `░` as a quarter-alpha fill — was solid.
+    """
+    import io
+    import re
+
+    from rich.console import Console
+
+    from zcli_vsphere.block_cells import paint
+
+    out = Console(record=True, width=40, file=io.StringIO(), color_system="truecolor")
+    out.print("[#9abe73]███░░░░[/]  24%")
+    svg = out.export_svg(title="")
+    painted = paint(svg)
+
+    drawn = "".join(re.findall(r"<text\b[^>]*>([^<]*)</text>", painted))
+    assert not re.search("[█░]", drawn), "a block character is still left to the font"
+    assert "24%" in drawn, "the text beside the bar went with it"
+    rects = re.findall(r'<rect class="([^"]+)" x="([\d.]+)" y="[\d.]+" width="([\d.]+)"'
+                       r' height="[\d.]+"(?: fill-opacity="([\d.]+)")?', painted)
+    # One per run, never one per cell: translucent cells side by side show their seams.
+    assert [(width, opacity) for _cls, _x, width, opacity in rects] == [
+        ("36.6", ""), ("48.8", "0.25")]
+    # The run's class, so the site's theme switch recolours the bar with its text.
+    text_class = re.search(r'<text class="([^"]+)"[^>]*>[^<]*█', svg).group(1)
+    assert {cls for cls, *_ in rects} == {text_class}
+    assert float(rects[1][1]) == float(rects[0][1]) + 36.6
+    assert paint(painted) == painted, "painting twice changed the picture"
+
+
+def test_no_picture_on_the_website_leaves_a_bar_to_the_font():
+    """Every picture a reader can reach is painted: inlined in a page — the frozen release
+    pages included — opened as a TUI file, the CLI captures themselves, the README's copies
+    and the design guide. Only the snapshot suite keeps its glyphs, because it is compared
+    with what Textual renders and nobody reads it directly."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    site = root / "site" / "website"
+    files = [*site.glob("*.html"), *(site / "assets" / "tui").glob("*.svg"),
+             *(site / "assets" / "cli").glob("*.svg"), *(root / "site" / "img").glob("*.svg"),
+             root / "site" / "design.html"]
+    glyph = re.compile(r"<text\b[^>]*>[^<]*[█░▏▎▍▌▋▊▉▁▂▃▄▅▆▇▀▐▒▓]")
+    stippled = sorted(str(path.relative_to(root)) for path in files
+                      if glyph.search(path.read_text()))
+    assert not stippled, (
+        f"{len(stippled)} file(s) draw a bar with the font's glyphs — rebuild: "
+        f"uv run python tools/build_site.py && uv run python tools/readme_shots.py && "
+        f"uv run python tools/design_guide.py; a CLI capture is painted by `--svg` itself\n"
+        + "\n".join(stippled[:10]))
+
+
+def test_no_capture_shown_as_text_leaves_a_bar_to_the_font():
+    """The text beside a picture — the `<pre class="term">` a page offers for copying — is
+    painted as the picture is. It was not, at first: the gallery pages showed SVGs and were
+    clean, while every chapter page that shows the text, `datastore list` on "Finding
+    things" among them, still drew its bars as the font's dotted `░` and seamed `█`.
+
+    The characters stay, so copying still gives `███░░░`; each run is wrapped in a span the
+    stylesheet paints, and every page — the frozen release pages and the one-file bundle
+    included — must have the rules for it."""
+    import re
+    from pathlib import Path
+
+    from zcli_vsphere.block_cells import SHAPES, paint_text, text_css
+
+    sample = ('<pre class="term"><span style="color: #61bc8d">█░░ 1%</span>▌</pre>'
+              '<p>prose about ░ stays</p>')
+    painted = paint_text(sample)
+    assert re.sub(r"<[^>]+>", "", painted) == re.sub(r"<[^>]+>", "", sample), \
+        "painting changed the text a reader copies"
+    assert '<span class="bk b2588">█</span><span class="bk b2591">░░</span>' in painted
+    assert '<span class="bk b258c">▌</span>' in painted
+    assert "<p>prose about ░ stays</p>" in painted
+    assert paint_text(painted) == painted, "painting twice wrapped a run twice"
+    rules = text_css()
+    assert all(f".b{ord(glyph):x}{{" in rules for glyph in SHAPES), "a shape has no rule"
+
+    root = Path(__file__).resolve().parent.parent
+    site = root / "site" / "website"
+    wrapped = re.compile(r'<span class="bk b[0-9a-f]+">[^<]*</span>')
+    glyph = re.compile("[" + "".join(SHAPES) + "]")
+    stippled = []
+    for path in [*site.glob("*.html"), root / "site" / "index.html"]:
+        for block in re.findall(r'<pre class="term".*?</pre>', path.read_text(), re.S):
+            if glyph.search(re.sub(r"<[^>]+>", "", wrapped.sub("", block))):
+                stippled.append(str(path.relative_to(root)))
+                break
+    assert not stippled, (
+        f"{len(stippled)} page(s) leave a bar in a text capture to the font — rebuild: "
+        "uv run python tools/build_site.py\n" + "\n".join(sorted(stippled)[:10]))
+    css = (site / "assets" / "site.css").read_text()
+    assert rules in css, "site.css lacks the rules that paint a text capture's bars"
+    assert rules in (root / "site" / "index.html").read_text(), \
+        "the one-file bundle lacks the rules that paint a text capture's bars"
+
+
+def test_every_picture_opened_on_its_own_can_draw_its_icons():
+    """An SVG that draws an icon carries a font that has it.
+
+    The icons are Nerd Font codepoints — private use, so no ordinary font has a fallback for
+    them and a missing one is a box. The website's pages carry the font, so the pictures in
+    them looked right; the same pictures opened on their own — a CLI capture from its URL,
+    a README picture on GitHub or PyPI — drew boxes for every one.
+    """
+    import base64
+    import html
+    import io
+    import re
+    from pathlib import Path
+
+    from fontTools.ttLib import TTFont
+
+    root = Path(__file__).resolve().parent.parent
+    site = root / "site" / "website"
+    files = [*(site / "assets" / "cli").glob("*.svg"), *(site / "assets" / "tui").glob("*.svg"),
+             *(root / "site" / "img").glob("*.svg")]
+    face = re.compile(r"src:url\(data:font/woff2;base64,([A-Za-z0-9+/=]+)\)")
+    covers: dict[str, set[int]] = {}
+    boxes = []
+    for path in files:
+        svg = path.read_text()
+        drawn = {ord(ch) for run in re.findall(r"<text\b[^>]*>([^<]*)</text>", svg)
+                 for ch in html.unescape(run)}
+        icons = {cp for cp in drawn if 0xE000 <= cp <= 0xF8FF or cp >= 0xF0000}
+        if not icons:
+            continue
+        found = face.search(svg)
+        if found and found.group(1) not in covers:
+            font = TTFont(io.BytesIO(base64.b64decode(found.group(1))))
+            covers[found.group(1)] = set(font.getBestCmap())
+        missing = icons - (covers[found.group(1)] if found else set())
+        if missing:
+            boxes.append(f"{path.relative_to(root)}: "
+                         + " ".join(f"U+{cp:04X}" for cp in sorted(missing)))
+    assert not boxes, "pictures that draw an icon with no font for it:\n" + "\n".join(boxes)
+
+
+def test_no_page_carries_a_copy_of_the_font_per_picture():
+    """A CLI capture carries the icon font for when it is opened alone. A page already has
+    it from its stylesheet, so a capture inlined into a page leaves its copy behind — the
+    CLI gallery inlines about a hundred, and that is a megabyte of the same nine kilobytes."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    heavy = sorted(path.name for path in (root / "site" / "website").glob("*.html")
+                   if "data:font/woff2" in path.read_text())
+    assert not heavy, f"pages that inline the font with a picture: {heavy}"

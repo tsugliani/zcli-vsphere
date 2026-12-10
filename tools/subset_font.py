@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild ``tools/assets/mono-nf.woff2`` — the font the published pages embed.
+"""Rebuild ``zcli_vsphere/assets/mono-nf.woff2`` — the font the pages and `--svg` embed.
 
 The website and the build book carry their own font, because Textual writes
 ``font-family: Fira Code`` into every SVG export and Fira Code has no icons, so the type
@@ -31,7 +31,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "tools" / "assets" / "mono-nf.woff2"
+# In the package: `--svg` embeds it in every picture, so it ships with the wheel.
+OUT = ROOT / "zcli_vsphere" / "assets" / "mono-nf.woff2"
 
 # Where a Nerd Font usually is. Any monospace Nerd Font works — the glyphs live at the
 # same codepoints in all of them, which is the whole point of the Nerd Font standard.
@@ -51,6 +52,35 @@ CANDIDATES = (
 # than silently dropped: "missing from the subset" and "missing from the font the subset is
 # cut from" are different problems, and only the first one is fixable here.
 NOT_IN_ANY_NERD_FONT = {0x23CE, 0x25D0}
+
+
+# The copyright and licence the subset carries inside it, in the name-table fields meant
+# for them (0, 13 and 14). The OFL asks that every copy of the font contain both, and names
+# "machine-readable metadata fields within text or binary files" as one way to do it; this
+# font travels inside every picture `--svg` writes, far from the FONT-LICENSE.txt beside
+# it in the package. The words are that file's. A subset cut from another font would make
+# both wrong, which is why `main` refuses a source that is not Maple Mono.
+SOURCE_FAMILY = "Maple Mono"
+NOTICE = {
+    0: "Copyright 2022 The Maple Mono Project Authors "
+       "(https://github.com/subframe7536/maple-font). Icons: Font Awesome by Fonticons, "
+       "Inc. (https://fontawesome.com), by way of Nerd Fonts.",
+    13: "This Font Software is licensed under the SIL Open Font License, Version 1.1. "
+        "The icons are Font Awesome Free icons, licensed under CC BY 4.0 "
+        "(https://fontawesome.com/license/free).",
+    14: "https://openfontlicense.org",
+}
+
+
+def sign(font) -> bool:
+    """Write `NOTICE` into the font's name table. True if that changed anything."""
+    table = font["name"]
+    changed = False
+    for name_id, text in NOTICE.items():
+        if table.getDebugName(name_id) != text:
+            table.setName(text, name_id, 3, 1, 0x409)
+            changed = True
+    return changed
 
 
 def wanted() -> set[int]:
@@ -164,6 +194,13 @@ def main() -> None:
         return
 
     if not missing:
+        font = TTFont(OUT)
+        if sign(font):
+            font.save(OUT)
+            print(f"signed   {OUT.relative_to(ROOT)} — its copyright and licence are in it")
+            print("         rebuild the pages: tools/gallery.py, tools/spec.py, "
+                  "tools/readme_shots.py")
+            return
         print(f"nothing to add — the subset already carries all {len(need)} glyphs")
         return
 
@@ -172,6 +209,11 @@ def main() -> None:
     print(f"adding   {', '.join(f'U+{p:04X}' for p in missing)}")
 
     font = TTFont(source)
+    family = font["name"].getDebugName(16) or font["name"].getDebugName(1) or ""
+    if SOURCE_FAMILY not in family:
+        raise SystemExit(f"{source} is {family or 'an unnamed font'}, not {SOURCE_FAMILY}: "
+                         "the licence inside the subset and in FONT-LICENSE.txt name "
+                         f"{SOURCE_FAMILY}, so change both before cutting from another font")
     available = set(font.getBestCmap())
     unavailable = sorted(p for p in (have | need) if p not in available)
     if unavailable:
@@ -191,6 +233,7 @@ def main() -> None:
     subsetter = Subsetter(options=options)
     subsetter.populate(unicodes=keep)
     subsetter.subset(font)
+    sign(font)  # `name_IDs = []` dropped every name; the licence goes back in.
     font.flavor = "woff2"
 
     before = OUT.stat().st_size if OUT.exists() else 0

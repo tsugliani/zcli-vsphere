@@ -28,7 +28,7 @@ from spec_content import CAPABILITIES, SECTIONS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SNAPS = ROOT / "tests" / "__snapshots__" / "test_tui_snapshot"
-FONT = Path(__file__).with_name("assets") / "mono-nf.woff2"
+FONT = ROOT / "zcli_vsphere" / "assets" / "mono-nf.woff2"
 OUT = ROOT / "site" / "index.html"
 
 
